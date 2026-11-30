@@ -18,7 +18,8 @@ import { Icon } from '@/lib/icons';
 import { ErrorNote, Spinner } from '@/components/ui';
 import type { Api } from './Dashboard';
 
-export type DashboardTab = 'overview' | 'products' | 'orders' | 'chats' | 'theme' | 'settings';
+export type DashboardTab =
+  'overview' | 'products' | 'orders' | 'chats' | 'design' | 'theme' | 'settings';
 
 const STATUS_CLASS: Record<string, string> = {
   pending: 'bg-amber-50 text-amber-700',

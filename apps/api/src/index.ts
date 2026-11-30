@@ -17,6 +17,7 @@ import { storefrontRoutes } from './routes/storefront';
 import { marketplaceRoutes } from './routes/marketplace';
 import { chatRoutes } from './routes/chat';
 import { themeRoutes } from './routes/themes';
+import { siteRoutes } from './routes/site';
 
 export function createApp(): Hono<EnvShape> {
   const app = new Hono<EnvShape>();
@@ -61,6 +62,7 @@ export function createApp(): Hono<EnvShape> {
   app.route('/', marketplaceRoutes);
   app.route('/', chatRoutes);
   app.route('/', themeRoutes);
+  app.route('/', siteRoutes);
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404));
   app.onError((err, c) => {

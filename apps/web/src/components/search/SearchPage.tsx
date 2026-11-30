@@ -349,15 +349,28 @@ export default function SearchPage() {
               </FilterGroup>
 
               <FilterGroup title="Shops">
-                {(shops ?? []).map((shop) => (
-                  <FilterCheck
+                {(shops ?? []).slice(0, 6).map((shop) => (
+                  <Link
                     key={shop.id}
-                    checked={false}
-                    label={shop.name}
-                    count={shop.productCount}
-                    onChange={() => navigate({ q: shop.name })}
-                  />
+                    href={`/s?shop=${shop.slug}`}
+                    className="flex items-center gap-2.5 text-[12px] leading-tight text-ink/80 transition hover:text-brand-600"
+                  >
+                    <span className="flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[3px] bg-[#101828] text-[8px] font-bold text-white">
+                      {shop.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{shop.name}</span>
+                    <span className="shrink-0 text-[11px] text-muted">
+                      ({shop.productCount.toLocaleString('en-US')})
+                    </span>
+                  </Link>
                 ))}
+                <Link
+                  href="/stores"
+                  className="mt-1 flex items-center gap-1 text-[11.5px] font-semibold text-brand-600 hover:underline"
+                >
+                  See all stores
+                  <Icon.ArrowRight size={11} />
+                </Link>
               </FilterGroup>
 
               <div className="mt-5 rounded-lg bg-wash p-3">
@@ -413,6 +426,7 @@ export default function SearchPage() {
                       key={item.product.id}
                       product={item.product}
                       shopName={item.shop.name}
+                      shopSlug={item.shop.slug}
                       href={`/product?id=${item.product.id}&shop=${item.shop.slug}`}
                     />
                   ))}

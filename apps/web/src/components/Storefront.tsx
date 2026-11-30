@@ -22,6 +22,7 @@ import { ProductTile } from '@/components/market/product-tile';
 import { photo, poolFor, rotate, seedHash } from '@/components/storefront/image-library';
 import { Icon } from '@/lib/icons';
 import { Button, CardSkeletonGrid, Skeleton } from '@/components/ui';
+import { StudioSite } from '@/components/studio/StudioSite';
 
 function readSlug(): string {
   if (typeof window === 'undefined') return '';
@@ -32,21 +33,41 @@ function readSlug(): string {
 
 export default function Storefront() {
   const router = useRouter();
-  const [slug] = useState(readSlug);
+  // Read the URL after mount, never during render: on a client-side navigation
+  // (a store card, a product's shop link) the router commits the new tree
+  // before it writes window.location, so a render-time read still sees the
+  // previous page and would resolve an empty slug.
+  const [slug, setSlug] = useState('');
+  const [ready, setReady] = useState(false);
   const [data, setData] = useState<StorefrontPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
-  const [chatOpen, setChatOpen] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('chat') === '1',
-  );
+  const [chatOpen, setChatOpen] = useState(false);
 
   const cartUnits = useShopCartUnits(slug);
+  /** Multi-page studio sites: /s?shop=<slug>&page=<page>. */
+  const [page, setPage] = useState('home');
 
   useEffect(() => {
+    const search = new URLSearchParams(window.location.search);
+    void Promise.resolve().then(() => {
+      const nextSlug = readSlug();
+      setSlug(nextSlug);
+      setChatOpen(search.get('chat') === '1');
+      setPage(search.get('page') ?? 'home');
+      setReady(true);
+      // Legacy marketplace deep link: /s?shop=x&product=y → product screen.
+      const productId = search.get('product');
+      if (productId && nextSlug) {
+        router.replace(`/product?id=${productId}&shop=${nextSlug}`);
+      }
+    });
+  }, [router]);
+
+  useEffect(() => {
+    if (!ready) return;
     if (!slug) {
       void Promise.resolve().then(() => {
         setNotFound(true);
@@ -71,18 +92,7 @@ export default function Storefront() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
-
-  /** Legacy marketplace deep link: /s?shop=x&product=y → product screen. */
-  const redirected = useRef(false);
-  useEffect(() => {
-    if (redirected.current) return;
-    const productId = new URLSearchParams(window.location.search).get('product');
-    if (productId && slug) {
-      redirected.current = true;
-      router.replace(`/product?id=${productId}&shop=${slug}`);
-    }
-  }, [router, slug]);
+  }, [slug, ready]);
 
   const openProduct = (productId: string) => router.push(`/product?id=${productId}&shop=${slug}`);
 
@@ -94,7 +104,7 @@ export default function Storefront() {
     return list;
   }, [data, sortBy]);
 
-  if (loading) {
+  if (!ready || loading) {
     return (
       <div className="flex min-h-full flex-1 flex-col bg-white">
         <Skeleton className="h-16 w-full rounded-none" />
@@ -131,6 +141,37 @@ export default function Storefront() {
           </Link>
         )}
       </div>
+    );
+  }
+
+  // A seller-designed site renders its own pages, header and footer. The cart,
+  // product pages, checkout and AI assistant stay the platform's own.
+  if (data.site) {
+    const navigate = (nextPage: string) => {
+      setPage(nextPage);
+      router.push(`/s?shop=${slug}&page=${nextPage}`);
+    };
+    return (
+      <>
+        <StudioSite
+          shop={data.shop}
+          products={data.products}
+          categories={data.categories}
+          doc={data.site}
+          page={page}
+          onNavigate={navigate}
+          onOpenAssistant={() => setChatOpen(true)}
+          cartUnits={cartUnits}
+        />
+        <ChatWidget
+          shop={data}
+          primary={data.site.tokens.primary}
+          accent={data.site.tokens.accent}
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          onSelectProduct={openProduct}
+        />
+      </>
     );
   }
 

@@ -52,10 +52,20 @@ order tracking, Meta Messenger integration, live payments, courier APIs, voice.
   category
 - Buyer cart: add products (with variant and quantity), edit quantities, then one combined COD
   checkout per shop; variantless products decrement their own stock
-- 3 storefront templates (`classic`, `modern`, `boutique`); primary/accent colors, display font
-  and logo customization; switching templates keeps all data
-- Public marketplace: shop directory with business type, catalog images and product counts; product
-  search across every shop with prices, categories and shop cards
+- Storefront studio: sellers compose multi-page sites (home, shop, about, contact, journal,
+  collection + custom pages) from a section library (hero, featured/full catalog, editorial,
+  collage, highlights, testimonials, FAQ, statement, numbers, pricing, video, custom element
+  canvas, journal, about, contact), with per-element typography/spacing styling, palette,
+  header/footer/navigation controls, undo/redo and autosave; catalog sections always render the
+  live product table
+- 5 studio starter templates (`coza`, `atelier-noir`, `pillow-home`, `tasty-table`,
+  `baker-daily`) adapted from the owner's vendored HTML template packs — palette, typography,
+  section composition and resized photography, all editable after applying; plus the 3 house
+  presets (`classic`, `modern`, `boutique`); primary/accent colors, display font and logo
+  customization; switching templates keeps all data
+- Public marketplace: an all-stores directory page (`/stores`) listing every shop with its business
+  type, catalog images and product counts; product search across every shop with prices, categories
+  and shop cards; every catalog card and product page links back to the selling shop's storefront
 - Public storefront: catalog, category filter, product search, product deep links, cart and COD
   checkout with a delivery-zone selector
 - AI assistant: natural-language product search, answers from shop data, order capture, bargaining,
@@ -90,15 +100,29 @@ Seller app → Mobile (Expo) ────────┘        │
 - **Auth:** one Supabase account system; the same login works on web and mobile.
 - **Multi-tenancy:** every table has `shop_id`, every query is filtered server-side. AI tools are
   scoped to a server-set shop ID.
-- **Themes, not generated sites:** a storefront is a THEME PRESET applied to a shop — the
-  Shopify/Odoo model. A preset is a validated document (composition, palette, typography, short
-  copy) rendered by the shared section registry
-  (`apps/web/src/components/storefront/sections.tsx`). Sellers browse the library
-  (`GET /themes`) and pick; the platform never generates storefront code at request time. The
-  library is derived deterministically from the design metadata in the vendored template
-  archives (`apps/api/scripts/build-design-catalog.mjs` → `design-catalog.generated.ts`, ~200
-  records) plus three curated house presets. Adding a theme = adding a preset entry, never new
-  rendering code.
+- **Composed sites, not generated sites:** a storefront is a seller-authored `SiteDocument`
+  (`packages/shared/src/site.ts`): pages, each an ordered list of sections from a fixed library,
+  plus palette/typography tokens, header and footer. The seller edits it in the Design tab
+  (`apps/web/src/components/dashboard/DesignTab.tsx`); the platform renders it with one section
+  kit (`apps/web/src/components/studio/StudioSite.tsx`). No storefront code is generated at
+  request time and adding a section type = adding a renderer branch, never new pages. Sections
+  carry no commerce state: catalog sections read the live `products` rows, and checkout, stock
+  and the AI assistant are the platform's own. Sellers who do not open the studio keep rendering
+  a theme preset (see below), which also seeds the studio's starter document.
+- **Theme presets as starters:** the 3 house presets plus the ~200-record library derived from
+  the vendored template archives (`apps/api/scripts/build-design-catalog.mjs` →
+  `design-catalog.generated.ts`) remain available via `GET /themes`; applying one writes the
+  legacy `storefront` document, and `buildStarterSite` turns the same shop facts into an editable
+  studio draft. `shops.site` wins whenever it is present.
+- **Studio templates from real designs:** `packages/shared/src/site-templates.ts` carries five
+  curated starters (Coza Store, Atelier Noir, Pillow & Home, Tasty Table, Baker Daily) adapted
+  from the owner's high-quality HTML packs. Only art direction is ported — palette, font class,
+  radius, section composition and the packs' photography, resized into
+  `apps/web/public/templates/<id>/` — never template HTML/CSS/JS, web fonts or brand copy.
+  `buildTemplateSite(id, shop)` returns an ordinary `SiteDocument`, so every starter is fully
+  editable, undoable and replaceable. Section image sources accept absolute URLs or
+  site-relative paths (`imageSourceSchema`); catalog sections still read live products, so a
+  starter can never show a product, price or rating the shop does not own.
 - **Monorepo:** pnpm workspaces + Turborepo, `apps/web`, `apps/mobile`, `apps/api`,
   `packages/shared`.
 
@@ -142,7 +166,11 @@ Order statuses: `pending → confirmed → shipped → delivered` (+ `cancelled`
 `themeId`, `layout` (header/hero/catalog/display/density/nav + ordered sections), `tokens`
 (palette, font, radius), `copy` (headline, subhead, announcement, story, ctaLabel) and
 `appliedAt`. Null means the shop still renders its `template_id` house preset; invalid rows are
-rejected on read and degrade to that preset. Variant stock is reserved atomically when
+rejected on read and degrade to that preset. `site` is the seller-authored `SiteDocument`
+(`version`, `templateId`, `tokens`, `announcement`, `header`, `footer`, `pages`, `customPages`,
+`updatedAt`); when present it replaces the preset renderer. It is validated and repaired server
+side on every write and read (`repairSiteDocument`), so unreadable colours, duplicate ids or an
+empty home page can never reach a customer. Variant stock is reserved atomically when
 an order is placed (`adjust_variant_stock` SQL function) and restored when an order is cancelled.
 Products without variants use their own `stock` column and the matching
 `adjust_product_stock` function; variant products ignore it.
@@ -156,13 +184,15 @@ Products without variants use their own `stock` column and the matching
 - `GET /search/products` — cross-shop product search:
   `?q=&category=&shopSlug=&minPrice=&maxPrice=&sort=&limit=&offset=`; returns a public product plus
   its marketplace shop card
-- `GET /s/:slug` — full public storefront payload (shop, categories, first products, AI greeting)
+- `GET /s/:slug` — full public storefront payload (shop, categories, first products, AI
+  greeting, and the repaired `site` document when the seller has designed one)
 - `GET /s/:slug/products` — filterable public catalog (`q`, `categoryId`, `minPrice`, `maxPrice`, `sort`)
 - `GET /products/:id` — public product detail `{ product, shop }` for deep links
 - `POST /s/:slug/orders` — public COD checkout for one shop; optional `deliveryZone` when the shop
   has zones; the server prices every line and the delivery charge
 - Storefront URL on the static site: `/s?shop=<slug>` (Cloudflare Pages normalizes deep `/s/<slug>`
-  paths to `/s`; the shell reads the slug from the query)
+  paths to `/s`; the shell reads the slug from the query). Studio pages add `&page=<home|shop|
+about|contact|blog|special|custom-slug>`; product deep links stay `/product?id=&shop=`
 - Themes render distinct storefront compositions, all sharing one catalog, cart, COD checkout
   and AI agent: `classic` (announcement bar → intro → dense grid → trust → policies), `modern`
   (dark collage hero → category mosaic → product rail → gallery → story → trust) and `boutique`
@@ -179,6 +209,12 @@ Products without variants use their own `stock` column and the matching
 - `PATCH /shops/:id/storefront` — apply a theme preset, with optional copy and colour overrides;
   the server repairs contrast and impossible sections, then stores the document and syncs
   `template_id`/`theme`
+- `GET /shops/:id/site` — the saved studio document (or null) plus a starter draft derived from
+  the shop's real name, description, contact, policies, delivery zones and business type
+- `PATCH /shops/:id/site` — save the whole document; Zod-validated, repaired (palette contrast,
+  unique ids, non-empty home/shop, valid nav) and synced into `template_id`/`theme` for
+  marketplace cards
+- `DELETE /shops/:id/site` — drop the designed site and fall back to the theme preset
 - `POST /shops/:id/categories`, `PATCH/DELETE /categories/:id`
 - `GET/POST /shops/:id/products`, `PATCH/DELETE /products/:id`, `POST /products/:id/variants`,
   `PATCH/DELETE /variants/:id`

@@ -39,6 +39,7 @@ import OrdersTab from './OrdersTab';
 import ChatsTab from './ChatsTab';
 import SettingsTab from './SettingsTab';
 import ThemeGallery from './ThemeGallery';
+import DesignTab from './DesignTab';
 
 const TOKEN_KEY = 'easyshopai.token';
 const USER_KEY = 'easyshopai.user';
@@ -154,7 +155,8 @@ export default function Dashboard() {
     ['products', 'Products', <Icon.Package key="p" size={16} />],
     ['orders', 'Orders', <Icon.Bag key="b" size={16} />],
     ['chats', 'Chats', <Icon.Message key="c" size={16} />],
-    ['theme', 'Theme', <Icon.Palette key="t" size={16} />],
+    ['design', 'Design', <Icon.Palette key="d" size={16} />],
+    ['theme', 'Theme presets', <Icon.Star key="t" size={16} />],
     ['settings', 'Store settings', <Icon.Store key="s" size={16} />],
   ];
   const heading: Record<DashboardTab, { title: string; body: string }> = {
@@ -165,7 +167,11 @@ export default function Dashboard() {
     products: { title: 'Products', body: 'Your catalog, variants, stock and categories.' },
     orders: { title: 'Orders', body: 'Cash-on-delivery orders from the storefront and AI.' },
     chats: { title: 'Customer chats', body: 'Every AI conversation, with handoffs flagged.' },
-    theme: { title: 'Theme', body: 'Pick a storefront preset and set your shop copy.' },
+    design: {
+      title: 'Design',
+      body: 'Build your storefront: pages, sections, copy and colours — saved to your shop.',
+    },
+    theme: { title: 'Theme presets', body: 'Start from a themed look and set your shop copy.' },
     settings: { title: 'Store settings', body: 'Profile, delivery zones and AI rules.' },
   };
 
@@ -278,6 +284,7 @@ export default function Dashboard() {
                 {tab === 'products' ? <ProductsTab auth={auth} shop={shop} /> : null}
                 {tab === 'orders' ? <OrdersTab auth={auth} shop={shop} /> : null}
                 {tab === 'chats' ? <ChatsTab auth={auth} shop={shop} /> : null}
+                {tab === 'design' ? <DesignTab auth={auth} shop={shop} /> : null}
                 {tab === 'theme' ? (
                   <ThemeGallery auth={auth} shop={shop} onShopChange={setShop} />
                 ) : null}

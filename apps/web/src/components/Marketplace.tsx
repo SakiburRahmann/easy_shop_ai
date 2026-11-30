@@ -246,6 +246,7 @@ export default function Marketplace() {
                     key={item.product.id}
                     product={item.product}
                     shopName={item.shop.name}
+                    shopSlug={item.shop.slug}
                     href={`/product?id=${item.product.id}&shop=${item.shop.slug}`}
                   />
                 ))}
@@ -271,7 +272,7 @@ export default function Marketplace() {
                 </p>
               </div>
               <Link
-                href="/search"
+                href="/stores"
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 text-[12px] font-semibold text-ink transition hover:border-brand-300"
               >
                 Browse shops

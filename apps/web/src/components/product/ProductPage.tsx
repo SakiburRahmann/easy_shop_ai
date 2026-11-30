@@ -429,6 +429,8 @@ export default function ProductPage() {
                     <ProductTile
                       key={item.id}
                       product={item}
+                      shopName={detail.shop.name}
+                      shopSlug={detail.shop.slug}
                       href={`/product?id=${item.id}&shop=${detail.shop.slug}`}
                     />
                   ))}

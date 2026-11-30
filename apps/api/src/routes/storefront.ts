@@ -7,6 +7,7 @@ import {
   storefrontSchema,
   productPublicSchema,
   publicProductDetailSchema,
+  parseSiteDocument,
 } from '@easyshop/shared';
 import type { ApiBindings, EnvShape } from '../lib/env';
 import { notFound, param } from '../lib/validation';
@@ -70,6 +71,8 @@ storefrontRoutes.get('/s/:slug', async (c) => {
   const payload = storefrontSchema.parse({
     shop,
     categories: (categoryRows ?? []).map((row) => categorySchema.parse(toCategory(row))),
+    // The seller's studio document, repaired on read. Null = theme preset.
+    site: parseSiteDocument((shopRow as Record<string, unknown>).site),
     products: (productRows ?? []).map((row) => {
       const r = row as Record<string, unknown>;
       return productPublicSchema.parse(

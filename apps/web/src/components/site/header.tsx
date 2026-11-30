@@ -14,6 +14,7 @@ import { AiChooser } from './ai-chooser';
 
 const LINKS = [
   { label: 'Shop', href: '/search' },
+  { label: 'Stores', href: '/stores' },
   { label: 'Categories', href: '/#categories' },
   { label: 'Sell', href: '/dashboard' },
   { label: 'About', href: '/#about' },
@@ -214,6 +215,7 @@ export function SiteFooter() {
           title="Shop"
           links={[
             ['All products', '/search'],
+            ['All stores', '/stores'],
             ['Categories', '/#categories'],
             ['Your cart', '/cart'],
           ]}
@@ -223,7 +225,7 @@ export function SiteFooter() {
           links={[
             ['Open a store', '/dashboard'],
             ['Seller dashboard', '/dashboard'],
-            ['Store themes', '/dashboard'],
+            ['Website builder', '/dashboard'],
           ]}
         />
         <FooterCol
