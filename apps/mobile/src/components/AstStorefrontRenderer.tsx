@@ -1,0 +1,564 @@
+import React, { useState } from 'react';
+import {
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
+import { apiPost } from '../lib/api';
+import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { getVisibleSectionsForPage } from '../lib/navigation-helper';
+import { PrimaryButton, ProductCard } from './UIKit';
+
+interface Props {
+  ast: PageBuilderAST;
+  storeSlug: string;
+  products: ProductDTO[];
+  collections: Array<{ id: string; title: string; description?: string; imageUrl?: string | null }>;
+  onSelectProduct: (product: ProductDTO) => void;
+  onQuickAdd?: (product: ProductDTO) => void;
+}
+
+function asStr(v: unknown, fallback = ''): string {
+  return typeof v === 'string' ? v : fallback;
+}
+
+function asNum(v: unknown, fallback = 8): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
+export function AstStorefrontRenderer({
+  ast,
+  storeSlug,
+  products,
+  collections,
+  onSelectProduct,
+}: Props) {
+  const [activePageSlug, setActivePageSlug] = useState(ast.pages[0]?.slug || 'home');
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [leadName, setLeadName] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadPhone, setLeadPhone] = useState('');
+  const [leadSubject, setLeadSubject] = useState('');
+  const [leadMessage, setLeadMessage] = useState('');
+  const [submittingLead, setSubmittingLead] = useState(false);
+  const [leadSuccess, setLeadSuccess] = useState<string | null>(null);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+
+  const palette = ast.theme.palette;
+  const sections = getVisibleSectionsForPage(ast, activePageSlug);
+
+  async function handleLeadSubmit(successMsg: string) {
+    if (!leadName.trim() || !leadEmail.trim() || !leadMessage.trim()) {
+      Alert.alert('Missing fields', 'Please enter your name, email, and message.');
+      return;
+    }
+    setSubmittingLead(true);
+    try {
+      await apiPost(`/stores/${encodeURIComponent(storeSlug)}/leads`, {
+        name: leadName.trim(),
+        email: leadEmail.trim(),
+        phone: leadPhone.trim() || undefined,
+        subject: leadSubject.trim() || 'Storefront Inquiry',
+        message: leadMessage.trim(),
+        sourcePage: activePageSlug,
+      });
+      setLeadSuccess(successMsg || 'Thank you! Your inquiry has been sent to the store owner.');
+      setLeadName('');
+      setLeadEmail('');
+      setLeadPhone('');
+      setLeadSubject('');
+      setLeadMessage('');
+    } catch (err) {
+      Alert.alert('Submission failed', err instanceof Error ? err.message : 'Unable to send inquiry');
+    } finally {
+      setSubmittingLead(false);
+    }
+  }
+
+  function renderSection(section: PageSection) {
+    const p = section.props as Record<string, unknown>;
+    const bg = section.style?.backgroundColor || palette.surface || COLORS.surface;
+    const fg = section.style?.textColor || palette.text || COLORS.ink;
+
+    switch (section.type) {
+      case 'announcement_bar':
+        return (
+          <View
+            key={section.id}
+            style={[
+              styles.announcement,
+              { backgroundColor: section.style?.backgroundColor || palette.primary || COLORS.ink },
+            ]}
+          >
+            <Text style={[styles.announcementText, { color: section.style?.textColor || '#FFFFFF' }]}>
+              {asStr(p.text, 'Welcome to our storefront')}
+            </Text>
+          </View>
+        );
+
+      case 'hero': {
+        const heroImg = asStr(p.imageUrl);
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            {heroImg ? (
+              <Image source={{ uri: heroImg }} style={styles.heroImg} resizeMode="cover" />
+            ) : null}
+            <View style={styles.sectionPad}>
+              {asStr(p.badge) ? (
+                <View style={[styles.eyebrowPill, { backgroundColor: palette.accent || COLORS.primarySoft }]}>
+                  <Text style={styles.eyebrowText}>{asStr(p.badge)}</Text>
+                </View>
+              ) : null}
+              <Text style={[styles.heroHeadline, { color: fg }]}>
+                {asStr(p.headline, ast.header.logoText)}
+              </Text>
+              {asStr(p.subheadline) ? (
+                <Text style={[styles.heroSub, { color: palette.muted || COLORS.inkMuted }]}>
+                  {asStr(p.subheadline)}
+                </Text>
+              ) : null}
+              <View style={styles.heroBtns}>
+                {asStr(p.ctaPrimaryLabel) ? (
+                  <TouchableOpacity
+                    style={[styles.ctaPrimary, { backgroundColor: palette.primary || COLORS.ink }]}
+                    onPress={() => {
+                      if (products[0]) onSelectProduct(products[0]);
+                    }}
+                  >
+                    <Text style={styles.ctaPrimaryText}>{asStr(p.ctaPrimaryLabel)}</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {asStr(p.ctaSecondaryLabel) ? (
+                  <TouchableOpacity
+                    style={[styles.ctaSecondary, { borderColor: palette.primary || COLORS.ink }]}
+                    onPress={() => setActivePageSlug('about')}
+                  >
+                    <Text style={[styles.ctaSecondaryText, { color: fg }]}>
+                      {asStr(p.ctaSecondaryLabel)}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        );
+      }
+
+      case 'featured_products': {
+        const limit = asNum(p.limit, 8);
+        const list = products.slice(0, limit);
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Featured Products')}</Text>
+              {asStr(p.subtitle) ? (
+                <Text style={styles.secSub}>{asStr(p.subtitle)}</Text>
+              ) : null}
+              {list.length === 0 ? (
+                <Text style={styles.secSub}>Products coming soon.</Text>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
+                  {list.map((prod) => (
+                    <ProductCard
+                      key={prod.id}
+                      product={prod}
+                      compact
+                      onPress={() => onSelectProduct(prod)}
+                    />
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        );
+      }
+
+      case 'collections_grid':
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Collections')}</Text>
+              {collections.length === 0 ? (
+                <Text style={styles.secSub}>Curated collections available soon.</Text>
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+                  {collections.map((c) => (
+                    <View key={c.id} style={styles.collectionCard}>
+                      {c.imageUrl ? (
+                        <Image source={{ uri: c.imageUrl }} style={styles.collectionImg} />
+                      ) : null}
+                      <Text style={styles.collectionTitle}>{c.title}</Text>
+                      {c.description ? (
+                        <Text style={styles.secSub} numberOfLines={2}>
+                          {c.description}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        );
+
+      case 'editorial_story':
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            {asStr(p.imageUrl) ? (
+              <Image source={{ uri: asStr(p.imageUrl) }} style={styles.storyImg} resizeMode="cover" />
+            ) : null}
+            <View style={styles.sectionPad}>
+              {asStr(p.eyebrow) ? <Text style={styles.eyebrowLabel}>{asStr(p.eyebrow)}</Text> : null}
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Our Story')}</Text>
+              <Text style={styles.bodyText}>{asStr(p.body)}</Text>
+            </View>
+          </View>
+        );
+
+      case 'faq_accordion': {
+        const items = Array.isArray(p.items)
+          ? (p.items as Array<{ question?: string; answer?: string }>)
+          : [];
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>
+                {asStr(p.title, 'Frequently Asked Questions')}
+              </Text>
+              <View style={{ marginTop: 10, gap: 8 }}>
+                {items.map((item, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    style={styles.faqItem}
+                    onPress={() => setOpenFaqIdx(openFaqIdx === idx ? null : idx)}
+                  >
+                    <Text style={styles.faqQ}>{item.question}</Text>
+                    {openFaqIdx === idx ? <Text style={styles.faqA}>{item.answer}</Text> : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+        );
+      }
+
+      case 'lead_contact_form':
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Contact Store')}</Text>
+              {asStr(p.subtitle) ? <Text style={styles.secSub}>{asStr(p.subtitle)}</Text> : null}
+              {leadSuccess ? (
+                <View style={styles.successBox}>
+                  <Text style={styles.successText}>{leadSuccess}</Text>
+                </View>
+              ) : null}
+              <View style={{ gap: 10, marginTop: 12 }}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Your Name *"
+                  value={leadName}
+                  onChangeText={setLeadName}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email Address *"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={leadEmail}
+                  onChangeText={setLeadEmail}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Phone (optional)"
+                  value={leadPhone}
+                  onChangeText={setLeadPhone}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Subject"
+                  value={leadSubject}
+                  onChangeText={setLeadSubject}
+                />
+                <TextInput
+                  style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
+                  placeholder="How can we help? *"
+                  multiline
+                  value={leadMessage}
+                  onChangeText={setLeadMessage}
+                />
+                <PrimaryButton
+                  label={asStr(p.submitLabel, 'Send Inquiry')}
+                  loading={submittingLead}
+                  onPress={() => void handleLeadSubmit(asStr(p.successMessage))}
+                />
+              </View>
+            </View>
+          </View>
+        );
+
+      case 'testimonials': {
+        const quotes = Array.isArray(p.items)
+          ? (p.items as Array<{ quote?: string; author?: string; role?: string }>)
+          : [];
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Customer Stories')}</Text>
+              <View style={{ gap: 10, marginTop: 10 }}>
+                {quotes.map((q, i) => (
+                  <View key={i} style={styles.quoteCard}>
+                    <Text style={styles.bodyText}>&ldquo;{q.quote}&rdquo;</Text>
+                    <Text style={styles.secSub}>
+                      — {q.author} {q.role ? `(${q.role})` : ''}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        );
+      }
+
+      case 'stats_proof': {
+        const stats = Array.isArray(p.items)
+          ? (p.items as Array<{ value?: string; label?: string }>)
+          : [];
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={[styles.sectionPad, styles.statsRow]}>
+              {stats.map((st, idx) => (
+                <View key={idx} style={styles.statBox}>
+                  <Text style={[styles.statVal, { color: palette.primary || COLORS.primary }]}>
+                    {st.value}
+                  </Text>
+                  <Text style={styles.secSub}>{st.label}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+      }
+
+      case 'image_gallery': {
+        const imgs = Array.isArray(p.images) ? (p.images as string[]) : [];
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              {asStr(p.title) ? <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title)}</Text> : null}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+                {imgs.map((uri, idx) => (
+                  <Image key={idx} source={{ uri }} style={styles.galleryImg} resizeMode="cover" />
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        );
+      }
+
+      case 'newsletter_banner':
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: COLORS.surfaceAlt }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Join Our List')}</Text>
+              <Text style={styles.secSub}>{asStr(p.subtitle, 'Get early access to drops and offers.')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                <TextInput
+                  style={[styles.input, { flex: 1 }]}
+                  placeholder="you@example.com"
+                  value={newsletterEmail}
+                  onChangeText={setNewsletterEmail}
+                />
+                <PrimaryButton
+                  label="Join"
+                  onPress={() => {
+                    if (!newsletterEmail.includes('@')) {
+                      Alert.alert('Invalid email');
+                      return;
+                    }
+                    Alert.alert('Subscribed', 'You are on the list!');
+                    setNewsletterEmail('');
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        );
+
+      case 'service_booking_cta':
+      case 'countdown_promo':
+        return (
+          <View
+            key={section.id}
+            style={[
+              styles.sectionCard,
+              { backgroundColor: section.style?.backgroundColor || palette.primary || COLORS.ink },
+            ]}
+          >
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: '#FFFFFF' }]}>
+                {asStr(p.title, 'Book or Claim Offer')}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
+                {asStr(p.subtitle, asStr(p.promoCode ? `Use code ${asStr(p.promoCode)}` : ''))}
+              </Text>
+            </View>
+          </View>
+        );
+
+      case 'rich_text':
+      default: {
+        const paragraphs = Array.isArray(p.paragraphs) ? (p.paragraphs as string[]) : [];
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Details')}</Text>
+              {paragraphs.map((para, i) => (
+                <Text key={i} style={[styles.bodyText, { marginTop: 8 }]}>
+                  {para}
+                </Text>
+              ))}
+              {asStr(p.body) ? <Text style={[styles.bodyText, { marginTop: 8 }]}>{asStr(p.body)}</Text> : null}
+            </View>
+          </View>
+        );
+      }
+    }
+  }
+
+  return (
+    <View style={{ gap: 14 }}>
+      {ast.pages.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pageTabs}>
+          {ast.pages.map((pg) => {
+            const active = pg.slug === activePageSlug;
+            return (
+              <TouchableOpacity
+                key={pg.slug}
+                style={[styles.pageTab, active ? styles.pageTabActive : null]}
+                onPress={() => setActivePageSlug(pg.slug)}
+              >
+                <Text style={[styles.pageTabText, active ? { color: '#FFFFFF' } : null]}>{pg.title}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {sections.map(renderSection)}
+
+      {ast.footer.copyrightText ? (
+        <Text style={styles.footerText}>{ast.footer.copyrightText}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  pageTabs: { gap: 8, paddingVertical: 4 },
+  pageTab: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: RADII.pill,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  pageTabActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  pageTabText: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
+  announcement: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: RADII.md },
+  announcementText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  sectionCard: {
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  sectionPad: { padding: 16 },
+  heroImg: { width: '100%', height: 210 },
+  eyebrowPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADII.pill,
+    marginBottom: 8,
+  },
+  eyebrowText: { fontSize: 11, fontWeight: '700', color: COLORS.ink },
+  eyebrowLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  heroHeadline: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  heroSub: { fontSize: 14, lineHeight: 20, marginTop: 6 },
+  heroBtns: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  ctaPrimary: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADII.md },
+  ctaPrimaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  ctaSecondary: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+  },
+  ctaSecondaryText: { fontWeight: '700', fontSize: 13 },
+  secTitle: { fontSize: 18, fontWeight: '700' },
+  secSub: { fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
+  bodyText: { fontSize: 14, color: COLORS.inkSoft, lineHeight: 21 },
+  storyImg: { width: '100%', height: 170 },
+  collectionCard: {
+    width: 170,
+    marginRight: 10,
+    backgroundColor: COLORS.bg,
+    borderRadius: RADII.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  collectionImg: { width: '100%', height: 95, borderRadius: RADII.sm, marginBottom: 8 },
+  collectionTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  faqItem: {
+    padding: 12,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  faqQ: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  faqA: { fontSize: 13, color: COLORS.inkSoft, marginTop: 6, lineHeight: 19 },
+  input: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: COLORS.ink,
+  },
+  successBox: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.successSoft,
+  },
+  successText: { color: COLORS.success, fontSize: 13, fontWeight: '600' },
+  quoteCard: {
+    padding: 12,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.bg,
+    gap: 6,
+  },
+  statsRow: { flexDirection: 'row', justifyContent: 'space-around', flexWrap: 'wrap', gap: 12 },
+  statBox: { alignItems: 'center', minWidth: 90 },
+  statVal: { fontSize: 22, fontWeight: '800' },
+  galleryImg: { width: 180, height: 130, borderRadius: RADII.md, marginRight: 10 },
+  footerText: { textAlign: 'center', fontSize: 12, color: COLORS.inkMuted, marginVertical: 12 },
+});

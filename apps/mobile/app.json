@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "EasyShop AI",
+    "slug": "easyshop-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "easyshop",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.easyshop.ai"
+    },
+    "android": {
+      "package": "com.easyshop.ai",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow EasyShop AI to search products using photos from your library.",
+          "cameraPermission": "Allow EasyShop AI to take photos for visual product search."
+        }
+      ]
+    ]
+  }
+}
