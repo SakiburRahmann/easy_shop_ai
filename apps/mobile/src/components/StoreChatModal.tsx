@@ -102,14 +102,16 @@ export function StoreChatModal({
       const { data } = await apiPost<{
         conversation: ChatConversationDTO;
         messages?: ChatMessageDTO[];
+        aiResult?: { suggestedActions?: StoreAISuggestedAction[] };
         aiResponse?: { suggestedActions?: StoreAISuggestedAction[] };
       }>(`/stores/${storeId}/chat/messages`, {
         content: text,
         requestHuman,
       });
       setConversation(data.conversation);
-      if (data.aiResponse?.suggestedActions) {
-        setSuggestedActions(data.aiResponse.suggestedActions);
+      const actions = data.aiResult?.suggestedActions ?? data.aiResponse?.suggestedActions;
+      if (actions) {
+        setSuggestedActions(actions);
       }
       await loadChat();
     } catch (err) {
