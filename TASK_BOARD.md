@@ -15,9 +15,9 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T2.4** (`feat/api-seller-admin`) Full Seller Dashboard endpoints (stores, products, collections, customers, chats/handoff, discounts, shipping, contents, analytics/live-view, abandoned carts) + Super-Admin Console endpoints
 
 ## Phase 3: Web Marketplace & Customer Experience (Lane 3 — GLM_2)
-- [READY] **T3.1** (`feat/marketplace-frontend`) Next.js 15 App Router setup, Supabase Auth + Guest Cart continuity, Marketplace Homepage, Category/Multi-facet Search, Side-by-Side Product Comparison (2–4)
-- [READY] **T3.2** (`feat/stores-directory-pdp`) Stores Directory (`Browse All Stores`), Product Detail Page (variants, wholesale tiers, Q&A, reviews, cross-sell, Request a Quote, prominent `Visit Store` CTA)
-- [READY] **T3.3** (`feat/checkout-orders-ai`) Multi-store Cart, Physical/Digital/Service Checkout, Orders + Instant Digital Downloads + Returns, Wishlist & Following, Platform AI Multimodal Search & Auto-Navigation Drawer, Super-Admin Console
+- [IN_PROGRESS] **T3.1** (`feat/marketplace-frontend`) Next.js 15 App Router on the shared shell, Supabase Auth + Guest Cart continuity, Marketplace Homepage, Multi-facet Search, Side-by-Side Product Comparison (2–4) — `GLM_2` (UI complete, awaiting live API for E2E)
+- [IN_PROGRESS] **T3.2** (`feat/marketplace-frontend`, same branch to avoid shell conflicts) Stores Directory (`Browse All Stores`), PDP (variants, wholesale tiers, Q&A, reviews, cross-sell, Request a Quote, prominent `Visit Store` CTA), `/store/[slug]` + `/storefront/[slug]` AST renderer — `GLM_2`
+- [IN_PROGRESS] **T3.3** (`feat/marketplace-frontend`, same branch) Multi-store Cart, Physical/Digital/Service Checkout with idempotency, Orders + Downloads + Cancel/Returns, Wishlist & Following, Platform AI Multimodal widget with direct navigation, Super-Admin Console — `GLM_2`
 
 ## Phase 4: Seller Dashboard, Agency Templates & Odoo Visual Editor (Lane 4 — Gemini_3)
 - [READY] **T4.1** (`feat/storefront-templates`) Agency-grade vertical templates across all 13 categories + `/store/[slug]` animated AST Storefront Renderer + Lead/Contact Forms + Storefront Live Chat / Store AI / Human Handoff widget
