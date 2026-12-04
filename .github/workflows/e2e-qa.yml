@@ -1,0 +1,54 @@
+name: E2E QA (manual)
+
+# Full live API E2E suite against the deployed Worker (35 checks).
+# Manual trigger only — informational, does not gate merges.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "API base (default: production worker)"
+        default: "https://easyshop-api.easyshop-api.workers.dev/api/v1"
+      qa_email:
+        description: "QA shopper email (must be a registered Supabase user)"
+        required: true
+      qa_password:
+        description: "QA shopper password"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run live API E2E suite
+        id: qa
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          QA_EMAIL: ${{ inputs.qa_email }}
+          QA_PASSWORD: ${{ inputs.qa_password }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          # Strip /rest/v1 suffix if present (supabase-js style URLs).
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          python3 scripts/e2e/qa_api_e2e.py 2>&1 | tee e2e_output.txt
+
+      - name: Upload QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-qa-report
+          path: |
+            e2e_output.txt
+            qa_report.json
+          if-no-files-found: ignore
