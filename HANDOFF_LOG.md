@@ -53,3 +53,15 @@
 - **Reconciled storefront ownership** with Lane 4: dropped my duplicate `/storefront/[slug]` AST renderer and marketplace `/store/[slug]` catalog page. **`/store/<slug>` (Lane 4's SPA page + StoreChatWidget) is now the single canonical "Visit Store" target.** All my links (StoreCard, PDP Visit Store, AI navigate_to_store) point there.
 - **CRITICAL FIX — `apps/web/public/_redirects`**: the previous rewrite targets (`/store/index.html`, `/seller/index.html`, `/orders/index.html`) do not exist in the static export (files are `store.html`, `seller.html`, `orders.html`) — on Cloudflare Pages those rewrites would 404 and BREAK `/store/<slug>`, `/seller/*`, `/orders/*` deep links. Fixed targets to the actual export files; verified every target exists in `out/` after build. `/product/*` correctly targets `/product/index.html` (emitted by my `[slug]` wrapper placeholder).
 - Build re-verified after rebase: monorepo typecheck + shared tests + static export all pass.
+
+## 2026-12-04 — GLM_2 (Lane 3 final reconciliation with Lane 3b merge)
+- **Rebased onto `main` @ `1e336cb`** (PR #13 Lane 3b + Platform AI catalog-match enrichment).
+- **Deduplicated**: dropped my cart/checkout/orders/admin implementations — GLM_1's Lane 3b versions on main are more complete (saved addresses, validation, notes, per-store discounts, admin subpages). Kept mine ONLY where main had nothing:
+  - **Lane 3a surface**: Marketplace homepage, `/search` (facets+pagination), `/stores` directory, `/product/[slug]` PDP (variants/wholesale/slots/reviews/Q&A/cross-sell/Visit Store), `/compare`, `/login`, `/register`, `/sell`, shared UI kit (ui/product-card/store-card/product-detail/site-header).
+  - **Platform AI widget** (`platform-ai-widget.tsx`): executes ALL shared actions incl. multimodal image search — main had no customer-facing AI widget.
+  - **Account hub** (`/account`): profile summary + cards linking into Lane 3b's pages (/orders, /wishlist, /account/addresses|following|notifications) + Seller Studio CTA — main had no `/account` index.
+  - **Global error boundary** (`error.tsx`).
+  - **api-client**: added `withQuery()` + optional query arg on `apiGet` (merged cleanly with PR #13's version).
+- **`_redirects`**: kept Lane 5's Pages-Functions fallback for /store/* + /product/*, and fixed ALL rewrite targets to files that exist in the export (store.html, seller.html, orders.html, order.html) — /orders/* and /order/* have no Function, so their old index.html targets would 404. Verified all five targets exist in out/.
+- **Verified against live API this round**: PDP `qna`/`authorName` mapping, checkout AddressSchema (recipientName + required phone), wishlist `{products[]}` envelope, guest cart flow, cart merge, checkout → order ES-MX9F1WZ6-YW93, wishlist/follow/chat — all green.
+- Final state: monorepo typecheck ✓, shared tests 6/6 ✓, static export 28 routes ✓, every route's export file + rewrite target verified ✓.
