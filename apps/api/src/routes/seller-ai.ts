@@ -1,0 +1,335 @@
+import { Type } from '@google/genai';
+import { Hono } from 'hono';
+import {
+  SellerAIRequestSchema,
+  SellerAIResponseSchema,
+  UpdateStoreAIConfigSchema,
+  UpdateStoreWebsiteSchema,
+  createDefaultAst,
+} from '@easyshop/shared';
+import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
+import { applyAstMutations, validateAndSanitizeAst, type AstMutationOp } from '../lib/ai/tools.js';
+import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { mapWebsiteRow } from '../lib/mappers.js';
+import { createAdminClient } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
+
+export const sellerAiRoutes = new Hono<AppEnv>();
+
+sellerAiRoutes.get('/seller/stores/:storeId/website', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const store = await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data: website } = await admin
+    .from('store_websites')
+    .select('*')
+    .eq('store_id', storeId)
+    .maybeSingle();
+
+  if (!website) {
+    const fallback = createDefaultAst({ storeName: store.name, tagline: store.tagline ?? '' });
+    const { data: created, error } = await admin
+      .from('store_websites')
+      .insert({
+        store_id: storeId,
+        template_id: fallback.templateId,
+        draft_ast: fallback,
+        published_ast: fallback,
+        published_at: new Date().toISOString(),
+        version: 1,
+      })
+      .select('*')
+      .single();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    return jsonOk(c, mapWebsiteRow(created));
+  }
+  return jsonOk(c, mapWebsiteRow(website));
+});
+
+sellerAiRoutes.put('/seller/stores/:storeId/website', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateStoreWebsiteSchema);
+  const cleanAst = validateAndSanitizeAst(body.draftAst);
+  const admin = createAdminClient(c.env);
+
+  const { data: existing } = await admin
+    .from('store_websites')
+    .select('id, version')
+    .eq('store_id', storeId)
+    .maybeSingle();
+
+  const nextVersion = Number(existing?.version ?? 0) + (body.publish ? 1 : 0);
+  const payload: Record<string, unknown> = {
+    template_id: body.templateId ?? cleanAst.templateId,
+    draft_ast: cleanAst,
+    version: Math.max(1, nextVersion),
+  };
+  if (body.publish) {
+    payload.published_ast = cleanAst;
+    payload.published_at = new Date().toISOString();
+  }
+
+  if (existing) {
+    const { data, error } = await admin
+      .from('store_websites')
+      .update(payload)
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    return jsonOk(c, mapWebsiteRow(data));
+  }
+
+  const { data, error } = await admin
+    .from('store_websites')
+    .insert({ store_id: storeId, ...payload })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, mapWebsiteRow(data));
+});
+
+sellerAiRoutes.get('/seller/stores/:storeId/ai-config', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const store = await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data } = await admin
+    .from('store_ai_configs')
+    .select('*')
+    .eq('store_id', storeId)
+    .maybeSingle();
+
+  return jsonOk(
+    c,
+    data ?? {
+      store_id: storeId,
+      enabled: true,
+      persona_name: `${store.name} Concierge`,
+      tone: 'warm, helpful, concise',
+      system_rules: '',
+      faqs: [],
+      capabilities: {
+        checkStock: true,
+        recommendProducts: true,
+        checkOrderStatus: true,
+        prepareCartActions: true,
+      },
+      auto_escalate_on_uncertainty: true,
+    }
+  );
+});
+
+sellerAiRoutes.put('/seller/stores/:storeId/ai-config', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateStoreAIConfigSchema);
+  const admin = createAdminClient(c.env);
+
+  const payload: Record<string, unknown> = { store_id: storeId };
+  if (body.enabled !== undefined) payload.enabled = body.enabled;
+  if (body.personaName !== undefined) payload.persona_name = body.personaName;
+  if (body.tone !== undefined) payload.tone = body.tone;
+  if (body.systemRules !== undefined) payload.system_rules = body.systemRules;
+  if (body.faqs !== undefined) payload.faqs = body.faqs;
+  if (body.capabilities !== undefined) payload.capabilities = body.capabilities;
+  if (body.autoEscalateOnUncertainty !== undefined) {
+    payload.auto_escalate_on_uncertainty = body.autoEscalateOnUncertainty;
+  }
+
+  const { data, error } = await admin
+    .from('store_ai_configs')
+    .upsert(payload, { onConflict: 'store_id' })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data);
+});
+
+const SellerPlannerSchema = {
+  type: Type.OBJECT,
+  properties: {
+    reply: { type: Type.STRING, description: 'Clear confirmation or analytics answer to the seller.' },
+    astOpsJson: {
+      type: Type.STRING,
+      description:
+        'Optional JSON array of AstMutationOp objects: update_theme, update_header, update_footer, update_section, add_section, remove_section, reorder_sections.',
+    },
+    createDiscount: {
+      type: Type.OBJECT,
+      properties: {
+        code: { type: Type.STRING },
+        description: { type: Type.STRING },
+        type: { type: Type.STRING, description: 'percentage or fixed' },
+        value: { type: Type.INTEGER },
+        minOrderCents: { type: Type.INTEGER },
+      },
+    },
+    createProduct: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        subtitle: { type: Type.STRING },
+        description: { type: Type.STRING },
+        priceCents: { type: Type.INTEGER },
+        stockQty: { type: Type.INTEGER },
+        fulfillmentType: { type: Type.STRING, description: 'physical | digital | service' },
+      },
+    },
+  },
+  required: ['reply'],
+};
+
+sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const store = await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, SellerAIRequestSchema);
+  const admin = createAdminClient(c.env);
+
+  const [{ data: website }, { data: products }, { data: discounts }, { data: orders }] = await Promise.all([
+    admin.from('store_websites').select('*').eq('store_id', storeId).maybeSingle(),
+    admin.from('products').select('id, title, slug, price_cents, stock_qty, sales_count, status').eq('store_id', storeId).limit(50),
+    admin.from('discounts').select('id, code, type, value, used_count, is_active').eq('store_id', storeId).limit(20),
+    admin.from('orders').select('id, order_number, status, total_cents, created_at').eq('store_id', storeId).order('created_at', { ascending: false }).limit(20),
+  ]);
+
+  const currentAst = validateAndSanitizeAst(
+    website?.draft_ast ?? createDefaultAst({ storeName: store.name, tagline: store.tagline ?? '' })
+  );
+
+  const systemInstruction = [
+    `You are Seller Assistant AI for "${store.name}" (${store.category_id} / ${store.subcategory_id}).`,
+    'You can answer store analytics questions, edit the storefront visual website AST, create promo discounts, or add products.',
+    'When asked to edit the website (colors, fonts, hero headline/subheadline, sections, animations), populate astOpsJson with a valid JSON array of operations:',
+    '- {"op":"update_theme","patch":{"palette":{"primary":"#...","accent":"#..."},"animationPreset":"editorial|playful|bold|subtle"}}',
+    '- {"op":"update_section","pageSlug":"home","sectionId":"<id>","patch":{"props":{...},"animation":{"entrance":"slide_up","hoverEffect":"lift"}}}',
+    '- {"op":"add_section","pageSlug":"home","section":{"type":"announcement_bar|countdown_promo|testimonials|faq_accordion|lead_contact_form","variant":"default","visible":true,"props":{...}}}',
+    '- {"op":"remove_section","pageSlug":"home","sectionId":"<id>"}',
+    '- {"op":"reorder_sections","pageSlug":"home","sectionIds":[...]}',
+    'When asked to create a promo code/discount, populate createDiscount with uppercase alphanumeric code, type (percentage|fixed), and integer value.',
+    `CURRENT DRAFT AST:\n${JSON.stringify(currentAst)}`,
+    `PRODUCTS:\n${JSON.stringify(products ?? [])}`,
+    `DISCOUNTS:\n${JSON.stringify(discounts ?? [])}`,
+    `RECENT ORDERS:\n${JSON.stringify(orders ?? [])}`,
+  ].join('\n\n');
+
+  try {
+    const provider = createAIProvider(c.env);
+    const aiRes = await provider.generateStructured({
+      systemInstruction,
+      prompt: body.message,
+      history: body.history,
+      responseSchema: SellerPlannerSchema,
+    });
+
+    const parsed = JSON.parse(aiRes.text || '{}') as Record<string, any>;
+    const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
+    let updatedDraftAst = currentAst;
+
+    if (body.applyMutations && typeof parsed.astOpsJson === 'string' && parsed.astOpsJson.trim()) {
+      try {
+        const ops = JSON.parse(parsed.astOpsJson) as AstMutationOp[];
+        if (Array.isArray(ops) && ops.length > 0) {
+          updatedDraftAst = applyAstMutations(currentAst, ops);
+          await admin
+            .from('store_websites')
+            .upsert(
+              {
+                store_id: storeId,
+                template_id: updatedDraftAst.templateId,
+                draft_ast: updatedDraftAst,
+              },
+              { onConflict: 'store_id' }
+            );
+          appliedChanges.push({
+            kind: 'ast_updated',
+            summary: `Applied ${ops.length} storefront visual edit(s) to draft AST`,
+          });
+        }
+      } catch (astErr) {
+        console.warn('[SELLER_AI_AST]', astErr);
+      }
+    }
+
+    if (body.applyMutations && parsed.createDiscount && parsed.createDiscount.code) {
+      const code = String(parsed.createDiscount.code).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      const dtype = parsed.createDiscount.type === 'fixed' ? 'fixed' : 'percentage';
+      const val = Math.max(1, Math.round(Number(parsed.createDiscount.value ?? 10)));
+      if (code.length >= 2) {
+        const { data: createdDiscount, error: dErr } = await admin
+          .from('discounts')
+          .insert({
+            store_id: storeId,
+            code,
+            description: String(parsed.createDiscount.description || `Created by Seller AI`),
+            type: dtype,
+            value: val,
+            min_order_cents: Math.max(0, Math.round(Number(parsed.createDiscount.minOrderCents ?? 0))),
+            is_active: true,
+          })
+          .select('*')
+          .single();
+        if (!dErr && createdDiscount) {
+          appliedChanges.push({
+            kind: 'discount_created',
+            summary: `Created promo code ${code}`,
+            data: createdDiscount,
+          });
+        }
+      }
+    }
+
+    if (body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
+      const title = String(parsed.createProduct.title).slice(0, 140);
+      const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+      const { data: createdProd, error: pErr } = await admin
+        .from('products')
+        .insert({
+          store_id: storeId,
+          title,
+          slug,
+          subtitle: String(parsed.createProduct.subtitle || ''),
+          description: String(parsed.createProduct.description || ''),
+          fulfillment_type:
+            parsed.createProduct.fulfillmentType === 'digital' || parsed.createProduct.fulfillmentType === 'service'
+              ? parsed.createProduct.fulfillmentType
+              : 'physical',
+          category_id: store.category_id,
+          subcategory_id: store.subcategory_id,
+          price_cents: Math.max(100, Math.round(Number(parsed.createProduct.priceCents ?? 1999))),
+          stock_qty: Math.max(0, Math.round(Number(parsed.createProduct.stockQty ?? 25))),
+          status: 'active',
+        })
+        .select('*')
+        .single();
+      if (!pErr && createdProd) {
+        appliedChanges.push({
+          kind: 'product_created',
+          summary: `Created product "${title}"`,
+          data: createdProd,
+        });
+      }
+    }
+
+    return jsonOk(
+      c,
+      SellerAIResponseSchema.parse({
+        reply: String(parsed.reply || 'Done! Your store has been updated.'),
+        appliedChanges,
+        updatedDraftAst,
+      })
+    );
+  } catch (err) {
+    if (err instanceof AIUnavailableError) {
+      return jsonOk(
+        c,
+        SellerAIResponseSchema.parse({
+          reply: 'Seller AI is temporarily unavailable from this edge region. You can continue using all Visual Editor, Products, and Discounts tools directly.',
+          appliedChanges: [],
+        })
+      );
+    }
+    throw err;
+  }
+});

@@ -1,0 +1,74 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { SubmitLeadFormSchema } from '@easyshop/shared';
+import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { createAdminClient } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+
+export const leadsRoutes = new Hono<AppEnv>();
+
+leadsRoutes.post('/stores/:slug/leads', async (c) => {
+  const slug = c.req.param('slug');
+  const body = await parseJsonBody(c, SubmitLeadFormSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: store, error: storeErr } = await admin
+    .from('stores')
+    .select('id, owner_id, name')
+    .eq('slug', slug)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (storeErr) throw new ApiError(500, 'DB_ERROR', storeErr.message);
+  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+
+  const { data: lead, error: insertErr } = await admin
+    .from('lead_submissions')
+    .insert({
+      store_id: store.id,
+      user_id: c.get('userId'),
+      name: body.name,
+      email: body.email,
+      phone: body.phone ?? null,
+      subject: body.subject ?? '',
+      message: body.message,
+      source_page: body.sourcePage ?? 'contact',
+    })
+    .select('*')
+    .single();
+  if (insertErr) throw new ApiError(500, 'DB_ERROR', insertErr.message);
+
+  await admin.from('notifications').insert({
+    user_id: store.owner_id,
+    store_id: store.id,
+    type: 'lead_submission',
+    title: `New inquiry from ${body.name}`,
+    body: body.subject || body.message.slice(0, 120),
+    link: `/seller?storeId=${store.id}&tab=customers`,
+  });
+
+  return jsonOk(c, { lead }, 201);
+});
+
+const TrackEventSchema = z.object({
+  storeId: z.string().uuid(),
+  sessionId: z.string().min(4).max(120),
+  eventType: z.enum(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']).default('page_view'),
+  path: z.string().max(240).default('/'),
+  productId: z.string().uuid().optional(),
+  metadata: z.record(z.unknown()).default({}),
+});
+
+leadsRoutes.post('/analytics/track', async (c) => {
+  const body = await parseJsonBody(c, TrackEventSchema);
+  const admin = createAdminClient(c.env);
+  await admin.from('store_analytics_events').insert({
+    store_id: body.storeId,
+    session_id: body.sessionId,
+    user_id: c.get('userId'),
+    event_type: body.eventType,
+    path: body.path,
+    product_id: body.productId ?? null,
+    metadata: body.metadata,
+  });
+  return jsonOk(c, { tracked: true }, 201);
+});
