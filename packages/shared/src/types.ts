@@ -1,0 +1,141 @@
+import type { PageBuilderAST } from './ast.js';
+
+export type UserRole = 'customer' | 'seller' | 'super_admin';
+export type FulfillmentType = 'physical' | 'digital' | 'service';
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'refund_requested'
+  | 'refunded';
+
+export interface ApiSuccess<T, M = Record<string, unknown>> {
+  ok: true;
+  data: T;
+  meta?: M;
+}
+
+export interface ApiFailure {
+  ok: false;
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export type ApiResponse<T, M = Record<string, unknown>> = ApiSuccess<T, M> | ApiFailure;
+
+export interface PaginatedMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface StoreDTO {
+  id: string;
+  ownerId: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  categoryId: string;
+  subcategoryId: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  status: 'draft' | 'active' | 'suspended';
+  isFeatured: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  followerCount: number;
+  productCount: number;
+  salesCount: number;
+  currency: string;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  ogImageUrl?: string | null;
+  createdAt: string;
+}
+
+export interface ProductVariantDTO {
+  id: string;
+  productId: string;
+  title: string;
+  sku: string | null;
+  priceCents: number;
+  stockQty: number;
+  options: Record<string, string>;
+  imageUrl: string | null;
+  isDefault: boolean;
+}
+
+export interface ProductDTO {
+  id: string;
+  storeId: string;
+  storeName?: string;
+  storeSlug?: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  brand: string;
+  fulfillmentType: FulfillmentType;
+  categoryId: string;
+  subcategoryId: string;
+  priceCents: number;
+  compareAtPriceCents: number | null;
+  stockQty: number;
+  trackInventory: boolean;
+  digitalFileUrl?: string | null;
+  serviceDurationMins?: number | null;
+  serviceSlots: Array<{ date?: string; startTime: string; endTime: string; available: boolean }>;
+  wholesaleTiers: Array<{ minQty: number; unitPriceCents: number }>;
+  images: string[];
+  specs: Record<string, string>;
+  tags: string[];
+  status: 'draft' | 'active' | 'archived' | 'suspended';
+  isFeatured: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  salesCount: number;
+  variants?: ProductVariantDTO[];
+  createdAt: string;
+}
+
+export interface StoreWebsiteDTO {
+  id: string;
+  storeId: string;
+  templateId: string;
+  draftAst: PageBuilderAST;
+  publishedAst: PageBuilderAST | null;
+  publishedAt: string | null;
+  version: number;
+}
+
+export interface ChatConversationDTO {
+  id: string;
+  storeId: string;
+  customerId: string;
+  customerName?: string;
+  storeName?: string;
+  storeSlug?: string;
+  mode: 'ai' | 'human' | 'escalated';
+  escalatedReason: string | null;
+  unreadBySeller: number;
+  unreadByCustomer: number;
+  lastMessageAt: string;
+}
+
+export interface ChatMessageDTO {
+  id: string;
+  conversationId: string;
+  senderId: string | null;
+  senderRole: 'customer' | 'store_ai' | 'seller' | 'system';
+  content: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}

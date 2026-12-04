@@ -1,0 +1,9 @@
+name = "easyshop-api"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SUPABASE_URL = "https://svalsqonflrvtmvrnafa.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN2YWxzcW9uZmxydnRtdnJuYWZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzMjU1OTUsImV4cCI6MjEwODkwMTU5NX0.o2RsY9anEtNbAYr3zx8pHVcZHU0cXHNq3QfUxl4tsBw"
+CORS_ORIGIN = "https://easyshopai.pages.dev"
