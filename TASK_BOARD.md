@@ -14,10 +14,13 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T2.3** (`feat/api-ai`) Gemini `AIProvider` abstraction + `PlatformAI` (multimodal image search + direct navigation actions) + `StoreAI` (catalog/order read + escalation/handoff) + `SellerAI` (AST visual editing + discount/product mutations)
 - [DONE] **T2.4** (`feat/api-seller-admin`) Full Seller Dashboard endpoints (stores, products, collections, customers, chats/handoff, discounts, shipping, contents, analytics/live-view, abandoned carts) + Super-Admin Console endpoints
 
-## Phase 3: Web Marketplace & Customer Experience (Lane 3 — GLM_2)
-- [IN_PROGRESS] **T3.1** (`feat/marketplace-frontend`) Next.js 15 App Router on the shared shell, Supabase Auth + Guest Cart continuity, Marketplace Homepage, Multi-facet Search, Side-by-Side Product Comparison (2–4) — `GLM_2` (UI complete, awaiting live API for E2E)
-- [IN_PROGRESS] **T3.2** (`feat/marketplace-frontend`, same branch to avoid shell conflicts) Stores Directory (`Browse All Stores`), PDP (variants, wholesale tiers, Q&A, reviews, cross-sell, Request a Quote, prominent `Visit Store` CTA), `/store/[slug]` + `/storefront/[slug]` AST renderer — `GLM_2`
-- [IN_PROGRESS] **T3.3** (`feat/marketplace-frontend`, same branch) Multi-store Cart, Physical/Digital/Service Checkout with idempotency, Orders + Downloads + Cancel/Returns, Wishlist & Following, Platform AI Multimodal widget with direct navigation, Super-Admin Console — `GLM_2`
+## Phase 3: Web Marketplace & Customer Experience (Lane 3a — GLM_2, Lane 3b — GLM_1)
+- [DONE] **T3.1** (PR #12) Next.js 15 App Router on the shared shell, Supabase Auth + Guest Cart continuity, Marketplace Homepage, Multi-facet Search, Side-by-Side Product Comparison — `GLM_2` (`main`)
+- [DONE] **T3.2** (PR #12) Stores Directory (`Browse All Stores`), Product Detail Page (variants, wholesale tiers, Q&A, reviews, cross-sell, Request a Quote, `Visit Store` CTA) — `GLM_2` (`main`)
+- [DONE] **T3.3** (`feat/lane3b-commerce`, PR #13) Multi-store Cart, Physical/Digital/Service Checkout, Orders + Digital Downloads + Returns, Wishlist & Following, Saved Addresses, Notifications, Super-Admin Console — `GLM_1` (`main`)
+- [DONE] **T3.4** (PR #13) Order stock fixes (sold-out variants, working rollback, stock return on cancel and on refunded returns) and security migrations `0004_stock_restore.sql` and `0005_privacy_grants.sql` — `GLM_1` (`main`)
+- [DONE] **T3.5** (PR #12) Platform AI Multimodal Search & Auto-Navigation Drawer and the global marketplace header — `GLM_2` (`main`)
+- [READY] **T3.6** Remove the temporary `CommercePage` navigation from the Lane 3b pages, now that the app header `apps/web/src/components/site-header.tsx` is on `main`
 
 ## Phase 4: Seller Dashboard, Agency Templates & Odoo Visual Editor (Lane 4 — Gemini_3)
 - [READY] **T4.1** (`feat/storefront-templates`) Agency-grade vertical templates across all 13 categories + `/store/[slug]` animated AST Storefront Renderer + Lead/Contact Forms + Storefront Live Chat / Store AI / Human Handoff widget

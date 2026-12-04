@@ -65,3 +65,17 @@
 - **`_redirects`**: kept Lane 5's Pages-Functions fallback for /store/* + /product/*, and fixed ALL rewrite targets to files that exist in the export (store.html, seller.html, orders.html, order.html) — /orders/* and /order/* have no Function, so their old index.html targets would 404. Verified all five targets exist in out/.
 - **Verified against live API this round**: PDP `qna`/`authorName` mapping, checkout AddressSchema (recipientName + required phone), wishlist `{products[]}` envelope, guest cart flow, cart merge, checkout → order ES-MX9F1WZ6-YW93, wishlist/follow/chat — all green.
 - Final state: monorepo typecheck ✓, shared tests 6/6 ✓, static export 28 routes ✓, every route's export file + rewrite target verified ✓.
+
+## 2026-12-04 — GLM_1 (Lane 3b: Cart, Checkout, Orders, Account, Super-Admin Console)
+- **Completed**:
+  - PR #13 (`364da5b`): the web pages `/cart`, `/checkout`, `/checkout/confirmation`, `/orders`, `/order/[id]`, `/wishlist`, `/account/addresses`, `/account/notifications`, `/account/following`, `/admin`, `/admin/stores`, `/admin/products` and `/admin/moderation`, matched to the live routes in `apps/api/src/routes/*` (38 unit tests).
+  - Order pipeline fixes in `apps/api`: `POST /checkout` checks the boolean result of `decrement_stock_atomic` and rolls back with `restore_stock_atomic`; `POST /orders/:id/cancel` returns the reserved stock and the promo-code usage, refunds a paid simulated card and notifies the store; a second open return request is refused (409 `RETURN_ALREADY_REQUESTED`) and a return records the order status it replaced; rejecting a return restores that status and refunding one returns the items to stock; the same service booked for two time slots stays on two cart lines.
+  - Migrations `0004_stock_restore.sql` (adds `restore_stock_atomic` and `order_returns.previous_order_status`, revokes public access to both stock functions) and `0005_privacy_grants.sql` (browsers may read only `id, full_name, avatar_url, role, created_at` of a profile; promo codes are readable only by their store owner). Both are applied to the live database.
+  - Live end-to-end check on the production Worker after the deploy: 24 of 24 steps passed (guest cart, cart merge, checkout, idempotent replay, stock decrement and restore on cancel, return request and duplicate guard, wishlist, following, notifications, saved address, admin console 403 for a shopper, unknown promo code 404).
+- **Known to the team**:
+  - The commerce pages render their own slim `CommercePage` navigation. Lane 3a (PR #12) added the app header `apps/web/src/components/site-header.tsx`, so the temporary navigation should now be removed in one small PR (task T3.6). The pages have not been checked in a browser since PR #12 merged.
+  - `/order/<id>` is served by `apps/web/functions/order/[id].ts`, and the `_redirects` targets for `/order/*` and `/orders/*` point at `order.html` and `orders.html`, because the static export does not write `index.html` folders without `trailingSlash`.
+  - The Worker must use `SUPABASE_SECRET_KEY`; the variable named `SUPABASE_SERVICE_ROLE_KEY` holds an anon-key JWT, not a service key.
+- **Next**:
+  - Lane 3a merged as PR #12 without changing the Lane 3b pages; it only added `apps/web/src/app/account/page.tsx`.
+  - Remove the temporary navigation from the Lane 3b pages (T3.6), then compare checkout and order tracking between the web and mobile apps.
