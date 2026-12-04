@@ -7,11 +7,21 @@ export function getPublicSupabaseKey(env: Env): string {
   return env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
 }
 
+/**
+ * supabase-js appends `/rest/v1`, `/auth/v1`, ... itself. Some environments
+ * (e.g. the vault) hand out SUPABASE_URL already containing `/rest/v1`, which
+ * would double-prefix every request. Normalize to the project root once.
+ */
+export function getProjectSupabaseUrl(env: Env): string {
+  const raw = (env.SUPABASE_URL || '').replace(/\/+$/, '');
+  return raw.endsWith('/rest/v1') ? raw.slice(0, -'/rest/v1'.length) : raw;
+}
+
 export function createAdminClient(env: Env): SupabaseClient {
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
     throw new ApiError(500, 'CONFIG_ERROR', 'Server Supabase credentials are not configured');
   }
-  return createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
+  return createClient(getProjectSupabaseUrl(env), env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -20,7 +30,7 @@ export function createAnonClient(env: Env): SupabaseClient {
   if (!env.SUPABASE_URL) {
     throw new ApiError(500, 'CONFIG_ERROR', 'SUPABASE_URL is not configured');
   }
-  return createClient(env.SUPABASE_URL, getPublicSupabaseKey(env), {
+  return createClient(getProjectSupabaseUrl(env), getPublicSupabaseKey(env), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -29,7 +39,7 @@ export function createUserClient(env: Env, jwt: string): SupabaseClient {
   if (!env.SUPABASE_URL) {
     throw new ApiError(500, 'CONFIG_ERROR', 'SUPABASE_URL is not configured');
   }
-  return createClient(env.SUPABASE_URL, getPublicSupabaseKey(env), {
+  return createClient(getProjectSupabaseUrl(env), getPublicSupabaseKey(env), {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
       headers: {
