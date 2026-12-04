@@ -1,0 +1,215 @@
+import { Hono } from 'hono';
+import { StoresDirectoryQuerySchema } from '@easyshop/shared';
+import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
+import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
+import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+
+export const storesRoutes = new Hono<AppEnv>();
+
+storesRoutes.get('/stores', async (c) => {
+  const q = parseQuery(c, StoresDirectoryQuerySchema as never) as {
+    q?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    minRating?: number;
+    sort: 'featured' | 'top_rated' | 'most_followed' | 'best_selling' | 'newest';
+    page: number;
+    limit: number;
+  };
+
+  const admin = createAdminClient(c.env);
+  let query = admin.from('stores').select('*', { count: 'exact' }).eq('status', 'active');
+
+  if (q.categoryId) query = query.eq('category_id', q.categoryId);
+  if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
+  if (q.minRating !== undefined) query = query.gte('rating_avg', q.minRating);
+
+  if (q.q && q.q.trim()) {
+    const safeTerm = q.q.trim().replace(/[,()]/g, ' ');
+    const { data: prodMatches } = await admin
+      .from('products')
+      .select('store_id')
+      .eq('status', 'active')
+      .or(`title.ilike.%${safeTerm}%,brand.ilike.%${safeTerm}%`)
+      .limit(100);
+    const storeIds = [...new Set((prodMatches ?? []).map((p) => String(p.store_id)))];
+    if (storeIds.length > 0) {
+      query = query.or(
+        `name.ilike.%${safeTerm}%,tagline.ilike.%${safeTerm}%,description.ilike.%${safeTerm}%,id.in.(${storeIds.join(',')})`
+      );
+    } else {
+      query = query.or(`name.ilike.%${safeTerm}%,tagline.ilike.%${safeTerm}%,description.ilike.%${safeTerm}%`);
+    }
+  }
+
+  switch (q.sort) {
+    case 'top_rated':
+      query = query.order('rating_avg', { ascending: false }).order('rating_count', { ascending: false });
+      break;
+    case 'most_followed':
+      query = query.order('follower_count', { ascending: false }).order('rating_avg', { ascending: false });
+      break;
+    case 'best_selling':
+      query = query.order('sales_count', { ascending: false }).order('rating_avg', { ascending: false });
+      break;
+    case 'newest':
+      query = query.order('created_at', { ascending: false });
+      break;
+    default:
+      query = query.order('is_featured', { ascending: false }).order('rating_avg', { ascending: false });
+  }
+
+  const { from, to } = getPaginationRange(q.page, q.limit);
+  const { data, error, count } = await query.range(from, to);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const storesList = data ?? [];
+  const ids = storesList.map((s) => String(s.id));
+  const previewMap = new Map<
+    string,
+    Array<{ id: string; slug: string; title: string; image: string | null; priceCents: number }>
+  >();
+
+  if (ids.length > 0) {
+    const { data: prodRows } = await admin
+      .from('products')
+      .select('id, store_id, slug, title, images, price_cents')
+      .in('store_id', ids)
+      .eq('status', 'active')
+      .order('sales_count', { ascending: false })
+      .limit(80);
+
+    for (const p of prodRows ?? []) {
+      const sid = String(p.store_id);
+      const arr = previewMap.get(sid) ?? [];
+      if (arr.length < 4) {
+        const imgs = Array.isArray(p.images) ? (p.images as string[]) : [];
+        arr.push({
+          id: String(p.id),
+          slug: String(p.slug),
+          title: String(p.title),
+          image: imgs[0] ?? null,
+          priceCents: Number(p.price_cents ?? 0),
+        });
+        previewMap.set(sid, arr);
+      }
+    }
+  }
+
+  const stores = storesList.map((r) => ({
+    ...mapStoreRow(r),
+    previewProducts: previewMap.get(String(r.id)) ?? [],
+  }));
+
+  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+  return jsonOk(c, stores, 200, buildPaginatedMeta(q.page, q.limit, count ?? stores.length));
+});
+
+storesRoutes.get('/stores/:slug', async (c) => {
+  const slug = c.req.param('slug');
+  const admin = createAdminClient(c.env);
+
+  const { data: storeRow, error } = await admin
+    .from('stores')
+    .select('*')
+    .eq('slug', slug)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!storeRow) throw new ApiError(404, 'STORE_NOT_FOUND', 'Storefront not found');
+
+  const storeId = String(storeRow.id);
+  const [websiteRes, collectionsRes, productsRes, reviewsRes, aiRes, contentsRes] = await Promise.all([
+    admin.from('store_websites').select('*').eq('store_id', storeId).maybeSingle(),
+    admin.from('collections').select('*').eq('store_id', storeId).eq('is_published', true).order('sort_order'),
+    admin
+      .from('products')
+      .select('*, product_variants(*)')
+      .eq('store_id', storeId)
+      .eq('status', 'active')
+      .order('is_featured', { ascending: false })
+      .order('sales_count', { ascending: false })
+      .limit(100),
+    admin
+      .from('store_reviews')
+      .select('*, profiles(full_name, avatar_url)')
+      .eq('store_id', storeId)
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(25),
+    admin.from('store_ai_configs').select('enabled, persona_name').eq('store_id', storeId).maybeSingle(),
+    admin
+      .from('store_contents')
+      .select('*')
+      .eq('store_id', storeId)
+      .eq('is_published', true)
+      .in('kind', ['announcement', 'policy', 'page'])
+      .order('created_at', { ascending: false })
+      .limit(30),
+  ]);
+
+  const website = websiteRes.data ? mapWebsiteRow(websiteRes.data) : null;
+
+  c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+  return jsonOk(c, {
+    store: mapStoreRow(storeRow),
+    website: website
+      ? {
+          id: website.id,
+          storeId: website.storeId,
+          templateId: website.templateId,
+          ast: website.publishedAst ?? website.draftAst,
+          publishedAt: website.publishedAt,
+        }
+      : null,
+    collections: collectionsRes.data ?? [],
+    products: (productsRes.data ?? []).map((p) => mapProductRow(p, { store: storeRow })),
+    reviews: (reviewsRes.data ?? []).map((r) => {
+      const prof = r.profiles as Record<string, unknown> | null;
+      return {
+        id: r.id,
+        rating: r.rating,
+        title: r.title,
+        body: r.body,
+        authorName: prof?.full_name || 'Customer',
+        createdAt: r.created_at,
+      };
+    }),
+    contents: contentsRes.data ?? [],
+    aiChat: {
+      enabled: aiRes.data ? Boolean(aiRes.data.enabled) : true,
+      personaName: aiRes.data?.persona_name ?? `${storeRow.name} Concierge`,
+    },
+  });
+});
+
+storesRoutes.post('/analytics/events', async (c) => {
+  let body: Record<string, unknown>;
+  try {
+    body = (await c.req.json()) as Record<string, unknown>;
+  } catch {
+    throw new ApiError(400, 'INVALID_JSON', 'Invalid JSON');
+  }
+  const storeId = typeof body.storeId === 'string' ? body.storeId : '';
+  const eventType = typeof body.eventType === 'string' ? body.eventType : 'page_view';
+  const sessionId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : c.get('guestToken') || c.get('userId') || 'anon';
+  if (!storeId) throw new ApiError(400, 'VALIDATION_ERROR', 'storeId is required');
+
+  const allowed = new Set(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']);
+  if (!allowed.has(eventType)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid eventType');
+
+  const admin = createAdminClient(c.env);
+  await admin.from('store_analytics_events').insert({
+    store_id: storeId,
+    session_id: sessionId.slice(0, 100),
+    user_id: c.get('userId'),
+    event_type: eventType,
+    path: typeof body.path === 'string' ? body.path.slice(0, 300) : '/',
+    product_id: typeof body.productId === 'string' ? body.productId : null,
+    metadata: typeof body.metadata === 'object' && body.metadata ? body.metadata : {},
+  });
+
+  return jsonOk(c, { recorded: true }, 201);
+});
