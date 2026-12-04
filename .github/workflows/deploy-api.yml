@@ -1,0 +1,73 @@
+name: Deploy API (Cloudflare Workers)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/shared/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+jobs:
+  deploy-worker:
+    name: Build, Test & Deploy Worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared & verify API
+        run: |
+          npm run build --workspace=@easyshop/shared
+          npm run typecheck --workspace=@easyshop/api
+          files=$(find apps/api/src -name "*.test.ts" 2>/dev/null || true)
+          if [ -n "$files" ]; then npx --yes tsx --test $files; fi
+
+      - name: Sync Worker secrets
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const payload = {};
+            if (process.env.SUPABASE_SECRET_KEY) payload.SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+            if (process.env.GEMINI_API_KEY) payload.GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+            fs.writeFileSync('/tmp/worker-secrets.json', JSON.stringify(payload));
+          "
+          npx wrangler secret bulk /tmp/worker-secrets.json
+          rm -f /tmp/worker-secrets.json
+
+      - name: Deploy Worker to Cloudflare
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy
+
+      - name: Verify live API health
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -sf "https://easyshop-api.easyshop-api.workers.dev/api/v1/health" | grep -q '"ok":true'; then
+              echo "Worker healthy!"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Worker health check failed"
+          exit 1

@@ -1,0 +1,23 @@
+name: Supabase & Worker Keep-Alive
+
+on:
+  schedule:
+    - cron: "0 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Keep-Alive Health Ping
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          curl -sf "${SUPABASE_URL}/rest/v1/stores?select=id&limit=1"             -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" >/dev/null
+          echo "Supabase ping OK"
+
+      - name: Ping Cloudflare Worker API
+        run: |
+          curl -sf "https://easyshop-api.easyshop-api.workers.dev/api/v1/health" >/dev/null || echo "Worker not yet deployed"
