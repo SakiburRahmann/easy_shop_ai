@@ -1,0 +1,308 @@
+import { z } from 'zod';
+import { isValidCategoryPair } from './taxonomy.js';
+import { PageBuilderASTSchema, SafeUrlSchema } from './ast.js';
+
+export const PaginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+});
+
+export const AddressSchema = z.object({
+  id: z.string().optional(),
+  label: z.string().min(1).max(60).default('Home'),
+  recipientName: z.string().min(1).max(120),
+  phone: z.string().min(4).max(32),
+  line1: z.string().min(2).max(200),
+  line2: z.string().max(200).optional(),
+  city: z.string().min(1).max(100),
+  state: z.string().max(100).optional(),
+  postalCode: z.string().min(1).max(32),
+  country: z.string().min(2).max(80),
+  isDefault: z.boolean().default(false),
+});
+
+export const UpdateProfileSchema = z.object({
+  fullName: z.string().min(1).max(120).optional(),
+  phone: z.string().max(32).optional(),
+  avatarUrl: SafeUrlSchema.optional(),
+  savedAddresses: z.array(AddressSchema).max(20).optional(),
+});
+
+// ============================================================================
+// STORES
+// ============================================================================
+export const CreateStoreSchema = z
+  .object({
+    name: z.string().min(2).max(80),
+    slug: z
+      .string()
+      .min(2)
+      .max(64)
+      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric and hyphens'),
+    tagline: z.string().max(160).default(''),
+    description: z.string().max(2000).default(''),
+    categoryId: z.string().min(1),
+    subcategoryId: z.string().min(1),
+    templateId: z.string().min(1).default('minimal-editorial'),
+    currency: z.string().length(3).default('USD'),
+    logoUrl: SafeUrlSchema.optional(),
+    coverUrl: SafeUrlSchema.optional(),
+  })
+  .refine((d) => isValidCategoryPair(d.categoryId, d.subcategoryId), {
+    message: 'Invalid categoryId and subcategoryId combination',
+    path: ['subcategoryId'],
+  });
+
+export const UpdateStoreSchema = z.object({
+  name: z.string().min(2).max(80).optional(),
+  tagline: z.string().max(160).optional(),
+  description: z.string().max(2000).optional(),
+  categoryId: z.string().min(1).optional(),
+  subcategoryId: z.string().min(1).optional(),
+  logoUrl: SafeUrlSchema.optional(),
+  coverUrl: SafeUrlSchema.optional(),
+  currency: z.string().length(3).optional(),
+  seoTitle: z.string().max(120).optional(),
+  seoDescription: z.string().max(320).optional(),
+  ogImageUrl: SafeUrlSchema.optional(),
+});
+
+export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({
+  q: z.string().max(200).optional(),
+  categoryId: z.string().optional(),
+  subcategoryId: z.string().optional(),
+  minRating: z.coerce.number().min(0).max(5).optional(),
+  sort: z
+    .enum(['featured', 'top_rated', 'most_followed', 'best_selling', 'newest'])
+    .default('featured'),
+});
+
+// ============================================================================
+// PRODUCTS, VARIANTS & COLLECTIONS
+// ============================================================================
+export const WholesaleTierSchema = z.object({
+  minQty: z.number().int().min(2),
+  unitPriceCents: z.number().int().nonnegative(),
+});
+
+export const ServiceSlotSchema = z.object({
+  dayOfWeek: z.number().int().min(0).max(6).optional(),
+  date: z.string().optional(),
+  startTime: z.string().min(3).max(16),
+  endTime: z.string().min(3).max(16),
+  available: z.boolean().default(true),
+});
+
+export const ProductVariantInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().min(1).max(100),
+  sku: z.string().max(80).optional(),
+  priceCents: z.number().int().nonnegative(),
+  stockQty: z.number().int().nonnegative().default(0),
+  options: z.record(z.string()).default({}),
+  imageUrl: SafeUrlSchema.optional(),
+  isDefault: z.boolean().default(false),
+});
+
+export const CreateProductSchema = z.object({
+  title: z.string().min(2).max(160),
+  slug: z
+    .string()
+    .min(2)
+    .max(120)
+    .regex(/^[a-z0-9-]+$/),
+  subtitle: z.string().max(240).default(''),
+  description: z.string().max(8000).default(''),
+  brand: z.string().max(100).default(''),
+  fulfillmentType: z.enum(['physical', 'digital', 'service']).default('physical'),
+  categoryId: z.string().min(1),
+  subcategoryId: z.string().min(1),
+  priceCents: z.number().int().nonnegative(),
+  compareAtPriceCents: z.number().int().nonnegative().nullable().optional(),
+  costCents: z.number().int().nonnegative().nullable().optional(),
+  sku: z.string().max(80).optional(),
+  stockQty: z.number().int().nonnegative().default(0),
+  trackInventory: z.boolean().default(true),
+  digitalFileUrl: SafeUrlSchema.optional(),
+  serviceDurationMins: z.number().int().positive().max(1440).optional(),
+  serviceSlots: z.array(ServiceSlotSchema).max(50).default([]),
+  wholesaleTiers: z.array(WholesaleTierSchema).max(10).default([]),
+  images: z.array(SafeUrlSchema).max(15).default([]),
+  specs: z.record(z.string()).default({}),
+  tags: z.array(z.string().max(40)).max(20).default([]),
+  status: z.enum(['draft', 'active', 'archived']).default('active'),
+  variants: z.array(ProductVariantInputSchema).max(50).default([]),
+});
+
+export const UpdateProductSchema = CreateProductSchema.partial();
+
+export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
+  q: z.string().max(200).optional(),
+  categoryId: z.string().optional(),
+  subcategoryId: z.string().optional(),
+  storeId: z.string().uuid().optional(),
+  fulfillmentType: z.enum(['physical', 'digital', 'service']).optional(),
+  minPriceCents: z.coerce.number().int().nonnegative().optional(),
+  maxPriceCents: z.coerce.number().int().nonnegative().optional(),
+  minRating: z.coerce.number().min(0).max(5).optional(),
+  sort: z
+    .enum(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated', 'newest'])
+    .default('relevance'),
+});
+
+export const CreateCollectionSchema = z.object({
+  title: z.string().min(2).max(100),
+  slug: z.string().min(2).max(80).regex(/^[a-z0-9-]+$/),
+  description: z.string().max(1000).default(''),
+  imageUrl: SafeUrlSchema.optional(),
+  productIds: z.array(z.string().uuid()).max(200).default([]),
+  isPublished: z.boolean().default(true),
+});
+
+// ============================================================================
+// CART, CHECKOUT, ORDERS, RETURNS & QUOTES
+// ============================================================================
+export const AddCartItemSchema = z.object({
+  productId: z.string().uuid(),
+  variantId: z.string().uuid().nullable().optional(),
+  quantity: z.number().int().min(1).max(999).default(1),
+  serviceSlot: ServiceSlotSchema.nullable().optional(),
+  guestToken: z.string().min(8).max(128).optional(),
+});
+
+export const UpdateCartItemSchema = z.object({
+  quantity: z.number().int().min(0).max(999),
+});
+
+export const MergeGuestCartSchema = z.object({
+  guestToken: z.string().min(8).max(128),
+});
+
+export const CheckoutSchema = z.object({
+  idempotencyKey: z.string().min(8).max(128),
+  paymentMethod: z.enum(['cod', 'simulated_card']).default('cod'),
+  shippingAddress: AddressSchema.optional(),
+  discountCodesByStore: z.record(z.string().max(40)).default({}),
+  notes: z.string().max(1000).optional(),
+});
+
+export const UpdateOrderStatusSchema = z.object({
+  status: z.enum(['confirmed', 'processing', 'shipped', 'delivered', 'cancelled']),
+  trackingNumber: z.string().max(120).optional(),
+});
+
+export const CreateReturnRequestSchema = z.object({
+  reason: z.string().min(5).max(1000),
+  refundCents: z.number().int().positive().optional(),
+});
+
+export const ResolveReturnRequestSchema = z.object({
+  status: z.enum(['approved', 'rejected', 'refunded']),
+  sellerNote: z.string().max(1000).optional(),
+});
+
+export const CreateQuoteRequestSchema = z.object({
+  storeId: z.string().uuid(),
+  productId: z.string().uuid().optional(),
+  customerName: z.string().min(1).max(120),
+  customerEmail: z.string().email(),
+  quantity: z.number().int().min(1),
+  targetPriceCents: z.number().int().nonnegative().optional(),
+  notes: z.string().max(2000).default(''),
+});
+
+export const RespondQuoteRequestSchema = z.object({
+  status: z.enum(['quoted', 'accepted', 'declined']),
+  quotedUnitCents: z.number().int().nonnegative().optional(),
+  sellerResponse: z.string().max(2000).optional(),
+});
+
+// ============================================================================
+// REVIEWS, Q&A, CHAT, LEADS, DISCOUNTS, SHIPPING, WEBSITE AST, ADMIN
+// ============================================================================
+export const CreateReviewSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  title: z.string().max(120).default(''),
+  body: z.string().min(2).max(2000),
+});
+
+export const CreateQnaQuestionSchema = z.object({
+  question: z.string().min(4).max(1000),
+});
+
+export const AnswerQnaSchema = z.object({
+  answer: z.string().min(1).max(2000),
+});
+
+export const SendChatMessageSchema = z.object({
+  content: z.string().min(1).max(4000),
+  requestHuman: z.boolean().default(false),
+});
+
+export const UpdateStoreAIConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  personaName: z.string().min(1).max(80).optional(),
+  tone: z.string().min(1).max(60).optional(),
+  systemRules: z.string().max(4000).optional(),
+  faqs: z.array(z.object({ question: z.string(), answer: z.string() })).max(50).optional(),
+  capabilities: z
+    .object({
+      checkStock: z.boolean(),
+      recommendProducts: z.boolean(),
+      checkOrderStatus: z.boolean(),
+      prepareCartActions: z.boolean(),
+    })
+    .optional(),
+  autoEscalateOnUncertainty: z.boolean().optional(),
+});
+
+export const SubmitLeadFormSchema = z.object({
+  name: z.string().min(1).max(120),
+  email: z.string().email(),
+  phone: z.string().max(40).optional(),
+  subject: z.string().max(160).default('Storefront Inquiry'),
+  message: z.string().min(2).max(4000),
+  sourcePage: z.string().max(60).default('home'),
+});
+
+export const CreateDiscountSchema = z.object({
+  code: z.string().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
+  description: z.string().max(240).default(''),
+  type: z.enum(['percentage', 'fixed']),
+  value: z.number().int().positive(),
+  minOrderCents: z.number().int().nonnegative().default(0),
+  maxUses: z.number().int().positive().nullable().optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const UpsertShippingProfileSchema = z.object({
+  name: z.string().min(1).max(80).default('Standard Shipping'),
+  region: z.string().min(2).max(40).default('GLOBAL'),
+  flatRateCents: z.number().int().nonnegative().default(0),
+  freeShippingThresholdCents: z.number().int().nonnegative().nullable().optional(),
+  localPickupEnabled: z.boolean().default(false),
+  estimatedDays: z.string().max(60).default('3-5 business days'),
+  taxRateBps: z.number().int().min(0).max(5000).default(0),
+});
+
+export const UpdateStoreWebsiteSchema = z.object({
+  templateId: z.string().min(1).max(80).optional(),
+  draftAst: PageBuilderASTSchema,
+  publish: z.boolean().default(false),
+});
+
+export const CreateStoreContentSchema = z.object({
+  kind: z.enum(['media', 'announcement', 'policy', 'page']),
+  slug: z.string().max(80).optional(),
+  title: z.string().min(1).max(160),
+  body: z.string().max(20000).default(''),
+  mediaUrl: SafeUrlSchema.optional(),
+  mimeType: z.string().max(80).optional(),
+  isPublished: z.boolean().default(true),
+});
+
+export const AdminModerateSchema = z.object({
+  status: z.enum(['active', 'suspended', 'published', 'flagged', 'hidden']),
+  isFeatured: z.boolean().optional(),
+});
