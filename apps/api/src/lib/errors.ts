@@ -1,0 +1,97 @@
+import type { Context, Hono } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { ZodError, type ZodType } from 'zod';
+import type { AppEnv } from './types.js';
+
+export class ApiError extends Error {
+  readonly status: ContentfulStatusCode;
+  readonly code: string;
+  readonly details?: unknown;
+
+  constructor(status: ContentfulStatusCode, code: string, message: string, details?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export function jsonOk<T, M = Record<string, unknown>>(
+  c: Context<AppEnv>,
+  data: T,
+  status: ContentfulStatusCode = 200,
+  meta?: M
+) {
+  return c.json(
+    meta !== undefined ? { ok: true as const, data, meta } : { ok: true as const, data },
+    status
+  );
+}
+
+export function jsonError(
+  c: Context<AppEnv>,
+  status: ContentfulStatusCode,
+  code: string,
+  message: string,
+  details?: unknown
+) {
+  return c.json(
+    {
+      ok: false as const,
+      error: {
+        code,
+        message,
+        ...(details !== undefined ? { details } : {}),
+      },
+    },
+    status
+  );
+}
+
+export async function parseJsonBody<T>(c: Context<AppEnv>, schema: ZodType<T>): Promise<T> {
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch {
+    throw new ApiError(400, 'INVALID_JSON', 'Request body must be valid JSON');
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid request payload', parsed.error.flatten());
+  }
+  return parsed.data;
+}
+
+export function parseQuery<T>(c: Context<AppEnv>, schema: ZodType<T>): T {
+  const url = new URL(c.req.url);
+  const raw: Record<string, string> = {};
+  url.searchParams.forEach((value, key) => {
+    raw[key] = value;
+  });
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid query parameters', parsed.error.flatten());
+  }
+  return parsed.data;
+}
+
+export function registerErrorHandlers(app: Hono<AppEnv>) {
+  app.onError((err, c) => {
+    if (err instanceof ApiError) {
+      return jsonError(c, err.status, err.code, err.message, err.details);
+    }
+    if (err instanceof ZodError) {
+      return jsonError(c, 400, 'VALIDATION_ERROR', 'Validation failed', err.flatten());
+    }
+    console.error('[API_ERROR]', c.get('requestId'), err);
+    return jsonError(
+      c,
+      500,
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Unexpected server error'
+    );
+  });
+
+  app.notFound((c) => jsonError(c, 404, 'NOT_FOUND', `Route not found: ${c.req.method} ${c.req.path}`));
+}
