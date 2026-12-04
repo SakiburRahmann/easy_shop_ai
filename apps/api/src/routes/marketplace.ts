@@ -1,0 +1,229 @@
+import { Hono } from 'hono';
+import { MarketplaceSearchQuerySchema } from '@easyshop/shared';
+import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
+import { mapProductRow, mapStoreRow, mapVariantRow } from '../lib/mappers.js';
+import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+
+export const marketplaceRoutes = new Hono<AppEnv>();
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+marketplaceRoutes.get('/marketplace/home', async (c) => {
+  const admin = createAdminClient(c.env);
+  const [featuredStores, trending, bestSelling, newArrivals, catRows] = await Promise.all([
+    admin
+      .from('stores')
+      .select('*')
+      .eq('status', 'active')
+      .order('is_featured', { ascending: false })
+      .order('rating_avg', { ascending: false })
+      .order('sales_count', { ascending: false })
+      .limit(8),
+    admin
+      .from('products')
+      .select('*, stores(name, slug)')
+      .eq('status', 'active')
+      .order('is_featured', { ascending: false })
+      .order('sales_count', { ascending: false })
+      .limit(12),
+    admin
+      .from('products')
+      .select('*, stores(name, slug)')
+      .eq('status', 'active')
+      .order('sales_count', { ascending: false })
+      .order('rating_avg', { ascending: false })
+      .limit(12),
+    admin
+      .from('products')
+      .select('*, stores(name, slug)')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(12),
+    admin.from('products').select('category_id').eq('status', 'active').limit(1000),
+  ]);
+
+  const categoryCounts: Record<string, number> = {};
+  for (const row of catRows.data ?? []) {
+    const cid = String(row.category_id);
+    categoryCounts[cid] = (categoryCounts[cid] ?? 0) + 1;
+  }
+
+  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  return jsonOk(c, {
+    featuredStores: (featuredStores.data ?? []).map(mapStoreRow),
+    trendingProducts: (trending.data ?? []).map((r) => mapProductRow(r)),
+    bestSellingProducts: (bestSelling.data ?? []).map((r) => mapProductRow(r)),
+    newArrivals: (newArrivals.data ?? []).map((r) => mapProductRow(r)),
+    categoryCounts,
+  });
+});
+
+marketplaceRoutes.get('/products', async (c) => {
+  const q = parseQuery(c, MarketplaceSearchQuerySchema as never) as {
+    q?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    storeId?: string;
+    fulfillmentType?: 'physical' | 'digital' | 'service';
+    minPriceCents?: number;
+    maxPriceCents?: number;
+    minRating?: number;
+    sort: 'relevance' | 'best_selling' | 'price_asc' | 'price_desc' | 'top_rated' | 'newest';
+    page: number;
+    limit: number;
+  };
+
+  const admin = createAdminClient(c.env);
+  let query = admin
+    .from('products')
+    .select('*, stores(name, slug)', { count: 'exact' })
+    .eq('status', 'active');
+
+  if (q.categoryId) query = query.eq('category_id', q.categoryId);
+  if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
+  if (q.storeId) query = query.eq('store_id', q.storeId);
+  if (q.fulfillmentType) query = query.eq('fulfillment_type', q.fulfillmentType);
+  if (q.minPriceCents !== undefined) query = query.gte('price_cents', q.minPriceCents);
+  if (q.maxPriceCents !== undefined) query = query.lte('price_cents', q.maxPriceCents);
+  if (q.minRating !== undefined) query = query.gte('rating_avg', q.minRating);
+
+  if (q.q && q.q.trim()) {
+    const safeTerm = q.q.trim().replace(/[,()]/g, ' ');
+    query = query.or(
+      `title.ilike.%${safeTerm}%,subtitle.ilike.%${safeTerm}%,brand.ilike.%${safeTerm}%,description.ilike.%${safeTerm}%`
+    );
+  }
+
+  switch (q.sort) {
+    case 'best_selling':
+      query = query.order('sales_count', { ascending: false }).order('rating_avg', { ascending: false });
+      break;
+    case 'price_asc':
+      query = query.order('price_cents', { ascending: true });
+      break;
+    case 'price_desc':
+      query = query.order('price_cents', { ascending: false });
+      break;
+    case 'top_rated':
+      query = query.order('rating_avg', { ascending: false }).order('rating_count', { ascending: false });
+      break;
+    case 'newest':
+      query = query.order('created_at', { ascending: false });
+      break;
+    default:
+      query = query.order('is_featured', { ascending: false }).order('sales_count', { ascending: false });
+  }
+
+  const { from, to } = getPaginationRange(q.page, q.limit);
+  const { data, error, count } = await query.range(from, to);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+  return jsonOk(
+    c,
+    (data ?? []).map((r) => mapProductRow(r)),
+    200,
+    buildPaginatedMeta(q.page, q.limit, count ?? (data ?? []).length)
+  );
+});
+
+marketplaceRoutes.get('/products/compare', async (c) => {
+  const rawIds = c.req.query('ids') || '';
+  const ids = rawIds
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => UUID_RE.test(s))
+    .slice(0, 4);
+
+  if (ids.length < 2) {
+    throw new ApiError(400, 'INVALID_COMPARE_IDS', 'Provide 2 to 4 valid product IDs to compare');
+  }
+
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('products')
+    .select('*, stores(name, slug), product_variants(*)')
+    .in('id', ids)
+    .eq('status', 'active');
+
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, { products: (data ?? []).map((r) => mapProductRow(r)) });
+});
+
+marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
+  const idOrSlug = c.req.param('idOrSlug');
+  const admin = createAdminClient(c.env);
+
+  let q = admin.from('products').select('*, stores(*)').eq('status', 'active');
+  q = UUID_RE.test(idOrSlug) ? q.eq('id', idOrSlug) : q.eq('slug', idOrSlug);
+  const { data: row, error } = await q.maybeSingle();
+
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!row) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+
+  const productId = String(row.id);
+  const storeId = String(row.store_id);
+  const storeRow = (row.stores as Record<string, unknown> | null) ?? null;
+
+  const [varRes, revRes, qnaRes, crossRes] = await Promise.all([
+    admin
+      .from('product_variants')
+      .select('*')
+      .eq('product_id', productId)
+      .order('is_default', { ascending: false }),
+    admin
+      .from('product_reviews')
+      .select('*, profiles(full_name, avatar_url)')
+      .eq('product_id', productId)
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(25),
+    admin
+      .from('product_qna')
+      .select('*')
+      .eq('product_id', productId)
+      .eq('status', 'published')
+      .order('created_at', { ascending: false })
+      .limit(25),
+    admin
+      .from('products')
+      .select('*, stores(name, slug)')
+      .eq('status', 'active')
+      .neq('id', productId)
+      .or(`store_id.eq.${storeId},category_id.eq.${String(row.category_id)}`)
+      .order('sales_count', { ascending: false })
+      .limit(6),
+  ]);
+
+  const variants = (varRes.data ?? []).map(mapVariantRow);
+  const product = mapProductRow(row, { store: storeRow, variants: varRes.data ?? [] });
+
+  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+  return jsonOk(c, {
+    product,
+    store: storeRow ? mapStoreRow(storeRow) : null,
+    variants,
+    reviews: (revRes.data ?? []).map((r) => {
+      const p = r.profiles as Record<string, unknown> | null;
+      return {
+        id: r.id,
+        rating: r.rating,
+        title: r.title,
+        body: r.body,
+        authorName: p?.full_name || 'Verified Shopper',
+        authorAvatar: p?.avatar_url ?? null,
+        createdAt: r.created_at,
+      };
+    }),
+    qna: (qnaRes.data ?? []).map((item) => ({
+      id: item.id,
+      question: item.question,
+      answer: item.answer ?? null,
+      answeredBy: item.answered_by ?? null,
+      createdAt: item.created_at,
+      answeredAt: item.answered_at ?? null,
+    })),
+    crossSellProducts: (crossRes.data ?? []).map((r) => mapProductRow(r)),
+  });
+});
