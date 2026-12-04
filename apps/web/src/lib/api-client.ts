@@ -91,7 +91,29 @@ export async function apiRequest<T, M = PaginatedMeta>(
   return { data: json.data, meta: json.meta };
 }
 
-export const apiGet = <T, M = PaginatedMeta>(path: string) => apiRequest<T, M>(path, { method: 'GET' });
+export type { PaginatedMeta } from '@easyshop/shared';
+
+/** Query params helper: undefined/'' values are skipped, arrays repeat keys. */
+export type QueryParams = Record<string, string | number | boolean | string[] | undefined>;
+
+export function withQuery(path: string, query?: QueryParams): string {
+  if (!query) return path;
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === '') continue;
+    if (Array.isArray(value)) {
+      for (const v of value) sp.set(key, v);
+    } else {
+      sp.set(key, String(value));
+    }
+  }
+  const qs = sp.toString();
+  if (!qs) return path;
+  return path.includes('?') ? `${path}&${qs}` : `${path}?${qs}`;
+}
+
+export const apiGet = <T, M = PaginatedMeta>(path: string, query?: QueryParams) =>
+  apiRequest<T, M>(withQuery(path, query), { method: 'GET' });
 export const apiPost = <T, M = PaginatedMeta>(path: string, body?: unknown) =>
   apiRequest<T, M>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined });
 export const apiPatch = <T, M = PaginatedMeta>(path: string, body?: unknown) =>

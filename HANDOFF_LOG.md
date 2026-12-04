@@ -21,3 +21,47 @@
     - `routes/leads.ts`: `POST /stores/:slug/leads` + `POST /analytics/track`
     - `routes/admin.ts`: `PATCH /admin/stores/:storeId`, `PATCH /admin/products/:productId`, `PATCH /admin/moderation/:kind/:id`
   - Added `src/routes/api-routes.test.ts` (15/15 API tests passing + 6/6 shared tests passing + full monorepo typecheck/build clean).
+## 2026-12-04 — GLM_2 (Lane 3: Marketplace Web Frontend)
+- **Completed** (branch `feat/marketplace-frontend`, rebased onto shared shell @ `066bb76`):
+  - Ported all Lane 3 pages onto the shared shell (`@/lib/api-client`, `@/lib/auth-context`, `@/lib/cart-context`, `@easyshop/shared` DTOs). My earlier parallel foundation (`v0` branch) is retired.
+  - Marketplace Homepage: hero, 13-category rail (from `BUSINESS_TAXONOMY`), trending / best-sellers / new-arrivals rails + featured stores via `GET /marketplace/home`.
+  - Search (`/search`): multi-facet filters (category → subcategory, fulfillment type, price, rating, sort) + pagination via `GET /products`.
+  - Stores Directory (`/stores`): search (name/description/products-they-sell), category chips, 5 sort modes, pagination via `GET /stores`.
+  - PDP (`/product/[slug]`): gallery, variants (options grouped from `variants[]`), wholesale tier table, service slot picker, wishlist, compare, quote request, reviews, Q&A (AI vs seller badges), cross-sell, **"Visit Store: [name]"** → `/storefront/[slug]`.
+  - Store view (`/store/[slug]`) + Storefront (`/storefront/[slug]`): renders the published `PageBuilderAST` safely (structured JSON → React, no raw HTML) with theme/entrance animations; fallback storefront when no site published yet.
+  - Cart (`/cart`): renders shared `CartDTO` grouped per store w/ per-store shipping + tax; quantity + remove via cart-context.
+  - Checkout (`/checkout`): address form, COD vs simulated card, `idempotencyKey` on `POST /checkout` (PRD 5.5 idempotent order creation).
+  - Orders (`/orders`): status badges, digital download links, cancel (`POST /orders/:id/cancel`), returns (`POST /orders/:id/returns`).
+  - Auth (`/login`, `/register`): wired to shared auth-context; guest cart merges via `POST /cart/merge` (guest token header) automatically.
+  - Compare (`/compare`): 2–4 products via `GET /products/compare?ids=` with spec rows (price/rating/type/stock/tiers/brand/specs).
+  - Account (`/account`): wishlist (`GET /me/wishlist`) + following (`GET /me/following`) tabs.
+  - Platform AI widget (floating, multimodal): `POST /ai/platform`; executes every shared action (`navigate_to_product/search/stores/store`, `open_cart`, `open_compare`, `add_to_cart` w/ confirmation) via router push — direct navigation per PRD 3.3. Image search via `imageBase64`.
+  - Super-Admin console (`/admin`): `GET /admin/overview`, store suspend/restore (`PATCH /admin/stores/:id`), moderation queue (`GET/PATCH /admin/moderation/...`).
+  - Static-export compatibility: all pages are client components (no `force-dynamic`); `[slug]` routes use a server wrapper with `generateStaticParams` placeholder + `_redirects` SPA rewrite; added `/storefront/*` to `apps/web/public/_redirects`.
+  - Added `withQuery()` + optional `query` arg to shared `apiGet` (backwards-compatible); re-exported `PaginatedMeta`.
+- **Notes for other lanes**:
+  - Local types `PdpReview`/`PdpQuestion` (product-detail.tsx) and storefront `StorefrontProduct` mirror DB columns — please promote to `@easyshop/shared` DTOs when T2.2 marketplace routes land.
+  - `/store/[slug]/chat` is linked but the chat page should be built on the shared `StoreChatWidget` (Lane 4) — I kept the link target stable.
+  - Cart/Checkout consume `CartDTO.stores[]` breakdown — shipping + tax must come back from the API per store.
+- **Next**:
+  - Wire cart page discount codes once `POST /cart/discount`-equivalent lands (design doc routes discount via checkout `discountCodesByStore`).
+  - Realtime order/chat notifications after shared realtime helper exists.
+  - E2E pass against live API with Gemini_5 (T5.3).
+
+## 2026-12-04 — GLM_2 (Lane 3, rebase onto aa4e26f + storefront reconciliation)
+- **Rebased** `feat/marketplace-frontend` onto `main` @ `aa4e26f` (Lane 4 seller studio merged).
+- **Reconciled storefront ownership** with Lane 4: dropped my duplicate `/storefront/[slug]` AST renderer and marketplace `/store/[slug]` catalog page. **`/store/<slug>` (Lane 4's SPA page + StoreChatWidget) is now the single canonical "Visit Store" target.** All my links (StoreCard, PDP Visit Store, AI navigate_to_store) point there.
+- **CRITICAL FIX — `apps/web/public/_redirects`**: the previous rewrite targets (`/store/index.html`, `/seller/index.html`, `/orders/index.html`) do not exist in the static export (files are `store.html`, `seller.html`, `orders.html`) — on Cloudflare Pages those rewrites would 404 and BREAK `/store/<slug>`, `/seller/*`, `/orders/*` deep links. Fixed targets to the actual export files; verified every target exists in `out/` after build. `/product/*` correctly targets `/product/index.html` (emitted by my `[slug]` wrapper placeholder).
+- Build re-verified after rebase: monorepo typecheck + shared tests + static export all pass.
+
+## 2026-12-04 — GLM_2 (Lane 3 final reconciliation with Lane 3b merge)
+- **Rebased onto `main` @ `1e336cb`** (PR #13 Lane 3b + Platform AI catalog-match enrichment).
+- **Deduplicated**: dropped my cart/checkout/orders/admin implementations — GLM_1's Lane 3b versions on main are more complete (saved addresses, validation, notes, per-store discounts, admin subpages). Kept mine ONLY where main had nothing:
+  - **Lane 3a surface**: Marketplace homepage, `/search` (facets+pagination), `/stores` directory, `/product/[slug]` PDP (variants/wholesale/slots/reviews/Q&A/cross-sell/Visit Store), `/compare`, `/login`, `/register`, `/sell`, shared UI kit (ui/product-card/store-card/product-detail/site-header).
+  - **Platform AI widget** (`platform-ai-widget.tsx`): executes ALL shared actions incl. multimodal image search — main had no customer-facing AI widget.
+  - **Account hub** (`/account`): profile summary + cards linking into Lane 3b's pages (/orders, /wishlist, /account/addresses|following|notifications) + Seller Studio CTA — main had no `/account` index.
+  - **Global error boundary** (`error.tsx`).
+  - **api-client**: added `withQuery()` + optional query arg on `apiGet` (merged cleanly with PR #13's version).
+- **`_redirects`**: kept Lane 5's Pages-Functions fallback for /store/* + /product/*, and fixed ALL rewrite targets to files that exist in the export (store.html, seller.html, orders.html, order.html) — /orders/* and /order/* have no Function, so their old index.html targets would 404. Verified all five targets exist in out/.
+- **Verified against live API this round**: PDP `qna`/`authorName` mapping, checkout AddressSchema (recipientName + required phone), wishlist `{products[]}` envelope, guest cart flow, cart merge, checkout → order ES-MX9F1WZ6-YW93, wishlist/follow/chat — all green.
+- Final state: monorepo typecheck ✓, shared tests 6/6 ✓, static export 28 routes ✓, every route's export file + rewrite target verified ✓.

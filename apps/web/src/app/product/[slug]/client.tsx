@@ -1,0 +1,122 @@
+'use client';
+
+/**
+ * Product Detail Page client (PRD 3.1): full payload from
+ * GET /products/:idOrSlug — product + store + variants + reviews + Q&A +
+ * crossSellProducts. Works both under `next dev` (real dynamic param) and the
+ * static-export SPA rewrite (slug parsed from the URL path).
+ */
+
+import { ProductCard } from '@/components/product-card';
+import { ProductDetail, type PdpPayload } from '@/components/product-detail';
+import { ErrorState, Skeleton } from '@/components/ui';
+import { apiGet } from '@/lib/api-client';
+import type { ProductDTO } from '@easyshop/shared';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+/** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A + crossSell. */
+interface ApiPdpPayload {
+  product: ProductDTO;
+  store: PdpPayload['store'];
+  variants: PdpPayload['variants'];
+  reviews: PdpPayload['reviews'];
+  qna: PdpPayload['questions'];
+  crossSellProducts: ProductDTO[];
+}
+
+/** Resolve the real slug: dynamic param, or the path after /product/ when the
+ * SPA rewrite serves the placeholder export. */
+function resolveSlug(param: string | undefined): string {
+  if (param && param !== 'index') return param;
+  if (typeof window === 'undefined') return 'index';
+  const parts = window.location.pathname.split('/').filter(Boolean);
+  const i = parts.indexOf('product');
+  return i >= 0 ? (parts[i + 1] ?? 'index') : 'index';
+}
+
+export function ProductPageClient() {
+  const params = useParams<{ slug: string }>();
+  const [data, setData] = useState<{ product: ProductDTO; payload: PdpPayload } | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const slug = resolveSlug(params?.slug);
+    if (slug === 'index' || !slug) return;
+    let cancelled = false;
+    apiGet<ApiPdpPayload>(`/products/${slug}`)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setData({
+          product: data.product,
+          payload: {
+            store: data.store,
+            variants: data.variants ?? [],
+            reviews: (data.reviews ?? []).map((r) => ({ ...r, customerName: r.customerName ?? (r as { authorName?: string }).authorName })),
+            questions: data.qna ?? [],
+            crossSell: data.crossSellProducts ?? [],
+          },
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const status = (err as { status?: number }).status;
+        if (status === 404) setNotFound(true);
+        else setError(err instanceof Error ? err.message : 'Could not load this product.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [params?.slug]);
+
+  if (notFound) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-4xl font-black text-indigo-600">404</p>
+        <h1 className="mt-3 text-xl font-bold text-zinc-900">Product not found</h1>
+        <p className="mt-2 text-sm text-zinc-500">It may have been removed or the link is wrong.</p>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="py-10">
+        <ErrorState message={error} />
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="grid grid-cols-1 gap-8 py-8 lg:grid-cols-2">
+        <Skeleton className="aspect-square w-full" />
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-12 py-6">
+      <ProductDetail product={data.product} payload={data.payload} />
+
+      {/* Cross-sell / upsell — "Frequently Bought Together" (PRD 3.1 PDP) */}
+      {data.payload.crossSell.length > 0 && (
+        <section aria-labelledby="related-heading">
+          <h2 id="related-heading" className="text-lg font-bold text-zinc-900">
+            Frequently bought together &amp; you may also like
+          </h2>
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {data.payload.crossSell.slice(0, 4).map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
