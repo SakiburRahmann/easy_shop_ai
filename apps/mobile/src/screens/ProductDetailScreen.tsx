@@ -1,0 +1,658 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
+import {
+  resolveUnitPriceCents,
+  type ProductDTO,
+  type ProductVariantDTO,
+  type StoreDTO,
+} from '@easyshop/shared';
+import type { MarketplaceStackParamList } from '../navigation/types';
+import { apiGet, apiPost } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { COLORS, RADII, formatMoney } from '../lib/theme';
+import {
+  Badge,
+  ErrorView,
+  LoadingView,
+  PrimaryButton,
+  ProductCard,
+} from '../components/UIKit';
+
+type Props = NativeStackScreenProps<MarketplaceStackParamList, 'ProductDetail'>;
+
+interface ReviewRow {
+  id: string;
+  rating: number;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
+interface QnaRow {
+  id: string;
+  question: string;
+  answer: string | null;
+  status: string;
+}
+
+interface ProductDetailPayload {
+  product: ProductDTO;
+  store: StoreDTO;
+  variants: ProductVariantDTO[];
+  reviews: ReviewRow[];
+  qna: QnaRow[];
+  crossSellProducts: ProductDTO[];
+}
+
+export function ProductDetailScreen({ route, navigation }: Props) {
+  const { idOrSlug } = route.params;
+  const { user, profile } = useAuth();
+  const { addItem, wishlistIds, toggleWishlist, compareIds, toggleCompare } = useCart();
+
+  const [detail, setDetail] = useState<ProductDetailPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(0);
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
+
+  const [reviewText, setReviewText] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [questionText, setQuestionText] = useState('');
+  const [quoteModal, setQuoteModal] = useState(false);
+  const [quoteQty, setQuoteQty] = useState('25');
+  const [quoteNotes, setQuoteNotes] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await apiGet<ProductDetailPayload>(
+        `/products/${encodeURIComponent(idOrSlug)}`
+      );
+      setDetail(data);
+      const defVar = data.variants.find((v) => v.isDefault) || data.variants[0];
+      setSelectedVariantId(defVar?.id ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load product');
+    } finally {
+      setLoading(false);
+    }
+  }, [idOrSlug]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (loading && !detail) return <LoadingView label="Loading product details..." />;
+  if (error || !detail) return <ErrorView message={error || 'Product not found'} onRetry={() => void load()} />;
+
+  const { product, store, variants, reviews, qna, crossSellProducts } = detail;
+  const activeVariant = variants.find((v) => v.id === selectedVariantId) ?? null;
+  const unitCents = resolveUnitPriceCents({
+    basePriceCents: product.priceCents,
+    variantPriceCents: activeVariant?.priceCents ?? null,
+    wholesaleTiers: product.wholesaleTiers,
+    quantity,
+  });
+
+  const activeSlot =
+    product.fulfillmentType === 'service' && product.serviceSlots.length > 0
+      ? product.serviceSlots[selectedSlotIdx] ?? product.serviceSlots[0]
+      : null;
+
+  async function handleAddToCart(goToCart = false) {
+    setAdding(true);
+    try {
+      await addItem({
+        productId: product.id,
+        variantId: activeVariant?.id ?? null,
+        quantity,
+        serviceSlot: activeSlot,
+      });
+      if (goToCart) {
+        const root = navigation.getParent();
+        root?.navigate('CartTab');
+      } else {
+        Alert.alert('Added to Cart', `${product.title} (x${quantity}) added.`);
+      }
+    } catch (err) {
+      Alert.alert('Cart error', err instanceof Error ? err.message : 'Could not add to cart');
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleSubmitReview() {
+    if (!user) {
+      Alert.alert('Sign in required', 'Sign in on the Account tab to post a review.');
+      return;
+    }
+    if (!reviewText.trim()) return;
+    try {
+      await apiPost(`/products/${product.id}/reviews`, {
+        rating: reviewRating,
+        title: `${reviewRating} star review`,
+        body: reviewText.trim(),
+      });
+      setReviewText('');
+      await load();
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not submit review');
+    }
+  }
+
+  async function handleAskQuestion() {
+    if (!user) {
+      Alert.alert('Sign in required', 'Sign in on the Account tab to ask a question.');
+      return;
+    }
+    if (questionText.trim().length < 4) return;
+    try {
+      await apiPost(`/products/${product.id}/qna`, { question: questionText.trim() });
+      setQuestionText('');
+      await load();
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not post question');
+    }
+  }
+
+  async function handleSubmitQuote() {
+    try {
+      await apiPost('/quotes', {
+        storeId: store.id,
+        productId: product.id,
+        customerName: profile?.fullName || 'Shopper',
+        customerEmail: profile?.email || user?.email || 'buyer@easyshop.local',
+        quantity: Math.max(1, parseInt(quoteQty, 10) || 10),
+        notes: quoteNotes.trim(),
+      });
+      setQuoteModal(false);
+      setQuoteNotes('');
+      Alert.alert('Quote Requested', `Sent bulk inquiry to ${store.name}.`);
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not submit quote');
+    }
+  }
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+          {(product.images.length
+            ? product.images
+            : ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80']
+          ).map((uri, i) => (
+            <Image key={i} source={{ uri }} style={styles.heroImg} resizeMode="cover" />
+          ))}
+        </ScrollView>
+
+        <View style={styles.body}>
+          <View style={styles.topRow}>
+            <Badge label={product.fulfillmentType} tone="primary" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={styles.iconBtn}
+                onPress={() => toggleCompare(product.id)}
+                accessibilityLabel="Compare product"
+              >
+                <Scale
+                  size={18}
+                  color={compareIds.includes(product.id) ? COLORS.primary : COLORS.ink}
+                />
+              </TouchableOpacity>
+              {user && (
+                <TouchableOpacity
+                  style={styles.iconBtn}
+                  onPress={() => void toggleWishlist(product.id)}
+                  accessibilityLabel="Save to wishlist"
+                >
+                  <Heart
+                    size={18}
+                    color={wishlistIds.includes(product.id) ? COLORS.danger : COLORS.ink}
+                    fill={wishlistIds.includes(product.id) ? COLORS.danger : 'transparent'}
+                  />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+
+          <Text style={styles.title}>{product.title}</Text>
+          {product.subtitle ? <Text style={styles.subtitle}>{product.subtitle}</Text> : null}
+
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{formatMoney(unitCents, store.currency)}</Text>
+            {product.compareAtPriceCents && product.compareAtPriceCents > unitCents ? (
+              <Text style={styles.comparePrice}>
+                {formatMoney(product.compareAtPriceCents, store.currency)}
+              </Text>
+            ) : null}
+            <View style={styles.ratingBox}>
+              <Star size={14} color="#D97706" fill="#D97706" />
+              <Text style={styles.ratingTxt}>
+                {product.ratingAvg.toFixed(1)} ({product.ratingCount})
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.visitStoreBanner}
+            onPress={() =>
+              navigation.navigate('Storefront', { slug: store.slug, storeId: store.id })
+            }
+          >
+            <View style={styles.storeBadgeIcon}>
+              <StoreIcon size={18} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.visitStoreLabel}>Visit Store: {store.name}</Text>
+              <Text style={styles.visitStoreSub}>
+                Explore full custom storefront &amp; chat with Store AI
+              </Text>
+            </View>
+            <Text style={styles.visitArrow}>→</Text>
+          </TouchableOpacity>
+
+          {variants.length > 0 && (
+            <View style={styles.block}>
+              <Text style={styles.blockTitle}>Select Option</Text>
+              <View style={styles.chipsWrap}>
+                {variants.map((v) => {
+                  const active = v.id === activeVariant?.id;
+                  return (
+                    <TouchableOpacity
+                      key={v.id}
+                      style={[styles.chip, active ? styles.chipActive : null]}
+                      onPress={() => setSelectedVariantId(v.id)}
+                    >
+                      <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                        {v.title} · {formatMoney(v.priceCents, store.currency)}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {product.fulfillmentType === 'service' && product.serviceSlots.length > 0 && (
+            <View style={styles.block}>
+              <Text style={styles.blockTitle}>Available Time Slots</Text>
+              <View style={styles.chipsWrap}>
+                {product.serviceSlots.map((slot, i) => (
+                  <TouchableOpacity
+                    key={i}
+                    style={[styles.chip, selectedSlotIdx === i ? styles.chipActive : null]}
+                    onPress={() => setSelectedSlotIdx(i)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        selectedSlotIdx === i ? { color: '#FFFFFF' } : null,
+                      ]}
+                    >
+                      {slot.date ? `${slot.date} ` : ''}
+                      {slot.startTime}–{slot.endTime}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {product.wholesaleTiers.length > 0 && (
+            <View style={styles.block}>
+              <Text style={styles.blockTitle}>Wholesale Tiered Pricing</Text>
+              {product.wholesaleTiers.map((t, i) => (
+                <View key={i} style={styles.tierRow}>
+                  <Text style={styles.tierText}>{t.minQty}+ units</Text>
+                  <Text style={styles.tierPrice}>
+                    {formatMoney(t.unitPriceCents, store.currency)} / unit
+                  </Text>
+                </View>
+              ))}
+              <TouchableOpacity style={styles.quoteBtn} onPress={() => setQuoteModal(true)}>
+                <Text style={styles.quoteBtnText}>Request B2B Quote</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View style={styles.qtyRow}>
+            <Text style={styles.blockTitle}>Quantity</Text>
+            <View style={styles.qtyControls}>
+              <TouchableOpacity
+                style={styles.qtyBtn}
+                onPress={() => setQuantity((q) => Math.max(1, q - 1))}
+              >
+                <Text style={styles.qtyBtnTxt}>−</Text>
+              </TouchableOpacity>
+              <Text style={styles.qtyVal}>{quantity}</Text>
+              <TouchableOpacity style={styles.qtyBtn} onPress={() => setQuantity((q) => q + 1)}>
+                <Text style={styles.qtyBtnTxt}>+</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>Description</Text>
+            <Text style={styles.desc}>{product.description}</Text>
+          </View>
+
+          {Object.keys(product.specs || {}).length > 0 && (
+            <View style={styles.block}>
+              <Text style={styles.blockTitle}>Specifications</Text>
+              {Object.entries(product.specs).map(([k, v]) => (
+                <View key={k} style={styles.specRow}>
+                  <Text style={styles.specKey}>{k}</Text>
+                  <Text style={styles.specVal}>{v}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>Product Q&amp;A ({qna.length})</Text>
+            {qna.map((item) => (
+              <View key={item.id} style={styles.cardRow}>
+                <Text style={styles.bold}>Q: {item.question}</Text>
+                <Text style={styles.muted}>
+                  {item.answer ? `A: ${item.answer}` : 'Awaiting seller/Store AI answer'}
+                </Text>
+              </View>
+            ))}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Ask a question about this product..."
+                value={questionText}
+                onChangeText={setQuestionText}
+              />
+              <PrimaryButton label="Ask" onPress={() => void handleAskQuestion()} />
+            </View>
+          </View>
+
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>Customer Reviews ({reviews.length})</Text>
+            {reviews.map((r) => (
+              <View key={r.id} style={styles.cardRow}>
+                <Text style={styles.bold}>
+                  {'★'.repeat(r.rating)} {r.title}
+                </Text>
+                <Text style={styles.muted}>{r.body}</Text>
+              </View>
+            ))}
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <TouchableOpacity
+                    key={star}
+                    style={[styles.starChip, reviewRating === star ? styles.chipActive : null]}
+                    onPress={() => setReviewRating(star)}
+                  >
+                    <Text style={{ color: reviewRating === star ? '#FFFFFF' : COLORS.ink }}>
+                      {star}★
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput
+                style={styles.input}
+                placeholder="Write your review..."
+                value={reviewText}
+                onChangeText={setReviewText}
+              />
+              <PrimaryButton
+                label="Post Review"
+                variant="outline"
+                onPress={() => void handleSubmitReview()}
+              />
+            </View>
+          </View>
+
+          {crossSellProducts.length > 0 && (
+            <View style={styles.block}>
+              <Text style={styles.blockTitle}>You May Also Like</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                {crossSellProducts.map((cp) => (
+                  <ProductCard
+                    key={cp.id}
+                    product={cp}
+                    compact
+                    onPress={() =>
+                      navigation.push('ProductDetail', {
+                        idOrSlug: cp.slug || cp.id,
+                        storeSlug: cp.storeSlug,
+                      })
+                    }
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={styles.stickyFooter}>
+        <PrimaryButton
+          label="Add to Cart"
+          variant="outline"
+          loading={adding}
+          onPress={() => void handleAddToCart(false)}
+          style={{ flex: 1 }}
+        />
+        <PrimaryButton
+          label="Buy Now"
+          variant="secondary"
+          loading={adding}
+          onPress={() => void handleAddToCart(true)}
+          style={{ flex: 1 }}
+        />
+      </View>
+
+      <Modal visible={quoteModal} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.blockTitle}>Request Wholesale Quote</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Quantity"
+              keyboardType="numeric"
+              value={quoteQty}
+              onChangeText={setQuoteQty}
+            />
+            <TextInput
+              style={[styles.input, { minHeight: 80 }]}
+              placeholder="Target price or delivery requirements..."
+              multiline
+              value={quoteNotes}
+              onChangeText={setQuoteNotes}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <PrimaryButton
+                label="Cancel"
+                variant="outline"
+                onPress={() => setQuoteModal(false)}
+                style={{ flex: 1 }}
+              />
+              <PrimaryButton
+                label="Submit Quote"
+                onPress={() => void handleSubmitQuote()}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.bg },
+  heroImg: { width: 390, height: 310, backgroundColor: COLORS.surfaceAlt },
+  body: { padding: 16, gap: 14 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: { fontSize: 22, fontWeight: '800', color: COLORS.ink },
+  subtitle: { fontSize: 14, color: COLORS.inkMuted },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  price: { fontSize: 24, fontWeight: '800', color: COLORS.ink },
+  comparePrice: { fontSize: 16, color: COLORS.inkMuted, textDecorationLine: 'line-through' },
+  ratingBox: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto' },
+  ratingTxt: { fontSize: 13, fontWeight: '600', color: COLORS.inkSoft },
+  visitStoreBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.ink,
+    borderRadius: RADII.lg,
+    padding: 12,
+  },
+  storeBadgeIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  visitStoreLabel: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  visitStoreSub: { fontSize: 12, color: COLORS.inkMuted },
+  visitArrow: { fontSize: 18, fontWeight: '700', color: COLORS.primary },
+  block: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+    gap: 8,
+  },
+  blockTitle: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  chipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  chipText: { fontSize: 12, fontWeight: '600', color: COLORS.ink },
+  tierRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+  tierText: { fontSize: 13, color: COLORS.inkSoft },
+  tierPrice: { fontSize: 13, fontWeight: '700', color: COLORS.primary },
+  quoteBtn: {
+    marginTop: 4,
+    paddingVertical: 9,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+  },
+  quoteBtnText: { color: COLORS.primary, fontWeight: '700', fontSize: 13 },
+  qtyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+  },
+  qtyControls: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  qtyBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyBtnTxt: { fontSize: 18, fontWeight: '700', color: COLORS.ink },
+  qtyVal: { fontSize: 16, fontWeight: '700', minWidth: 24, textAlign: 'center' },
+  desc: { fontSize: 14, color: COLORS.inkSoft, lineHeight: 21 },
+  specRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    paddingTop: 6,
+  },
+  specKey: { fontSize: 13, color: COLORS.inkMuted },
+  specVal: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
+  cardRow: {
+    padding: 10,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.bg,
+    gap: 4,
+  },
+  bold: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
+  muted: { fontSize: 13, color: COLORS.inkSoft },
+  input: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+  },
+  starChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  stickyFooter: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    gap: 10,
+    padding: 12,
+    paddingBottom: 22,
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.xl,
+    padding: 18,
+    gap: 12,
+  },
+});
