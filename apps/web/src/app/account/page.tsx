@@ -1,18 +1,32 @@
 'use client';
 
 /**
- * Customer account: profile, wishlist, followed stores (PRD 3.1 Wishlist &
- * Store Following). Endpoints: GET /me/wishlist, GET /me/following.
+ * Customer account (PRD 3.1 Wishlist & Store Following + PRD 3.4
+ * Notifications): wishlist, followed stores, and real-time notifications.
+ * Endpoints verified live: GET /me/wishlist ({products[]}), GET /me/following,
+ * GET /notifications, POST /notifications/:id/read.
  */
 
-import { EmptyState, Skeleton } from '@/components/ui';
+import { Badge, EmptyState, Skeleton } from '@/components/ui';
 import { ProductCard } from '@/components/product-card';
 import { StoreCard } from '@/components/store-card';
 import { useAuth } from '@/lib/auth-context';
-import { apiGet } from '@/lib/api-client';
+import { apiGet, apiPost } from '@/lib/api-client';
+import { formatDateTime } from '@/lib/utils';
 import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+interface NotificationEntry {
+  id: string;
+  storeId: string | null;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
 
 interface WishlistEntry {
   productId: string;
@@ -23,8 +37,15 @@ export default function AccountPage() {
   const { user, profile } = useAuth();
   const [wishlist, setWishlist] = useState<ProductDTO[]>([]);
   const [following, setFollowing] = useState<StoreDTO[]>([]);
-  const [tab, setTab] = useState<'wishlist' | 'following'>('wishlist');
+  const [notifications, setNotifications] = useState<NotificationEntry[]>([]);
+  const [tab, setTab] = useState<'wishlist' | 'following' | 'notifications'>('wishlist');
   const [loading, setLoading] = useState(false);
+
+  const loadNotifications = useCallback(() => {
+    apiGet<NotificationEntry[]>('/notifications')
+      .then(({ data }) => setNotifications(data))
+      .catch(() => setNotifications([]));
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -34,16 +55,29 @@ export default function AccountPage() {
       .catch(() => setWishlist([]));
     void apiGet<StoreDTO[]>('/me/following')
       .then(({ data }) => setFollowing(data))
-      .catch(() => setFollowing([]))
-      .finally(() => setLoading(false));
-  }, [user]);
+      .catch(() => setFollowing([]));
+    loadNotifications();
+    setLoading(false);
+  }, [user, loadNotifications]);
+
+  // Light polling keeps notifications fresh (realtime upgrade noted in handoff).
+  useEffect(() => {
+    if (!user) return;
+    const id = window.setInterval(loadNotifications, 30_000);
+    return () => window.clearInterval(id);
+  }, [user, loadNotifications]);
+
+  async function markRead(id: string) {
+    await apiPost(`/notifications/${id}/read`).catch(() => undefined);
+    setNotifications((list) => list.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+  }
 
   if (!user) {
     return (
       <div className="mx-auto max-w-md py-14">
         <EmptyState
           title="Sign in to view your account"
-          description="Your wishlist, followed stores, and addresses live here once you're signed in."
+          description="Your wishlist, followed stores, and notifications live here once you're signed in."
           action={
             <Link
               href="/login?next=/account"
@@ -57,6 +91,8 @@ export default function AccountPage() {
     );
   }
 
+  const unread = notifications.filter((n) => !n.isRead).length;
+
   return (
     <div className="py-6">
       <h1 className="text-2xl font-bold text-zinc-900">
@@ -69,6 +105,7 @@ export default function AccountPage() {
           [
             ['wishlist', `Wishlist (${wishlist.length})`],
             ['following', `Following (${following.length})`],
+            ['notifications', `Notifications${unread > 0 ? ` (${unread} new)` : ''}`],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -130,6 +167,34 @@ export default function AccountPage() {
                 <StoreCard key={s.id} store={s} />
               ))}
             </div>
+          ))}
+        {!loading && tab === 'notifications' &&
+          (notifications.length === 0 ? (
+            <EmptyState
+              title="No notifications yet"
+              description="Order updates, seller chat replies, and store announcements will appear here."
+            />
+          ) : (
+            <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white">
+              {notifications.map((n) => (
+                <li key={n.id} className="flex items-start gap-3 px-5 py-4">
+                  <Badge tone={n.isRead ? 'neutral' : 'indigo'}>{n.type.replace(/_/g, ' ')}</Badge>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-zinc-900">{n.title}</p>
+                    <p className="mt-0.5 text-sm text-zinc-600">{n.body}</p>
+                    <p className="mt-1 text-xs text-zinc-400">{formatDateTime(n.createdAt)}</p>
+                  </div>
+                  {!n.isRead && (
+                    <button
+                      onClick={() => void markRead(n.id)}
+                      className="shrink-0 text-xs font-medium text-indigo-600 hover:underline"
+                    >
+                      Mark read
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           ))}
       </div>
     </div>
