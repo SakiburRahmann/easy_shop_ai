@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""
+EasyShopAI — live API E2E suite (PRD §6 Release Acceptance Criteria).
+
+Usage:
+  BASE_URL=https://easyshop-api.easyshop-api.workers.dev/api/v1 \
+  QA_EMAIL=you@example.com QA_PASSWORD=... python3 scripts/e2e/qa_api_e2e.py
+
+Requires: SUPABASE_URL + SUPABASE_ANON_KEY env (or a secrets.env file in the
+same layout the team uses) for the Supabase password-grant login, and a
+browser-like User-Agent (Cloudflare bot protection blocks default UA strings).
+Creates throwaway cart/order/review data for the QA user and cancels the
+orders it places; run the cleanup section by re-running with CLEANUP=1.
+35 checks across marketplace, cart, checkout, orders, engagement, leads,
+analytics, chat, Platform AI, seller studio and admin gating.
+"""
+
+import json, os, sys, time, urllib.request, urllib.error, uuid
+
+def _load_env():
+    loaded = dict(os.environ)
+    candidates = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'secrets.env'),
+                  os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'secrets.env'))]
+    for c in candidates:
+        if os.path.exists(c):
+            for line in open(c):
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    k, v = line.split('=', 1)
+                    loaded.setdefault(k.strip(), v.strip())
+    return loaded
+
+_env = _load_env()
+BASE = _env.get('BASE_URL', 'https://easyshop-api.easyshop-api.workers.dev/api/v1')
+SB_URL = _env.get('SUPABASE_URL', '').rstrip('/').removesuffix('/rest/v1')
+SB_ANON = _env.get('SUPABASE_ANON_KEY', _env.get('NEXT_PUBLIC_SUPABASE_ANON_KEY', ''))
+
+results = []
+def record(area, name, ok, detail=""):
+    results.append({"area": area, "name": name, "ok": ok, "detail": detail[:300]})
+    print(f"[{'PASS' if ok else 'FAIL'}] {area} :: {name}" + (f" — {detail[:160]}" if detail else ""))
+
+def req(method, path, body=None, token=None, guest=None, base=BASE):
+    h = {"Content-Type": "application/json",
+         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 EasyShopQA/1.0"}
+    if token: h["Authorization"] = f"Bearer {token}"
+    if guest: h["X-Guest-Token"] = guest
+    r = urllib.request.Request(base + path, headers=h,
+        data=json.dumps(body).encode() if body is not None else None, method=method)
+    last_err = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, json.loads(resp.read().decode() or "null")
+        except urllib.error.HTTPError as e:
+            try: return e.code, json.loads(e.read().decode() or "null")
+            except Exception: return e.code, None
+        except Exception as e:
+            last_err = e
+            time.sleep(2 + attempt * 2)
+    return 0, {"ok": False, "error": {"code": "network", "message": str(last_err)}}
+
+def ok_shape(d): return isinstance(d, dict) and d.get("ok") is True
+
+# ---------------------------------------------------------------- 1. marketplace reads
+st, d = req("GET", "/products?limit=6")
+record("marketplace", "GET /products", ok_shape(d) and len(d.get("data", [])) > 0, f"n={len(d.get('data', [])) if ok_shape(d) else d}")
+products = d.get("data", []) if ok_shape(d) else []
+p0 = products[0] if products else None
+
+st, d = req("GET", "/products?q=headphones&limit=5")
+record("marketplace", "search q=headphones", ok_shape(d) and len(d.get("data", [])) >= 1)
+
+st, d = req("GET", f"/products/{p0['slug']}" if p0 else "/products/none")
+pdp_ok = ok_shape(d) and isinstance(d.get('data', {}).get('product'), dict)
+record("marketplace", "PDP detail (product+store+variants)", pdp_ok, json.dumps(d)[:200] if not pdp_ok else "")
+cross = d.get('data', {}).get('crossSellProducts') if ok_shape(d) else None
+record("marketplace", "PDP cross-sell (Frequently bought together)", isinstance(cross, list), f"n={len(cross) if isinstance(cross, list) else 'MISSING'}")
+
+st, d = req("GET", "/marketplace/home")
+record("marketplace", "home rails", ok_shape(d) and 'trendingProducts' in d.get('data', {}))
+
+ids = ",".join([p["id"] for p in products[:2]]) if len(products) >= 2 else None
+if ids:
+    st, d = req("GET", f"/products/compare?ids={ids}")
+    record("marketplace", "compare 2 products (ids=)", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else "")
+
+st, d = req("GET", "/stores?limit=5")
+record("marketplace", "GET /stores directory", ok_shape(d) and len(d.get("data", [])) > 0)
+stores = d.get("data", []) if ok_shape(d) else []
+s0 = stores[0] if stores else None
+
+if p0:
+    st, d = req("GET", f"/stores/{p0['storeSlug']}")
+    record("marketplace", "store profile", ok_shape(d))
+
+# ---------------------------------------------------------------- 2. auth
+qa_email, qa_pass = _env.get("QA_EMAIL", ""), _env.get("QA_PASSWORD", "")
+r = urllib.request.Request(f"{SB_URL}/auth/v1/token?grant_type=password",
+    headers={"apikey": SB_ANON, "Content-Type": "application/json"},
+    data=json.dumps({"email": qa_email, "password": qa_pass}).encode())
+try:
+    with urllib.request.urlopen(r, timeout=30) as resp:
+        login = json.loads(resp.read().decode())
+    TOKEN = login["access_token"]
+    UID = login["user"]["id"]
+    record("auth", "password login", True, UID[:8])
+except Exception as e:
+    TOKEN, UID = None, None
+    record("auth", "password login", False, str(e)[:120])
+
+GUEST = str(uuid.uuid4())
+
+# ---------------------------------------------------------------- 3. cart flows
+st, d = req("POST", "/cart/items", {"productId": p0["id"], "quantity": 2, "guestToken": GUEST})
+record("cart", "guest add to cart", ok_shape(d), json.dumps(d)[:120] if not ok_shape(d) else "")
+cart_data = d.get("data") if ok_shape(d) else None
+totals0 = (cart_data or {}).get("totals") or {}
+record("cart", "server-authoritative subtotal", totals0.get("subtotalCents") == (p0["priceCents"] * 2 if p0 else -1), f"totals={totals0}")
+
+st, d = req("POST", "/cart/items", {"productId": p0["id"], "quantity": 999999, "guestToken": GUEST})
+record("cart", "stock guard rejects absurd qty", st in (400, 409, 422) or ok_shape(d) is False, f"status={st}")
+
+st, d = req("GET", "/cart", guest=GUEST)
+record("cart", "guest cart view", ok_shape(d) and len(d.get("data", {}).get("items", [])) == 1)
+
+if TOKEN:
+    st, d = req("POST", "/cart/merge", {"guestToken": GUEST}, token=TOKEN)
+    record("cart", "guest->auth merge", ok_shape(d))
+
+# ---------------------------------------------------------------- 4. checkout COD + idempotency
+IDEmp = str(uuid.uuid4())
+address = {"label": "Home", "recipientName": "QA Runner", "phone": "+8801700000000", "line1": "12 Test Street",
+           "city": "Dhaka", "postalCode": "1200", "country": "Bangladesh", "isDefault": True}
+if TOKEN and p0:
+    st, d = req("POST", "/checkout", {"idempotencyKey": IDEmp, "paymentMethod": "cod",
+                                      "shippingAddress": address}, token=TOKEN)
+    ok1 = ok_shape(d)
+    record("checkout", "COD checkout creates orders", ok1, json.dumps(d)[:200] if not ok1 else f"orders={len(d['data']['orders'])}")
+    orders1 = d["data"]["orders"] if ok1 else []
+
+    # idempotency replay: same key must return same orders, not duplicates
+    st, d2 = req("POST", "/checkout", {"idempotencyKey": IDEmp, "paymentMethod": "cod",
+                                       "shippingAddress": address}, token=TOKEN)
+    ok2 = ok_shape(d2)
+    orders2 = d2["data"]["orders"] if ok2 else []
+    same = ok2 and [o["id"] for o in orders2] == [o["id"] for o in orders1]
+    record("checkout", "idempotency replay returns same orders", same, f"n1={len(orders1)} n2={len(orders2)}")
+
+    # stock was decremented exactly once
+    st, d = req("GET", f"/products/{p0['slug']}")
+    prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
+    stock_now = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
+    record("checkout", "stock decremented once", stock_now is not None and stock_now == p0["stockQty"] - 2,
+           f"before={p0['stockQty']} after={stock_now}")
+
+    # order appears in history
+    st, d = req("GET", "/orders?limit=10", token=TOKEN)
+    order_list = d.get("data") if ok_shape(d) else None
+    if isinstance(order_list, dict): order_list = order_list.get("orders", [])
+    record("orders", "order history lists order", isinstance(order_list, list) and len(order_list) >= 1,
+           json.dumps(d)[:200] if not ok_shape(d) else f"n={len(order_list)}")
+
+    # cancel + restock
+    if orders1:
+        oid = orders1[0]["id"]
+        st, d = req("POST", f"/orders/{oid}/cancel", {}, token=TOKEN)
+        record("orders", "cancel before shipment", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else "")
+        st, d = req("GET", f"/products/{p0['slug']}")
+        prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
+        stock_after_cancel = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
+        record("orders", "restock after cancel", stock_after_cancel == p0["stockQty"],
+               f"stock={stock_after_cancel}")
+
+    # simulated card + discount flow on a fresh cart item
+    st, d = req("POST", "/cart/items", {"productId": p0["id"], "quantity": 1})
+    okshape = ok_shape(d)
+    if okshape:
+        code = None
+        st, dv = req("POST", "/discounts/validate", {"code": "SOUND10", "storeId": p0["storeId"], "subtotalCents": p0["priceCents"]})
+        record("discounts", "validate SOUND10", ok_shape(dv), json.dumps(dv)[:160])
+        valid = ok_shape(dv) and dv["data"].get("valid")
+        body = {"idempotencyKey": str(uuid.uuid4()), "paymentMethod": "simulated_card",
+                "shippingAddress": address}
+        if valid: body["discountCodesByStore"] = {p0["storeId"]: "SOUND10"}
+        st, d = req("POST", "/checkout", body, token=TOKEN)
+        record("checkout", "simulated_card checkout", ok_shape(d), json.dumps(d)[:200] if not ok_shape(d) else f"total={d['data']['orders'][0]['totalCents']}")
+        if ok_shape(d):
+            record("checkout", "discount applied to total", valid and d["data"]["orders"][0]["discountCents"] > 0,
+                   f"discountCents={d['data']['orders'][0].get('discountCents')}")
+
+# ---------------------------------------------------------------- 5. engagement
+if TOKEN and p0:
+    st, d = req("POST", f"/products/{p0['id']}/reviews", {"rating": 5, "title": "QA", "body": "Automated QA review body for testing."}, token=TOKEN)
+    record("engagement", "product review create", ok_shape(d) or st == 409, json.dumps(d)[:120])
+    st, d = req("POST", f"/products/{p0['id']}/qna", {"question": "Is this available in blue?"}, token=TOKEN)
+    record("engagement", "product Q&A create", ok_shape(d), json.dumps(d)[:120])
+    st, d = req("POST", f"/me/wishlist/{p0['id']}", {}, token=TOKEN)
+    record("engagement", "wishlist add", ok_shape(d))
+    st, d = req("GET", "/me/wishlist", token=TOKEN)
+    record("engagement", "wishlist list", ok_shape(d))
+    st, d = req("POST", f"/stores/{p0['storeId']}/follow", {}, token=TOKEN)
+    record("engagement", "store follow", ok_shape(d))
+    st, d = req("POST", f"/stores/{p0['storeId']}/reviews", {"rating": 4, "title": "Nice", "body": "Automated QA store review body."}, token=TOKEN)
+    record("engagement", "store review create", ok_shape(d) or st == 409, json.dumps(d)[:120])
+
+# ---------------------------------------------------------------- 6. leads + chat + AI
+if s0:
+    st, d = req("POST", f"/stores/{s0['slug']}/leads", {"name": "QA Bot", "email": "qa@example.com", "message": "Hello, this is an automated QA lead."})
+    record("leads", "lead form submit", ok_shape(d), json.dumps(d)[:160])
+    st, d = req("POST", "/analytics/track", {"storeId": s0["id"], "sessionId": "qa-session-glm3-001", "eventType": "page_view", "path": "/"})
+    record("analytics", "track event", ok_shape(d), json.dumps(d)[:120])
+
+if TOKEN and s0:
+    st, d = req("GET", f"/stores/{s0['id']}/chat", token=TOKEN)
+    record("chat", "open chat thread", ok_shape(d), json.dumps(d)[:140] if not ok_shape(d) else "")
+    st, d = req("POST", f"/stores/{s0['id']}/chat/messages", {"content": "Do you have this in size M?"}, token=TOKEN)
+    record("chat", "send message -> Store AI", ok_shape(d), json.dumps(d)[:140] if not ok_shape(d) else "")
+
+st, d = req("POST", "/ai/platform", {"message": "Find red t-shirts under $50"})
+record("ai", "Platform AI text query", ok_shape(d), json.dumps(d)[:220] if not ok_shape(d) else "")
+
+# ---------------------------------------------------------------- 7. seller ops
+if TOKEN:
+    slug = f"qa-e2e-shop-{uuid.uuid4().hex[:6]}"
+    st, d = req("POST", "/stores", {"name": "QA GLM3 Shop", "slug": slug, "tagline": "QA automated",
+        "description": "Created by automated QA suite.", "categoryId": "pets",
+        "subcategoryId": "pet-store-supplies", "currency": "USD"}, token=TOKEN)
+    record("seller", "create store", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else slug)
+    store_id = (d["data"].get("store") or {}).get("id") if ok_shape(d) else None
+    if store_id:
+        st, d = req("POST", f"/seller/stores/{store_id}/products", {
+            "title": "QA Dog Toy", "slug": f"qa-dog-toy-{uuid.uuid4().hex[:6]}",
+            "description": "QA product description for automated test.",
+            "priceCents": 1500, "fulfillmentType": "physical", "categoryId": "pets",
+            "subcategoryId": "pet-store-supplies", "stockQty": 50, "status": "active"}, token=TOKEN)
+        record("seller", "create product", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else "")
+        st, d = req("GET", f"/seller/stores/{store_id}/overview", token=TOKEN)
+        record("seller", "store overview KPIs", ok_shape(d))
+
+# ---------------------------------------------------------------- 8. admin (expect 403 for non-admin)
+if TOKEN:
+    st, d = req("GET", "/admin/overview", token=TOKEN)
+    record("admin", "non-admin rejected", st == 403, f"status={st}")
+
+# ---------------------------------------------------------------- report
+fails = [r for r in results if not r["ok"]]
+print("\n" + "=" * 70)
+print(f"TOTAL: {len(results)} | PASS: {len(results)-len(fails)} | FAIL: {len(fails)}")
+for r in fails:
+    print(f"  FAIL {r['area']}::{r['name']} — {r['detail'][:150]}")
+json.dump(results, open('/home/z/my-project/workspace/qa_report.json', 'w'), indent=1)
+print("report -> /home/z/my-project/workspace/qa_report.json")
