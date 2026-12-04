@@ -2,6 +2,16 @@ interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
 }
 
+async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promise<Response> {
+  for (const p of paths) {
+    const res = await env.ASSETS.fetch(new Request(new URL(p, origin)));
+    if (res.status >= 200 && res.status < 300) {
+      return res;
+    }
+  }
+  return env.ASSETS.fetch(new Request(new URL('/index.html', origin)));
+}
+
 export const onRequestGet = async (context: {
   request: Request;
   params: { slug: string };
@@ -11,13 +21,13 @@ export const onRequestGet = async (context: {
   const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug;
   const url = new URL(request.url);
 
-  let assetRes = await env.ASSETS.fetch(new Request(new URL(`/product/${slug}/index.html`, url.origin)));
-  if (assetRes.status === 404) {
-    assetRes = await env.ASSETS.fetch(new Request(new URL('/product/index.html', url.origin)));
-  }
-  if (assetRes.status === 404) {
-    assetRes = await env.ASSETS.fetch(new Request(new URL('/index.html', url.origin)));
-  }
+  const assetRes = await fetchFirstAsset(env, url.origin, [
+    `/product/${slug}/index.html`,
+    `/product/${slug}.html`,
+    '/product/index.html',
+    '/product.html',
+    '/product',
+  ]);
 
   let title = `${slug} | EasyShop AI`;
   let description = 'Discover verified products on EasyShop AI Marketplace.';
