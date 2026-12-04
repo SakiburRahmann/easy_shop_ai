@@ -3,6 +3,7 @@ import { CreateQuoteRequestSchema, CreateReturnRequestSchema, PaginationQuerySch
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import { CANCELLABLE_STATUSES, isCancellableStatus, OPEN_RETURN_STATUSES } from '../lib/orders-policy.js';
 import { requireAuth } from '../middleware/auth.js';
 import type { AppEnv } from '../lib/types.js';
 
@@ -84,26 +85,73 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
 
   const { data: order } = await admin
     .from('orders')
-    .select('*, stores(name, slug)')
+    .select('*, stores(name, slug, owner_id)')
     .eq('id', orderId)
     .eq('customer_id', userId)
     .maybeSingle();
 
   if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
-  if (!['pending', 'confirmed', 'processing'].includes(String(order.status))) {
+  if (!isCancellableStatus(order.status)) {
     throw new ApiError(400, 'CANNOT_CANCEL', 'Shipped or completed orders cannot be cancelled directly');
   }
 
+  // The status guard runs inside the update, so two simultaneous cancels cannot
+  // both return the reserved stock.
+  const updates: Record<string, unknown> = { status: 'cancelled' };
+  if (order.payment_status === 'paid') updates.payment_status = 'refunded';
+
   const { data: updated, error } = await admin
     .from('orders')
-    .update({ status: 'cancelled' })
+    .update(updates)
     .eq('id', orderId)
+    .eq('customer_id', userId)
+    .in('status', [...CANCELLABLE_STATUSES])
     .select('*, stores(name, slug)')
-    .single();
+    .maybeSingle();
 
-  if (error || !updated) throw new ApiError(500, 'DB_ERROR', error?.message ?? 'Failed to cancel order');
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!updated) throw new ApiError(409, 'CANNOT_CANCEL', 'This order can no longer be cancelled');
 
+  // Give the reserved stock and the promo-code usage back to the store.
   const { data: items } = await admin.from('order_items').select('*').eq('order_id', orderId);
+  for (const item of items ?? []) {
+    try {
+      await admin.rpc('restore_stock_atomic', {
+        p_product_id: String(item.product_id),
+        p_variant_id: item.variant_id ? String(item.variant_id) : null,
+        p_quantity: Number(item.quantity ?? 0),
+      });
+    } catch {
+      // The cancellation stands; the store can correct the count from its dashboard.
+    }
+  }
+  if (order.discount_code) {
+    const { data: discount } = await admin
+      .from('discounts')
+      .select('id, used_count')
+      .eq('store_id', order.store_id)
+      .eq('code', order.discount_code)
+      .maybeSingle();
+    if (discount) {
+      await admin
+        .from('discounts')
+        .update({ used_count: Math.max(0, Number(discount.used_count ?? 0) - 1) })
+        .eq('id', discount.id);
+    }
+  }
+
+  const store = order.stores as Record<string, unknown> | null;
+  if (store?.owner_id) {
+    await admin.from('notifications').insert({
+      user_id: store.owner_id,
+      store_id: order.store_id,
+      type: 'order_cancelled',
+      title: `Order ${String(order.order_number)} cancelled`,
+      body: 'The customer cancelled this order. The reserved stock was returned to your inventory.',
+      link: `/seller?storeId=${order.store_id}&tab=orders`,
+    });
+  }
+
   return jsonOk(c, { order: mapOrderRow(updated, items ?? []) });
 });
 
@@ -121,6 +169,20 @@ ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
     .maybeSingle();
 
   if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+  if (order.status === 'cancelled' || order.status === 'refunded') {
+    throw new ApiError(409, 'RETURN_NOT_ALLOWED', 'A cancelled or refunded order cannot be returned');
+  }
+
+  // One open request per order; a rejected one may be replaced by a new request.
+  const { count: openReturns, error: countError } = await admin
+    .from('order_returns')
+    .select('id', { count: 'exact', head: true })
+    .eq('order_id', orderId)
+    .in('status', [...OPEN_RETURN_STATUSES]);
+  if (countError) throw new ApiError(500, 'DB_ERROR', countError.message);
+  if ((openReturns ?? 0) > 0) {
+    throw new ApiError(409, 'RETURN_ALREADY_REQUESTED', 'A return request for this order is already open');
+  }
 
   const refundCents = Math.min(Number(order.total_cents ?? 0), body.refundCents ?? Number(order.total_cents ?? 0));
   const { data: inserted, error } = await admin
@@ -132,6 +194,7 @@ ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
       reason: body.reason,
       refund_cents: refundCents,
       status: 'requested',
+      previous_order_status: String(order.status),
     })
     .select('*')
     .single();

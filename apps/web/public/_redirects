@@ -2,3 +2,4 @@
 /product/* /product/index.html 200
 /seller/* /seller/index.html 200
 /orders/* /orders/index.html 200
+/order/* /order/index.html 200

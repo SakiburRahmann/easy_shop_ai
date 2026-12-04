@@ -1,0 +1,603 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Banknote, Check, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import { useCart } from '@/lib/cart-context';
+import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
+import { replaceItemSlot } from '@/features/commerce/cart-actions';
+import {
+  cardBrand,
+  createIdempotencyKey,
+  digitsOnly,
+  EMPTY_ADDRESS,
+  formatAddressLines,
+  formatCardNumber,
+  itemsMissingServiceSlot,
+  needsShippingAddress,
+  parseAddress,
+  TEST_CARD_NUMBER,
+  validateAddress,
+  validateCard,
+  type Address,
+  type CardInput,
+  type FieldErrors,
+} from '@/features/commerce/checkout-rules';
+import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
+import { AddressForm } from '@/features/commerce/components/address-form';
+import { CommercePage } from '@/features/commerce/components/commerce-page';
+import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
+import { Button, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Textarea } from '@/features/commerce/components/primitives';
+import { SignInPanel } from '@/features/commerce/components/sign-in-panel';
+
+type PaymentMethod = 'cod' | 'simulated_card';
+
+/** Per-store promo code state: the server confirms the code before the order is placed. */
+interface DiscountState {
+  status: 'idle' | 'checking' | 'valid' | 'invalid';
+  message?: string;
+  code?: string;
+  discountCents?: number;
+}
+
+function savedAddressesOf(raw: Array<Record<string, unknown>> | undefined): Address[] {
+  return (raw ?? []).map((entry) => parseAddress(entry as Partial<Address>)).filter((entry): entry is Address => entry !== null);
+}
+
+function CheckoutView() {
+  const router = useRouter();
+  const { user, profile, loading: authLoading } = useAuth();
+  const { cart, loading: cartLoading, refreshCart, addItem, removeItem } = useCart();
+
+  const savedAddresses = useMemo(() => savedAddressesOf(profile?.savedAddresses), [profile?.savedAddresses]);
+  const [addressMode, setAddressMode] = useState<'saved' | 'new'>('saved');
+  const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [draft, setDraft] = useState<Partial<Address>>(EMPTY_ADDRESS);
+  const [saveNewAddress, setSaveNewAddress] = useState(true);
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [discounts, setDiscounts] = useState<Record<string, DiscountState>>({});
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [card, setCard] = useState<CardInput>({ number: '', holderName: '', expiry: '', cvc: '' });
+  const [notes, setNotes] = useState('');
+  const [formErrors, setFormErrors] = useState<{ address: FieldErrors; card: FieldErrors }>({ address: {}, card: {} });
+  const [error, setError] = useState<string | null>(null);
+  const [slotBusyId, setSlotBusyId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+
+  const needsShipping = needsShippingAddress(cart.items);
+  const selectedSaved = savedAddresses.find((address) => address.id === selectedAddressId) ?? null;
+
+  useEffect(() => {
+    if (addressMode !== 'saved' || selectedSaved || savedAddresses.length === 0) return;
+    const preferred = savedAddresses.find((address) => address.isDefault) ?? savedAddresses[0];
+    if (preferred) setSelectedAddressId(preferred.id ?? '');
+  }, [addressMode, selectedSaved, savedAddresses]);
+
+  const missingSlots = itemsMissingServiceSlot(cart.items);
+  const isEmpty = cart.items.length === 0;
+
+  // A confirmed code only holds for the cart it was checked against; when the
+  // cart changes the shopper applies it again.
+  const cartSubtotal = cart.totals.subtotalCents;
+  useEffect(() => {
+    setDiscounts((current) => {
+      const next: Record<string, DiscountState> = {};
+      for (const [storeId, entry] of Object.entries(current)) next[storeId] = entry.status === 'valid' ? { status: 'idle' } : entry;
+      return next;
+    });
+  }, [cartSubtotal]);
+
+  const codeDiscountCents = cart.stores.reduce(
+    (sum, group) => sum + (discounts[group.store.id]?.status === 'valid' ? (discounts[group.store.id]?.discountCents ?? 0) : 0),
+    0,
+  );
+  const payableTotal = Math.max(0, cart.totals.totalCents - codeDiscountCents);
+
+  async function applyCode(storeId: string) {
+    const group = cart.stores.find((candidate) => candidate.store.id === storeId);
+    const code = (codes[storeId] ?? '').trim().toUpperCase();
+    if (!group || !code) return;
+    setDiscounts((current) => ({ ...current, [storeId]: { status: 'checking', code } }));
+    try {
+      const result = await validateDiscount(storeId, code, group.subtotalCents);
+      setDiscounts((current) => ({ ...current, [storeId]: { status: 'valid', code: result.code, discountCents: result.discountCents } }));
+    } catch (err) {
+      setDiscounts((current) => ({
+        ...current,
+        [storeId]: { status: 'invalid', code, message: errorMessage(err, 'This code cannot be used for this order.') },
+      }));
+    }
+  }
+
+  async function changeSlot(itemId: string, slot: CartServiceSlot) {
+    const item = cart.items.find((candidate) => candidate.id === itemId);
+    if (!item) return;
+    setSlotBusyId(itemId);
+    setError(null);
+    try {
+      await replaceItemSlot({ addItem, removeItem }, item, slot);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not save the time slot.'));
+    } finally {
+      setSlotBusyId(null);
+    }
+  }
+
+  async function saveAddressToProfile(address: Address) {
+    const entry: Address = { ...address, id: address.id || `addr_${Math.random().toString(36).slice(2, 10)}`, isDefault: savedAddresses.length === 0 };
+    await updateProfile({ savedAddresses: [...savedAddresses, entry] });
+  }
+
+  async function placeOrder() {
+    setError(null);
+    setFormErrors({ address: {}, card: {} });
+    if (!user) {
+      setError('Sign in to place your order.');
+      return;
+    }
+    let shippingAddress: Address | null = null;
+    if (needsShipping) {
+      shippingAddress = addressMode === 'saved' && selectedSaved ? selectedSaved : parseAddress(draft);
+      if (!shippingAddress) {
+        setFormErrors((current) => ({ ...current, address: validateAddress(draft) }));
+        setError('Please complete the shipping address.');
+        document.getElementById('checkout-address')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    if (missingSlots.length > 0) {
+      setError('Choose a date and time for every booked service before placing the order.');
+      return;
+    }
+    if (paymentMethod === 'simulated_card') {
+      const cardErrors = validateCard(card);
+      if (Object.keys(cardErrors).length > 0) {
+        setFormErrors((current) => ({ ...current, card: cardErrors }));
+        setError('Please check the card details.');
+        return;
+      }
+    }
+    const discountCodesByStore: Record<string, string> = {};
+    for (const group of cart.stores) {
+      const code = (codes[group.store.id] ?? '').trim();
+      if (!code) continue;
+      // An unchecked or rejected code would be dropped silently by the server,
+      // so the shopper sees the problem instead of paying an unexpected total.
+      if (discounts[group.store.id]?.status !== 'valid') {
+        setError(`Apply the discount code for ${group.store.name}, or remove it, before placing the order.`);
+        return;
+      }
+      discountCodesByStore[group.store.id] = code;
+    }
+
+    // One key per checkout attempt: a retry after a lost response returns the
+    // same orders instead of charging the shopper twice.
+    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = createIdempotencyKey();
+    setSubmitting(true);
+    try {
+      const orders = await submitCheckout({
+        idempotencyKey: idempotencyKeyRef.current,
+        paymentMethod,
+        shippingAddress: shippingAddress ?? undefined,
+        discountCodesByStore,
+        notes: notes.trim() || undefined,
+      });
+      idempotencyKeyRef.current = null;
+      if (shippingAddress && addressMode === 'new' && saveNewAddress) {
+        await saveAddressToProfile(shippingAddress).catch(() => {
+          // The order is placed; only the convenience of saving the address failed.
+        });
+      }
+      await refreshCart();
+      router.push(`/checkout/confirmation?orders=${orders.map((order) => order.id).join(',')}`);
+    } catch (err) {
+      setError(
+        isUnauthorized(err) ? 'Your session expired. Sign in again to place the order.' : errorMessage(err, 'The order could not be placed. Please try again.'),
+      );
+      // The server may have rejected a price, stock or discount change; show current totals.
+      void refreshCart();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const showSkeleton = (cartLoading && isEmpty) || authLoading;
+  const currencyOf = (storeId: string) => cart.stores.find((group) => group.store.id === storeId)?.store.currency ?? null;
+
+  return (
+    <>
+      <PageHeader eyebrow="Checkout" title="Almost yours" description="One checkout for every store in your cart. Each store receives its own order." />
+      {showSkeleton ? (
+        <LoadingBlock label="Loading checkout" rows={3} />
+      ) : isEmpty ? (
+        <EmptyState
+          icon={<ShoppingBag className="h-5 w-5" />}
+          title="Your cart is empty"
+          description="Add something from the marketplace before checking out."
+          action={
+            <Link href="/" className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
+              Browse the marketplace
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="space-y-6">
+            {error ? <ErrorState message={error} /> : null}
+
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={1} title="Account" />
+              {user ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-stone-700">
+                    Signed in as <span className="font-medium text-stone-950">{profile?.email ?? user.email}</span>
+                  </p>
+                  <p className="text-xs text-stone-500">Order updates and digital downloads are saved to this account.</p>
+                </div>
+              ) : (
+                <SignInPanel
+                  title="Sign in to checkout"
+                  description="Your guest cart moves into your account, so you can track the order and re-download digital purchases."
+                />
+              )}
+            </section>
+
+            <section id="checkout-address" className="scroll-mt-24 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={2} title={needsShipping ? 'Shipping address' : 'Delivery details'} />
+              {!needsShipping ? (
+                <p className="text-sm text-stone-600">
+                  Nothing in this cart ships: digital items are delivered as download links and services are booked for a time.
+                  No address is needed.
+                </p>
+              ) : savedAddresses.length > 0 ? (
+                <>
+                  <div className="mb-4 flex gap-2">
+                    <Tab active={addressMode === 'saved'} onClick={() => setAddressMode('saved')}>
+                      Saved addresses
+                    </Tab>
+                    <Tab active={addressMode === 'new'} onClick={() => setAddressMode('new')}>
+                      New address
+                    </Tab>
+                  </div>
+                  {addressMode === 'saved' ? (
+                    <ul className="grid gap-3 sm:grid-cols-2">
+                      {savedAddresses.map((address) => (
+                        <li key={address.id ?? address.line1}>
+                          <label
+                            className={`flex cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${
+                              selectedAddressId === address.id ? 'border-stone-950 bg-stone-50' : 'border-stone-200 hover:border-stone-400'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="saved-address"
+                              className="mt-1 accent-stone-900"
+                              checked={selectedAddressId === address.id}
+                              onChange={() => setSelectedAddressId(address.id ?? '')}
+                            />
+                            <span>
+                              <span className="block font-medium text-stone-950">
+                                {address.label}
+                                {address.isDefault ? <span className="ml-2 text-xs font-normal text-stone-500">Default</span> : null}
+                              </span>
+                              {formatAddressLines(address).map((line) => (
+                                <span key={line} className="block text-stone-600">
+                                  {line}
+                                </span>
+                              ))}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
+              ) : null}
+              {needsShipping && (addressMode === 'new' || savedAddresses.length === 0) ? (
+                <>
+                  <AddressForm
+                    forcedErrors={formErrors.address}
+                    onSubmit={(address) => {
+                      setDraft(address);
+                      setFormErrors((current) => ({ ...current, address: {} }));
+                    }}
+                    submitLabel="Use this address"
+                    showDefaultToggle={false}
+                  />
+                  <label className="mt-4 flex items-center gap-2 text-sm text-stone-700">
+                    <input type="checkbox" className="h-4 w-4 accent-stone-900" checked={saveNewAddress} onChange={(e) => setSaveNewAddress(e.target.checked)} />
+                    Save this address to my account
+                  </label>
+                  {draft && draft.line1 ? (
+                    <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                      Delivering to: {formatAddressLines(draft as Address).join(' · ')}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+            </section>
+
+            {cart.items.some((item) => item.fulfillmentType === 'service') ? (
+              <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+                <SectionTitle step={3} title="Appointments" />
+                <div className="space-y-4">
+                  {cart.items
+                    .filter((item) => item.fulfillmentType === 'service')
+                    .map((item) => (
+                      <div key={item.id}>
+                        <p className="mb-2 text-sm font-medium text-stone-950">{item.product.title}</p>
+                        <ServiceSlotPicker
+                          productId={item.productId}
+                          selected={(item.serviceSlot as unknown as CartServiceSlot | null) ?? null}
+                          busy={slotBusyId === item.id}
+                          onConfirm={(slot) => changeSlot(item.id, slot)}
+                        />
+                      </div>
+                    ))}
+                </div>
+                {missingSlots.length > 0 ? (
+                  <p className="mt-4 text-sm text-amber-800" role="alert">
+                    {pluralize(missingSlots.length, 'service')} still need{missingSlots.length === 1 ? 's' : ''} a date and time.
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={needsShipping ? (cart.items.some((i) => i.fulfillmentType === 'service') ? 4 : 3) : 3} title="Payment" />
+              <p className="mb-4 text-xs text-stone-500">Payments on EasyShop AI are simulated: no real charge is made and no card data leaves this page.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PaymentOption
+                  active={paymentMethod === 'cod'}
+                  onClick={() => setPaymentMethod('cod')}
+                  icon={<Banknote className="h-5 w-5" />}
+                  title="Cash on delivery"
+                  description="Pay the carrier when your order arrives."
+                />
+                <PaymentOption
+                  active={paymentMethod === 'simulated_card'}
+                  onClick={() => setPaymentMethod('simulated_card')}
+                  icon={<CreditCard className="h-5 w-5" />}
+                  title="Card (simulated)"
+                  description="Instant payment confirmation, required for digital downloads."
+                />
+              </div>
+              {paymentMethod === 'simulated_card' ? (
+                <div className="mt-4 space-y-4 rounded-2xl bg-stone-50 p-4">
+                  <Field label="Card number" htmlFor="card-number" error={formErrors.card.number}>
+                    <Input
+                      id="card-number"
+                      inputMode="numeric"
+                      autoComplete="cc-number"
+                      placeholder="4242 4242 4242 4242"
+                      value={formatCardNumber(card.number)}
+                      onChange={(e) => setCard((current) => ({ ...current, number: e.target.value }))}
+                      invalid={Boolean(formErrors.card.number)}
+                    />
+                  </Field>
+                  <Field label="Name on card" htmlFor="card-name" error={formErrors.card.holderName}>
+                    <Input
+                      id="card-name"
+                      autoComplete="cc-name"
+                      value={card.holderName}
+                      onChange={(e) => setCard((current) => ({ ...current, holderName: e.target.value }))}
+                      invalid={Boolean(formErrors.card.holderName)}
+                    />
+                  </Field>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field label="Expiry (MM/YY)" htmlFor="card-expiry" error={formErrors.card.expiry}>
+                      <Input
+                        id="card-expiry"
+                        inputMode="numeric"
+                        autoComplete="cc-exp"
+                        placeholder="12/30"
+                        value={card.expiry}
+                        onChange={(e) => {
+                          const value = digitsOnly(e.target.value).slice(0, 4);
+                          setCard((current) => ({ ...current, expiry: value.length > 2 ? `${value.slice(0, 2)}/${value.slice(2)}` : value }));
+                        }}
+                        invalid={Boolean(formErrors.card.expiry)}
+                      />
+                    </Field>
+                    <Field label="Security code" htmlFor="card-cvc" error={formErrors.card.cvc}>
+                      <Input
+                        id="card-cvc"
+                        inputMode="numeric"
+                        autoComplete="cc-csc"
+                        placeholder="123"
+                        value={card.cvc}
+                        onChange={(e) => setCard((current) => ({ ...current, cvc: digitsOnly(e.target.value).slice(0, 4) }))}
+                        invalid={Boolean(formErrors.card.cvc)}
+                      />
+                    </Field>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                    <span>
+                      {cardBrand(card.number) === 'other' ? 'Test card' : cardBrand(card.number).toUpperCase()} ·{' '}
+                      <button
+                        type="button"
+                        className="underline underline-offset-4 hover:text-stone-900"
+                        onClick={() => setCard((current) => ({ ...current, number: TEST_CARD_NUMBER }))}
+                      >
+                        Use the test card 4242…
+                      </button>
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Lock className="h-3.5 w-3.5" /> Simulated payment
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={needsShipping ? (cart.items.some((i) => i.fulfillmentType === 'service') ? 5 : 4) : 4} title="Order notes" optional />
+              <Field hint="Shared with every store in this order.">
+                <Textarea value={notes} maxLength={1000} placeholder="Delivery instructions, gift notes, …" onChange={(e) => setNotes(e.target.value)} />
+              </Field>
+            </section>
+          </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-2xl border border-stone-200 bg-white p-6">
+              <h2 className="font-serif text-xl text-stone-950">Order summary</h2>
+              <div className="mt-4 max-h-80 space-y-5 overflow-y-auto pr-1">
+                {cart.stores.map((group) => {
+                  const currency = currencyOf(group.store.id);
+                  const discount = discounts[group.store.id];
+                  return (
+                    <div key={group.store.id}>
+                      <p className="text-xs font-medium uppercase tracking-wider text-stone-500">{group.store.name}</p>
+                      <ul className="mt-2 space-y-1">
+                        {group.items.map((item) => (
+                          <li key={item.id} className="flex items-start justify-between gap-3 text-sm">
+                            <span className="min-w-0 text-stone-700">
+                              <span className="truncate">{item.product.title}</span>
+                              {item.variant ? <span className="text-stone-500"> · {item.variant.title}</span> : null}{' '}
+                              <span className="text-stone-500">× {item.quantity}</span>
+                            </span>
+                            <span className="shrink-0 tabular-nums text-stone-900">{formatMoney(item.lineTotalCents, currency)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Field
+                        label="Discount code"
+                        hint={
+                          discount?.status === 'valid'
+                            ? undefined
+                            : discount?.status === 'invalid'
+                              ? undefined
+                              : 'Codes are checked for this store before you place the order.'
+                        }
+                        error={discount?.status === 'invalid' ? discount.message : undefined}
+                        className="mt-3"
+                      >
+                        <div className="flex gap-2">
+                          <Input
+                            value={codes[group.store.id] ?? ''}
+                            maxLength={32}
+                            placeholder="Optional"
+                            aria-label={`Discount code for ${group.store.name}`}
+                            invalid={discount?.status === 'invalid'}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setCodes((current) => ({ ...current, [group.store.id]: next }));
+                              setDiscounts((current) => ({ ...current, [group.store.id]: { status: 'idle' } }));
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={discount?.status === 'checking'}
+                            disabled={(codes[group.store.id] ?? '').trim().length === 0 || discount?.status === 'valid'}
+                            onClick={() => void applyCode(group.store.id)}
+                          >
+                            {discount?.status === 'valid' ? 'Applied' : 'Apply'}
+                          </Button>
+                        </div>
+                      </Field>
+                      {discount?.status === 'valid' ? (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                          <Check className="h-3.5 w-3.5" /> {discount.code} saves {formatMoney(discount.discountCents ?? 0, currency)}
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <dl className="mt-4 space-y-2 border-t border-stone-200 pt-4 text-sm">
+                <Row label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
+                {cart.totals.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" /> : null}
+                {codeDiscountCents > 0 ? (
+                  <Row label={cart.totals.discountCents > 0 ? 'Promo codes' : 'Discount'} value={formatSignedMoney(-codeDiscountCents)} valueClass="text-emerald-700" />
+                ) : null}
+                <Row label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
+                {cart.totals.taxCents > 0 ? <Row label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
+                <div className="flex items-center justify-between border-t border-stone-200 pt-3 text-base font-semibold text-stone-950">
+                  <dt>Total</dt>
+                  <dd className="tabular-nums">{formatMoney(payableTotal)}</dd>
+                </div>
+              </dl>
+              <Button size="lg" className="mt-5 w-full" onClick={() => void placeOrder()} loading={submitting}>
+                {paymentMethod === 'simulated_card' ? `Pay ${formatMoney(payableTotal)}` : `Place order · ${formatMoney(payableTotal)}`}
+              </Button>
+              <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-stone-500">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Prices, stock and totals are verified by the server when the order is placed. Submitting twice creates only one
+                order per store.
+              </p>
+              <div className="mt-3 text-center">
+                <Link href="/cart" className="text-xs text-stone-600 underline-offset-4 hover:underline">
+                  Back to cart
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SectionTitle({ step, title, optional = false }: { step: number; title: string; optional?: boolean }) {
+  return (
+    <h2 className="mb-4 flex items-center gap-3 font-serif text-lg text-stone-950">
+      <span className="grid h-7 w-7 place-items-center rounded-full bg-stone-950 text-xs font-semibold text-white">{step}</span>
+      {title}
+      {optional ? <span className="text-xs font-normal text-stone-400">Optional</span> : null}
+    </h2>
+  );
+}
+
+function Tab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+        active ? 'bg-stone-950 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function PaymentOption({ active, onClick, icon, title, description }: { active: boolean; onClick: () => void; icon: React.ReactNode; title: string; description: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-2xl border p-4 text-left transition ${
+        active ? 'border-stone-950 bg-stone-50 ring-1 ring-stone-950' : 'border-stone-200 hover:border-stone-400'
+      }`}
+    >
+      <span className="flex items-center gap-2 text-sm font-medium text-stone-950">
+        {icon}
+        {title}
+      </span>
+      <span className="mt-1 block text-xs text-stone-600">{description}</span>
+    </button>
+  );
+}
+
+function Row({ label, value, valueClass = 'text-stone-900' }: { label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <dt className="text-stone-600">{label}</dt>
+      <dd className={`tabular-nums ${valueClass}`}>{value}</dd>
+    </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <CommercePage>
+      <CheckoutView />
+    </CommercePage>
+  );
+}
