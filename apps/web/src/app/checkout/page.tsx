@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Banknote, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { Banknote, Check, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
-import { errorMessage, isUnauthorized, submitCheckout, updateProfile } from '@/features/commerce/api';
+import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
 import {
   cardBrand,
@@ -34,6 +34,14 @@ import { SignInPanel } from '@/features/commerce/components/sign-in-panel';
 
 type PaymentMethod = 'cod' | 'simulated_card';
 
+/** Per-store promo code state: the server confirms the code before the order is placed. */
+interface DiscountState {
+  status: 'idle' | 'checking' | 'valid' | 'invalid';
+  message?: string;
+  code?: string;
+  discountCents?: number;
+}
+
 function savedAddressesOf(raw: Array<Record<string, unknown>> | undefined): Address[] {
   return (raw ?? []).map((entry) => parseAddress(entry as Partial<Address>)).filter((entry): entry is Address => entry !== null);
 }
@@ -49,6 +57,7 @@ function CheckoutView() {
   const [draft, setDraft] = useState<Partial<Address>>(EMPTY_ADDRESS);
   const [saveNewAddress, setSaveNewAddress] = useState(true);
   const [codes, setCodes] = useState<Record<string, string>>({});
+  const [discounts, setDiscounts] = useState<Record<string, DiscountState>>({});
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [card, setCard] = useState<CardInput>({ number: '', holderName: '', expiry: '', cvc: '' });
   const [notes, setNotes] = useState('');
@@ -69,6 +78,39 @@ function CheckoutView() {
 
   const missingSlots = itemsMissingServiceSlot(cart.items);
   const isEmpty = cart.items.length === 0;
+
+  // A confirmed code only holds for the cart it was checked against; when the
+  // cart changes the shopper applies it again.
+  const cartSubtotal = cart.totals.subtotalCents;
+  useEffect(() => {
+    setDiscounts((current) => {
+      const next: Record<string, DiscountState> = {};
+      for (const [storeId, entry] of Object.entries(current)) next[storeId] = entry.status === 'valid' ? { status: 'idle' } : entry;
+      return next;
+    });
+  }, [cartSubtotal]);
+
+  const codeDiscountCents = cart.stores.reduce(
+    (sum, group) => sum + (discounts[group.store.id]?.status === 'valid' ? (discounts[group.store.id]?.discountCents ?? 0) : 0),
+    0,
+  );
+  const payableTotal = Math.max(0, cart.totals.totalCents - codeDiscountCents);
+
+  async function applyCode(storeId: string) {
+    const group = cart.stores.find((candidate) => candidate.store.id === storeId);
+    const code = (codes[storeId] ?? '').trim().toUpperCase();
+    if (!group || !code) return;
+    setDiscounts((current) => ({ ...current, [storeId]: { status: 'checking', code } }));
+    try {
+      const result = await validateDiscount(storeId, code, group.subtotalCents);
+      setDiscounts((current) => ({ ...current, [storeId]: { status: 'valid', code: result.code, discountCents: result.discountCents } }));
+    } catch (err) {
+      setDiscounts((current) => ({
+        ...current,
+        [storeId]: { status: 'invalid', code, message: errorMessage(err, 'This code cannot be used for this order.') },
+      }));
+    }
+  }
 
   async function changeSlot(itemId: string, slot: CartServiceSlot) {
     const item = cart.items.find((candidate) => candidate.id === itemId);
@@ -121,7 +163,14 @@ function CheckoutView() {
     const discountCodesByStore: Record<string, string> = {};
     for (const group of cart.stores) {
       const code = (codes[group.store.id] ?? '').trim();
-      if (code) discountCodesByStore[group.store.id] = code;
+      if (!code) continue;
+      // An unchecked or rejected code would be dropped silently by the server,
+      // so the shopper sees the problem instead of paying an unexpected total.
+      if (discounts[group.store.id]?.status !== 'valid') {
+        setError(`Apply the discount code for ${group.store.name}, or remove it, before placing the order.`);
+        return;
+      }
+      discountCodesByStore[group.store.id] = code;
     }
 
     // One key per checkout attempt: a retry after a lost response returns the
@@ -382,12 +431,6 @@ function CheckoutView() {
                   </div>
                 </div>
               ) : null}
-              {paymentMethod === 'cod' && cart.items.some((item) => item.fulfillmentType === 'digital') ? (
-                <p className="mt-3 text-sm text-amber-800">
-                  Digital items are released once payment is confirmed. With cash on delivery the store releases them manually; card
-                  payment unlocks them instantly.
-                </p>
-              ) : null}
             </section>
 
             <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
@@ -404,6 +447,7 @@ function CheckoutView() {
               <div className="mt-4 max-h-80 space-y-5 overflow-y-auto pr-1">
                 {cart.stores.map((group) => {
                   const currency = currencyOf(group.store.id);
+                  const discount = discounts[group.store.id];
                   return (
                     <div key={group.store.id}>
                       <p className="text-xs font-medium uppercase tracking-wider text-stone-500">{group.store.name}</p>
@@ -419,14 +463,47 @@ function CheckoutView() {
                           </li>
                         ))}
                       </ul>
-                      <Field label="Discount code" hint="Checked when you place the order." className="mt-3">
-                        <Input
-                          value={codes[group.store.id] ?? ''}
-                          maxLength={40}
-                          placeholder="Optional"
-                          onChange={(e) => setCodes((current) => ({ ...current, [group.store.id]: e.target.value }))}
-                        />
+                      <Field
+                        label="Discount code"
+                        hint={
+                          discount?.status === 'valid'
+                            ? undefined
+                            : discount?.status === 'invalid'
+                              ? undefined
+                              : 'Codes are checked for this store before you place the order.'
+                        }
+                        error={discount?.status === 'invalid' ? discount.message : undefined}
+                        className="mt-3"
+                      >
+                        <div className="flex gap-2">
+                          <Input
+                            value={codes[group.store.id] ?? ''}
+                            maxLength={32}
+                            placeholder="Optional"
+                            aria-label={`Discount code for ${group.store.name}`}
+                            invalid={discount?.status === 'invalid'}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setCodes((current) => ({ ...current, [group.store.id]: next }));
+                              setDiscounts((current) => ({ ...current, [group.store.id]: { status: 'idle' } }));
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={discount?.status === 'checking'}
+                            disabled={(codes[group.store.id] ?? '').trim().length === 0 || discount?.status === 'valid'}
+                            onClick={() => void applyCode(group.store.id)}
+                          >
+                            {discount?.status === 'valid' ? 'Applied' : 'Apply'}
+                          </Button>
+                        </div>
                       </Field>
+                      {discount?.status === 'valid' ? (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                          <Check className="h-3.5 w-3.5" /> {discount.code} saves {formatMoney(discount.discountCents ?? 0, currency)}
+                        </p>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -434,15 +511,18 @@ function CheckoutView() {
               <dl className="mt-4 space-y-2 border-t border-stone-200 pt-4 text-sm">
                 <Row label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
                 {cart.totals.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" /> : null}
+                {codeDiscountCents > 0 ? (
+                  <Row label={cart.totals.discountCents > 0 ? 'Promo codes' : 'Discount'} value={formatSignedMoney(-codeDiscountCents)} valueClass="text-emerald-700" />
+                ) : null}
                 <Row label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
                 {cart.totals.taxCents > 0 ? <Row label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
                 <div className="flex items-center justify-between border-t border-stone-200 pt-3 text-base font-semibold text-stone-950">
                   <dt>Total</dt>
-                  <dd className="tabular-nums">{formatMoney(cart.totals.totalCents)}</dd>
+                  <dd className="tabular-nums">{formatMoney(payableTotal)}</dd>
                 </div>
               </dl>
               <Button size="lg" className="mt-5 w-full" onClick={() => void placeOrder()} loading={submitting}>
-                {paymentMethod === 'simulated_card' ? `Pay ${formatMoney(cart.totals.totalCents)}` : `Place order · ${formatMoney(cart.totals.totalCents)}`}
+                {paymentMethod === 'simulated_card' ? `Pay ${formatMoney(payableTotal)}` : `Place order · ${formatMoney(payableTotal)}`}
               </Button>
               <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-stone-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />

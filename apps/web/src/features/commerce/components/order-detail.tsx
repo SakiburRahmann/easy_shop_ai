@@ -5,15 +5,15 @@ import Link from 'next/link';
 import { Download, ExternalLink, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
 import type { OrderDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
-import { cancelOrder, errorMessage, getOrder, requestOrderReturn } from '../api';
+import { cancelOrder, errorMessage, getOrderDetail, requestOrderReturn } from '../api';
 import { safeHref } from '../cart-actions';
 import { formatAddressLines, type Address } from '../checkout-rules';
 import { formatDate, formatDateTime, formatMoney, pluralize } from '../format';
 import { useRealtime, useResource } from '../hooks';
-import { ORDER_STATUS_META, canCancelOrder, canRequestReturn } from '../order-status';
+import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, returnStatusMeta } from '../order-status';
 import { OrderStatusBadge, OrderTimeline, OrderTotals, ServiceSlotLine } from './order-parts';
 import { ProductThumb } from './cart-parts';
-import { Button, ErrorState, LoadingBlock, Textarea } from './primitives';
+import { Badge, Button, ErrorState, LoadingBlock, Textarea } from './primitives';
 
 export function storeHref(order: OrderDTO): string | null {
   return order.storeSlug ? `/store/${order.storeSlug}` : null;
@@ -62,7 +62,9 @@ export function OrderCard({ order, onOpen }: { order: OrderDTO; onOpen: (orderId
 
 export function OrderDetailView({ orderId }: { orderId: string }) {
   const { addItem } = useCart();
-  const { data: order, loading, error, reload, setData } = useResource(() => getOrder(orderId), [orderId]);
+  const { data: detail, loading, error, reload, setData } = useResource(() => getOrderDetail(orderId), [orderId]);
+  const order = detail?.order ?? null;
+  const returns = detail?.returns ?? [];
   const [action, setAction] = useState<'cancel' | 'return' | null>(null);
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -78,7 +80,9 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const href = storeHref(order);
   const hasPhysicalItems = order.items.some((item) => item.fulfillmentType === 'physical');
   const cancellable = canCancelOrder(order.status);
-  const returnable = canRequestReturn(order.status, { hasPhysicalItems, paymentStatus: order.paymentStatus });
+  // A rejected request may be replaced by a new one; an open one may not.
+  const hasOpenReturn = returns.some((entry) => entry.status === 'requested' || entry.status === 'approved');
+  const returnable = canRequestReturn(order.status, { hasPhysicalItems, paymentStatus: order.paymentStatus }) || (order.status === 'refund_requested' && !hasOpenReturn && order.paymentStatus !== 'refunded');
   const address = formatAddressLines(order.shippingAddress as unknown as Address | null);
 
   async function runAction(work: () => Promise<OrderDTO>) {
@@ -86,7 +90,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
     setActionError(null);
     try {
       const updated = await work();
-      setData(updated);
+      setData((current) => (current ? { ...current, order: updated } : current));
       setAction(null);
       setReason('');
       void reload();
@@ -142,7 +146,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ) : null}
           {returnable ? (
             <Button variant="secondary" size="sm" onClick={() => setAction(action === 'return' ? null : 'return')}>
-              <RotateCcw className="h-3.5 w-3.5" /> {order.status === 'refund_requested' ? 'Return requested' : 'Return or refund'}
+              <RotateCcw className="h-3.5 w-3.5" /> {returns.length > 0 ? 'Request again' : 'Return or refund'}
             </Button>
           ) : null}
         </div>
@@ -154,8 +158,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <>
               <h3 className="font-serif text-lg text-stone-950">Cancel this order?</h3>
               <p className="mt-1 text-sm text-stone-600">
-                The store has not shipped yet. Cancelling stops preparation and frees the reserved stock.
-                {order.paymentStatus === 'paid' ? ' Your payment will be refunded by the store.' : ''}
+                The store has not shipped this order yet. Cancelling stops preparation and returns the reserved items to the store.
+                {order.paymentStatus === 'paid' ? ' Because it was paid by card, the payment is refunded immediately.' : ''}
               </p>
               <div className="mt-4 flex gap-2">
                 <Button variant="danger" loading={working} onClick={() => void runAction(() => cancelOrder(order.id))}>
@@ -255,6 +259,32 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               </p>
             ) : null}
           </section>
+          {returns.length > 0 ? (
+            <section className="rounded-2xl border border-stone-200 bg-white p-5">
+              <h2 className="mb-4 font-serif text-lg text-stone-950">Returns and refunds</h2>
+              <ul className="space-y-4">
+                {returns.map((entry) => {
+                  const meta = returnStatusMeta(entry.status);
+                  return (
+                    <li key={entry.id} className="rounded-xl bg-stone-50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge tone={meta.tone}>{meta.label}</Badge>
+                        <span className="text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(entry.refundCents)}</span>
+                      </div>
+                      <p className="mt-2 text-sm text-stone-700">{entry.reason}</p>
+                      {meta.description ? <p className="mt-1 text-xs text-stone-500">{meta.description}</p> : null}
+                      {entry.sellerNote ? (
+                        <p className="mt-2 border-t border-stone-200 pt-2 text-xs text-stone-600">
+                          <span className="font-medium text-stone-800">Reply from the store:</span> {entry.sellerNote}
+                        </p>
+                      ) : null}
+                      <p className="mt-1 text-xs text-stone-500">Requested {formatDateTime(entry.createdAt)}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
         </div>
 
         <aside className="space-y-6">

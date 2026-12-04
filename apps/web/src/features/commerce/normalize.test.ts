@@ -185,6 +185,58 @@ test('admin overview and moderation queue', () => {
   assert.equal(queue.questions[0]?.body, 'Is it dishwasher safe?');
 });
 
+test('moderation rows arrive as raw table rows joined with the author and product', () => {
+  const queue = normalizeModeration({
+    reviews: [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        product_id: 'p_1',
+        user_id: 'u_1',
+        rating: 2,
+        title: 'Arrived late',
+        body: 'Took two weeks',
+        status: 'flagged',
+        created_at: '2026-12-04T10:00:00Z',
+        profiles: { full_name: 'Ada Lovelace' },
+        products: { title: 'Enamel Mug' },
+      },
+    ],
+    questions: [
+      {
+        id: '22222222-2222-4222-8222-222222222222',
+        product_id: 'p_1',
+        question: 'Is it dishwasher safe?',
+        answer: null,
+        status: 'published',
+        created_at: '2026-12-03T10:00:00Z',
+      },
+    ],
+  });
+  assert.equal(queue.reviews[0]?.kind, 'product-review');
+  assert.equal(queue.reviews[0]?.authorName, 'Ada Lovelace');
+  assert.equal(queue.reviews[0]?.productName, 'Enamel Mug');
+  assert.equal(queue.reviews[0]?.productId, 'p_1');
+  assert.equal(queue.reviews[0]?.status, 'flagged');
+  assert.equal(queue.questions[0]?.kind, 'qna');
+  assert.equal(queue.questions[0]?.body, 'Is it dishwasher safe?');
+  assert.equal(queue.questions[0]?.rating, null);
+});
+
+test('wishlist and following arrive wrapped, checkout as { orders }', () => {
+  const product = { id: 'p_1', slug: 'mug', title: 'Mug', images: [], stockQty: 1, trackInventory: true };
+  const wishlist = normalizeWishlist({ products: [product] });
+  assert.equal(wishlist[0]?.productId, 'p_1');
+  assert.equal(wishlist[0]?.product?.title, 'Mug');
+  assert.deepEqual(normalizeWishlist({ saved: true }), []);
+
+  const following = normalizeFollowing({ stores: [{ id: 's_1', slug: 'acme', name: 'Acme' }] });
+  assert.equal(following[0]?.storeId, 's_1');
+  assert.equal(following[0]?.store?.name, 'Acme');
+
+  const order = { id: 'o_1', orderNumber: 'ES-1', status: 'confirmed', totalCents: 100, items: [] };
+  assert.equal(normalizeCheckoutOrders({ orders: [order] })[0]?.id, 'o_1');
+});
+
 test('normalizePage returns a usable meta object even without a server meta', () => {
   const page = normalizePage([1, 2, 3], undefined, 1, 2);
   assert.deepEqual(page.meta, { page: 1, limit: 2, total: 3, totalPages: 2 });

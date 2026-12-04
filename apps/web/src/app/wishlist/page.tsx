@@ -29,7 +29,9 @@ function WishlistView() {
     void Promise.all(
       missing.map(async (entry) => {
         try {
-          const { data: product } = await apiGet<ProductDTO>(`/products/${encodeURIComponent(entry.productId)}`);
+          // The product route answers `{ product, store, … }`.
+          const { data } = await apiGet<{ product?: ProductDTO } | ProductDTO>(`/products/${encodeURIComponent(entry.productId)}`);
+          const product = data && 'product' in data && data.product ? data.product : (data as ProductDTO | null);
           return product ? ([entry.productId, product] as const) : null;
         } catch {
           return null;

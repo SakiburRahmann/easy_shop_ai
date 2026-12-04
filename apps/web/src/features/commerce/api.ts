@@ -3,6 +3,10 @@ import { apiDelete, apiGet, apiPatch, apiPost, ApiClientError } from '@/lib/api-
 import type { UserProfile } from '@/lib/auth-context';
 import type { Address } from './checkout-rules';
 import {
+  asNumber,
+  asNullableString,
+  asString,
+  isRecord,
   normalizeAdminOverview,
   normalizeCheckoutOrders,
   normalizeFollowing,
@@ -101,25 +105,87 @@ export async function getOrders(params: OrderListParams = {}): Promise<PageResul
   return normalizeOrdersPage(data, meta, page, limit);
 }
 
-export async function getOrder(orderId: string): Promise<OrderDTO> {
-  const { data } = await apiGet<unknown>(`/orders/${encodeURIComponent(orderId)}`);
-  const order = normalizeOrder(data);
-  if (!order) throw new ApiClientError('INVALID_RESPONSE', 'The order could not be read.', 200);
-  return order;
+/** A return or refund request attached to an order (`order_returns` row). */
+export interface ReturnRequest {
+  id: string;
+  status: 'requested' | 'approved' | 'rejected' | 'refunded' | string;
+  reason: string;
+  refundCents: number;
+  sellerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
+export interface OrderDetail {
+  order: OrderDTO;
+  returns: ReturnRequest[];
+}
+
+function normalizeReturnRequest(raw: unknown): ReturnRequest | null {
+  if (!isRecord(raw)) return null;
+  const id = asString(raw.id);
+  if (!id) return null;
+  return {
+    id,
+    status: asString(raw.status, 'requested'),
+    reason: asString(raw.reason),
+    refundCents: asNumber(raw.refundCents ?? raw.refund_cents),
+    sellerNote: asNullableString(raw.sellerNote ?? raw.seller_note),
+    createdAt: asString(raw.createdAt ?? raw.created_at),
+    updatedAt: asString(raw.updatedAt ?? raw.updated_at, asString(raw.createdAt ?? raw.created_at)),
+  };
+}
+
+/** `GET /orders/:id` answers `{ order, returns }`. */
+export async function getOrderDetail(orderId: string): Promise<OrderDetail> {
+  const { data } = await apiGet<unknown>(`/orders/${encodeURIComponent(orderId)}`);
+  const source = isRecord(data) && isRecord(data.order) ? data.order : data;
+  const order = normalizeOrder(source);
+  if (!order) throw new ApiClientError('INVALID_RESPONSE', 'The order could not be read.', 200);
+  const returns = isRecord(data) && Array.isArray(data.returns) ? data.returns : [];
+  return {
+    order,
+    returns: returns.map(normalizeReturnRequest).filter((entry): entry is ReturnRequest => entry !== null),
+  };
+}
+
+export async function getOrder(orderId: string): Promise<OrderDTO> {
+  return (await getOrderDetail(orderId)).order;
+}
+
+/** The cancel route answers `{ order }` with the cancelled order. */
 export async function cancelOrder(orderId: string): Promise<OrderDTO> {
   const { data } = await apiPost<unknown>(`/orders/${encodeURIComponent(orderId)}/cancel`);
-  const order = normalizeOrder(data);
+  const source = isRecord(data) && isRecord(data.order) ? data.order : data;
+  const order = normalizeOrder(source);
   if (order) return order;
   return getOrder(orderId);
 }
 
+/**
+ * The return route answers `{ returnRequest }` and moves the order to
+ * `refund_requested`, so the fresh order is read back for the UI.
+ */
 export async function requestOrderReturn(orderId: string, reason: string): Promise<OrderDTO> {
-  const { data } = await apiPost<unknown>(`/orders/${encodeURIComponent(orderId)}/returns`, { reason });
-  const order = normalizeOrder(data);
-  if (order) return order;
+  await apiPost<unknown>(`/orders/${encodeURIComponent(orderId)}/returns`, { reason });
   return getOrder(orderId);
+}
+
+export interface DiscountValidation {
+  code: string;
+  discountCents: number;
+  type: 'percentage' | 'fixed' | string;
+  value: number;
+}
+
+/**
+ * Checks a promo code against a store's subtotal without placing the order.
+ * Rejects with `DISCOUNT_NOT_FOUND` or `DISCOUNT_INELIGIBLE`; the server
+ * validates the code again when the order is placed.
+ */
+export async function validateDiscount(storeId: string, code: string, subtotalCents: number): Promise<DiscountValidation> {
+  const { data } = await apiPost<DiscountValidation>('/discounts/validate', { storeId, code, subtotalCents });
+  return data;
 }
 
 // ---------------------------------------------------------------------------
@@ -158,12 +224,12 @@ export async function unfollowStore(storeId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function getNotifications(): Promise<NotificationDTO[]> {
-  const { data } = await apiGet<unknown>('/me/notifications');
+  const { data } = await apiGet<unknown>('/notifications');
   return normalizeNotifications(data);
 }
 
 export async function markNotificationRead(notificationId: string): Promise<void> {
-  await apiPost(`/me/notifications/${encodeURIComponent(notificationId)}/read`);
+  await apiPost(`/notifications/${encodeURIComponent(notificationId)}/read`);
 }
 
 /** No bulk route exists in the contract, so the client marks each one. */
@@ -229,12 +295,13 @@ export async function getAdminModeration(): Promise<ModerationQueue> {
   return normalizeModeration(data);
 }
 
-export type ModerationKind = 'review' | 'question';
+/** Path segment of `PATCH /admin/moderation/:kind/:id` for each queue. */
+export type ModerationKind = 'product-review' | 'qna';
 
 export async function moderateContent(
   kind: ModerationKind,
   id: string,
-  body: { status: 'published' | 'flagged' | 'hidden' },
+  body: { status: 'published' | 'hidden' | 'flagged' },
 ): Promise<void> {
   await apiPatch(`/admin/moderation/${kind}/${encodeURIComponent(id)}`, body);
 }

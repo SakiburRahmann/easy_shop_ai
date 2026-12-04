@@ -44,9 +44,13 @@ export function ServiceSlotPicker({
 
   useEffect(() => {
     let cancelled = false;
-    void apiGet<ProductDTO>(`/products/${encodeURIComponent(productId)}`)
+    // The product route answers `{ product, store, variants, … }`.
+    void apiGet<{ product?: ProductDTO } | ProductDTO>(`/products/${encodeURIComponent(productId)}`)
       .then(({ data }) => {
-        if (!cancelled && data) setProduct(data);
+        if (!cancelled && data) {
+          const next = data && 'product' in data && data.product ? data.product : (data as ProductDTO);
+          setProduct(next);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(errorMessage(err, 'Could not load the available times.'));

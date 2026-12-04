@@ -12,6 +12,8 @@ import { CommercePage, RequireSignedIn } from '@/features/commerce/components/co
 import { Button, EmptyState, ErrorState, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
 const PAGE_SIZE = 12;
+/** Grouped tabs ("In progress", "Returns") span several statuses; the API filters one status at a time. */
+const SCAN_LIMIT = 100;
 
 export default function OrdersPage() {
   return (
@@ -43,10 +45,15 @@ function OrdersList() {
   const [filterKey, setFilterKey] = useState('all');
   const [page, setPage] = useState(1);
   const filter = ORDER_STATUS_FILTERS.find((entry) => entry.key === filterKey) ?? ORDER_STATUS_FILTERS[0]!;
-  // Multi-status tabs are filtered here after fetching; single-status tabs use the API filter.
+  const grouped = filter.statuses.length > 1;
+  // Grouped tabs fetch the newest orders once and paginate here; single-status
+  // tabs (and "All") paginate on the server.
   const serverStatus = filter.statuses.length === 1 ? filter.statuses[0] : undefined;
 
-  const loader = useCallback(() => getOrders({ page, limit: PAGE_SIZE, status: serverStatus }), [page, serverStatus]);
+  const loader = useCallback(
+    () => getOrders({ page: grouped ? 1 : page, limit: grouped ? SCAN_LIMIT : PAGE_SIZE, status: serverStatus }),
+    [grouped, page, serverStatus],
+  );
   const { data, loading, error, reload } = useResource(loader, [loader]);
 
   const userId = user?.id ?? null;
@@ -56,8 +63,9 @@ function OrdersList() {
     setPage(1);
   }, [filterKey]);
 
-  const orders = (data?.items ?? []).filter((order) => filter.statuses.length === 0 || filter.statuses.includes(order.status));
-  const meta = data?.meta;
+  const matching = (data?.items ?? []).filter((order) => filter.statuses.length === 0 || filter.statuses.includes(order.status));
+  const pageCount = grouped ? Math.max(1, Math.ceil(matching.length / PAGE_SIZE)) : (data?.meta.totalPages ?? 1);
+  const orders = grouped ? matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : matching;
   const isEmpty = !loading && orders.length === 0;
 
   return (
@@ -108,19 +116,18 @@ function OrdersList() {
           {orders.map((order) => (
             <OrderCard key={order.id} order={order} onOpen={(id) => (window.location.href = `/order/${id}`)} />
           ))}
-          {meta && (meta.totalPages > 1 || page > 1) ? (
+          {pageCount > 1 || page > 1 ? (
             <div className="flex items-center justify-between pt-2">
               <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
                 <ChevronLeft className="h-4 w-4" /> Previous
               </Button>
               <span className="text-sm text-stone-600">
-                Page {page}
-                {meta.totalPages > 0 ? ` of ${meta.totalPages}` : ''}
+                Page {page} of {pageCount}
               </span>
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={page >= meta.totalPages}
+                disabled={page >= pageCount}
                 onClick={() => setPage((current) => current + 1)}
               >
                 Next <ChevronRight className="h-4 w-4" />

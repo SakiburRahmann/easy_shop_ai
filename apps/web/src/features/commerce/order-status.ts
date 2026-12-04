@@ -108,9 +108,26 @@ export function isTerminalOrderStatus(status: OrderStatus): boolean {
   return status === 'cancelled' || status === 'refunded' || status === 'delivered';
 }
 
-/** Customers may cancel only before the store hands the parcel to a carrier. */
+/** Mirrors the cancel route: an order can be cancelled until the store ships it. */
 export function canCancelOrder(status: OrderStatus): boolean {
-  return status === 'pending' || status === 'confirmed';
+  return status === 'pending' || status === 'confirmed' || status === 'processing';
+}
+
+export type ReturnStatus = 'requested' | 'approved' | 'rejected' | 'refunded';
+
+export const RETURN_STATUS_META: Record<ReturnStatus, { label: string; tone: StatusTone; description: string }> = {
+  requested: { label: 'Requested', tone: 'warning', description: 'Waiting for the store to review the request.' },
+  approved: { label: 'Approved', tone: 'info', description: 'The store approved the return. Send the item back to receive the refund.' },
+  rejected: { label: 'Rejected', tone: 'danger', description: 'The store declined this request.' },
+  refunded: { label: 'Refunded', tone: 'success', description: 'The refund was issued.' },
+};
+
+export function returnStatusMeta(status: string): { label: string; tone: StatusTone; description: string } {
+  return (RETURN_STATUS_META as Record<string, { label: string; tone: StatusTone; description: string }>)[status] ?? {
+    label: status,
+    tone: 'neutral',
+    description: '',
+  };
 }
 
 /**

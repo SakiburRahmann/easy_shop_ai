@@ -41,6 +41,11 @@ function ModerationView() {
 
   const items = tab === 'reviews' ? data?.reviews ?? [] : data?.questions ?? [];
   const counts = { reviews: data?.reviews.length ?? 0, questions: data?.questions.length ?? 0 };
+  const flagged = {
+    reviews: (data?.reviews ?? []).filter((entry) => entry.status === 'flagged').length,
+    questions: (data?.questions ?? []).filter((entry) => entry.status === 'flagged').length,
+  };
+  const flaggedTotal = flagged.reviews + flagged.questions;
 
   return (
     <>
@@ -56,10 +61,16 @@ function ModerationView() {
               tab === key ? 'bg-stone-950 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
             }`}
           >
-            {key === 'reviews' ? 'Flagged reviews' : 'Flagged questions'} ({counts[key]})
+            {key === 'reviews' ? 'Product reviews' : 'Product questions'} ({counts[key]}
+            {flagged[key] > 0 ? `, ${flagged[key]} flagged` : ''})
           </button>
         ))}
       </div>
+      {!loading && flaggedTotal > 0 ? (
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900" role="status">
+          {flaggedTotal} {flaggedTotal === 1 ? 'item needs' : 'items need'} a decision: publish it to clear the flag, or hide it from shoppers.
+        </p>
+      ) : null}
       {notice ? (
         <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status">
           {notice}
@@ -68,7 +79,7 @@ function ModerationView() {
       {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
       {loading && !data ? <LoadingBlock rows={3} /> : null}
       {!loading && items.length === 0 ? (
-        <EmptyState icon={<Check className="h-5 w-5" />} title="Queue is clear" description="Nothing flagged is waiting for a decision." />
+        <EmptyState icon={<Check className="h-5 w-5" />} title="Nothing to review" description="No published or flagged content is waiting in this queue." />
       ) : (
         <ul className="space-y-4">
           {items.map((item) => (
@@ -82,9 +93,9 @@ function ModerationView() {
                         {item.rating}
                       </span>
                     ) : null}
-                    <span className="text-sm font-medium text-stone-950">{item.title || (item.kind === 'review' ? 'Review' : 'Question')}</span>
-                    <Badge tone="warning">
-                      <Flag className="h-3 w-3" /> {item.status}
+                    <span className="text-sm font-medium text-stone-950">{item.title || (item.kind === 'product-review' ? 'Review' : 'Question')}</span>
+                    <Badge tone={item.status === 'flagged' ? 'warning' : item.status === 'hidden' ? 'neutral' : 'success'}>
+                      {item.status === 'flagged' ? <Flag className="h-3 w-3" /> : null} {item.status}
                     </Badge>
                   </div>
                   {item.body ? <p className="mt-1.5 text-sm text-stone-700">{item.body}</p> : null}
@@ -94,9 +105,11 @@ function ModerationView() {
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <Button size="sm" disabled={busyId === item.id} onClick={() => void decide(item, 'published', 'Content published.')}>
-                    <Check className="h-3.5 w-3.5" /> Publish
-                  </Button>
+                  {item.status !== 'published' ? (
+                    <Button size="sm" disabled={busyId === item.id} onClick={() => void decide(item, 'published', 'Content published.')}>
+                      <Check className="h-3.5 w-3.5" /> Publish
+                    </Button>
+                  ) : null}
                   <Button size="sm" variant="danger" disabled={busyId === item.id} onClick={() => void decide(item, 'hidden', 'Content hidden from shoppers.')}>
                     <EyeOff className="h-3.5 w-3.5" /> Hide
                   </Button>

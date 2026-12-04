@@ -9,7 +9,8 @@ import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage, RequireSignedIn } from '@/features/commerce/components/commerce-page';
 import { Badge, Button, EmptyState, PageHeader } from '@/features/commerce/components/primitives';
 
-const MAX_ADDRESSES = 20;
+/** The profile route accepts at most ten saved addresses per shopper. */
+const MAX_ADDRESSES = 10;
 
 function AddressesView() {
   const { profile, refreshProfile } = useAuth();

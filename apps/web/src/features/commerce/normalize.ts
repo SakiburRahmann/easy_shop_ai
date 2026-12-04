@@ -411,9 +411,12 @@ export function normalizeAdminOverview(data: unknown): AdminOverviewDTO {
   };
 }
 
+/** Queue names as used by `PATCH /admin/moderation/:kind/:id`. */
+export type ModerationKind = 'product-review' | 'qna';
+
 export interface ModerationItem {
   id: string;
-  kind: 'review' | 'question';
+  kind: ModerationKind;
   status: string;
   title: string;
   body: string;
@@ -429,19 +432,21 @@ export interface ModerationQueue {
   questions: ModerationItem[];
 }
 
-function normalizeModerationItem(kind: 'review' | 'question', raw: unknown): ModerationItem | null {
+function normalizeModerationItem(kind: ModerationKind, raw: unknown): ModerationItem | null {
   if (!isRecord(raw)) return null;
   const id = asString(raw.id);
   if (!id) return null;
-  const product = isRecord(raw.product) ? raw.product : null;
-  const author = isRecord(raw.author) ? raw.author : null;
+  const product = isRecord(raw.product) ? raw.product : isRecord(raw.products) ? raw.products : null;
+  const author = isRecord(raw.author) ? raw.author : isRecord(raw.profiles) ? raw.profiles : null;
   const rating = asNumber(raw.rating, Number.NaN);
+  const question = asString(raw.question);
+  const answer = asNullableString(raw.answer);
   return {
     id,
     kind,
     status: asString(raw.status, 'published'),
-    title: asString(raw.title ?? (kind === 'question' ? raw.question : '')),
-    body: asString(raw.body ?? raw.answer ?? raw.question),
+    title: asString(raw.title, kind === 'qna' ? question : ''),
+    body: asString(raw.body, kind === 'qna' ? answer ?? question : ''),
     productId: asNullableString(raw.productId ?? raw.product_id ?? product?.id),
     productName: asNullableString(product?.title ?? raw.productTitle ?? raw.product_title),
     authorName: asNullableString(author?.fullName ?? author?.full_name ?? raw.authorName ?? raw.author_name ?? raw.customerName),
@@ -456,10 +461,10 @@ export function normalizeModeration(data: unknown): ModerationQueue {
   const questionsRaw = raw.questions ?? raw.qna ?? raw.flaggedQna ?? raw.flagged_qna ?? [];
   return {
     reviews: asArray<unknown>(reviewsRaw)
-      .map((item) => normalizeModerationItem('review', item))
+      .map((item) => normalizeModerationItem('product-review', item))
       .filter((item): item is ModerationItem => item !== null),
     questions: asArray<unknown>(questionsRaw)
-      .map((item) => normalizeModerationItem('question', item))
+      .map((item) => normalizeModerationItem('qna', item))
       .filter((item): item is ModerationItem => item !== null),
   };
 }

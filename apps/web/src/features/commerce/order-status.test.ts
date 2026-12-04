@@ -22,10 +22,11 @@ test('every order status has copy and a tone', () => {
   assert.equal(orderStatusMeta('unknown').label, 'Pending');
 });
 
-test('orders can be cancelled only before shipment', () => {
+test('orders can be cancelled until the store ships them', () => {
   assert.equal(canCancelOrder('pending'), true);
   assert.equal(canCancelOrder('confirmed'), true);
-  for (const status of ['processing', 'shipped', 'delivered', 'cancelled', 'refund_requested', 'refunded'] as const) {
+  assert.equal(canCancelOrder('processing'), true);
+  for (const status of ['shipped', 'delivered', 'cancelled', 'refund_requested', 'refunded'] as const) {
     assert.equal(canCancelOrder(status), false, status);
   }
 });
