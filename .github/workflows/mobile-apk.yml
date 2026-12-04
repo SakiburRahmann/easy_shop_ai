@@ -1,0 +1,71 @@
+name: Build Mobile Android APK (Expo)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/shared/**"
+      - ".github/workflows/mobile-apk.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-apk
+  cancel-in-progress: true
+
+jobs:
+  build-android-apk:
+    name: Expo Prebuild & Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies & verify TypeScript
+        run: |
+          npm ci
+          npm run build --workspace=@easyshop/shared
+          npm run typecheck --workspace=@easyshop/mobile
+
+      - name: Check if Expo app config exists
+        id: check_expo
+        run: |
+          if [ -f "apps/mobile/app.json" ] || [ -f "apps/mobile/app.config.ts" ] || [ -f "apps/mobile/app.config.js" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.check_expo.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        if: steps.check_expo.outputs.ready == 'true'
+
+      - name: Expo prebuild & Gradle APK
+        if: steps.check_expo.outputs.ready == 'true'
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+        run: |
+          npx expo prebuild --platform android --non-interactive
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload Android APK artifact
+        if: steps.check_expo.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: easyshop-ai-android-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
