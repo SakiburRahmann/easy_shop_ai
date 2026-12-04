@@ -2,12 +2,12 @@
 
 /**
  * Side-by-side product comparison (PRD 3.1): 2–4 products compared by price,
- * rating, and specs. Selection lives in localStorage (set on the PDP ⇄ button
- * or by Platform AI open_compare actions); data via GET /products/compare?ids=.
+ * rating, and specs. Selection lives in localStorage; data via GET /products/compare?ids=.
  */
 
 import { EmptyState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
+import { useCart } from '@/lib/cart-context';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
@@ -27,9 +27,11 @@ function readIds(): string[] {
 }
 
 export default function ComparePage() {
+  const { addItem } = useCart();
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const ids = readIds();
@@ -38,11 +40,27 @@ export default function ComparePage() {
       setLoading(false);
       return;
     }
+    if (ids.length < 2) {
+      // Fetch the single selected product via /products/:id so users see what they picked.
+      setLoading(true);
+      setError(null);
+      try {
+        const { data } = await apiGet<{ product: ProductDTO }>(`/products/${ids[0]}`);
+        setProducts(data.product ? [data.product] : []);
+      } catch {
+        setProducts([]);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const { data } = await apiGet<ProductDTO[]>('/products/compare', { ids: ids.join(',') });
-      setProducts(data);
+      const { data } = await apiGet<{ products: ProductDTO[] }>('/products/compare', {
+        ids: ids.join(','),
+      });
+      setProducts(Array.isArray(data) ? data : (data.products ?? []));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Comparison data unavailable.');
     } finally {
@@ -61,6 +79,17 @@ export default function ComparePage() {
     const ids = readIds().filter((id) => id !== productId);
     window.localStorage.setItem(COMPARE_KEY, JSON.stringify(ids));
     window.dispatchEvent(new Event('esai:compare-changed'));
+  }
+
+  function clearAll() {
+    window.localStorage.setItem(COMPARE_KEY, '[]');
+    window.dispatchEvent(new Event('esai:compare-changed'));
+  }
+
+  async function quickAdd(productId: string) {
+    await addItem({ productId, quantity: 1 });
+    setAddedId(productId);
+    setTimeout(() => setAddedId((cur) => (cur === productId ? null : cur)), 1800);
   }
 
   if (loading) {
@@ -91,17 +120,33 @@ export default function ComparePage() {
     return (
       <div className="py-6">
         <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          {products.length === 1
+            ? `1 product selected (${products[0]!.title}). Pick at least 1 more product to compare side-by-side.`
+            : 'Compare 2–4 products side by side by specs, price, and ratings.'}
+        </p>
         <div className="mt-6">
           <EmptyState
-            title={products.length === 0 ? 'Nothing to compare yet' : 'Add one more product'}
-            description="Open any product and press the ⇄ Compare button. You can compare 2–4 products side by side."
+            title={products.length === 1 ? 'Select one more product' : 'No products selected to compare'}
+            description="Click Compare on any product card or product detail page, or ask the AI assistant to compare items for you."
             action={
-              <Link
-                href="/search"
-                className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
-              >
-                Find products
-              </Link>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link
+                  href="/search"
+                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+                >
+                  Browse products
+                </Link>
+                {products.length === 1 && (
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    className="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    Clear selection
+                  </button>
+                )}
+              </div>
             }
           />
         </div>
@@ -109,87 +154,74 @@ export default function ComparePage() {
     );
   }
 
-  const rows: { label: string; render: (p: ProductDTO) => React.ReactNode }[] = [
-    {
-      label: 'Price',
-      render: (p) => <span className="font-bold">{formatCents(p.priceCents)}</span>,
-    },
-    {
-      label: 'Rating',
-      render: (p) => (
-        <span>
-          {p.ratingAvg.toFixed(1)} ★ ({p.ratingCount})
-        </span>
-      ),
-    },
-    { label: 'Type', render: (p) => <span>{fulfillmentLabel(p.fulfillmentType)}</span> },
-    {
-      label: 'Availability',
-      render: (p) =>
-        p.stockQty > 0 ? (
-          <span className="text-emerald-700">In stock</span>
-        ) : (
-          <span className="text-red-600">Out of stock</span>
-        ),
-    },
-    {
-      label: 'Wholesale tiers',
-      render: (p) =>
-        p.wholesaleTiers.length > 0 ? (
-          <span>
-            Yes — from {formatCents(Math.min(...p.wholesaleTiers.map((t) => t.unitPriceCents)))}
-          </span>
-        ) : (
-          <span>—</span>
-        ),
-    },
-    {
-      label: 'Brand',
-      render: (p) => p.brand || '—',
-    },
-    {
-      label: 'Top spec',
-      render: (p) => {
-        const entries = Object.entries(p.specs);
-        if (entries.length === 0) return '—';
-        const [k, v] = entries[0]!;
-        return (
-          <span>
-            <span className="font-medium">{k}:</span> {v}
-          </span>
-        );
-      },
-    },
-  ];
+  const allSpecKeys = [...new Set(products.flatMap((p) => Object.keys(p.specs ?? {})))];
 
   return (
     <div className="py-6">
-      <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
-      <div className="mt-6 overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
+          <p className="mt-1 text-sm text-zinc-500">Comparing {products.length} of up to 4 products</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link href="/search" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            + Add another
+          </Link>
+          <button
+            type="button"
+            onClick={clearAll}
+            className="text-sm text-zinc-500 hover:text-zinc-800"
+          >
+            Clear all
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead>
-            <tr>
-              <th className="w-32" />
+            <tr className="border-b border-zinc-200">
+              <th className="w-40 p-4 align-top font-medium text-zinc-500">Product</th>
               {products.map((p) => (
-                <th key={p.id} className="min-w-[180px] p-3 align-top">
-                  <div className="rounded-xl border border-zinc-200 bg-white p-3 text-left">
-                    {p.images[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.images[0]}
-                        alt={p.title}
-                        className="mb-2 aspect-square w-full rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className={cx('mb-2 aspect-square w-full rounded-lg bg-gradient-to-br', gradientFor(p.id))} />
-                    )}
-                    <Link
-                      href={`/product/${p.slug}`}
-                      className="line-clamp-2 text-sm font-semibold text-zinc-900 hover:text-indigo-700"
-                    >
+                <th key={p.id} className="p-4 align-top">
+                  <Link href={`/product/${p.slug}`} className="block">
+                    <div className="mb-3 aspect-[4/3] overflow-hidden rounded-lg bg-zinc-100">
+                      {p.images[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.images[0]}
+                          alt={p.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div
+                          className={cx(
+                            'flex h-full w-full items-center justify-center bg-gradient-to-br text-sm font-bold text-white',
+                            gradientFor(p.id),
+                          )}
+                        >
+                          {p.title}
+                        </div>
+                      )}
+                    </div>
+                    <span className="line-clamp-2 font-semibold text-zinc-900 hover:text-indigo-700">
                       {p.title}
-                    </Link>
-                    <button onClick={() => remove(p.id)} className="mt-1.5 text-xs text-red-600 hover:underline">
+                    </span>
+                  </Link>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={p.stockQty === 0}
+                      onClick={() => void quickAdd(p.id)}
+                      className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {addedId === p.id ? 'Added ✓' : 'Add to cart'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="text-xs font-normal text-red-600 hover:underline"
+                    >
                       Remove
                     </button>
                   </div>
@@ -197,20 +229,55 @@ export default function ComparePage() {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.label} className="border-t border-zinc-200">
-                <td className="p-3 text-sm font-medium text-zinc-500">{row.label}</td>
-                {products.map((p) => (
-                  <td key={p.id} className="p-3 text-sm text-zinc-800">
-                    {row.render(p)}
-                  </td>
-                ))}
-              </tr>
+          <tbody className="divide-y divide-zinc-200">
+            <CompareRow label="Price" values={products.map((p) => formatCents(p.priceCents))} bold />
+            <CompareRow
+              label="Rating"
+              values={products.map((p) => `${p.ratingAvg.toFixed(1)} ★ (${p.ratingCount})`)}
+            />
+            <CompareRow label="Type" values={products.map((p) => fulfillmentLabel(p.fulfillmentType))} />
+            <CompareRow
+              label="Availability"
+              values={products.map((p) => (p.stockQty > 0 ? `${p.stockQty} available` : 'Out of stock'))}
+            />
+            <CompareRow
+              label="Wholesale"
+              values={products.map((p) =>
+                p.wholesaleTiers.length > 0
+                  ? `From ${formatCents(Math.min(...p.wholesaleTiers.map((t) => t.unitPriceCents)))}`
+                  : '—',
+              )}
+            />
+            <CompareRow label="Brand" values={products.map((p) => p.brand || '—')} />
+            {allSpecKeys.map((k) => (
+              <CompareRow key={k} label={k} values={products.map((p) => String(p.specs?.[k] ?? '—'))} />
             ))}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+function CompareRow({
+  label,
+  values,
+  bold,
+}: {
+  label: string;
+  values: string[];
+  bold?: boolean;
+}) {
+  return (
+    <tr>
+      <th scope="row" className="bg-zinc-50 p-4 font-medium text-zinc-600">
+        {label}
+      </th>
+      {values.map((v, i) => (
+        <td key={i} className={cx('p-4 text-zinc-800', bold && 'text-base font-bold text-zinc-900')}>
+          {v}
+        </td>
+      ))}
+    </tr>
   );
 }

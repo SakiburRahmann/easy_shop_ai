@@ -1,12 +1,29 @@
 'use client';
 
-import { Badge, Card, StarRating } from '@/components/ui';
-import { cx, gradientFor, initialsFor } from '@/lib/utils';
-import type { StoreDTO } from '@easyshop/shared';
+import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Badge, Card, StarRating } from '@/components/ui';
+import { apiDelete, apiPost } from '@/lib/api-client';
+import { useAuth } from '@/lib/auth-context';
+import { cx, formatCents, gradientFor, initialsFor } from '@/lib/utils';
+import type { StoreDTO } from '@easyshop/shared';
 
-/** Store card for the Stores Directory and account "following" list. */
-export function StoreCard({ store, className }: { store: StoreDTO; className?: string }) {
+interface StorePreviewProduct {
+  id: string;
+  slug: string;
+  title: string;
+  image: string | null;
+  priceCents: number;
+}
+
+export type StoreWithPreviews = StoreDTO & {
+  previewProducts?: StorePreviewProduct[];
+};
+
+export function StoreCard({ store, className }: { store: StoreWithPreviews; className?: string }) {
+  const previews = store.previewProducts ?? [];
+
   return (
     <Card className={cx('card-lift overflow-hidden', className)}>
       <div className="relative h-24 bg-zinc-100">
@@ -47,6 +64,7 @@ export function StoreCard({ store, className }: { store: StoreDTO; className?: s
           </Badge>
         )}
       </div>
+
       <div className="px-4 pt-7 pb-4">
         <div className="flex items-start justify-between gap-2">
           <Link
@@ -58,13 +76,41 @@ export function StoreCard({ store, className }: { store: StoreDTO; className?: s
           <StarRating rating={store.ratingAvg} />
         </div>
         <p className="mt-1 line-clamp-2 min-h-[2rem] text-xs text-zinc-500">{store.tagline}</p>
-        <div className="mt-2 flex items-center gap-3 text-xs text-zinc-500">
+
+        {previews.length > 0 && (
+          <div className="mt-3 grid grid-cols-4 gap-1.5">
+            {previews.slice(0, 4).map((item) => (
+              <Link
+                key={item.id}
+                href={`/product/${item.slug}`}
+                title={`${item.title} (${formatCents(item.priceCents)})`}
+                className="group/prev block overflow-hidden rounded-md border border-zinc-200 bg-zinc-50"
+              >
+                {item.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="aspect-square w-full object-cover transition group-hover/prev:scale-105"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="flex aspect-square items-center justify-center text-[10px] font-medium text-zinc-400">
+                    {formatCents(item.priceCents)}
+                  </div>
+                )}
+              </Link>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-2.5 flex items-center gap-3 text-xs text-zinc-500">
           <span>{store.productCount} products</span>
           <span aria-hidden>·</span>
           <span>{store.followerCount} followers</span>
         </div>
+
         <div className="mt-3 flex gap-2">
-          {/* Direct jump to the seller's custom-built storefront (PRD 3.1). */}
           <Link
             href={`/store/${store.slug}`}
             className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-indigo-700"
@@ -79,15 +125,47 @@ export function StoreCard({ store, className }: { store: StoreDTO; className?: s
 }
 
 function FollowButton({ storeId }: { storeId: string }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [following, setFollowing] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function toggle() {
+    if (!user) {
+      router.push('/login?next=/stores');
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    const next = !following;
+    setFollowing(next);
+    try {
+      if (next) {
+        await apiPost(`/stores/${storeId}/follow`);
+      } else {
+        await apiDelete(`/stores/${storeId}/follow`);
+      }
+    } catch {
+      setFollowing(!next);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <button
-      onClick={() =>
-        window.dispatchEvent(new CustomEvent('esai:toggle-follow', { detail: { storeId } }))
-      }
-      className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-      title="Follow store"
+      type="button"
+      disabled={busy}
+      onClick={() => void toggle()}
+      className={cx(
+        'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+        following
+          ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+          : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50',
+      )}
+      title={following ? 'Unfollow store' : 'Follow store'}
     >
-      Follow
+      {following ? 'Following' : 'Follow'}
     </button>
   );
 }

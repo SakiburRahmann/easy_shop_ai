@@ -4,20 +4,18 @@
  * Product Detail Page client section (PRD 3.1): gallery, variants, wholesale
  * tiers, stock, description, reviews, Q&A, wishlist, quote request, add to
  * cart / buy now, and the mandatory "Visit Store" storefront link.
- *
- * NOTE: Review/QA shapes are local until Lane 2 lands the marketplace routes —
- * fields mirror the DB columns so the migration to shared DTOs is mechanical.
  */
 
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowUpRight } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
-import { apiDelete, apiPost } from '@/lib/api-client';
+import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 
 export interface PdpReview {
   id: string;
@@ -55,38 +53,86 @@ export function ProductDetail({
   const router = useRouter();
   const { addItem } = useCart();
   const { user, profile } = useAuth();
+
   const [activeImage, setActiveImage] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     payload.variants.find((v) => v.isDefault)?.id ?? payload.variants[0]?.id ?? null,
   );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
   const [tab, setTab] = useState<'description' | 'reviews' | 'qa'>('description');
   const [wishlisted, setWishlisted] = useState(false);
   const [slot, setSlot] = useState<{ date?: string; startTime: string; endTime: string } | null>(
-    null,
+    product.fulfillmentType === 'service' && product.serviceSlots?.[0]
+      ? {
+          date: product.serviceSlots[0].date,
+          startTime: product.serviceSlots[0].startTime,
+          endTime: product.serviceSlots[0].endTime,
+        }
+      : null,
   );
+
+  // Reviews, Q&A, Quote interactive state
+  const [reviews, setReviews] = useState<PdpReview[]>(payload.reviews);
+  const [questions, setQuestions] = useState<PdpQuestion[]>(payload.questions);
+  const [quoteStatus, setQuoteStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
+  const [quoteBusy, setQuoteBusy] = useState(false);
+
+  const [revRating, setRevRating] = useState(5);
+  const [revTitle, setRevTitle] = useState('');
+  const [revBody, setRevBody] = useState('');
+  const [revBusy, setRevBusy] = useState(false);
+  const [revMsg, setRevMsg] = useState<string | null>(null);
+
+  const [qText, setQText] = useState('');
+  const [qBusy, setQBusy] = useState(false);
+  const [qMsg, setQMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReviews(payload.reviews);
+    setQuestions(payload.questions);
+  }, [payload.reviews, payload.questions]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    apiGet<{ products: ProductDTO[] }>('/me/wishlist')
+      .then(({ data }) => {
+        if (!active) return;
+        const ids = new Set((data.products ?? []).map((p) => p.id));
+        setWishlisted(ids.has(product.id));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, product.id]);
 
   const selectedVariant = payload.variants.find((v) => v.id === selectedVariantId) ?? null;
   const effectivePriceCents = selectedVariant ? selectedVariant.priceCents : product.priceCents;
 
   function effectiveUnitPriceCents(): number {
-    // Wholesale tiers: best tier for current quantity (PRD 3.1 bulk pricing).
     const tiers = [...product.wholesaleTiers].sort((a, b) => b.minQty - a.minQty);
     const tier = tiers.find((t) => quantity >= t.minQty);
     return tier ? tier.unitPriceCents : effectivePriceCents;
   }
 
   async function addToCart(buyNow = false) {
-    await addItem({
-      productId: product.id,
-      variantId: selectedVariantId,
-      quantity,
-      serviceSlot:
-        product.fulfillmentType === 'service' && slot ? { ...slot, available: true } : null,
-    });
-    setAdded(true);
-    if (buyNow) router.push('/checkout');
+    setCartBusy(true);
+    try {
+      await addItem({
+        productId: product.id,
+        variantId: selectedVariantId,
+        quantity,
+        serviceSlot:
+          product.fulfillmentType === 'service' && slot ? { ...slot, available: true } : null,
+      });
+      setAdded(true);
+      if (buyNow) router.push('/checkout');
+    } finally {
+      setCartBusy(false);
+    }
   }
 
   async function toggleWishlist() {
@@ -94,15 +140,111 @@ export function ProductDetail({
       router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
       return;
     }
-    setWishlisted((w) => !w);
+    const next = !wishlisted;
+    setWishlisted(next);
     try {
-      if (wishlisted) {
-        await apiDelete(`/me/wishlist/${product.id}`);
-      } else {
+      if (next) {
         await apiPost(`/me/wishlist/${product.id}`);
+      } else {
+        await apiDelete(`/me/wishlist/${product.id}`);
       }
     } catch {
-      setWishlisted((w) => !w); // revert on failure — explicit, no silent loss
+      setWishlisted(!next);
+    }
+  }
+
+  async function requestQuote() {
+    if (!user) {
+      router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
+      return;
+    }
+    setQuoteBusy(true);
+    setQuoteStatus(null);
+    try {
+      await apiPost('/quotes', {
+        storeId: product.storeId,
+        productId: product.id,
+        customerName: profile?.fullName || user.email || 'EasyShop Buyer',
+        customerEmail: profile?.email || user.email || '',
+        quantity,
+        notes: `Wholesale quote request for ${product.title} × ${quantity}`,
+      });
+      setQuoteStatus({ kind: 'ok', msg: 'Quote request sent to the store owner.' });
+    } catch (err) {
+      setQuoteStatus({
+        kind: 'err',
+        msg: err instanceof Error ? err.message : 'Failed to submit quote request.',
+      });
+    } finally {
+      setQuoteBusy(false);
+    }
+  }
+
+  async function submitReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) {
+      router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
+      return;
+    }
+    if (!revBody.trim()) return;
+    setRevBusy(true);
+    setRevMsg(null);
+    try {
+      const { data } = await apiPost<{ review: Record<string, unknown> }>(
+        `/products/${product.id}/reviews`,
+        {
+          rating: revRating,
+          title: revTitle.trim(),
+          body: revBody.trim(),
+        },
+      );
+      const created: PdpReview = {
+        id: String(data.review?.id ?? Date.now()),
+        rating: revRating,
+        title: revTitle.trim() || null,
+        body: revBody.trim(),
+        customerName: profile?.fullName || 'You',
+        createdAt: new Date().toISOString(),
+      };
+      setReviews((prev) => [created, ...prev]);
+      setRevTitle('');
+      setRevBody('');
+      setRevMsg('Review published.');
+    } catch (err) {
+      setRevMsg(err instanceof Error ? err.message : 'Could not publish review.');
+    } finally {
+      setRevBusy(false);
+    }
+  }
+
+  async function submitQuestion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) {
+      router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
+      return;
+    }
+    if (qText.trim().length < 4) return;
+    setQBusy(true);
+    setQMsg(null);
+    try {
+      const { data } = await apiPost<{ question: Record<string, unknown> }>(
+        `/products/${product.id}/qna`,
+        { question: qText.trim() },
+      );
+      const created: PdpQuestion = {
+        id: String(data.question?.id ?? Date.now()),
+        question: qText.trim(),
+        answer: null,
+        askedByName: profile?.fullName || 'You',
+        createdAt: new Date().toISOString(),
+      };
+      setQuestions((prev) => [created, ...prev]);
+      setQText('');
+      setQMsg('Question sent to the store.');
+    } catch (err) {
+      setQMsg(err instanceof Error ? err.message : 'Could not submit question.');
+    } finally {
+      setQBusy(false);
     }
   }
 
@@ -123,7 +265,6 @@ export function ProductDetail({
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        {/* Gallery */}
         <div>
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
             {gallery[activeImage] ? (
@@ -149,6 +290,7 @@ export function ProductDetail({
               {gallery.map((url, i) => (
                 <button
                   key={url}
+                  type="button"
                   onClick={() => setActiveImage(i)}
                   className={cx(
                     'h-16 w-16 overflow-hidden rounded-lg border-2',
@@ -164,7 +306,6 @@ export function ProductDetail({
           )}
         </div>
 
-        {/* Buy box */}
         <div>
           <div className="flex items-center gap-2">
             {product.fulfillmentType !== 'physical' && (
@@ -172,8 +313,10 @@ export function ProductDetail({
             )}
             {product.stockQty === 0 && <Badge tone="red">Out of stock</Badge>}
           </div>
+
           <h1 className="mt-2 text-2xl font-bold text-zinc-900 sm:text-3xl">{product.title}</h1>
           {product.subtitle && <p className="mt-1 text-sm text-zinc-500">{product.subtitle}</p>}
+
           <div className="mt-2 flex items-center gap-2">
             <StarRating rating={product.ratingAvg} size="md" />
             <span className="text-sm text-zinc-500">
@@ -181,7 +324,6 @@ export function ProductDetail({
             </span>
           </div>
 
-          {/* Mandatory storefront link (PRD 3.1 PDP) */}
           {payload.store && (
             <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3">
               <p className="text-sm text-zinc-600">Sold by</p>
@@ -190,16 +332,14 @@ export function ProductDetail({
                 className="mt-1 inline-flex items-center gap-1.5 text-base font-semibold text-indigo-700 hover:text-indigo-800"
               >
                 Visit Store: {payload.store.name}
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M17 7H8m9 0v9" />
-                </svg>
+                <ArrowUpRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
           )}
 
           <div className="mt-4 flex items-baseline gap-3">
             <span className="text-3xl font-bold text-zinc-900">
-              {formatCents(effectiveUnitPriceCents(), product.storeId ? 'USD' : 'USD')}
+              {formatCents(effectiveUnitPriceCents())}
             </span>
             {product.compareAtPriceCents !== null &&
               product.compareAtPriceCents > product.priceCents && (
@@ -209,7 +349,6 @@ export function ProductDetail({
               )}
           </div>
 
-          {/* Wholesale tier table (PRD 3.1) */}
           {product.wholesaleTiers.length > 0 && (
             <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
               <p className="text-xs font-semibold text-emerald-800">Bulk / wholesale pricing</p>
@@ -219,30 +358,38 @@ export function ProductDetail({
                   .sort((a, b) => a.minQty - b.minQty)
                   .map((t) => (
                     <li key={t.minQty}>
-                      Buy {t.minQty}+ for {formatCents(t.unitPriceCents)} each
+                      Buy {t.minQty}+ units → <strong>{formatCents(t.unitPriceCents)}</strong> each
                     </li>
                   ))}
               </ul>
             </div>
           )}
 
-          {/* Variants — flat DTO with options record; render option keys as groups */}
-          {payload.variants.length > 0 && <VariantGroups variants={payload.variants} selectedId={selectedVariantId} onSelect={setSelectedVariantId} />}
+          {payload.variants.length > 0 && (
+            <VariantGroups
+              variants={payload.variants}
+              selectedId={selectedVariantId}
+              onSelect={setSelectedVariantId}
+            />
+          )}
 
-          {/* Service slot selection at checkout (PRD 3.1) */}
           {product.fulfillmentType === 'service' && product.serviceSlots.length > 0 && (
             <div className="mt-4">
-              <p className="mb-1.5 text-sm font-medium text-zinc-700">Choose a date & time</p>
+              <p className="mb-1.5 text-sm font-medium text-zinc-700">Choose a date &amp; time</p>
               <div className="flex flex-wrap gap-2">
                 {product.serviceSlots
                   .filter((s) => s.available)
                   .map((s) => {
                     const value = `${s.date ?? ''} ${s.startTime}`;
-                    const selected = slot?.startTime === s.startTime && (slot?.date ?? '') === (s.date ?? '');
+                    const selected =
+                      slot?.startTime === s.startTime && (slot?.date ?? '') === (s.date ?? '');
                     return (
                       <button
                         key={value}
-                        onClick={() => setSlot({ date: s.date, startTime: s.startTime, endTime: s.endTime })}
+                        type="button"
+                        onClick={() =>
+                          setSlot({ date: s.date, startTime: s.startTime, endTime: s.endTime })
+                        }
                         className={cx(
                           'rounded-lg border px-3 py-1.5 text-sm',
                           selected
@@ -258,10 +405,10 @@ export function ProductDetail({
             </div>
           )}
 
-          {/* Quantity + actions */}
           <div className="mt-5 flex items-center gap-3">
             <div className="flex items-center rounded-lg border border-zinc-300">
               <button
+                type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 className="px-3 py-2 text-lg text-zinc-500 hover:text-zinc-900"
                 aria-label="Decrease quantity"
@@ -270,6 +417,7 @@ export function ProductDetail({
               </button>
               <span className="w-10 text-center text-sm font-medium">{quantity}</span>
               <button
+                type="button"
                 onClick={() =>
                   setQuantity((q) =>
                     Math.min(product.trackInventory ? product.stockQty || 99 : 99, q + 1),
@@ -292,16 +440,16 @@ export function ProductDetail({
             <Button
               size="lg"
               className="flex-1"
-              disabled={product.stockQty === 0}
+              disabled={product.stockQty === 0 || cartBusy}
               onClick={() => void addToCart(false)}
             >
-              {added ? 'Added ✓ — Add again' : 'Add to cart'}
+              {cartBusy ? 'Adding…' : added ? 'Added ✓ — Add again' : 'Add to cart'}
             </Button>
             <Button
               size="lg"
               variant="secondary"
               className="flex-1"
-              disabled={product.stockQty === 0}
+              disabled={product.stockQty === 0 || cartBusy}
               onClick={() => void addToCart(true)}
             >
               Buy now
@@ -310,6 +458,7 @@ export function ProductDetail({
 
           <div className="mt-3 flex flex-wrap gap-3">
             <button
+              type="button"
               onClick={() => void toggleWishlist()}
               className={cx(
                 'inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium',
@@ -321,6 +470,7 @@ export function ProductDetail({
               {wishlisted ? '♥ Saved' : '♡ Save for later'}
             </button>
             <button
+              type="button"
               onClick={() => {
                 const key = 'esai_compare_v1';
                 let ids: string[] = [];
@@ -339,51 +489,51 @@ export function ProductDetail({
             >
               ⇄ Compare
             </button>
-            {/* B2B quote request (PRD 3.1, wholesale listings) */}
             {product.wholesaleTiers.length > 0 && (
               <button
-                onClick={() => {
-                  if (!user) router.push('/login');
-                  else
-                    void apiPost('/quotes', {
-                      storeId: product.storeId,
-                      productId: product.id,
-                      quantity,
-                      message: `Quote request for ${product.title} × ${quantity}`,
-                    });
-                }}
-                disabled={!profile}
+                type="button"
+                onClick={() => void requestQuote()}
+                disabled={quoteBusy}
                 className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
-                title={profile ? 'Request a wholesale quote' : 'Sign in to request a quote'}
               >
-                Request a quote
+                {quoteBusy ? 'Sending quote…' : 'Request a quote'}
               </button>
             )}
           </div>
+          {quoteStatus && (
+            <p
+              className={cx(
+                'mt-2 text-xs font-medium',
+                quoteStatus.kind === 'ok' ? 'text-emerald-700' : 'text-red-600',
+              )}
+            >
+              {quoteStatus.msg}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Tabs: description / reviews / Q&A */}
       <Card>
         <div className="border-b border-zinc-200 px-6">
           <div className="flex gap-6" role="tablist">
             {(
               [
                 ['description', 'Description'],
-                ['reviews', `Reviews (${payload.reviews.length})`],
-                ['qa', `Q&A (${payload.questions.length})`],
+                ['reviews', `Reviews (${reviews.length})`],
+                ['qa', `Q&A (${questions.length})`],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
+                type="button"
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 className={cx(
-                  '-mb-px border-b-2 py-4 text-sm font-medium',
+                  '-mb-px border-b-2 py-4 text-sm font-medium transition-colors',
                   tab === key
                     ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-800',
+                    : 'border-transparent text-zinc-500 hover:text-zinc-900',
                 )}
               >
                 {label}
@@ -391,12 +541,13 @@ export function ProductDetail({
             ))}
           </div>
         </div>
-        <div className="px-6 py-5">
+
+        <div className="p-6">
           {tab === 'description' && (
-            <div className="text-sm leading-6 text-zinc-700">
-              <p className="whitespace-pre-wrap">{product.description}</p>
+            <div className="space-y-4 text-sm leading-relaxed text-zinc-600">
+              <p>{product.description}</p>
               {Object.keys(product.specs).length > 0 && (
-                <table className="mt-4 w-full max-w-md border-collapse text-sm">
+                <table className="w-full max-w-lg text-sm">
                   <tbody>
                     {Object.entries(product.specs).map(([k, v]) => (
                       <tr key={k} className="border-b border-zinc-200">
@@ -409,61 +560,127 @@ export function ProductDetail({
               )}
             </div>
           )}
-          {tab === 'reviews' &&
-            (payload.reviews.length === 0 ? (
-              <EmptyState
-                title="No reviews yet"
-                description="Be the first to review this product after purchase."
-              />
-            ) : (
-              <ul className="divide-y divide-zinc-200">
-                {payload.reviews.map((r) => (
-                  <li key={r.id} className="py-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-zinc-900">
-                        {r.customerName ?? 'Verified buyer'}
-                      </span>
-                      <span className="text-xs text-zinc-400">{formatDate(r.createdAt)}</span>
-                    </div>
-                    <StarRating rating={r.rating} />
-                    {r.title && <p className="mt-1 text-sm font-medium text-zinc-800">{r.title}</p>}
-                    <p className="mt-1 text-sm text-zinc-600">{r.body}</p>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          {tab === 'qa' &&
-            (payload.questions.length === 0 ? (
-              <EmptyState
-                title="No questions yet"
-                description="Ask a question — the store's AI assistant or the seller will answer it here."
-              />
-            ) : (
-              <ul className="divide-y divide-zinc-200">
-                {payload.questions.map((q) => (
-                  <li key={q.id} className="py-4">
-                    <p className="text-sm font-medium text-zinc-900">Q: {q.question}</p>
-                    {q.answer ? (
-                      <p className="mt-1.5 text-sm text-zinc-600">
-                        <Badge tone={q.answeredByAi ? 'indigo' : 'green'} className="mr-2">
-                          {q.answeredByAi ? 'Store AI' : 'Seller'}
-                        </Badge>
-                        {q.answer}
-                      </p>
-                    ) : (
-                      <p className="mt-1.5 text-sm italic text-zinc-400">Awaiting answer…</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ))}
+
+          {tab === 'reviews' && (
+            <div className="space-y-6">
+              <form onSubmit={(e) => void submitReview(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+                <p className="text-sm font-semibold text-zinc-900">Write a review</p>
+                <div className="flex flex-wrap gap-3">
+                  <label className="text-xs font-medium text-zinc-600">
+                    Rating
+                    <select
+                      value={revRating}
+                      onChange={(e) => setRevRating(Number(e.target.value))}
+                      className="ml-2 rounded border border-zinc-300 bg-white px-2 py-1 text-sm"
+                    >
+                      {[5, 4, 3, 2, 1].map((n) => (
+                        <option key={n} value={n}>
+                          {n} stars
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <input
+                    value={revTitle}
+                    onChange={(e) => setRevTitle(e.target.value)}
+                    placeholder="Headline (optional)"
+                    className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <textarea
+                  value={revBody}
+                  onChange={(e) => setRevBody(e.target.value)}
+                  required
+                  minLength={2}
+                  rows={2}
+                  placeholder="Share how this product works for you…"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+                <div className="flex items-center gap-3">
+                  <Button type="submit" size="sm" disabled={revBusy}>
+                    {revBusy ? 'Submitting…' : 'Submit review'}
+                  </Button>
+                  {revMsg && <span className="text-xs text-zinc-600">{revMsg}</span>}
+                </div>
+              </form>
+
+              {reviews.length === 0 ? (
+                <EmptyState
+                  title="No reviews yet"
+                  description="Be the first to review this product."
+                />
+              ) : (
+                <ul className="divide-y divide-zinc-200">
+                  {reviews.map((r) => (
+                    <li key={r.id} className="py-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-zinc-900">
+                          {r.customerName ?? 'Verified buyer'}
+                        </span>
+                        <span className="text-xs text-zinc-400">{formatDate(r.createdAt)}</span>
+                      </div>
+                      <StarRating rating={r.rating} />
+                      {r.title && <p className="mt-1 text-sm font-medium text-zinc-800">{r.title}</p>}
+                      <p className="mt-1 text-sm text-zinc-600">{r.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {tab === 'qa' && (
+            <div className="space-y-6">
+              <form onSubmit={(e) => void submitQuestion(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+                <p className="text-sm font-semibold text-zinc-900">Ask the store a question</p>
+                <div className="flex gap-2">
+                  <input
+                    value={qText}
+                    onChange={(e) => setQText(e.target.value)}
+                    required
+                    minLength={4}
+                    placeholder="Ask about sizing, shipping, materials, or bulk orders…"
+                    className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                  />
+                  <Button type="submit" size="sm" disabled={qBusy}>
+                    {qBusy ? 'Sending…' : 'Ask'}
+                  </Button>
+                </div>
+                {qMsg && <p className="text-xs text-zinc-600">{qMsg}</p>}
+              </form>
+
+              {questions.length === 0 ? (
+                <EmptyState
+                  title="No questions yet"
+                  description="Ask a question above — the seller will respond here."
+                />
+              ) : (
+                <ul className="divide-y divide-zinc-200">
+                  {questions.map((q) => (
+                    <li key={q.id} className="py-4">
+                      <p className="text-sm font-medium text-zinc-900">Q: {q.question}</p>
+                      {q.answer ? (
+                        <p className="mt-1.5 text-sm text-zinc-600">
+                          <Badge tone={q.answeredByAi ? 'indigo' : 'green'} className="mr-2">
+                            {q.answeredByAi ? 'Store AI' : 'Seller'}
+                          </Badge>
+                          {q.answer}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-sm italic text-zinc-400">Awaiting answer…</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </Card>
     </div>
   );
 }
 
-/** Render variant option keys (e.g. Size, Color) as selector groups. */
 function VariantGroups({
   variants,
   selectedId,
@@ -473,9 +690,9 @@ function VariantGroups({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  // Group by the first option key(s) so a "Size" + "Color" combo selects a variant.
   const keys = [...new Set(variants.flatMap((v) => Object.keys(v.options)))];
   if (keys.length === 0) return null;
+
   return (
     <div className="mt-4 space-y-3">
       {keys.map((key) => {
@@ -486,7 +703,6 @@ function VariantGroups({
             <p className="mb-1.5 text-sm font-medium text-zinc-700">{key}</p>
             <div className="flex flex-wrap gap-2">
               {values.map((value) => {
-                // Find a variant matching this value and all other selected dims.
                 const candidate =
                   variants.find((v) => v.options[key] === value && v.stockQty > 0) ??
                   variants.find((v) => v.options[key] === value);
@@ -494,6 +710,7 @@ function VariantGroups({
                 return (
                   <button
                     key={value}
+                    type="button"
                     onClick={() => candidate && onSelect(candidate.id)}
                     disabled={!candidate || candidate.stockQty === 0}
                     className={cx(

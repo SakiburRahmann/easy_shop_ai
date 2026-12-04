@@ -1,5 +1,6 @@
 /store/* /store.html 200
 /product/* /product/index.html 200
+/seller/editor /seller/editor.html 200
 /seller/* /seller.html 200
 /orders/* /orders.html 200
 /order/* /order.html 200

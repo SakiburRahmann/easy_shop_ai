@@ -18,7 +18,7 @@ export default function SellPage() {
           every pixel in the visual editor, and let your own AI assistant handle customers.
         </p>
         <a
-          href="/dashboard"
+          href="/seller"
           className="mt-8 inline-block rounded-full bg-indigo-500 px-8 py-3.5 text-sm font-semibold text-white hover:bg-indigo-400"
         >
           Go to seller dashboard

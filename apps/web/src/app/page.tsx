@@ -1,27 +1,53 @@
 'use client';
 
-/**
- * Marketplace homepage (PRD 3.1): hero, category rail (13 verticals from the
- * shared taxonomy), trending / best-selling rails, featured stores, seller CTA.
- * Static-export friendly: data fetched client-side from the Worker API
- * (GET /marketplace/home) with explicit loading/empty/error states.
- */
-
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  BookOpen,
+  Briefcase,
+  Car,
+  Coffee,
+  Cpu,
+  Dumbbell,
+  HeartPulse,
+  Home,
+  Package,
+  Palette,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
-import { StoreCard } from '@/components/store-card';
+import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
-import { BUSINESS_TAXONOMY, type ProductDTO, type StoreDTO } from '@easyshop/shared';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 
 interface HomePayload {
-  featuredStores: StoreDTO[];
+  featuredStores: StoreWithPreviews[];
   trendingProducts: ProductDTO[];
   bestSellingProducts: ProductDTO[];
   newArrivals: ProductDTO[];
   categoryCounts: Record<string, number>;
 }
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  fashion: Shirt,
+  electronics: Cpu,
+  beauty: Sparkles,
+  home_living: Home,
+  food_grocery: Coffee,
+  sports_outdoors: Dumbbell,
+  health_wellness: HeartPulse,
+  automotive: Car,
+  digital_media: BookOpen,
+  b2b_wholesale: Briefcase,
+  services: Wrench,
+  handmade_crafts: Palette,
+  general: Package,
+};
 
 export default function HomePage() {
   const [home, setHome] = useState<HomePayload | null>(null);
@@ -46,7 +72,6 @@ export default function HomePage() {
 
   return (
     <div className="space-y-14 py-6">
-      {/* Hero */}
       <section className="rise-in overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 px-6 py-14 text-center text-white sm:px-12">
         <h1 className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl">
           Shop everything. Launch your own store in minutes.
@@ -68,31 +93,42 @@ export default function HomePage() {
           >
             Browse all stores
           </Link>
+          <Link
+            href="/seller"
+            className="rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20"
+          >
+            Seller Studio
+          </Link>
         </div>
       </section>
 
-      {/* Category rail — exact PRD 3.5 taxonomy from packages/shared */}
       <section aria-labelledby="categories-heading">
         <div className="mb-4 flex items-center justify-between">
           <h2 id="categories-heading" className="text-lg font-bold text-zinc-900">
             Shop by category
           </h2>
+          <Link href="/search" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            All categories →
+          </Link>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {BUSINESS_TAXONOMY.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/search?categoryId=${cat.id}`}
-              className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-5 text-center"
-            >
-              <span className="text-2xl transition-transform group-hover:scale-110" aria-hidden>
-                🛍️
-              </span>
-              <span className="mt-2 text-xs font-medium text-zinc-700 group-hover:text-indigo-700">
-                {cat.name}
-              </span>
-            </Link>
-          ))}
+          {BUSINESS_TAXONOMY.map((cat) => {
+            const Icon = CATEGORY_ICONS[cat.id] ?? ShoppingBag;
+            return (
+              <Link
+                key={cat.id}
+                href={`/search?categoryId=${cat.id}`}
+                className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-5 text-center"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-110">
+                  <Icon className="h-5 w-5" aria-hidden />
+                </span>
+                <span className="mt-2.5 text-xs font-medium text-zinc-700 group-hover:text-indigo-700">
+                  {cat.name}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -105,7 +141,6 @@ export default function HomePage() {
           <ProductRail id="best" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
           <ProductRail id="new" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
 
-          {/* Featured stores */}
           <section aria-labelledby="stores-heading">
             <div className="mb-4 flex items-center justify-between">
               <h2 id="stores-heading" className="text-lg font-bold text-zinc-900">
@@ -130,7 +165,6 @@ export default function HomePage() {
         </>
       )}
 
-      {/* Seller CTA */}
       <section className="rounded-2xl border border-indigo-100 bg-indigo-50 px-6 py-10 text-center sm:px-12">
         <h2 className="text-2xl font-bold text-zinc-900">Ready to sell?</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600">
