@@ -30,4 +30,4 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 ## Phase 5: Mobile App, CI/CD & Production Verification (Lane 5 — Gemini_5)
 - [READY] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
 - [READY] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
-- [READY] **T5.3** (`main`) End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria
+- [IN_PROGRESS] **T5.3** (`main`) End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (web AC1/AC2/AC3 verified live on easyshopai.pages.dev @ `4b292d0`; browser QA + API E2E in HANDOFF_LOG)
