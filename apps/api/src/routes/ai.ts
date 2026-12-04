@@ -6,6 +6,7 @@ import {
   PlatformAIResponseSchema,
   type PlatformAINavigationAction,
 } from '@easyshop/shared';
+import { enrichPlatformAiMatches } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -131,12 +132,22 @@ aiRoutes.post('/ai/platform', async (c) => {
     });
 
     const parsed = JSON.parse(aiRes.text || '{}') as Record<string, any>;
-    const matchedProductIds = Array.isArray(parsed.matchedProductIds)
+    const rawMatchedProductIds = Array.isArray(parsed.matchedProductIds)
       ? parsed.matchedProductIds.filter((id): id is string => typeof id === 'string' && productById.has(id)).slice(0, 6)
       : [];
-    const matchedStoreIds = Array.isArray(parsed.matchedStoreIds)
+    const rawMatchedStoreIds = Array.isArray(parsed.matchedStoreIds)
       ? parsed.matchedStoreIds.filter((id): id is string => typeof id === 'string' && storeById.has(id)).slice(0, 4)
       : [];
+    const { matchedProductIds, matchedStoreIds } = enrichPlatformAiMatches(productList, storeList, {
+      userMessage: body.message,
+      searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : undefined,
+      categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : undefined,
+      subcategoryId: typeof parsed.subcategoryId === 'string' ? parsed.subcategoryId : undefined,
+      minPriceCents: typeof parsed.minPriceCents === 'number' ? parsed.minPriceCents : undefined,
+      maxPriceCents: typeof parsed.maxPriceCents === 'number' ? parsed.maxPriceCents : undefined,
+      existingProductIds: rawMatchedProductIds,
+      existingStoreIds: rawMatchedStoreIds,
+    });
 
     const actions: PlatformAINavigationAction[] = [];
     const actionType = String(parsed.actionType || 'navigate_to_search');
