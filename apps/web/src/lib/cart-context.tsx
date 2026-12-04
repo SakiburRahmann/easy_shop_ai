@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { CartDTO } from '@easyshop/shared';
-import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken } from './api-client';
+import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken, rotateGuestToken } from './api-client';
 import { useAuth } from './auth-context';
 
 interface CartContextValue {
@@ -37,6 +37,8 @@ const EMPTY_CART: CartDTO = {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
+let mergedForUser: string | null = null;
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
@@ -54,8 +56,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // The guest cart is merged before the first fetch of a signed-in session, so
+  // the badge and the cart page never show the account's pre-merge cart. The
+  // merge runs once per user per tab; an empty guest cart is a harmless no-op.
   useEffect(() => {
-    void refreshCart();
+    let cancelled = false;
+    void (async () => {
+      if (user?.id && mergedForUser !== user.id) {
+        try {
+          await apiPost('/cart/merge', { guestToken: getOrCreateGuestToken() });
+          mergedForUser = user.id;
+          rotateGuestToken();
+        } catch {
+          // The endpoint being unavailable must not block showing the cart.
+        }
+      }
+      if (cancelled) return;
+      await refreshCart();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id, refreshCart]);
 
   const addItem = useCallback(

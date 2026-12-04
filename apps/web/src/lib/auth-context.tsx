@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from './supabase';
-import { apiGet, apiPost, getOrCreateGuestToken } from './api-client';
+import { apiGet, getOrCreateGuestToken } from './api-client';
 
 export interface UserProfile {
   id: string;
@@ -49,15 +49,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const mergeGuestCartIfNeeded = useCallback(async (token: string) => {
-    if (!token) return;
-    try {
-      await apiPost('/cart/merge', { guestToken: token });
-    } catch {
-      // Non-blocking if cart empty or endpoint unavailable
-    }
-  }, []);
-
   useEffect(() => {
     const gt = getOrCreateGuestToken();
     setGuestToken(gt);
@@ -72,15 +63,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
-        if (event === 'SIGNED_IN') {
-          void mergeGuestCartIfNeeded(gt).then(() => refreshProfile());
-        } else {
-          void refreshProfile();
-        }
+        void refreshProfile();
       } else {
         setProfile(null);
         setOwnedStores([]);
@@ -90,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [mergeGuestCartIfNeeded, refreshProfile]);
+  }, [refreshProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();

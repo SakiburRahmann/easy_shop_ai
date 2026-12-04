@@ -1,0 +1,40 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { LayoutDashboard, MessageSquareWarning, Package, Store } from 'lucide-react';
+import { useBrowserLocation } from '../hooks';
+import { RequireSuperAdmin } from './commerce-page';
+import { PageHeader } from './primitives';
+
+const TABS = [
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin/stores', label: 'Stores', icon: Store },
+  { href: '/admin/products', label: 'Products', icon: Package },
+  { href: '/admin/moderation', label: 'Moderation', icon: MessageSquareWarning },
+];
+
+export function AdminShell({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {
+  const { path } = useBrowserLocation();
+  const current = path.replace(/\/$/, '') || '/admin';
+  return (
+    <RequireSuperAdmin>
+      <PageHeader eyebrow="Super-admin console" title={title} description={description} actions={actions} />
+      <nav className="mb-6 flex flex-wrap gap-2" aria-label="Console sections">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${
+              current === tab.href ? 'bg-stone-950 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
+            }`}
+          >
+            <tab.icon className="h-4 w-4" />
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      {children}
+    </RequireSuperAdmin>
+  );
+}

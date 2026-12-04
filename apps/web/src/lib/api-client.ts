@@ -17,6 +17,21 @@ export function getOrCreateGuestToken(): string {
   return token;
 }
 
+/**
+ * Start a fresh guest identity once a guest cart was merged into an account,
+ * so the same lines can never be merged into a second account later.
+ */
+export function rotateGuestToken(): string {
+  if (typeof window === 'undefined') return '';
+  const token = `guest_${crypto.randomUUID()}`;
+  try {
+    window.localStorage.setItem(GUEST_TOKEN_KEY, token);
+  } catch {
+    // Storage blocked: the token is still returned for this page session.
+  }
+  return token;
+}
+
 export class ApiClientError extends Error {
   public readonly code: string;
   public readonly status: number;
@@ -53,7 +68,13 @@ export async function apiRequest<T, M = PaginatedMeta>(
   }
 
   const url = path.startsWith('http') ? path : `${API_BASE_URL}/api/v1${path.startsWith('/') ? path : `/${path}`}`;
-  const res = await fetch(url, { ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, headers });
+  } catch (err) {
+    if (init.signal?.aborted) throw err;
+    throw new ApiClientError('NETWORK_ERROR', 'Network error. Check your connection and try again.', 0);
+  }
 
   let json: ApiResponse<T, M> | null = null;
   try {
