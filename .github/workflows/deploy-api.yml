@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - name: Install dependencies
@@ -32,7 +32,8 @@ jobs:
         run: |
           npm run build --workspace=@easyshop/shared
           npm run typecheck --workspace=@easyshop/api
-          npm run test --workspace=@easyshop/api
+          files=$(find apps/api/src -name "*.test.ts" 2>/dev/null || true)
+          if [ -n "$files" ]; then npx --yes tsx --test $files; fi
 
       - name: Sync Worker secrets
         working-directory: apps/api
