@@ -153,7 +153,7 @@ export interface LeadSubmissionDTO {
   subject: string;
   message: string;
   sourcePage: string;
-  status: 'new' | 'replied' | 'archived';
+  status: 'new' | 'contacted' | 'converted' | 'archived';
   createdAt: string;
 }
 
@@ -225,6 +225,119 @@ export interface AnalyticsPayload {
   topProducts: Array<{ productId: string; title: string; unitsSold: number; revenueCents: number }>;
 }
 
+type AnyRecord = Record<string, unknown>;
+
+function mapReturnRow(r: AnyRecord): ReturnRequestDTO {
+  const ord = (r.orders && typeof r.orders === 'object' ? (r.orders as AnyRecord) : null);
+  return {
+    id: String(r.id),
+    orderId: String(r.orderId ?? r.order_id ?? ''),
+    orderNumber: ord?.order_number ? String(ord.order_number) : r.orderNumber ? String(r.orderNumber) : undefined,
+    customerId: String(r.customerId ?? r.customer_id ?? ''),
+    reason: String(r.reason ?? ''),
+    status: (r.status as ReturnRequestDTO['status']) ?? 'requested',
+    refundCents: Number(r.refundCents ?? r.refund_cents ?? ord?.total_cents ?? 0),
+    sellerNote: (r.sellerNote ?? r.seller_note ?? null) as string | null,
+    createdAt: String(r.createdAt ?? r.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapQuoteRow(q: AnyRecord): QuoteRequestDTO {
+  const prod = q.products && typeof q.products === 'object' ? (q.products as AnyRecord) : null;
+  return {
+    id: String(q.id),
+    storeId: String(q.storeId ?? q.store_id ?? ''),
+    productId: (q.productId ?? q.product_id ?? null) as string | null,
+    productTitle: prod?.title ? String(prod.title) : (q.productTitle as string | undefined) ?? null,
+    customerName: String(q.customerName ?? q.customer_name ?? 'Buyer'),
+    customerEmail: String(q.customerEmail ?? q.customer_email ?? ''),
+    quantity: Number(q.quantity ?? 1),
+    targetPriceCents: q.targetPriceCents !== undefined ? Number(q.targetPriceCents) : q.target_price_cents != null ? Number(q.target_price_cents) : null,
+    quotedUnitCents: q.quotedUnitCents !== undefined ? Number(q.quotedUnitCents) : q.quoted_unit_cents != null ? Number(q.quoted_unit_cents) : null,
+    status: (q.status as QuoteRequestDTO['status']) ?? 'requested',
+    notes: String(q.notes ?? ''),
+    sellerResponse: (q.sellerResponse ?? q.seller_response ?? null) as string | null,
+    createdAt: String(q.createdAt ?? q.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapLeadRow(l: AnyRecord): LeadSubmissionDTO {
+  return {
+    id: String(l.id),
+    storeId: String(l.storeId ?? l.store_id ?? ''),
+    name: String(l.name ?? ''),
+    email: String(l.email ?? ''),
+    phone: (l.phone ?? null) as string | null,
+    subject: String(l.subject ?? 'Storefront Inquiry'),
+    message: String(l.message ?? ''),
+    sourcePage: String(l.sourcePage ?? l.source_page ?? 'home'),
+    status: (l.status as LeadSubmissionDTO['status']) ?? 'new',
+    createdAt: String(l.createdAt ?? l.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapDiscountRow(d: AnyRecord): DiscountDTO {
+  return {
+    id: String(d.id),
+    storeId: String(d.storeId ?? d.store_id ?? ''),
+    code: String(d.code ?? ''),
+    description: String(d.description ?? ''),
+    type: (d.type as DiscountDTO['type']) ?? 'percentage',
+    value: Number(d.value ?? 0),
+    minOrderCents: Number(d.minOrderCents ?? d.min_order_cents ?? 0),
+    maxUses: d.maxUses != null ? Number(d.maxUses) : d.max_uses != null ? Number(d.max_uses) : null,
+    usedCount: Number(d.usedCount ?? d.used_count ?? 0),
+    expiresAt: (d.expiresAt ?? d.expires_at ?? null) as string | null,
+    isActive: Boolean(d.isActive ?? d.is_active ?? true),
+    createdAt: String(d.createdAt ?? d.created_at ?? new Date().toISOString()),
+  };
+}
+
+function mapShippingRow(s: AnyRecord | undefined): ShippingProfileDTO {
+  if (!s) {
+    return {
+      name: 'Standard Shipping',
+      region: 'GLOBAL',
+      flatRateCents: 0,
+      freeShippingThresholdCents: null,
+      localPickupEnabled: false,
+      estimatedDays: '3-5 business days',
+      taxRateBps: 0,
+    };
+  }
+  return {
+    id: s.id ? String(s.id) : undefined,
+    storeId: s.store_id ? String(s.store_id) : (s.storeId as string | undefined),
+    name: String(s.name ?? 'Standard Shipping'),
+    region: String(s.region ?? 'GLOBAL'),
+    flatRateCents: Number(s.flatRateCents ?? s.flat_rate_cents ?? 0),
+    freeShippingThresholdCents:
+      s.freeShippingThresholdCents != null
+        ? Number(s.freeShippingThresholdCents)
+        : s.free_shipping_threshold_cents != null
+          ? Number(s.free_shipping_threshold_cents)
+          : null,
+    localPickupEnabled: Boolean(s.localPickupEnabled ?? s.local_pickup_enabled ?? false),
+    estimatedDays: String(s.estimatedDays ?? s.estimated_days ?? '3-5 business days'),
+    taxRateBps: Number(s.taxRateBps ?? s.tax_rate_bps ?? 0),
+  };
+}
+
+function mapContentRow(c: AnyRecord): StoreContentDTO {
+  return {
+    id: String(c.id),
+    storeId: String(c.storeId ?? c.store_id ?? ''),
+    kind: (c.kind as StoreContentDTO['kind']) ?? 'announcement',
+    slug: (c.slug ?? null) as string | null,
+    title: String(c.title ?? ''),
+    body: String(c.body ?? ''),
+    mediaUrl: (c.mediaUrl ?? c.media_url ?? null) as string | null,
+    mimeType: (c.mimeType ?? c.mime_type ?? null) as string | null,
+    isPublished: Boolean(c.isPublished ?? c.is_published ?? true),
+    createdAt: String(c.createdAt ?? c.created_at ?? new Date().toISOString()),
+  };
+}
+
 // Public Storefront & Chat
 export async function fetchStorefront(slug: string): Promise<StorefrontPayload> {
   const { data } = await apiGet<StorefrontPayload>(`/stores/${encodeURIComponent(slug)}`);
@@ -242,8 +355,8 @@ export async function submitStoreLead(
     sourcePage: string;
   }
 ) {
-  const { data } = await apiPost<LeadSubmissionDTO>(`/stores/${encodeURIComponent(slug)}/leads`, payload);
-  return data;
+  const { data } = await apiPost<AnyRecord>(`/stores/${encodeURIComponent(slug)}/leads`, payload);
+  return mapLeadRow(data);
 }
 
 export async function trackStorefrontEvent(payload: {
@@ -255,7 +368,7 @@ export async function trackStorefrontEvent(payload: {
   try {
     await apiPost('/analytics/events', payload);
   } catch {
-    // Analytics beacon is non-blocking
+    // Non-blocking
   }
 }
 
@@ -348,8 +461,31 @@ export const sellerApi = {
   },
 
   async getOverview(storeId: string): Promise<SellerOverviewPayload> {
-    const { data } = await apiGet<SellerOverviewPayload>(`/seller/stores/${storeId}/overview`);
-    return data;
+    const { data } = await apiGet<AnyRecord>(`/seller/stores/${storeId}/overview`);
+    const rawKpis = (data.kpis ?? {}) as AnyRecord;
+    const rawChecklist = (data.setupChecklist ?? {}) as AnyRecord;
+    const checklist = Array.isArray(data.checklist)
+      ? (data.checklist as SellerOverviewPayload['checklist'])
+      : [
+          { id: 'chk-prod', label: 'Publish first product listing', done: Boolean(rawChecklist.hasProducts), targetTab: 'products' },
+          { id: 'chk-brand', label: 'Add storefront logo & cover art', done: Boolean(rawChecklist.hasBranding), targetTab: 'growth' },
+          { id: 'chk-pub', label: 'Customize & publish storefront', done: Boolean(rawChecklist.hasPublishedWebsite), targetTab: 'online-store' },
+          { id: 'chk-ai', label: 'Tune Store AI persona & escalation', done: true, targetTab: 'agentic' },
+        ];
+
+    return {
+      kpis: {
+        revenueCents: Number(rawKpis.revenueCents ?? rawKpis.totalRevenueCents ?? 0),
+        ordersCount: Number(rawKpis.ordersCount ?? 0),
+        productsCount: Number(rawKpis.productsCount ?? rawKpis.activeProductsCount ?? 0),
+        activeChatsCount: Number(rawKpis.activeChatsCount ?? rawKpis.escalatedChatsCount ?? 0),
+        escalatedChatsCount: Number(rawKpis.escalatedChatsCount ?? 0),
+        openLeadsCount: Number(rawKpis.openLeadsCount ?? rawKpis.newLeadsCount ?? 0),
+        liveVisitorsCount: Number(rawKpis.liveVisitorsCount ?? rawKpis.liveVisitors ?? 0),
+      },
+      checklist,
+      recentOrders: Array.isArray(data.recentOrders) ? (data.recentOrders as OrderDTO[]) : [],
+    };
   },
 
   async getWebsite(storeId: string): Promise<StoreWebsiteDTO> {
@@ -365,7 +501,6 @@ export const sellerApi = {
     return data;
   },
 
-  // Products & Collections
   async listProducts(storeId: string): Promise<ProductDTO[]> {
     const { data } = await apiGet<ProductDTO[]>(`/seller/stores/${storeId}/products`);
     return data;
@@ -415,7 +550,6 @@ export const sellerApi = {
     await apiDelete(`/seller/stores/${storeId}/collections/${collectionId}`);
   },
 
-  // Orders, Returns, Quotes, Abandoned Carts
   async listOrders(storeId: string): Promise<OrderDTO[]> {
     const { data } = await apiGet<OrderDTO[]>(`/seller/stores/${storeId}/orders`);
     return data;
@@ -431,8 +565,8 @@ export const sellerApi = {
   },
 
   async listReturns(storeId: string): Promise<ReturnRequestDTO[]> {
-    const { data } = await apiGet<ReturnRequestDTO[]>(`/seller/stores/${storeId}/returns`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/returns`);
+    return (data ?? []).map(mapReturnRow);
   },
 
   async resolveReturn(
@@ -440,16 +574,16 @@ export const sellerApi = {
     returnId: string,
     payload: { status: 'approved' | 'rejected' | 'refunded'; sellerNote?: string }
   ): Promise<ReturnRequestDTO> {
-    const { data } = await apiPatch<ReturnRequestDTO>(
+    const { data } = await apiPatch<AnyRecord>(
       `/seller/stores/${storeId}/returns/${returnId}`,
       payload
     );
-    return data;
+    return mapReturnRow(data);
   },
 
   async listQuotes(storeId: string): Promise<QuoteRequestDTO[]> {
-    const { data } = await apiGet<QuoteRequestDTO[]>(`/seller/stores/${storeId}/quotes`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/quotes`);
+    return (data ?? []).map(mapQuoteRow);
   },
 
   async respondQuote(
@@ -457,46 +591,77 @@ export const sellerApi = {
     quoteId: string,
     payload: { status: 'quoted' | 'accepted' | 'declined'; quotedUnitCents?: number; sellerResponse?: string }
   ): Promise<QuoteRequestDTO> {
-    const { data } = await apiPatch<QuoteRequestDTO>(`/seller/stores/${storeId}/quotes/${quoteId}`, payload);
-    return data;
+    const { data } = await apiPatch<AnyRecord>(`/seller/stores/${storeId}/quotes/${quoteId}`, payload);
+    return mapQuoteRow(data);
   },
 
   async listAbandonedCarts(storeId: string): Promise<AbandonedCartDTO[]> {
-    const { data } = await apiGet<AbandonedCartDTO[]>(`/seller/stores/${storeId}/abandoned-carts`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/abandoned-carts`);
+    const grouped = new Map<string, AbandonedCartDTO>();
+    for (const row of data ?? []) {
+      const cart = (row.carts && typeof row.carts === 'object' ? row.carts : null) as AnyRecord | null;
+      const prod = (row.products && typeof row.products === 'object' ? row.products : null) as AnyRecord | null;
+      const prof = (cart?.profiles && typeof cart.profiles === 'object' ? cart.profiles : null) as AnyRecord | null;
+      const cartId = String(row.cart_id ?? cart?.id ?? row.id);
+      const qty = Number(row.quantity ?? 1);
+      const lineCents = Number(prod?.price_cents ?? 0) * qty;
+      const prev = grouped.get(cartId);
+      if (prev) {
+        prev.itemCount += qty;
+        prev.subtotalCents += lineCents;
+      } else {
+        grouped.set(cartId, {
+          id: cartId,
+          customerEmail: prof?.email ? String(prof.email) : null,
+          customerName: prof?.full_name ? String(prof.full_name) : null,
+          itemCount: qty,
+          subtotalCents: lineCents,
+          updatedAt: String(row.created_at ?? new Date().toISOString()),
+          nudgedAt: cart?.nudge_discount_code ? String(row.created_at) : null,
+        });
+      }
+    }
+    return Array.from(grouped.values());
   },
 
   async nudgeAbandonedCart(storeId: string, cartId: string): Promise<{ sent: boolean }> {
-    const { data } = await apiPost<{ sent: boolean }>(
-      `/seller/stores/${storeId}/abandoned-carts/${cartId}/nudge`,
-      {}
-    );
-    return data;
+    await apiPost(`/seller/stores/${storeId}/abandoned-carts/${cartId}/nudge`, {
+      message: 'Items in your cart are ready for quick checkout.',
+    });
+    return { sent: true };
   },
 
-  // Customers & Leads
   async getCustomersAndLeads(storeId: string): Promise<{
     customers: StoreCustomerDTO[];
     leads: LeadSubmissionDTO[];
   }> {
-    const { data } = await apiGet<{ customers: StoreCustomerDTO[]; leads: LeadSubmissionDTO[] }>(
+    const { data } = await apiGet<{ customers: AnyRecord[]; leads: AnyRecord[] }>(
       `/seller/stores/${storeId}/customers`
     );
-    return data;
+    return {
+      customers: (data.customers ?? []).map((c) => ({
+        id: String(c.id ?? c.customerId ?? ''),
+        fullName: String(c.fullName ?? 'Customer'),
+        email: String(c.email ?? ''),
+        ordersCount: Number(c.ordersCount ?? 0),
+        lifetimeSpendCents: Number(c.lifetimeSpendCents ?? 0),
+        lastOrderAt: (c.lastOrderAt ?? null) as string | null,
+      })),
+      leads: (data.leads ?? []).map(mapLeadRow),
+    };
   },
 
   async updateLeadStatus(
     storeId: string,
     leadId: string,
-    status: 'new' | 'replied' | 'archived'
+    status: 'new' | 'contacted' | 'converted' | 'archived'
   ): Promise<LeadSubmissionDTO> {
-    const { data } = await apiPatch<LeadSubmissionDTO>(`/seller/stores/${storeId}/leads/${leadId}`, {
+    const { data } = await apiPatch<AnyRecord>(`/seller/stores/${storeId}/leads/${leadId}`, {
       status,
     });
-    return data;
+    return mapLeadRow(data);
   },
 
-  // Chats & Handoff
   async listChats(storeId: string): Promise<ChatConversationDTO[]> {
     const { data } = await apiGet<ChatConversationDTO[]>(`/seller/stores/${storeId}/chats`);
     return data;
@@ -536,15 +701,14 @@ export const sellerApi = {
     return data;
   },
 
-  // Discounts
   async listDiscounts(storeId: string): Promise<DiscountDTO[]> {
-    const { data } = await apiGet<DiscountDTO[]>(`/seller/stores/${storeId}/discounts`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/discounts`);
+    return (data ?? []).map(mapDiscountRow);
   },
 
   async createDiscount(storeId: string, payload: Record<string, unknown>): Promise<DiscountDTO> {
-    const { data } = await apiPost<DiscountDTO>(`/seller/stores/${storeId}/discounts`, payload);
-    return data;
+    const { data } = await apiPost<AnyRecord>(`/seller/stores/${storeId}/discounts`, payload);
+    return mapDiscountRow(data);
   },
 
   async updateDiscount(
@@ -552,57 +716,91 @@ export const sellerApi = {
     discountId: string,
     payload: Record<string, unknown>
   ): Promise<DiscountDTO> {
-    const { data } = await apiPatch<DiscountDTO>(
+    const { data } = await apiPatch<AnyRecord>(
       `/seller/stores/${storeId}/discounts/${discountId}`,
       payload
     );
-    return data;
+    return mapDiscountRow(data);
   },
 
   async deleteDiscount(storeId: string, discountId: string): Promise<void> {
     await apiDelete(`/seller/stores/${storeId}/discounts/${discountId}`);
   },
 
-  // Shipping
   async getShipping(storeId: string): Promise<ShippingProfileDTO> {
-    const { data } = await apiGet<ShippingProfileDTO>(`/seller/stores/${storeId}/shipping`);
-    return data;
+    const { data } = await apiGet<AnyRecord | AnyRecord[]>(`/seller/stores/${storeId}/shipping`);
+    const first = Array.isArray(data) ? data[0] : data;
+    return mapShippingRow(first);
   },
 
   async upsertShipping(storeId: string, payload: ShippingProfileDTO): Promise<ShippingProfileDTO> {
-    const { data } = await apiPut<ShippingProfileDTO>(`/seller/stores/${storeId}/shipping`, payload);
-    return data;
+    const { data } = await apiPut<AnyRecord>(`/seller/stores/${storeId}/shipping`, payload);
+    return mapShippingRow(data);
   },
 
-  // Contents
   async listContents(storeId: string): Promise<StoreContentDTO[]> {
-    const { data } = await apiGet<StoreContentDTO[]>(`/seller/stores/${storeId}/contents`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/contents`);
+    return (data ?? []).map(mapContentRow);
   },
 
   async createContent(storeId: string, payload: Record<string, unknown>): Promise<StoreContentDTO> {
-    const { data } = await apiPost<StoreContentDTO>(`/seller/stores/${storeId}/contents`, payload);
-    return data;
+    const { data } = await apiPost<AnyRecord>(`/seller/stores/${storeId}/contents`, payload);
+    return mapContentRow(data);
   },
 
   async deleteContent(storeId: string, contentId: string): Promise<void> {
     await apiDelete(`/seller/stores/${storeId}/contents/${contentId}`);
   },
 
-  // Store AI Config & Seller Assistant AI
   async getAiConfig(storeId: string): Promise<StoreAIConfigDTO> {
-    const { data } = await apiGet<StoreAIConfigDTO>(`/seller/stores/${storeId}/ai-config`);
-    return data;
+    const { data } = await apiGet<AnyRecord>(`/seller/stores/${storeId}/ai-config`);
+    const caps = (data.capabilities && typeof data.capabilities === 'object' ? data.capabilities : {}) as AnyRecord;
+    return {
+      enabled: Boolean(data.enabled ?? true),
+      personaName: String(data.personaName ?? data.persona_name ?? 'Store AI Concierge'),
+      tone: String(data.tone ?? 'warm, helpful, concise'),
+      systemRules: String(data.systemRules ?? data.system_rules ?? ''),
+      faqs: Array.isArray(data.faqs) ? (data.faqs as Array<{ question: string; answer: string }>) : [],
+      capabilities: {
+        checkStock: Boolean(caps.checkStock ?? true),
+        recommendProducts: Boolean(caps.recommendProducts ?? true),
+        checkOrderStatus: Boolean(caps.checkOrderStatus ?? true),
+        prepareCartActions: Boolean(caps.prepareCartActions ?? true),
+      },
+      autoEscalateOnUncertainty: Boolean(
+        data.autoEscalateOnUncertainty ?? data.auto_escalate_on_uncertainty ?? true
+      ),
+    };
   },
 
   async updateAiConfig(storeId: string, payload: Partial<StoreAIConfigDTO>): Promise<StoreAIConfigDTO> {
-    const { data } = await apiPut<StoreAIConfigDTO>(`/seller/stores/${storeId}/ai-config`, payload);
-    return data;
+    const { data } = await apiPut<AnyRecord>(`/seller/stores/${storeId}/ai-config`, payload);
+    const caps = (data.capabilities && typeof data.capabilities === 'object' ? data.capabilities : {}) as AnyRecord;
+    return {
+      enabled: Boolean(data.enabled ?? true),
+      personaName: String(data.personaName ?? data.persona_name ?? 'Store AI Concierge'),
+      tone: String(data.tone ?? 'warm, helpful, concise'),
+      systemRules: String(data.systemRules ?? data.system_rules ?? ''),
+      faqs: Array.isArray(data.faqs) ? (data.faqs as Array<{ question: string; answer: string }>) : [],
+      capabilities: {
+        checkStock: Boolean(caps.checkStock ?? true),
+        recommendProducts: Boolean(caps.recommendProducts ?? true),
+        checkOrderStatus: Boolean(caps.checkOrderStatus ?? true),
+        prepareCartActions: Boolean(caps.prepareCartActions ?? true),
+      },
+      autoEscalateOnUncertainty: Boolean(
+        data.autoEscalateOnUncertainty ?? data.auto_escalate_on_uncertainty ?? true
+      ),
+    };
   },
 
   async runSellerAi(
     storeId: string,
-    payload: { message: string; applyMutations?: boolean; history?: Array<{ role: 'user' | 'assistant'; content: string }> }
+    payload: {
+      message: string;
+      applyMutations?: boolean;
+      history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    }
   ): Promise<SellerAIResponse> {
     const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${storeId}/ai`, {
       applyMutations: true,
@@ -611,18 +809,69 @@ export const sellerApi = {
     return data;
   },
 
-  // Analytics & Notifications
   async getAnalytics(storeId: string): Promise<AnalyticsPayload> {
-    const { data } = await apiGet<AnalyticsPayload>(`/seller/stores/${storeId}/analytics`);
-    return data;
+    const { data } = await apiGet<AnyRecord>(`/seller/stores/${storeId}/analytics`);
+    const rawTs = Array.isArray(data.revenueTimeseries)
+      ? (data.revenueTimeseries as AnyRecord[])
+      : Array.isArray(data.timeseries)
+        ? (data.timeseries as AnyRecord[])
+        : [];
+    const timeseries = rawTs.map((pt) => ({
+      date: String(pt.date ?? ''),
+      revenueCents: Number(pt.revenueCents ?? 0),
+      orders: Number(pt.orders ?? pt.ordersCount ?? 0),
+    }));
+    const rawFunnel = (data.funnel ?? {}) as AnyRecord;
+    const rawTop = Array.isArray(data.topProducts) ? (data.topProducts as AnyRecord[]) : [];
+    const pageViews = Number(rawFunnel.pageViews ?? 0);
+    const ordersCompleted = Number(rawFunnel.ordersCompleted ?? rawFunnel.completedOrders ?? 0);
+    const totalRev = timeseries.reduce((s, x) => s + x.revenueCents, 0);
+    const totalOrd = timeseries.reduce((s, x) => s + x.orders, 0);
+
+    return {
+      liveVisitorsCount: Number(data.liveVisitorsCount ?? data.liveVisitors ?? 0),
+      conversionRatePct:
+        data.conversionRatePct != null
+          ? Number(data.conversionRatePct)
+          : pageViews > 0
+            ? (ordersCompleted / pageViews) * 100
+            : 0,
+      revenueCents30d: Number(data.revenueCents30d ?? totalRev),
+      ordersCount30d: Number(data.ordersCount30d ?? totalOrd),
+      funnel: {
+        pageViews,
+        productViews: Number(rawFunnel.productViews ?? 0),
+        addToCarts: Number(rawFunnel.addToCarts ?? 0),
+        checkoutStarts: Number(rawFunnel.checkoutStarts ?? 0),
+        ordersCompleted,
+      },
+      timeseries,
+      topProducts: rawTop.map((p) => ({
+        productId: String(p.productId ?? p.id ?? ''),
+        title: String(p.title ?? 'Product'),
+        unitsSold: Number(p.unitsSold ?? p.salesCount ?? 0),
+        revenueCents:
+          p.revenueCents != null
+            ? Number(p.revenueCents)
+            : Number(p.priceCents ?? 0) * Number(p.salesCount ?? 0),
+      })),
+    };
   },
 
   async listNotifications(): Promise<SellerNotificationDTO[]> {
-    const { data } = await apiGet<SellerNotificationDTO[]>('/me/notifications');
-    return data;
+    const { data } = await apiGet<AnyRecord[]>('/notifications');
+    return (data ?? []).map((n) => ({
+      id: String(n.id),
+      title: String(n.title ?? ''),
+      body: String(n.body ?? ''),
+      kind: String(n.type ?? n.kind ?? 'system'),
+      isRead: Boolean(n.isRead ?? n.is_read ?? false),
+      linkUrl: (n.link ?? n.linkUrl ?? null) as string | null,
+      createdAt: String(n.createdAt ?? n.created_at ?? new Date().toISOString()),
+    }));
   },
 
   async markNotificationRead(id: string): Promise<void> {
-    await apiPost(`/me/notifications/${id}/read`, {});
+    await apiPost(`/notifications/${id}/read`, {});
   },
 };

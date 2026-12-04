@@ -938,7 +938,7 @@ export function CustomersLeadsModule({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {(['new', 'replied', 'archived'] as const).map((st) => (
+                    {(['new', 'contacted', 'converted', 'archived'] as const).map((st) => (
                       <button
                         key={st}
                         type="button"

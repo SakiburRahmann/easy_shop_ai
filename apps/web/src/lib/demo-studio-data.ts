@@ -583,7 +583,7 @@ export function buildDemoSellerBundle(storeId: string): DemoSellerBundle {
         subject: 'Gift box personalization',
         message: 'Can you include embossed cards for 30 client packages?',
         sourcePage: 'contact',
-        status: 'replied',
+        status: 'contacted',
         createdAt: '2026-12-02T14:45:00Z',
       },
     ],
