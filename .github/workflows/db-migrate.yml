@@ -1,0 +1,76 @@
+name: DB Migrate
+
+# Applies pending Supabase migrations, tracked in public._migration_history.
+# Idempotent: each file runs at most once; re-runs skip applied files.
+# Bootstrap below marks Lane 1's 0001-0003 as pre-applied (they were applied
+# manually before this pipeline existed).
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    paths:
+      - "supabase/migrations/**"
+      - ".github/workflows/db-migrate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install postgres client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Apply pending migrations
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          # GitHub runners have no IPv6 — resolve an A record explicitly
+          # (db.<ref>.supabase.co may resolve AAAA-only depending on region).
+          PGHOST="$(getent ahostsv4 db.${SUPABASE_PROJECT_REF}.supabase.co | awk '{print $1; exit}')"
+          if [ -z "$PGHOST" ]; then
+            PGHOST="$(getent ahostsv4 aws-0-${SUPABASE_PROJECT_REF}.pooler.supabase.com | awk '{print $1; exit}')"
+          fi
+          echo "Connecting via $PGHOST ..."
+          export PGHOST
+          PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
+          $PSQL -c "CREATE TABLE IF NOT EXISTS public._migration_history (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
+          # Lane 1 applied these manually before this pipeline existed.
+          $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('0001_initial_schema.sql'), ('0002_semantic_search_pgvector.sql'), ('0003_rls_hardening.sql') ON CONFLICT (filename) DO NOTHING;"
+          for file in supabase/migrations/*.sql; do
+            base="$(basename "$file")"
+            applied="$($PSQL -tAc "SELECT count(*) FROM public._migration_history WHERE filename = '$base';")"
+            if [ "$applied" != "0" ]; then
+              echo "== SKIP $base (already applied)"
+              continue
+            fi
+            echo "== APPLY $base"
+            $PSQL -f "$file"
+            $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('$base');"
+          done
+          echo "Migration sweep complete."
+
+      - name: Verify schema reachability
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_SECRET_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
+          echo "PostgREST health check: HTTP $code"
+          test "$code" = "200"

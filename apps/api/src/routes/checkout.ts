@@ -54,7 +54,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
 
   const { data: cartItems, error: ciErr } = await admin
     .from('cart_items')
-    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id, currency)')
+    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id)')
     .eq('cart_id', cart.id);
 
   if (ciErr) throw new ApiError(500, 'DB_ERROR', ciErr.message);
@@ -151,67 +151,29 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         : null,
     });
 
-    const decremented: Array<{ productId: string; variantId: string | null; qty: number }> = [];
-    for (const line of pricedInputs) {
-      // The stock function reports a short variant by returning false (no
-      // error), so the return value must be checked as well.
-      const { data: reserved, error: stockErr } = await admin.rpc('decrement_stock_atomic', {
-        p_product_id: String(line.p.id),
-        p_variant_id: line.v ? String(line.v.id) : null,
-        p_quantity: line.qty,
-      });
-      if (stockErr || reserved === false) {
-        for (const prev of decremented) {
-          try {
-            await admin.rpc('restore_stock_atomic', {
-              p_product_id: prev.productId,
-              p_variant_id: prev.variantId,
-              p_quantity: prev.qty,
-            });
-          } catch {
-            // best-effort rollback
-          }
-        }
-        throw new ApiError(409, 'INSUFFICIENT_STOCK', `Insufficient stock for ${String(line.p.title)}`);
-      }
-      decremented.push({
-        productId: String(line.p.id),
-        variantId: line.v ? String(line.v.id) : null,
-        qty: line.qty,
-      });
-    }
-
-    const orderNumber = `ES-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-    const paymentStatus = paymentMethod === 'simulated_card' ? 'paid' : 'pending';
-
-    const { data: createdOrder, error: ordErr } = await admin
-      .from('orders')
-      .insert({
-        order_number: orderNumber,
-        customer_id: userId,
-        store_id: storeId,
-        idempotency_key: body.idempotencyKey,
-        status: 'confirmed',
-        payment_method: paymentMethod,
-        payment_status: paymentStatus,
-        subtotal_cents: totals.subtotalCents,
-        discount_cents: totals.discountCents,
-        shipping_cents: totals.shippingCents,
-        tax_cents: totals.taxCents,
-        total_cents: totals.totalCents,
-        discount_code: totals.discountCents > 0 && discountRow ? String(discountRow.code) : null,
-        shipping_address: body.shippingAddress ?? null,
-        notes: body.notes ?? null,
-      })
-      .select('*')
-      .single();
-
-    if (ordErr || !createdOrder) {
-      throw new ApiError(500, 'DB_ERROR', ordErr?.message ?? 'Failed to create order');
-    }
-
-    const orderItemPayloads = pricedInputs.map((line) => ({
-      order_id: String(createdOrder.id),
+    // ATOMIC ORDER WRITE — order + items + stock + discount + notification in
+    // ONE SQL transaction (migration 2001). Fixes: stock loss when a failure
+    // hit between the old decrement-then-insert steps, digital/service lines
+    // draining stock_qty, and concurrent same-idempotency-key checkouts
+    // (unique_violation replay path returns the winner instead of erroring).
+    const orderPayload = {
+      store_id: storeId,
+      customer_id: userId,
+      idempotency_key: body.idempotencyKey,
+      status: 'confirmed',
+      payment_method: paymentMethod,
+      payment_status: paymentMethod === 'simulated_card' ? 'paid' : 'pending',
+      subtotal_cents: totals.subtotalCents,
+      discount_cents: totals.discountCents,
+      shipping_cents: totals.shippingCents,
+      tax_cents: totals.taxCents,
+      total_cents: totals.totalCents,
+      discount_code: totals.discountCents > 0 && discountRow ? String(discountRow.code) : null,
+      discount_id: totals.discountCents > 0 && discountRow ? String(discountRow.id) : null,
+      shipping_address: body.shippingAddress ?? null,
+      notes: body.notes ?? null,
+    };
+    const itemPayloads = pricedInputs.map((line) => ({
       product_id: String(line.p.id),
       variant_id: line.v ? String(line.v.id) : null,
       title: String(line.p.title),
@@ -225,28 +187,28 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
       service_slot: (line.ci.service_slot as Record<string, unknown> | null) ?? null,
     }));
 
-    const { data: insertedItems } = await admin.from('order_items').insert(orderItemPayloads).select('*');
-
-    if (discountRow && totals.discountCents > 0) {
-      await admin
-        .from('discounts')
-        .update({ used_count: Number(discountRow.used_count ?? 0) + 1 })
-        .eq('id', discountRow.id);
+    const { data: rpcResult, error: rpcErr } = await admin.rpc('create_store_order_atomic', {
+      p_order: orderPayload,
+      p_items: itemPayloads,
+    });
+    if (rpcErr) {
+      const msg = String(rpcErr.message ?? '');
+      if (msg.includes('INSUFFICIENT_STOCK')) {
+        throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
+      }
+      throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create order');
     }
-
-    if (storeMeta.owner_id) {
-      await admin.from('notifications').insert({
-        user_id: storeMeta.owner_id,
-        store_id: storeId,
-        type: 'new_order',
-        title: `New order ${orderNumber}`,
-        body: `Total ${String(storeMeta.currency ?? 'USD')} ${(totals.totalCents / 100).toFixed(2)} (${pricedInputs.length} items)`,
-        link: `/seller?storeId=${storeId}&tab=orders`,
-      });
+    const result = (rpcResult ?? {}) as {
+      replayed?: boolean;
+      order?: Record<string, unknown>;
+      items?: Record<string, unknown>[];
+    };
+    if (!result.order) {
+      throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
     }
 
     createdOrders.push(
-      mapOrderRow({ ...createdOrder, stores: { name: storeMeta.name, slug: storeMeta.slug } }, insertedItems ?? [])
+      mapOrderRow({ ...result.order, stores: { name: storeMeta.name, slug: storeMeta.slug } }, result.items ?? [])
     );
   }
 
