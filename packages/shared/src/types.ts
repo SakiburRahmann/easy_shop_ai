@@ -139,3 +139,107 @@ export interface ChatMessageDTO {
   metadata: Record<string, unknown>;
   createdAt: string;
 }
+
+export interface CartItemDTO {
+  id: string;
+  storeId: string;
+  productId: string;
+  variantId: string | null;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  fulfillmentType: FulfillmentType;
+  serviceSlot: Record<string, unknown> | null;
+  product: {
+    id: string;
+    slug: string;
+    title: string;
+    images: string[];
+    stockQty: number;
+    trackInventory: boolean;
+  };
+  variant?: {
+    id: string;
+    title: string;
+    stockQty: number;
+  } | null;
+}
+
+export interface CartStoreBreakdownDTO {
+  store: Pick<StoreDTO, 'id' | 'slug' | 'name' | 'logoUrl' | 'currency'>;
+  shippingProfile: {
+    flatRateCents: number;
+    freeShippingThresholdCents: number | null;
+    estimatedDays: string;
+    taxRateBps: number;
+  } | null;
+  items: CartItemDTO[];
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  taxCents: number;
+  totalCents: number;
+  discountCode?: string | null;
+}
+
+export interface CartDTO {
+  id: string | null;
+  items: CartItemDTO[];
+  stores: CartStoreBreakdownDTO[];
+  totals: {
+    itemCount: number;
+    subtotalCents: number;
+    discountCents: number;
+    shippingCents: number;
+    taxCents: number;
+    totalCents: number;
+  };
+}
+
+export interface OrderItemDTO {
+  id: string;
+  productId: string;
+  variantId: string | null;
+  title: string;
+  variantTitle: string | null;
+  fulfillmentType: FulfillmentType;
+  quantity: number;
+  unitPriceCents: number;
+  lineTotalCents: number;
+  digitalDownloadUrl: string | null;
+  serviceSlot: Record<string, unknown> | null;
+}
+
+export interface OrderDTO {
+  id: string;
+  orderNumber: string;
+  customerId: string;
+  storeId: string;
+  storeName?: string;
+  storeSlug?: string;
+  status: OrderStatus;
+  paymentMethod: 'cod' | 'simulated_card';
+  paymentStatus: 'pending' | 'paid' | 'refunded';
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  taxCents: number;
+  totalCents: number;
+  discountCode: string | null;
+  shippingAddress: Record<string, unknown> | null;
+  trackingNumber: string | null;
+  notes: string | null;
+  items: OrderItemDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOverviewDTO {
+  totalUsers: number;
+  totalStores: number;
+  activeStores: number;
+  totalOrders: number;
+  totalGmvCents: number;
+  flaggedReviewsCount: number;
+  flaggedQnaCount: number;
+}
