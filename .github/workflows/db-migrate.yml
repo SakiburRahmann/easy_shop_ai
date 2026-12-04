@@ -1,0 +1,65 @@
+name: DB Migrate
+
+# Applies pending Supabase migrations (tracked in public._migration_history).
+# Idempotent: each file runs at most once; re-runs skip applied files.
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "supabase/migrations/**"
+      - ".github/workflows/db-migrate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install postgres client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Apply pending migrations
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGHOST: db.${{ secrets.SUPABASE_PROJECT_REF }}.supabase.co
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
+          # Ensure the tracking table exists (idempotent bootstrap).
+          $PSQL -c "CREATE TABLE IF NOT EXISTS public._migration_history (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
+          for file in supabase/migrations/*.sql; do
+            base="$(basename "$file")"
+            applied="$($PSQL -tAc "SELECT count(*) FROM public._migration_history WHERE filename = '$base';")"
+            if [ "$applied" != "0" ]; then
+              echo "== SKIP $base (already applied)"
+              continue
+            fi
+            echo "== APPLY $base"
+            $PSQL -f "$file"
+            $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('$base');"
+          done
+          echo "Migration sweep complete."
+
+      - name: Verify schema reachability
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_SECRET_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
+          echo "PostgREST health check: HTTP $code"
+          test "$code" = "200"

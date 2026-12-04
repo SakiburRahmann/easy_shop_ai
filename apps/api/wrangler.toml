@@ -1,0 +1,14 @@
+name = "easyshop-api"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Non-secret configuration. Secrets are injected via `wrangler secret put`
+# (or GitHub Actions repository secrets during CI deploy):
+#   SUPABASE_URL          -> set here as var (CI may override)
+#   SUPABASE_SECRET_KEY   -> sb_secret_... (server-side admin key; NEVER expose to clients)
+#   SUPABASE_ANON_KEY     -> sb_publishable_... (used for public REST reads)
+#   GEMINI_API_KEY        -> owned by Lane 2a (AI proxy)
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://easyshopai.pages.dev,http://localhost:3000,http://localhost:5173,http://localhost:8081"

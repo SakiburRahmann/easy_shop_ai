@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Secrets — NEVER commit (owner instruction)
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.wrangler/
+.dev.vars
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
