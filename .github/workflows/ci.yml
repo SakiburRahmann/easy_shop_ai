@@ -15,7 +15,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - name: Install dependencies
@@ -31,7 +31,17 @@ jobs:
         run: npm run lint
 
       - name: Run unit tests
-        run: npm run test
+        run: |
+          npm run test --workspace=@easyshop/shared
+          for dir in apps/api apps/web apps/mobile; do
+            files=$(find "$dir/src" -name "*.test.ts" -o -name "*.test.tsx" 2>/dev/null || true)
+            if [ -n "$files" ]; then
+              echo "Running tests in $dir: $files"
+              npx --yes tsx --test $files
+            else
+              echo "No unit tests in $dir yet; skipping."
+            fi
+          done
 
       - name: Build Web frontend (Next.js static export)
         env:
