@@ -32,16 +32,24 @@ jobs:
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_POOLER_HOST: ${{ secrets.SUPABASE_DB_POOLER_HOST }}
           PGPORT: "5432"
-          PGUSER: postgres
           PGDATABASE: postgres
         run: |
           set -euo pipefail
-          # GitHub runners have no IPv6 — resolve an A record explicitly
-          # (db.<ref>.supabase.co may resolve AAAA-only depending on region).
-          PGHOST="$(getent ahostsv4 db.${SUPABASE_PROJECT_REF}.supabase.co | awk '{print $1; exit}')"
+          # Prefer a direct IPv4 connection; GitHub runners have no IPv6, and
+          # db.<ref>.supabase.co may resolve AAAA-only in some regions.
+          # Fallback: the regional Supavisor pooler (user must be postgres.<ref>).
+          PGHOST="$( (getent ahostsv4 db.${SUPABASE_PROJECT_REF}.supabase.co || true) | awk '{print $1; exit}' )"
+          export PGUSER=postgres
           if [ -z "$PGHOST" ]; then
-            PGHOST="$(getent ahostsv4 aws-0-${SUPABASE_PROJECT_REF}.pooler.supabase.com | awk '{print $1; exit}')"
+            PGHOST="$( (getent ahostsv4 ${SUPABASE_DB_POOLER_HOST} || true) | awk '{print $1; exit}' )"
+            export PGUSER="postgres.${SUPABASE_PROJECT_REF}"
+            echo "Direct host unavailable — using pooler as postgres.${SUPABASE_PROJECT_REF}"
+          fi
+          if [ -z "$PGHOST" ]; then
+            echo "No reachable DB host (neither direct nor pooler resolved an A record)" >&2
+            exit 1
           fi
           echo "Connecting via $PGHOST ..."
           export PGHOST
