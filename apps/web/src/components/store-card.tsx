@@ -66,7 +66,7 @@ export function StoreCard({ store, className }: { store: StoreDTO; className?: s
         <div className="mt-3 flex gap-2">
           {/* Direct jump to the seller's custom-built storefront (PRD 3.1). */}
           <Link
-            href={`/storefront/${store.slug}`}
+            href={`/store/${store.slug}`}
             className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-indigo-700"
           >
             Visit Store

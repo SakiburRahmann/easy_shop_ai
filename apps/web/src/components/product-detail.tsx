@@ -186,7 +186,7 @@ export function ProductDetail({
             <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3">
               <p className="text-sm text-zinc-600">Sold by</p>
               <Link
-                href={`/storefront/${payload.store.slug}`}
+                href={`/store/${payload.store.slug}`}
                 className="mt-1 inline-flex items-center gap-1.5 text-base font-semibold text-indigo-700 hover:text-indigo-800"
               >
                 Visit Store: {payload.store.name}

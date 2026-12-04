@@ -47,3 +47,9 @@
   - Wire cart page discount codes once `POST /cart/discount`-equivalent lands (design doc routes discount via checkout `discountCodesByStore`).
   - Realtime order/chat notifications after shared realtime helper exists.
   - E2E pass against live API with Gemini_5 (T5.3).
+
+## 2026-12-04 — GLM_2 (Lane 3, rebase onto aa4e26f + storefront reconciliation)
+- **Rebased** `feat/marketplace-frontend` onto `main` @ `aa4e26f` (Lane 4 seller studio merged).
+- **Reconciled storefront ownership** with Lane 4: dropped my duplicate `/storefront/[slug]` AST renderer and marketplace `/store/[slug]` catalog page. **`/store/<slug>` (Lane 4's SPA page + StoreChatWidget) is now the single canonical "Visit Store" target.** All my links (StoreCard, PDP Visit Store, AI navigate_to_store) point there.
+- **CRITICAL FIX — `apps/web/public/_redirects`**: the previous rewrite targets (`/store/index.html`, `/seller/index.html`, `/orders/index.html`) do not exist in the static export (files are `store.html`, `seller.html`, `orders.html`) — on Cloudflare Pages those rewrites would 404 and BREAK `/store/<slug>`, `/seller/*`, `/orders/*` deep links. Fixed targets to the actual export files; verified every target exists in `out/` after build. `/product/*` correctly targets `/product/index.html` (emitted by my `[slug]` wrapper placeholder).
+- Build re-verified after rebase: monorepo typecheck + shared tests + static export all pass.
