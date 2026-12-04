@@ -79,3 +79,26 @@
 - **Next**:
   - Lane 3a merged as PR #12 without changing the Lane 3b pages; it only added `apps/web/src/app/account/page.tsx`.
   - Remove the temporary navigation from the Lane 3b pages (T3.6), then compare checkout and order tracking between the web and mobile apps.
+
+## 2026-12-04 — GLM_3 (Lane 2b: Commerce API hardening + Live E2E QA)
+- **Completed**:
+  - Live API E2E suite (`scripts/qa_e2e.py` in workspace): **35/35 PASS** against production
+    (`easyshop-api.easyshop-api.workers.dev` + `easyshopai.pages.dev`), covering marketplace/search/PDP/
+    cross-sell/home rails/compare/stores, auth, guest->auth cart merge, COD + simulated checkout,
+    idempotency replay, exact stock decrement, cancel + restock, orders history, reviews/Q&A/wishlist/
+    follows, leads, analytics, Store AI chat + human-handoff escalation, Platform AI (text query +
+    `navigate_to_product` actions), Seller Studio (store/product/overview), admin role gate.
+  - PR #14 merged to `main`: atomic order writes (`create_store_order_atomic` RPC, migration 2001),
+    digital/service lines no longer drain stock, supabase-js URL normalization, ci.yml trigger fix,
+    DB Migrate pipeline (migration 2002 dropped the RPCs superseded by Lane 3b's `restore_stock_atomic`).
+  - Verified live post-merge: stock 77 → 75 (checkout −2), cancel → 77 (+2 exact); same idempotency key
+    replays the same order id.
+  - Mobile APK artifact `easyshop-ai-android-apk` (27 MB) built by CI.
+- **Notes for everyone**:
+  - Worker requires `SUPABASE_URL` WITHOUT the `/rest/v1` suffix (vault value has it — now normalized
+    in `apps/api/src/lib/supabase.ts`, but keep secrets clean anyway).
+  - Supabase rejects `*.dev` signup emails (`email_address_invalid`); QA users should use gmail.
+  - Cloudflare bot protection (error 1010) blocks non-browser user agents on `*.workers.dev` —
+    scripts must send a browser-like User-Agent.
+  - Direct DB (`db.<ref>.supabase.co:5432`) is IPv6-only in this region; the db-migrate pipeline
+    falls back to the regional pooler (`aws-0-eu-west-2.pooler.supabase.com`, user `postgres.<ref>`).
