@@ -328,6 +328,9 @@ cartRoutes.post('/cart/items', async (c) => {
     .eq('cart_id', cart.id)
     .eq('product_id', body.productId);
   existingQ = body.variantId ? existingQ.eq('variant_id', body.variantId) : existingQ.is('variant_id', null);
+  // A booked time is part of the line: the same service booked for two
+  // different times stays on two lines instead of overwriting the first slot.
+  existingQ = body.serviceSlot ? existingQ.eq('service_slot', body.serviceSlot) : existingQ.is('service_slot', null);
   const { data: existing } = await existingQ.maybeSingle();
 
   if (existing) {
@@ -335,13 +338,7 @@ cartRoutes.post('/cart/items', async (c) => {
     if (Boolean(product.track_inventory) && availableStock < nextQty) {
       throw new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${availableStock} units available`);
     }
-    await admin
-      .from('cart_items')
-      .update({
-        quantity: nextQty,
-        ...(body.serviceSlot ? { service_slot: body.serviceSlot } : {}),
-      })
-      .eq('id', existing.id);
+    await admin.from('cart_items').update({ quantity: nextQty }).eq('id', existing.id);
   } else {
     await admin.from('cart_items').insert({
       cart_id: cart.id,

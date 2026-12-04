@@ -54,7 +54,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
 
   const { data: cartItems, error: ciErr } = await admin
     .from('cart_items')
-    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id)')
+    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id, currency)')
     .eq('cart_id', cart.id);
 
   if (ciErr) throw new ApiError(500, 'DB_ERROR', ciErr.message);
@@ -151,25 +151,25 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         : null,
     });
 
-    const decremented: Array<{ productId: string; variantId: string | null; qty: number; trackInventory: boolean }> = [];
+    const decremented: Array<{ productId: string; variantId: string | null; qty: number }> = [];
     for (const line of pricedInputs) {
-      const { error: stockErr } = await admin.rpc('decrement_stock_atomic', {
+      // The stock function reports a short variant by returning false (no
+      // error), so the return value must be checked as well.
+      const { data: reserved, error: stockErr } = await admin.rpc('decrement_stock_atomic', {
         p_product_id: String(line.p.id),
         p_variant_id: line.v ? String(line.v.id) : null,
         p_quantity: line.qty,
       });
-      if (stockErr) {
+      if (stockErr || reserved === false) {
         for (const prev of decremented) {
-          if (prev.trackInventory) {
-            try {
-              await admin.rpc('decrement_stock_atomic', {
-                p_product_id: prev.productId,
-                p_variant_id: prev.variantId,
-                p_quantity: -prev.qty,
-              });
-            } catch {
-              // best-effort rollback
-            }
+          try {
+            await admin.rpc('restore_stock_atomic', {
+              p_product_id: prev.productId,
+              p_variant_id: prev.variantId,
+              p_quantity: prev.qty,
+            });
+          } catch {
+            // best-effort rollback
           }
         }
         throw new ApiError(409, 'INSUFFICIENT_STOCK', `Insufficient stock for ${String(line.p.title)}`);
@@ -178,7 +178,6 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         productId: String(line.p.id),
         variantId: line.v ? String(line.v.id) : null,
         qty: line.qty,
-        trackInventory: Boolean(line.p.track_inventory),
       });
     }
 
@@ -241,7 +240,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         store_id: storeId,
         type: 'new_order',
         title: `New order ${orderNumber}`,
-        body: `Total $${(totals.totalCents / 100).toFixed(2)} (${pricedInputs.length} items)`,
+        body: `Total ${String(storeMeta.currency ?? 'USD')} ${(totals.totalCents / 100).toFixed(2)} (${pricedInputs.length} items)`,
         link: `/seller?storeId=${storeId}&tab=orders`,
       });
     }
