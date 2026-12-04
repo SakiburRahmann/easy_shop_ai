@@ -55,8 +55,8 @@ jobs:
           export PGHOST
           PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
           $PSQL -c "CREATE TABLE IF NOT EXISTS public._migration_history (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
-          # Lane 1 applied these manually before this pipeline existed.
-          $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('0001_initial_schema.sql'), ('0002_semantic_search_pgvector.sql'), ('0003_rls_hardening.sql') ON CONFLICT (filename) DO NOTHING;"
+          # Lane 1 + Lane 3b applied these manually before this pipeline existed.
+          $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('0001_initial_schema.sql'), ('0002_semantic_search_pgvector.sql'), ('0003_rls_hardening.sql'), ('0004_stock_restore.sql'), ('0005_privacy_grants.sql') ON CONFLICT (filename) DO NOTHING;"
           for file in supabase/migrations/*.sql; do
             base="$(basename "$file")"
             applied="$($PSQL -tAc "SELECT count(*) FROM public._migration_history WHERE filename = '$base';")"
