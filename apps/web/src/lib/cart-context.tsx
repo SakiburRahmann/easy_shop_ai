@@ -1,41 +1,14 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { CartDTO } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken } from './api-client';
 import { useAuth } from './auth-context';
 
-export interface CartItemView {
-  id: string;
-  storeId: string;
-  productId: string;
-  variantId: string | null;
-  quantity: number;
-  unitPriceCents: number;
-  lineTotalCents: number;
-  title: string;
-  variantTitle?: string | null;
-  imageUrl?: string | null;
-  fulfillmentType: 'physical' | 'digital' | 'service';
-  serviceSlot?: Record<string, unknown> | null;
-}
-
-export interface CartStoreGroup {
-  storeId: string;
-  storeName: string;
-  storeSlug: string;
-  subtotalCents: number;
-  items: CartItemView[];
-}
-
-export interface CartState {
-  id: string | null;
-  groups: CartStoreGroup[];
+interface CartContextValue {
+  cart: CartDTO;
   totalItems: number;
   subtotalCents: number;
-}
-
-interface CartContextValue {
-  cart: CartState;
   loading: boolean;
   refreshCart: () => Promise<void>;
   addItem: (input: {
@@ -48,18 +21,31 @@ interface CartContextValue {
   removeItem: (itemId: string) => Promise<void>;
 }
 
-const EMPTY_CART: CartState = { id: null, groups: [], totalItems: 0, subtotalCents: 0 };
+const EMPTY_CART: CartDTO = {
+  id: null,
+  items: [],
+  stores: [],
+  totals: {
+    itemCount: 0,
+    subtotalCents: 0,
+    discountCents: 0,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 0,
+  },
+};
+
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const [cart, setCart] = useState<CartState>(EMPTY_CART);
+  const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
   const [loading, setLoading] = useState(false);
 
   const refreshCart = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await apiGet<CartState>('/cart');
+      const { data } = await apiGet<CartDTO>('/cart');
       setCart(data);
     } catch {
       // Keep current cart state if API unreachable
@@ -108,7 +94,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <CartContext.Provider value={{ cart, loading, refreshCart, addItem, updateQuantity, removeItem }}>
+    <CartContext.Provider
+      value={{
+        cart,
+        totalItems: cart.totals.itemCount,
+        subtotalCents: cart.totals.subtotalCents,
+        loading,
+        refreshCart,
+        addItem,
+        updateQuantity,
+        removeItem,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );
