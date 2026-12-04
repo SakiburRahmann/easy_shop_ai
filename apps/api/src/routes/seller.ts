@@ -17,6 +17,7 @@ import {
   isValidCategoryPair,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { statusAfterReturnRejection } from '../lib/orders-policy.js';
 import {
   mapChatConversationRow,
   mapChatMessageRow,
@@ -555,6 +556,34 @@ sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, asy
       .from('orders')
       .update({ status: 'refunded', payment_status: 'refunded' })
       .eq('id', ret.order_id);
+    // The returned items go back on the shelf.
+    const { data: returnedItems } = await admin.from('order_items').select('product_id, variant_id, quantity').eq('order_id', ret.order_id);
+    for (const item of returnedItems ?? []) {
+      try {
+        await admin.rpc('restore_stock_atomic', {
+          p_product_id: String(item.product_id),
+          p_variant_id: item.variant_id ? String(item.variant_id) : null,
+          p_quantity: Number(item.quantity ?? 0),
+        });
+      } catch {
+        // The refund stands; the seller can correct the count from the product form.
+      }
+    }
+  } else if (body.status === 'rejected') {
+    // A rejected request leaves the order in "return requested"; put it back to
+    // the status it had before, unless another request is still open.
+    const { count: openReturns } = await admin
+      .from('order_returns')
+      .select('id', { count: 'exact', head: true })
+      .eq('order_id', ret.order_id)
+      .in('status', ['requested', 'approved']);
+    if ((openReturns ?? 0) === 0) {
+      await admin
+        .from('orders')
+        .update({ status: statusAfterReturnRejection(ret.previous_order_status) })
+        .eq('id', ret.order_id)
+        .eq('status', 'refund_requested');
+    }
   }
   await admin.from('notifications').insert({
     user_id: ret.customer_id,

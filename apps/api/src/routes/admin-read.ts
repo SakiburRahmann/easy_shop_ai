@@ -94,13 +94,13 @@ adminReadRoutes.get('/admin/moderation', requireSuperAdmin, async (c) => {
   const [reviewsRes, qnaRes] = await Promise.all([
     admin
       .from('product_reviews')
-      .select('*')
+      .select('*, profiles(full_name), products(title)')
       .in('status', ['flagged', 'published'])
       .order('created_at', { ascending: false })
       .limit(50),
     admin
       .from('product_qna')
-      .select('*')
+      .select('*, profiles(full_name), products(title)')
       .in('status', ['flagged', 'published'])
       .order('created_at', { ascending: false })
       .limit(50),
