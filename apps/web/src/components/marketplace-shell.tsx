@@ -1,0 +1,57 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { SiteHeader } from '@/components/site-header';
+import { PlatformAiWidget } from '@/components/platform-ai-widget';
+
+export function MarketplaceShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname() ?? '/';
+  const isFullBleed = pathname.startsWith('/store') || pathname.startsWith('/seller');
+
+  if (isFullBleed) {
+    return <>{children}</>;
+  }
+
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-16 sm:px-6">{children}</main>
+      <SiteFooter />
+      <PlatformAiWidget />
+    </>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="border-t border-zinc-200 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6">
+        <p className="text-sm text-zinc-500">
+          © {new Date().getFullYear()} EasyShop AI — marketplace, storefronts &amp; agentic AI.
+        </p>
+        <nav className="flex flex-wrap gap-4 text-sm text-zinc-500" aria-label="Footer">
+          <Link href="/stores" className="hover:text-zinc-900">
+            All Stores
+          </Link>
+          <Link href="/search" className="hover:text-zinc-900">
+            Search
+          </Link>
+          <Link href="/compare" className="hover:text-zinc-900">
+            Compare
+          </Link>
+          <Link href="/orders" className="hover:text-zinc-900">
+            Orders
+          </Link>
+          <Link href="/seller" className="hover:text-zinc-900">
+            Seller Studio
+          </Link>
+          <Link href="/admin" className="hover:text-zinc-900">
+            Admin
+          </Link>
+        </nav>
+      </div>
+    </footer>
+  );
+}

@@ -1,38 +1,35 @@
 'use client';
 
-/**
- * Platform AI assistant (PRD 3.3): floating chat widget with text + image
- * search. Executes the shared PlatformAI navigation actions directly —
- * navigate_to_product / navigate_to_search / navigate_to_stores /
- * navigate_to_store / open_cart / open_compare — passive links are not enough
- * per the PRD. Endpoint: POST /ai/platform (PlatformAIRequestSchema).
- */
-
-import { useAuth } from '@/lib/auth-context';
-import { Badge, Button } from '@/components/ui';
-import { apiPost } from '@/lib/api-client';
-import { cx } from '@/lib/utils';
-import type { PlatformAIResponse } from '@/types/ai-actions';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ImagePlus, Send, Sparkles, X } from 'lucide-react';
+import { Badge, Button } from '@/components/ui';
+import { apiGet, apiPost } from '@/lib/api-client';
+import { useCart } from '@/lib/cart-context';
+import { cx, formatCents } from '@/lib/utils';
+import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
+import type { ProductDTO } from '@easyshop/shared';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
   imageUrl?: string;
-  actedOn?: string;
+  actedOn?: PlatformAIAction['type'];
+  pendingAdd?: Extract<PlatformAIAction, { type: 'add_to_cart' }>;
+  addedConfirmed?: boolean;
+  matchedProducts?: ProductDTO[];
 }
 
 const SUGGESTIONS = [
-  'Find the highest selling red t-shirt',
-  'Show headphones under $50',
-  'Find electronics stores',
-  'Find this exact design shoe',
+  'Show me the highest selling wireless headphones',
+  'Find artisanal home decor stores',
+  'Show me minimalist desk accessories under $100',
 ];
 
 export function PlatformAiWidget() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { addItem } = useCart();
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState('');
@@ -52,7 +49,6 @@ export function PlatformAiWidget() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [turns, busy]);
 
-  /** Execute the AI's structured UI actions — direct navigation (PRD 3.3). */
   const executeActions = useCallback(
     (response: PlatformAIResponse) => {
       for (const action of response.actions) {
@@ -75,6 +71,7 @@ export function PlatformAiWidget() {
             const sp = new URLSearchParams();
             if (action.query) sp.set('q', action.query);
             if (action.categoryId) sp.set('categoryId', action.categoryId);
+            if (action.subcategoryId) sp.set('subcategoryId', action.subcategoryId);
             if (action.sort) sp.set('sort', action.sort);
             router.push(`/stores?${sp.toString()}`);
             return;
@@ -91,11 +88,6 @@ export function PlatformAiWidget() {
             router.push('/compare');
             return;
           case 'add_to_cart':
-            if (action.requiresConfirmation) {
-              window.dispatchEvent(
-                new CustomEvent('esai:add-to-cart', { detail: { productId: action.productId } }),
-              );
-            }
             return;
           case 'show_message':
             return;
@@ -105,51 +97,97 @@ export function PlatformAiWidget() {
     [router],
   );
 
+  async function resolveMatchedProducts(ids: string[]): Promise<ProductDTO[]> {
+    const clean = ids.slice(0, 4);
+    if (clean.length === 0) return [];
+    try {
+      if (clean.length >= 2) {
+        const { data } = await apiGet<{ products: ProductDTO[] }>('/products/compare', {
+          ids: clean.join(','),
+        });
+        return data.products ?? [];
+      }
+      const { data } = await apiGet<{ product: ProductDTO }>(`/products/${clean[0]}`);
+      return data.product ? [data.product] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function confirmAddToCart(turnIndex: number, action: Extract<PlatformAIAction, { type: 'add_to_cart' }>) {
+    try {
+      await addItem({
+        productId: action.productId,
+        variantId: action.variantId ?? null,
+        quantity: action.quantity ?? 1,
+      });
+      setTurns((prev) =>
+        prev.map((t, idx) => (idx === turnIndex ? { ...t, addedConfirmed: true } : t)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add product to cart.');
+    }
+  }
+
   async function send(text: string) {
     if (!text.trim() && !imageData) return;
-    if (!user) {
+
+    const userTurn: ChatTurn = {
+      role: 'user',
+      content: text || 'Find products matching this image',
+      imageUrl: imageData ? `data:${imageData.mimeType};base64,${imageData.base64}` : undefined,
+    };
+    const history = turns.map((t) => ({ role: t.role, content: t.content }));
+    const attached = imageData;
+
+    setTurns((t) => [...t, userTurn]);
+    setInput('');
+    setImageData(null);
+    setBusy(true);
+    setError(null);
+
+    try {
+      const { data } = await apiPost<PlatformAIResponse>('/ai/platform', {
+        message: text.trim() || 'Find products matching this photo',
+        imageBase64: attached?.base64,
+        imageMimeType: attached?.mimeType,
+        history,
+      });
+      const addAction = data.actions.find(
+        (a): a is Extract<PlatformAIAction, { type: 'add_to_cart' }> => a.type === 'add_to_cart',
+      );
+      const matchedProducts = await resolveMatchedProducts(data.matchedProductIds ?? []);
+
       setTurns((t) => [
         ...t,
         {
           role: 'assistant',
-          content:
-            'Please sign in to chat with the EasyShop AI assistant — it can search, compare, and navigate you anywhere in the marketplace.',
+          content: data.reply,
+          actedOn: data.actions[0]?.type,
+          pendingAdd: addAction,
+          matchedProducts,
         },
-      ]);
-      return;
-    }
-    const userTurn: ChatTurn = { role: 'user', content: text, imageUrl: imageData ? `data:${imageData.mimeType};base64,${imageData.base64}` : undefined };
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
-    setTurns((t) => [...t, userTurn]);
-    setInput('');
-    setBusy(true);
-    setError(null);
-    try {
-      const { data } = await apiPost<PlatformAIResponse>('/ai/platform', {
-        message: text || 'Find products matching this photo',
-        imageBase64: imageData?.base64,
-        imageMimeType: imageData?.mimeType,
-        history,
-      });
-      setTurns((t) => [
-        ...t,
-        { role: 'assistant', content: data.reply, actedOn: data.actions[0]?.type },
       ]);
       executeActions(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The assistant is unavailable right now.');
     } finally {
       setBusy(false);
-      setImageData(null);
     }
   }
 
   function pickImage(file: File) {
+    if (!file.type.startsWith('image/')) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Image must be under 4 MB.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = String(reader.result);
-      const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
-      setImageData({ base64, mimeType: file.type });
+      const result = String(reader.result ?? '');
+      const [header, base64] = result.split(',');
+      const mimeType = header?.match(/data:(.*?);/)?.[1] ?? 'image/jpeg';
+      if (base64) setImageData({ base64, mimeType });
     };
     reader.readAsDataURL(file);
   }
@@ -157,36 +195,36 @@ export function PlatformAiWidget() {
   if (!open) {
     return (
       <button
+        type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-5 bottom-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg transition-transform hover:scale-105"
-        aria-label="Open AI assistant"
+        className="fixed right-5 bottom-5 z-50 flex h-14 items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03]"
+        aria-label="Open Platform AI shopping assistant"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path d="M12 2l1.9 5.7L19.5 9l-5.6 1.9L12 16.5l-1.9-5.6L4.5 9l5.6-1.3L12 2zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14z" />
-        </svg>
+        <Sparkles className="h-4 w-4" aria-hidden />
+        <span>Ask EasyShop AI</span>
       </button>
     );
   }
 
   return (
     <div
-      className="fixed right-5 bottom-5 z-50 flex h-[520px] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in"
+      className="fixed right-5 bottom-5 z-50 flex h-[540px] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in"
       role="dialog"
       aria-label="Platform AI assistant"
     >
       <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-white">
         <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4" aria-hidden />
           <span className="text-sm font-semibold">EasyShop AI Assistant</span>
           <Badge className="bg-white/20 text-white">Multimodal</Badge>
         </div>
         <button
+          type="button"
           onClick={() => setOpen(false)}
           aria-label="Close assistant"
           className="rounded p-1 hover:bg-white/20"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-          </svg>
+          <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
@@ -194,15 +232,16 @@ export function PlatformAiWidget() {
         {turns.length === 0 && (
           <div className="space-y-2 px-1 py-2">
             <p className="text-sm font-medium text-zinc-700">
-              Hi! I can search products, compare items, find stores, and take you there directly.
+              Hi! Ask me to search products, match a photo, compare items, or take you straight to a store.
             </p>
             <p className="text-xs text-zinc-500">Try one of these:</p>
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
+                  type="button"
                   onClick={() => void send(s)}
-                  className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs text-indigo-700 hover:bg-indigo-100"
+                  className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-100"
                 >
                   {s}
                 </button>
@@ -210,14 +249,15 @@ export function PlatformAiWidget() {
             </div>
           </div>
         )}
+
         {turns.map((turn, i) => (
-          <div key={i} className={cx('flex', turn.role === 'user' ? 'justify-end' : 'justify-start')}>
+          <div key={i} className={cx('flex flex-col', turn.role === 'user' ? 'items-end' : 'items-start')}>
             <div
               className={cx(
-                'max-w-[85%] rounded-2xl px-3 py-2 text-sm',
+                'max-w-[88%] rounded-2xl px-3 py-2 text-sm',
                 turn.role === 'user'
                   ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-zinc-800 shadow-sm border border-zinc-200',
+                  : 'border border-zinc-200 bg-white text-zinc-800 shadow-sm',
               )}
             >
               {turn.imageUrl && (
@@ -225,14 +265,54 @@ export function PlatformAiWidget() {
                 <img src={turn.imageUrl} alt="attached" className="mb-2 max-h-28 rounded-lg object-cover" />
               )}
               <p className="whitespace-pre-wrap">{turn.content}</p>
-              {turn.actedOn && (
+              {turn.actedOn && actedLabel(turn.actedOn) && (
                 <p className="mt-1.5 text-xs font-medium text-emerald-600">
                   ✓ {actedLabel(turn.actedOn)}
                 </p>
               )}
+              {turn.pendingAdd && (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    disabled={turn.addedConfirmed}
+                    onClick={() => void confirmAddToCart(i, turn.pendingAdd!)}
+                    className={cx(
+                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
+                      turn.addedConfirmed ? 'bg-emerald-600' : 'bg-indigo-600 hover:bg-indigo-700',
+                    )}
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    {turn.addedConfirmed ? 'Added to cart' : 'Confirm add to cart'}
+                  </button>
+                </div>
+              )}
             </div>
+
+            {turn.matchedProducts && turn.matchedProducts.length > 0 && (
+              <div className="mt-1.5 grid w-[88%] grid-cols-1 gap-1.5">
+                {turn.matchedProducts.slice(0, 3).map((p) => (
+                  <Link
+                    key={p.id}
+                    href={`/product/${p.slug}`}
+                    className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-sm transition hover:border-indigo-300"
+                  >
+                    {p.images[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.images[0]} alt={p.title} className="h-10 w-10 rounded-md object-cover" />
+                    ) : (
+                      <div className="h-10 w-10 rounded-md bg-zinc-100" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-zinc-900">{p.title}</p>
+                      <p className="text-zinc-500">{formatCents(p.priceCents)}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         ))}
+
         {busy && (
           <div className="flex justify-start">
             <div className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-400 shadow-sm">
@@ -253,6 +333,7 @@ export function PlatformAiWidget() {
           />
           <span className="text-xs text-zinc-500">Image attached — describe what to find</span>
           <button
+            type="button"
             onClick={() => setImageData(null)}
             className="ml-auto text-xs text-red-600 hover:underline"
           >
@@ -282,23 +363,17 @@ export function PlatformAiWidget() {
           title="Search with a photo"
           aria-label="Attach a photo"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4 16l4.6-4.6a2 2 0 012.8 0L16 16m-2-2l1.6-1.6a2 2 0 012.8 0L20 14M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zm4 4a1 1 0 100-2 1 1 0 000 2z"
-            />
-          </svg>
+          <ImagePlus className="h-4 w-4" aria-hidden />
         </button>
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={user ? 'Ask me to find anything…' : 'Sign in to chat with the assistant'}
+          placeholder="Ask me to find anything…"
           className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
           aria-label="Message the AI assistant"
         />
         <Button size="sm" type="submit" disabled={busy || (!input.trim() && !imageData)}>
-          Send
+          <Send className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </form>
     </div>
@@ -320,7 +395,7 @@ function actedLabel(actionType: string): string {
     case 'open_compare':
       return 'Opening side-by-side comparison…';
     case 'add_to_cart':
-      return 'Prepared add-to-cart — confirm in your cart.';
+      return 'Confirm below to add to your cart.';
     default:
       return '';
   }
