@@ -310,8 +310,8 @@ export function SellerDashboardScreen() {
                 Orders: {orders.length} · Products: {products.length} · Active Chats: {chats.length}
               </Text>
               <Text style={styles.muted}>
-                GMV: {formatMoney(overview?.revenueCents ?? 0)} · Live Visitors:{' '}
-                {overview?.liveVisitors ?? 1}
+                GMV: {formatMoney(overview?.kpis?.totalRevenueCents ?? overview?.revenueCents ?? 0)} · Live Visitors:{' '}
+                {overview?.kpis?.liveVisitors ?? overview?.liveVisitors ?? 0}
               </Text>
               <TouchableOpacity
                 style={styles.shareBtn}
