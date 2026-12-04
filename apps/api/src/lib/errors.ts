@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ZodError, type ZodType } from 'zod';
+import { z, ZodError, type ZodTypeAny } from 'zod';
 import type { AppEnv } from './types.js';
 
 export class ApiError extends Error {
@@ -49,7 +49,7 @@ export function jsonError(
   );
 }
 
-export async function parseJsonBody<T>(c: Context<AppEnv>, schema: ZodType<T>): Promise<T> {
+export async function parseJsonBody<S extends ZodTypeAny>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> {
   let raw: unknown;
   try {
     raw = await c.req.json();
@@ -63,7 +63,7 @@ export async function parseJsonBody<T>(c: Context<AppEnv>, schema: ZodType<T>): 
   return parsed.data;
 }
 
-export function parseQuery<T>(c: Context<AppEnv>, schema: ZodType<T>): T {
+export function parseQuery<S extends ZodTypeAny>(c: Context<AppEnv>, schema: S): z.infer<S> {
   const url = new URL(c.req.url);
   const raw: Record<string, string> = {};
   url.searchParams.forEach((value, key) => {

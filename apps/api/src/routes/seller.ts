@@ -1,0 +1,1191 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  AnswerQnaSchema,
+  CreateCollectionSchema,
+  CreateDiscountSchema,
+  CreateProductSchema,
+  CreateStoreContentSchema,
+  CreateStoreSchema,
+  RespondQuoteRequestSchema,
+  ResolveReturnRequestSchema,
+  UpdateOrderStatusSchema,
+  UpdateProductSchema,
+  UpdateStoreSchema,
+  UpsertShippingProfileSchema,
+  createDefaultAst,
+  isValidCategoryPair,
+} from '@easyshop/shared';
+import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import {
+  mapChatConversationRow,
+  mapChatMessageRow,
+  mapOrderRow,
+  mapProductRow,
+  mapStoreRow,
+  mapWebsiteRow,
+} from '../lib/mappers.js';
+import { createAdminClient } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
+
+export const sellerRoutes = new Hono<AppEnv>();
+
+// Create a new store (any signed-in user becomes a seller and can create multiple stores)
+sellerRoutes.post('/stores', requireAuth, async (c) => {
+  const user = c.get('user')!;
+  const body = await parseJsonBody(c, CreateStoreSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: existingSlug } = await admin
+    .from('stores')
+    .select('id')
+    .eq('slug', body.slug)
+    .maybeSingle();
+  if (existingSlug) {
+    throw new ApiError(409, 'SLUG_TAKEN', `Store slug "${body.slug}" is already taken`);
+  }
+
+  if (user.role === 'customer') {
+    await admin.from('profiles').update({ role: 'seller' }).eq('id', user.id);
+  }
+
+  const { data: store, error } = await admin
+    .from('stores')
+    .insert({
+      owner_id: user.id,
+      name: body.name,
+      slug: body.slug,
+      tagline: body.tagline,
+      description: body.description,
+      category_id: body.categoryId,
+      subcategory_id: body.subcategoryId,
+      logo_url: body.logoUrl ?? null,
+      cover_url: body.coverUrl ?? null,
+      currency: body.currency,
+      status: 'active',
+      seo_title: body.name,
+      seo_description: body.tagline || body.description.slice(0, 155),
+      og_image_url: body.coverUrl ?? null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const defaultAst = createDefaultAst({
+    storeName: body.name,
+    tagline: body.tagline,
+    templateId: body.templateId,
+    heroImageUrl: body.coverUrl,
+  });
+
+  const [{ data: website }] = await Promise.all([
+    admin
+      .from('store_websites')
+      .insert({
+        store_id: store.id,
+        template_id: body.templateId,
+        draft_ast: defaultAst,
+        published_ast: defaultAst,
+        published_at: new Date().toISOString(),
+        version: 1,
+      })
+      .select('*')
+      .single(),
+    admin.from('store_ai_configs').insert({
+      store_id: store.id,
+      enabled: true,
+      persona_name: `${body.name} Concierge`,
+      tone: 'warm, helpful, concise',
+      system_rules: `You represent ${body.name}. Answer accurately from catalog, policies, and customer orders.`,
+    }),
+    admin.from('shipping_profiles').insert({
+      store_id: store.id,
+      name: 'Standard Shipping',
+      region: 'GLOBAL',
+      flat_rate_cents: 795,
+      free_shipping_threshold_cents: 7500,
+      local_pickup_enabled: true,
+      estimated_days: '3-5 business days',
+      tax_rate_bps: 0,
+      is_default: true,
+    }),
+  ]);
+
+  return jsonOk(
+    c,
+    {
+      store: mapStoreRow(store),
+      website: website ? mapWebsiteRow(website) : null,
+      shareUrl: `/store/${store.slug}`,
+    },
+    201
+  );
+});
+
+sellerRoutes.get('/seller/stores', requireAuth, async (c) => {
+  const userId = c.get('userId')!;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('stores')
+    .select('*')
+    .eq('owner_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, (data ?? []).map(mapStoreRow));
+});
+
+sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const existing = await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateStoreSchema);
+  const nextCat = body.categoryId ?? existing.category_id;
+  const nextSub = body.subcategoryId ?? existing.subcategory_id;
+  if (!isValidCategoryPair(nextCat, nextSub)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid categoryId and subcategoryId combination');
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (body.name !== undefined) updates.name = body.name;
+  if (body.tagline !== undefined) updates.tagline = body.tagline;
+  if (body.description !== undefined) updates.description = body.description;
+  if (body.categoryId !== undefined) updates.category_id = body.categoryId;
+  if (body.subcategoryId !== undefined) updates.subcategory_id = body.subcategoryId;
+  if (body.logoUrl !== undefined) updates.logo_url = body.logoUrl;
+  if (body.coverUrl !== undefined) updates.cover_url = body.coverUrl;
+  if (body.currency !== undefined) updates.currency = body.currency;
+  if (body.seoTitle !== undefined) updates.seo_title = body.seoTitle;
+  if (body.seoDescription !== undefined) updates.seo_description = body.seoDescription;
+  if (body.ogImageUrl !== undefined) updates.og_image_url = body.ogImageUrl;
+
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('stores')
+    .update(updates)
+    .eq('id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, mapStoreRow(data));
+});
+
+sellerRoutes.get('/seller/stores/:storeId/overview', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const store = await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+
+  const [
+    { data: orders },
+    { count: productsCount },
+    { count: chatsEscalatedCount },
+    { count: abandonedCartsCount },
+    { count: leadsCount },
+    { data: recentVisitorEvents },
+    { data: website },
+  ] = await Promise.all([
+    admin
+      .from('orders')
+      .select('id, order_number, status, total_cents, created_at, order_items(*)')
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+    admin.from('products').select('id', { count: 'exact', head: true }).eq('store_id', storeId).eq('status', 'active'),
+    admin
+      .from('chat_conversations')
+      .select('id', { count: 'exact', head: true })
+      .eq('store_id', storeId)
+      .in('mode', ['escalated', 'human']),
+    admin
+      .from('cart_items')
+      .select('cart_id', { count: 'exact', head: true })
+      .eq('store_id', storeId),
+    admin
+      .from('lead_submissions')
+      .select('id', { count: 'exact', head: true })
+      .eq('store_id', storeId)
+      .eq('status', 'new'),
+    admin
+      .from('store_analytics_events')
+      .select('session_id')
+      .eq('store_id', storeId)
+      .gte('created_at', fifteenMinsAgo),
+    admin.from('store_websites').select('published_at, template_id').eq('store_id', storeId).maybeSingle(),
+  ]);
+
+  const orderRows = orders ?? [];
+  const totalRevenueCents = orderRows
+    .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
+    .reduce((sum, o) => sum + Number(o.total_cents ?? 0), 0);
+  const liveVisitors = new Set((recentVisitorEvents ?? []).map((e) => e.session_id)).size;
+
+  return jsonOk(c, {
+    store: mapStoreRow(store),
+    kpis: {
+      totalRevenueCents,
+      ordersCount: orderRows.length,
+      activeProductsCount: productsCount ?? 0,
+      escalatedChatsCount: chatsEscalatedCount ?? 0,
+      abandonedItemsCount: abandonedCartsCount ?? 0,
+      newLeadsCount: leadsCount ?? 0,
+      liveVisitors,
+    },
+    setupChecklist: {
+      hasProducts: (productsCount ?? 0) > 0,
+      hasPublishedWebsite: Boolean(website?.published_at),
+      hasBranding: Boolean(store.logo_url || store.cover_url),
+      templateId: website?.template_id ?? 'minimal-editorial',
+    },
+    recentOrders: orderRows.slice(0, 8).map((o) => mapOrderRow(o, o.order_items ?? [])),
+  });
+});
+
+// Products CRUD + Variants
+sellerRoutes.get('/seller/stores/:storeId/products', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('products')
+    .select('*, product_variants(*)')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, (data ?? []).map((p) => mapProductRow(p)));
+});
+
+sellerRoutes.post('/seller/stores/:storeId/products', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateProductSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: product, error } = await admin
+    .from('products')
+    .insert({
+      store_id: storeId,
+      title: body.title,
+      slug: body.slug,
+      subtitle: body.subtitle,
+      description: body.description,
+      brand: body.brand,
+      fulfillment_type: body.fulfillmentType,
+      category_id: body.categoryId,
+      subcategory_id: body.subcategoryId,
+      price_cents: body.priceCents,
+      compare_at_price_cents: body.compareAtPriceCents ?? null,
+      cost_cents: body.costCents ?? null,
+      sku: body.sku ?? null,
+      stock_qty: body.stockQty,
+      track_inventory: body.trackInventory,
+      digital_file_url: body.digitalFileUrl ?? null,
+      service_duration_mins: body.serviceDurationMins ?? null,
+      service_slots: body.serviceSlots,
+      wholesale_tiers: body.wholesaleTiers,
+      images: body.images,
+      specs: body.specs,
+      tags: body.tags,
+      status: body.status,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+
+  let variants: Record<string, any>[] = [];
+  if (body.variants.length > 0) {
+    const { data: insertedVars, error: vErr } = await admin
+      .from('product_variants')
+      .insert(
+        body.variants.map((v) => ({
+          product_id: product.id,
+          title: v.title,
+          sku: v.sku ?? null,
+          price_cents: v.priceCents,
+          stock_qty: v.stockQty,
+          options: v.options,
+          image_url: v.imageUrl ?? null,
+          is_default: v.isDefault,
+        }))
+      )
+      .select('*');
+    if (vErr) throw new ApiError(400, 'DB_ERROR', vErr.message);
+    variants = insertedVars ?? [];
+  }
+
+  return jsonOk(c, mapProductRow(product, { variants }), 201);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const productId = c.req.param('productId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateProductSchema);
+  const admin = createAdminClient(c.env);
+
+  const updates: Record<string, unknown> = {};
+  if (body.title !== undefined) updates.title = body.title;
+  if (body.slug !== undefined) updates.slug = body.slug;
+  if (body.subtitle !== undefined) updates.subtitle = body.subtitle;
+  if (body.description !== undefined) updates.description = body.description;
+  if (body.brand !== undefined) updates.brand = body.brand;
+  if (body.fulfillmentType !== undefined) updates.fulfillment_type = body.fulfillmentType;
+  if (body.categoryId !== undefined) updates.category_id = body.categoryId;
+  if (body.subcategoryId !== undefined) updates.subcategory_id = body.subcategoryId;
+  if (body.priceCents !== undefined) updates.price_cents = body.priceCents;
+  if (body.compareAtPriceCents !== undefined) updates.compare_at_price_cents = body.compareAtPriceCents;
+  if (body.costCents !== undefined) updates.cost_cents = body.costCents;
+  if (body.sku !== undefined) updates.sku = body.sku;
+  if (body.stockQty !== undefined) updates.stock_qty = body.stockQty;
+  if (body.trackInventory !== undefined) updates.track_inventory = body.trackInventory;
+  if (body.digitalFileUrl !== undefined) updates.digital_file_url = body.digitalFileUrl;
+  if (body.serviceDurationMins !== undefined) updates.service_duration_mins = body.serviceDurationMins;
+  if (body.serviceSlots !== undefined) updates.service_slots = body.serviceSlots;
+  if (body.wholesaleTiers !== undefined) updates.wholesale_tiers = body.wholesaleTiers;
+  if (body.images !== undefined) updates.images = body.images;
+  if (body.specs !== undefined) updates.specs = body.specs;
+  if (body.tags !== undefined) updates.tags = body.tags;
+  if (body.status !== undefined) updates.status = body.status;
+
+  const { data: product, error } = await admin
+    .from('products')
+    .update(updates)
+    .eq('id', productId)
+    .eq('store_id', storeId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  if (!product) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+
+  if (body.variants) {
+    await admin.from('product_variants').delete().eq('product_id', productId);
+    if (body.variants.length > 0) {
+      await admin.from('product_variants').insert(
+        body.variants.map((v) => ({
+          product_id: productId,
+          title: v.title,
+          sku: v.sku ?? null,
+          price_cents: v.priceCents,
+          stock_qty: v.stockQty,
+          options: v.options,
+          image_url: v.imageUrl ?? null,
+          is_default: v.isDefault,
+        }))
+      );
+    }
+  }
+
+  const { data: variants } = await admin.from('product_variants').select('*').eq('product_id', productId);
+  return jsonOk(c, mapProductRow(product, { variants: variants ?? [] }));
+});
+
+sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const productId = c.req.param('productId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { error } = await admin.from('products').delete().eq('id', productId).eq('store_id', storeId);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, { deleted: true });
+});
+
+// Collections
+sellerRoutes.get('/seller/stores/:storeId/collections', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('collections')
+    .select('*, collection_products(product_id, sort_order)')
+    .eq('store_id', storeId)
+    .order('sort_order', { ascending: true });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/collections', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateCollectionSchema);
+  const admin = createAdminClient(c.env);
+  const { data: col, error } = await admin
+    .from('collections')
+    .insert({
+      store_id: storeId,
+      title: body.title,
+      slug: body.slug,
+      description: body.description,
+      image_url: body.imageUrl ?? null,
+      is_published: body.isPublished,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+
+  if (body.productIds.length > 0) {
+    await admin.from('collection_products').insert(
+      body.productIds.map((pid, idx) => ({ collection_id: col.id, product_id: pid, sort_order: idx }))
+    );
+  }
+  return jsonOk(c, col, 201);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/collections/:collectionId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const collectionId = c.req.param('collectionId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateCollectionSchema.partial());
+  const admin = createAdminClient(c.env);
+
+  const updates: Record<string, unknown> = {};
+  if (body.title !== undefined) updates.title = body.title;
+  if (body.slug !== undefined) updates.slug = body.slug;
+  if (body.description !== undefined) updates.description = body.description;
+  if (body.imageUrl !== undefined) updates.image_url = body.imageUrl;
+  if (body.isPublished !== undefined) updates.is_published = body.isPublished;
+
+  const { data: col, error } = await admin
+    .from('collections')
+    .update(updates)
+    .eq('id', collectionId)
+    .eq('store_id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+
+  if (body.productIds) {
+    await admin.from('collection_products').delete().eq('collection_id', collectionId);
+    if (body.productIds.length > 0) {
+      await admin.from('collection_products').insert(
+        body.productIds.map((pid, idx) => ({ collection_id: collectionId, product_id: pid, sort_order: idx }))
+      );
+    }
+  }
+  return jsonOk(c, col);
+});
+
+sellerRoutes.delete('/seller/stores/:storeId/collections/:collectionId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const collectionId = c.req.param('collectionId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  await admin.from('collections').delete().eq('id', collectionId).eq('store_id', storeId);
+  return jsonOk(c, { deleted: true });
+});
+
+// Orders, Returns, Quotes, Abandoned Carts
+sellerRoutes.get('/seller/stores/:storeId/orders', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('orders')
+    .select('*, order_items(*)')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, (data ?? []).map((o) => mapOrderRow(o, o.order_items ?? [])));
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const orderId = c.req.param('orderId');
+  const store = await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateOrderStatusSchema);
+  const admin = createAdminClient(c.env);
+
+  const updates: Record<string, unknown> = { status: body.status };
+  if (body.trackingNumber !== undefined) updates.tracking_number = body.trackingNumber;
+
+  const { data: order, error } = await admin
+    .from('orders')
+    .update(updates)
+    .eq('id', orderId)
+    .eq('store_id', storeId)
+    .select('*, order_items(*)')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+
+  await admin.from('notifications').insert({
+    user_id: order.customer_id,
+    store_id: storeId,
+    type: 'order_status_updated',
+    title: `Order ${order.order_number} is now ${body.status}`,
+    body: `${store.name} updated your order status to ${body.status}.`,
+    link: `/orders/${order.id}`,
+    metadata: { orderId: order.id, status: body.status },
+  });
+
+  return jsonOk(c, mapOrderRow(order, order.order_items ?? []));
+});
+
+sellerRoutes.get('/seller/stores/:storeId/returns', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('order_returns')
+    .select('*, orders(order_number, total_cents)')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const returnId = c.req.param('returnId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, ResolveReturnRequestSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: ret, error } = await admin
+    .from('order_returns')
+    .update({ status: body.status, seller_note: body.sellerNote ?? null })
+    .eq('id', returnId)
+    .eq('store_id', storeId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!ret) throw new ApiError(404, 'RETURN_NOT_FOUND', 'Return request not found');
+
+  if (body.status === 'refunded') {
+    await admin
+      .from('orders')
+      .update({ status: 'refunded', payment_status: 'refunded' })
+      .eq('id', ret.order_id);
+  }
+  await admin.from('notifications').insert({
+    user_id: ret.customer_id,
+    store_id: storeId,
+    type: 'return_updated',
+    title: `Return request ${body.status}`,
+    body: body.sellerNote || `Your return request was marked ${body.status}.`,
+    link: `/orders/${ret.order_id}`,
+  });
+
+  return jsonOk(c, ret);
+});
+
+sellerRoutes.get('/seller/stores/:storeId/quotes', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('quote_requests')
+    .select('*, products(title, slug)')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const quoteId = c.req.param('quoteId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, RespondQuoteRequestSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: quote, error } = await admin
+    .from('quote_requests')
+    .update({
+      status: body.status,
+      quoted_unit_cents: body.quotedUnitCents ?? null,
+      seller_response: body.sellerResponse ?? null,
+    })
+    .eq('id', quoteId)
+    .eq('store_id', storeId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!quote) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+
+  if (quote.customer_id) {
+    await admin.from('notifications').insert({
+      user_id: quote.customer_id,
+      store_id: storeId,
+      type: 'quote_updated',
+      title: `B2B Quote ${body.status}`,
+      body: body.sellerResponse || `Seller responded to your quote request.`,
+      link: quote.product_id ? `/product/${quote.product_id}` : '/orders',
+    });
+  }
+  return jsonOk(c, quote);
+});
+
+sellerRoutes.get('/seller/stores/:storeId/abandoned-carts', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('cart_items')
+    .select('id, cart_id, quantity, created_at, products(id, title, price_cents, images), carts(id, user_id, guest_token, nudge_discount_code, profiles(email, full_name))')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/abandoned-carts/:cartId/nudge', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const cartId = c.req.param('cartId');
+  const store = await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, z.object({ discountCode: z.string().max(32).optional(), message: z.string().max(300).optional() }));
+  const admin = createAdminClient(c.env);
+
+  const { data: cart } = await admin
+    .from('carts')
+    .update({ nudge_discount_code: body.discountCode ?? null })
+    .eq('id', cartId)
+    .select('*')
+    .maybeSingle();
+  if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Cart not found');
+
+  if (cart.user_id) {
+    await admin.from('notifications').insert({
+      user_id: cart.user_id,
+      store_id: storeId,
+      type: 'abandoned_cart_nudge',
+      title: `${store.name} sent you a cart reminder`,
+      body: body.discountCode
+        ? `${body.message || 'Complete your order'} with promo code ${body.discountCode}`
+        : body.message || 'Items in your cart are waiting for you!',
+      link: '/cart',
+    });
+  }
+  return jsonOk(c, { nudged: true, cartId, discountCode: body.discountCode ?? null });
+});
+
+// Customers & Leads
+sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+
+  const [{ data: orders }, { data: leads }] = await Promise.all([
+    admin
+      .from('orders')
+      .select('customer_id, total_cents, created_at, profiles(id, email, full_name, phone)')
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false }),
+    admin
+      .from('lead_submissions')
+      .select('*')
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  const byCustomer = new Map<string, {
+    customerId: string;
+    email: string;
+    fullName: string;
+    phone: string | null;
+    ordersCount: number;
+    lifetimeSpendCents: number;
+    lastOrderAt: string;
+  }>();
+
+  for (const o of orders ?? []) {
+    const prof = (o.profiles && !Array.isArray(o.profiles) ? o.profiles : null) as Record<string, any> | null;
+    const prev = byCustomer.get(o.customer_id);
+    if (prev) {
+      prev.ordersCount += 1;
+      prev.lifetimeSpendCents += Number(o.total_cents ?? 0);
+    } else {
+      byCustomer.set(o.customer_id, {
+        customerId: o.customer_id,
+        email: String(prof?.email ?? ''),
+        fullName: String(prof?.full_name ?? 'Customer'),
+        phone: prof?.phone ?? null,
+        ordersCount: 1,
+        lifetimeSpendCents: Number(o.total_cents ?? 0),
+        lastOrderAt: o.created_at,
+      });
+    }
+  }
+
+  return jsonOk(c, {
+    customers: Array.from(byCustomer.values()),
+    leads: leads ?? [],
+  });
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/leads/:leadId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const leadId = c.req.param('leadId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, z.object({ status: z.enum(['new', 'contacted', 'converted', 'archived']) }));
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('lead_submissions')
+    .update({ status: body.status })
+    .eq('id', leadId)
+    .eq('store_id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data);
+});
+
+// Seller Chats & Human Handoff
+sellerRoutes.get('/seller/stores/:storeId/chats', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('chat_conversations')
+    .select('*, profiles(full_name, email), stores(name, slug)')
+    .eq('store_id', storeId)
+    .order('last_message_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, (data ?? []).map(mapChatConversationRow));
+});
+
+sellerRoutes.get('/seller/stores/:storeId/chats/:conversationId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const conversationId = c.req.param('conversationId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+
+  const { data: conv } = await admin
+    .from('chat_conversations')
+    .select('*, profiles(full_name, email), stores(name, slug)')
+    .eq('id', conversationId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (!conv) throw new ApiError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+
+  await admin.from('chat_conversations').update({ unread_by_seller: 0 }).eq('id', conversationId);
+  const { data: messages } = await admin
+    .from('chat_messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: true });
+
+  return jsonOk(c, {
+    conversation: mapChatConversationRow(conv),
+    messages: (messages ?? []).map(mapChatMessageRow),
+  });
+});
+
+sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/takeover', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const conversationId = c.req.param('conversationId');
+  const userId = c.get('userId')!;
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+
+  const { data: conv, error } = await admin
+    .from('chat_conversations')
+    .update({ mode: 'human', assigned_seller_id: userId, unread_by_seller: 0 })
+    .eq('id', conversationId)
+    .eq('store_id', storeId)
+    .select('*, stores(name, slug)')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  await admin.from('chat_messages').insert({
+    conversation_id: conversationId,
+    sender_role: 'system',
+    content: 'The store owner has joined this conversation.',
+  });
+  return jsonOk(c, mapChatConversationRow(conv));
+});
+
+sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/resume-ai', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const conversationId = c.req.param('conversationId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+
+  const { data: conv, error } = await admin
+    .from('chat_conversations')
+    .update({ mode: 'ai', escalated_reason: null })
+    .eq('id', conversationId)
+    .eq('store_id', storeId)
+    .select('*, stores(name, slug)')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  await admin.from('chat_messages').insert({
+    conversation_id: conversationId,
+    sender_role: 'system',
+    content: 'Store AI assistant has resumed handling this chat.',
+  });
+  return jsonOk(c, mapChatConversationRow(conv));
+});
+
+sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/reply', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const conversationId = c.req.param('conversationId');
+  const userId = c.get('userId')!;
+  const store = await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, z.object({ content: z.string().min(1).max(4000) }));
+  const admin = createAdminClient(c.env);
+
+  const { data: conv } = await admin
+    .from('chat_conversations')
+    .select('*')
+    .eq('id', conversationId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (!conv) throw new ApiError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
+
+  const { data: message, error } = await admin
+    .from('chat_messages')
+    .insert({
+      conversation_id: conversationId,
+      sender_id: userId,
+      sender_role: 'seller',
+      content: body.content,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  await admin
+    .from('chat_conversations')
+    .update({
+      mode: 'human',
+      assigned_seller_id: userId,
+      unread_by_seller: 0,
+      unread_by_customer: Number(conv.unread_by_customer ?? 0) + 1,
+      last_message_at: new Date().toISOString(),
+    })
+    .eq('id', conversationId);
+
+  await admin.from('notifications').insert({
+    user_id: conv.customer_id,
+    store_id: storeId,
+    type: 'seller_chat_reply',
+    title: `Reply from ${store.name}`,
+    body: body.content.slice(0, 140),
+    link: `/store/${store.slug}?chat=open`,
+  });
+
+  return jsonOk(c, mapChatMessageRow(message), 201);
+});
+
+// Discounts, Shipping, Contents, Q&A Answer, Media Upload, Analytics
+sellerRoutes.get('/seller/stores/:storeId/discounts', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('discounts')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/discounts', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateDiscountSchema);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('discounts')
+    .insert({
+      store_id: storeId,
+      code: body.code,
+      description: body.description,
+      type: body.type,
+      value: body.value,
+      min_order_cents: body.minOrderCents,
+      max_uses: body.maxUses ?? null,
+      expires_at: body.expiresAt ?? null,
+      is_active: body.isActive,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data, 201);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/discounts/:discountId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const discountId = c.req.param('discountId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateDiscountSchema.partial());
+  const admin = createAdminClient(c.env);
+  const updates: Record<string, unknown> = {};
+  if (body.code !== undefined) updates.code = body.code;
+  if (body.description !== undefined) updates.description = body.description;
+  if (body.type !== undefined) updates.type = body.type;
+  if (body.value !== undefined) updates.value = body.value;
+  if (body.minOrderCents !== undefined) updates.min_order_cents = body.minOrderCents;
+  if (body.maxUses !== undefined) updates.max_uses = body.maxUses;
+  if (body.expiresAt !== undefined) updates.expires_at = body.expiresAt;
+  if (body.isActive !== undefined) updates.is_active = body.isActive;
+
+  const { data, error } = await admin
+    .from('discounts')
+    .update(updates)
+    .eq('id', discountId)
+    .eq('store_id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data);
+});
+
+sellerRoutes.delete('/seller/stores/:storeId/discounts/:discountId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const discountId = c.req.param('discountId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  await admin.from('discounts').delete().eq('id', discountId).eq('store_id', storeId);
+  return jsonOk(c, { deleted: true });
+});
+
+sellerRoutes.get('/seller/stores/:storeId/shipping', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('shipping_profiles')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('is_default', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.put('/seller/stores/:storeId/shipping', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpsertShippingProfileSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: existing } = await admin
+    .from('shipping_profiles')
+    .select('id')
+    .eq('store_id', storeId)
+    .eq('is_default', true)
+    .maybeSingle();
+
+  if (existing) {
+    const { data, error } = await admin
+      .from('shipping_profiles')
+      .update({
+        name: body.name,
+        region: body.region,
+        flat_rate_cents: body.flatRateCents,
+        free_shipping_threshold_cents: body.freeShippingThresholdCents ?? null,
+        local_pickup_enabled: body.localPickupEnabled,
+        estimated_days: body.estimatedDays,
+        tax_rate_bps: body.taxRateBps,
+      })
+      .eq('id', existing.id)
+      .select('*')
+      .single();
+    if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+    return jsonOk(c, data);
+  }
+
+  const { data, error } = await admin
+    .from('shipping_profiles')
+    .insert({
+      store_id: storeId,
+      name: body.name,
+      region: body.region,
+      flat_rate_cents: body.flatRateCents,
+      free_shipping_threshold_cents: body.freeShippingThresholdCents ?? null,
+      local_pickup_enabled: body.localPickupEnabled,
+      estimated_days: body.estimatedDays,
+      tax_rate_bps: body.taxRateBps,
+      is_default: true,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data);
+});
+
+sellerRoutes.get('/seller/stores/:storeId/contents', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('store_contents')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/contents', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateStoreContentSchema);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('store_contents')
+    .insert({
+      store_id: storeId,
+      kind: body.kind,
+      slug: body.slug ?? null,
+      title: body.title,
+      body: body.body,
+      media_url: body.mediaUrl ?? null,
+      mime_type: body.mimeType ?? null,
+      is_published: body.isPublished,
+    })
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data, 201);
+});
+
+sellerRoutes.delete('/seller/stores/:storeId/contents/:contentId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const contentId = c.req.param('contentId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  await admin.from('store_contents').delete().eq('id', contentId).eq('store_id', storeId);
+  return jsonOk(c, { deleted: true });
+});
+
+sellerRoutes.post('/seller/stores/:storeId/qna/:qnaId/answer', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const qnaId = c.req.param('qnaId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, AnswerQnaSchema);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('product_qna')
+    .update({
+      answer: body.answer,
+      answered_by: 'seller',
+      answered_at: new Date().toISOString(),
+    })
+    .eq('id', qnaId)
+    .eq('store_id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  return jsonOk(c, data);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/media', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(
+    c,
+    z.object({
+      fileName: z.string().min(1).max(160),
+      mimeType: z.string().min(3).max(80).default('image/png'),
+      base64: z.string().min(8).max(8_000_000),
+      bucket: z.enum(['store-assets', 'product-media']).default('store-assets'),
+    })
+  );
+
+  const cleaned = body.base64.replace(/^data:[^;]+;base64,/, '');
+  const binStr = atob(cleaned);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+
+  const safeName = body.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = `${storeId}/${Date.now()}-${safeName}`;
+  const admin = createAdminClient(c.env);
+
+  const { error: uploadErr } = await admin.storage
+    .from(body.bucket)
+    .upload(path, bytes, { contentType: body.mimeType, upsert: false });
+  if (uploadErr) throw new ApiError(400, 'UPLOAD_ERROR', uploadErr.message);
+
+  const { data: pub } = admin.storage.from(body.bucket).getPublicUrl(path);
+  await admin.from('store_contents').insert({
+    store_id: storeId,
+    kind: 'media',
+    title: safeName,
+    body: '',
+    media_url: pub.publicUrl,
+    mime_type: body.mimeType,
+    is_published: true,
+  });
+
+  return jsonOk(c, { url: pub.publicUrl, path, bucket: body.bucket }, 201);
+});
+
+sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+
+  const [{ data: orders }, { data: products }, { data: events }, { data: chats }] = await Promise.all([
+    admin
+      .from('orders')
+      .select('id, status, total_cents, created_at')
+      .eq('store_id', storeId)
+      .gte('created_at', thirtyDaysAgo),
+    admin
+      .from('products')
+      .select('id, title, slug, price_cents, sales_count, rating_avg')
+      .eq('store_id', storeId)
+      .order('sales_count', { ascending: false })
+      .limit(10),
+    admin
+      .from('store_analytics_events')
+      .select('session_id, event_type, path, created_at')
+      .eq('store_id', storeId)
+      .gte('created_at', thirtyDaysAgo)
+      .limit(1000),
+    admin.from('chat_conversations').select('id, mode').eq('store_id', storeId),
+  ]);
+
+  const byDay = new Map<string, { date: string; revenueCents: number; ordersCount: number }>();
+  for (const o of orders ?? []) {
+    if (o.status === 'cancelled' || o.status === 'refunded') continue;
+    const day = String(o.created_at).slice(0, 10);
+    const entry = byDay.get(day) ?? { date: day, revenueCents: 0, ordersCount: 0 };
+    entry.revenueCents += Number(o.total_cents ?? 0);
+    entry.ordersCount += 1;
+    byDay.set(day, entry);
+  }
+
+  const allEvents = events ?? [];
+  const pageViews = allEvents.filter((e) => e.event_type === 'page_view').length;
+  const productViews = allEvents.filter((e) => e.event_type === 'product_view').length;
+  const addToCarts = allEvents.filter((e) => e.event_type === 'add_to_cart').length;
+  const completedOrders = (orders ?? []).filter((o) => o.status !== 'cancelled').length;
+  const liveSessions = new Set(
+    allEvents.filter((e) => e.created_at >= fifteenMinsAgo).map((e) => e.session_id)
+  ).size;
+
+  const chatRows = chats ?? [];
+
+  return jsonOk(c, {
+    revenueTimeseries: Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    topProducts: (products ?? []).map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      priceCents: p.price_cents,
+      salesCount: p.sales_count,
+      ratingAvg: Number(p.rating_avg ?? 0),
+    })),
+    funnel: {
+      pageViews,
+      productViews,
+      addToCarts,
+      completedOrders,
+    },
+    chatMetrics: {
+      totalConversations: chatRows.length,
+      aiHandled: chatRows.filter((ch) => ch.mode === 'ai').length,
+      humanOrEscalated: chatRows.filter((ch) => ch.mode !== 'ai').length,
+    },
+    liveVisitors: liveSessions,
+  });
+});

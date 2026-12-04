@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json --noEmit",
-    "test": "npx --yes tsx --test src/**/*.test.ts"
+    "test": "npx --yes tsx --test src/*/*.test.ts src/*/*/*.test.ts"
   },
   "dependencies": {
     "@easyshop/shared": "*",

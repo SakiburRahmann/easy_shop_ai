@@ -1,0 +1,268 @@
+import { Type } from '@google/genai';
+import { Hono } from 'hono';
+import {
+  BUSINESS_TAXONOMY,
+  PlatformAIRequestSchema,
+  PlatformAIResponseSchema,
+  type PlatformAINavigationAction,
+} from '@easyshop/shared';
+import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
+import { jsonOk, parseJsonBody } from '../lib/errors.js';
+import { createAdminClient } from '../lib/supabase.js';
+import type { AppEnv } from '../lib/types.js';
+
+export const aiRoutes = new Hono<AppEnv>();
+
+const PlatformPlannerSchema = {
+  type: Type.OBJECT,
+  properties: {
+    reply: { type: Type.STRING, description: 'Helpful concise response to the shopper.' },
+    actionType: {
+      type: Type.STRING,
+      description:
+        'Primary UI navigation action: navigate_to_product | navigate_to_search | navigate_to_stores | navigate_to_store | open_compare | open_cart | add_to_cart | show_message',
+    },
+    targetProductId: { type: Type.STRING, description: 'Exact UUID of best matching product if single product view is best.' },
+    targetStoreId: { type: Type.STRING, description: 'Exact UUID of target store if navigating to a store.' },
+    searchQuery: { type: Type.STRING, description: 'Clean keyword search query for marketplace/stores.' },
+    categoryId: { type: Type.STRING, description: 'Matching categoryId from taxonomy if applicable.' },
+    subcategoryId: { type: Type.STRING, description: 'Matching subcategoryId from taxonomy if applicable.' },
+    maxPriceCents: { type: Type.INTEGER, description: 'Maximum price in cents if user specified a budget.' },
+    minPriceCents: { type: Type.INTEGER, description: 'Minimum price in cents if specified.' },
+    sort: {
+      type: Type.STRING,
+      description: 'relevance | best_selling | price_asc | price_desc | top_rated | newest | featured | most_followed',
+    },
+    matchedProductIds: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Up to 6 matching product UUIDs from catalog.',
+    },
+    matchedStoreIds: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: 'Up to 4 matching store UUIDs from catalog.',
+    },
+  },
+  required: ['reply', 'actionType'],
+};
+
+aiRoutes.post('/ai/platform', async (c) => {
+  const body = await parseJsonBody(c, PlatformAIRequestSchema);
+  const admin = createAdminClient(c.env);
+
+  // Pull compact live catalog & stores snapshot for grounded tool-free single-hop planning
+  const [{ data: stores }, { data: products }] = await Promise.all([
+    admin
+      .from('stores')
+      .select('id, slug, name, tagline, category_id, subcategory_id, rating_avg, sales_count, follower_count')
+      .eq('status', 'active')
+      .order('sales_count', { ascending: false })
+      .limit(40),
+    admin
+      .from('products')
+      .select('id, store_id, slug, title, brand, category_id, subcategory_id, fulfillment_type, price_cents, rating_avg, sales_count, tags')
+      .eq('status', 'active')
+      .order('sales_count', { ascending: false })
+      .limit(80),
+  ]);
+
+  const storeList = stores ?? [];
+  const productList = products ?? [];
+  const storeById = new Map(storeList.map((s) => [s.id, s]));
+  const productById = new Map(productList.map((p) => [p.id, p]));
+
+  const taxonomySummary = BUSINESS_TAXONOMY.map(
+    (cat) => `${cat.id} (${cat.name}): ${cat.subcategories.map((s) => s.id).join(', ')}`
+  ).join('\n');
+
+  const compactStores = storeList.map((s) => ({
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    categoryId: s.category_id,
+    subcategoryId: s.subcategory_id,
+    rating: s.rating_avg,
+    sales: s.sales_count,
+  }));
+
+  const compactProducts = productList.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    storeId: p.store_id,
+    storeSlug: storeById.get(p.store_id)?.slug ?? '',
+    title: p.title,
+    brand: p.brand,
+    categoryId: p.category_id,
+    subcategoryId: p.subcategory_id,
+    priceCents: p.price_cents,
+    rating: p.rating_avg,
+    sales: p.sales_count,
+    tags: p.tags,
+  }));
+
+  const systemInstruction = [
+    'You are the EasyShop Platform AI Shopping Assistant.',
+    'You help shoppers find products, compare items, discover stores, and navigate directly across the marketplace.',
+    'If an image is uploaded, visually identify the item (product type, color, style, material, category) and match it against the live catalog.',
+    'CRITICAL: Return ONLY valid JSON matching the schema. Use ONLY exact UUIDs present in the provided STORES and PRODUCTS lists.',
+    'Action selection guide:',
+    '- Use navigate_to_product when user asks for one specific product or an exact visual match to a single product.',
+    '- Use navigate_to_search when user asks to browse/filter products (e.g. "red t-shirt", "headphones under $50", "highest selling").',
+    '- Use navigate_to_stores when user asks to find stores in a category or browse stores.',
+    '- Use navigate_to_store when user asks to visit a specific named store.',
+    '- Use open_compare when user asks to compare 2-4 products.',
+    '- Use add_to_cart (with targetProductId) ONLY if user asks to add a specific product to cart.',
+    '- Use open_cart when user asks to view their cart or checkout.',
+    `TAXONOMY:\n${taxonomySummary}`,
+    `STORES:\n${JSON.stringify(compactStores)}`,
+    `PRODUCTS:\n${JSON.stringify(compactProducts)}`,
+  ].join('\n\n');
+
+  try {
+    const provider = createAIProvider(c.env);
+    const aiRes = await provider.generateMultimodal({
+      systemInstruction,
+      prompt: body.message,
+      history: body.history,
+      imageBase64: body.imageBase64,
+      imageMimeType: body.imageMimeType,
+      responseSchema: PlatformPlannerSchema,
+    });
+
+    const parsed = JSON.parse(aiRes.text || '{}') as Record<string, any>;
+    const matchedProductIds = Array.isArray(parsed.matchedProductIds)
+      ? parsed.matchedProductIds.filter((id): id is string => typeof id === 'string' && productById.has(id)).slice(0, 6)
+      : [];
+    const matchedStoreIds = Array.isArray(parsed.matchedStoreIds)
+      ? parsed.matchedStoreIds.filter((id): id is string => typeof id === 'string' && storeById.has(id)).slice(0, 4)
+      : [];
+
+    const actions: PlatformAINavigationAction[] = [];
+    const actionType = String(parsed.actionType || 'navigate_to_search');
+
+    if (actionType === 'navigate_to_product') {
+      const pid = typeof parsed.targetProductId === 'string' && productById.has(parsed.targetProductId)
+        ? parsed.targetProductId
+        : matchedProductIds[0];
+      const prod = pid ? productById.get(pid) : undefined;
+      if (prod) {
+        actions.push({
+          type: 'navigate_to_product',
+          productId: prod.id,
+          slug: prod.slug,
+          storeSlug: storeById.get(prod.store_id)?.slug ?? '',
+        });
+      }
+    } else if (actionType === 'navigate_to_store') {
+      const sid = typeof parsed.targetStoreId === 'string' && storeById.has(parsed.targetStoreId)
+        ? parsed.targetStoreId
+        : matchedStoreIds[0];
+      const st = sid ? storeById.get(sid) : undefined;
+      if (st) {
+        actions.push({ type: 'navigate_to_store', storeId: st.id, storeSlug: st.slug });
+      }
+    } else if (actionType === 'navigate_to_stores') {
+      const validSorts = new Set(['featured', 'top_rated', 'most_followed', 'best_selling', 'newest']);
+      actions.push({
+        type: 'navigate_to_stores',
+        ...(typeof parsed.searchQuery === 'string' && parsed.searchQuery ? { query: parsed.searchQuery } : {}),
+        ...(typeof parsed.categoryId === 'string' && parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
+        ...(typeof parsed.subcategoryId === 'string' && parsed.subcategoryId ? { subcategoryId: parsed.subcategoryId } : {}),
+        ...(typeof parsed.sort === 'string' && validSorts.has(parsed.sort)
+          ? { sort: parsed.sort as 'featured' | 'top_rated' | 'most_followed' | 'best_selling' | 'newest' }
+          : {}),
+      });
+    } else if (actionType === 'open_compare' && matchedProductIds.length >= 2) {
+      actions.push({ type: 'open_compare', productIds: matchedProductIds.slice(0, 4) });
+    } else if (actionType === 'open_cart') {
+      actions.push({ type: 'open_cart' });
+    } else if (actionType === 'add_to_cart') {
+      const pid = typeof parsed.targetProductId === 'string' && productById.has(parsed.targetProductId)
+        ? parsed.targetProductId
+        : matchedProductIds[0];
+      if (pid) {
+        actions.push({
+          type: 'add_to_cart',
+          productId: pid,
+          quantity: 1,
+          requiresConfirmation: true,
+        });
+      }
+    } else if (actionType === 'navigate_to_search') {
+      const validSorts = new Set(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated', 'newest']);
+      actions.push({
+        type: 'navigate_to_search',
+        ...(typeof parsed.searchQuery === 'string' && parsed.searchQuery ? { query: parsed.searchQuery } : {}),
+        ...(typeof parsed.categoryId === 'string' && parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
+        ...(typeof parsed.subcategoryId === 'string' && parsed.subcategoryId ? { subcategoryId: parsed.subcategoryId } : {}),
+        ...(typeof parsed.maxPriceCents === 'number' ? { maxPriceCents: Math.max(0, Math.round(parsed.maxPriceCents)) } : {}),
+        ...(typeof parsed.minPriceCents === 'number' ? { minPriceCents: Math.max(0, Math.round(parsed.minPriceCents)) } : {}),
+        ...(typeof parsed.sort === 'string' && validSorts.has(parsed.sort)
+          ? { sort: parsed.sort as 'relevance' | 'best_selling' | 'price_asc' | 'price_desc' | 'top_rated' | 'newest' }
+          : {}),
+      });
+    }
+
+    if (actions.length === 0) {
+      actions.push({
+        type: 'navigate_to_search',
+        query: body.message.slice(0, 120),
+      });
+    }
+
+    const payload = PlatformAIResponseSchema.parse({
+      reply: String(parsed.reply || 'Here is what I found for you across EasyShop.'),
+      actions,
+      matchedProductIds,
+      matchedStoreIds,
+    });
+
+    return jsonOk(c, payload);
+  } catch (err) {
+    // Graceful keyword fallback if Gemini is unavailable or edge-blocked
+    const q = body.message.toLowerCase();
+    const tokens = q.split(/\s+/).filter((t) => t.length > 2);
+    const matchedProds = productList
+      .filter((p) => {
+        const hay = `${p.title} ${p.brand} ${(p.tags ?? []).join(' ')} ${p.category_id}`.toLowerCase();
+        return tokens.some((tok) => hay.includes(tok));
+      })
+      .slice(0, 6);
+    const matchedStores = storeList
+      .filter((s) => {
+        const hay = `${s.name} ${s.tagline} ${s.category_id}`.toLowerCase();
+        return tokens.some((tok) => hay.includes(tok));
+      })
+      .slice(0, 4);
+
+    const actions: PlatformAINavigationAction[] = [];
+    if (q.includes('store') || q.includes('shop')) {
+      actions.push({ type: 'navigate_to_stores', query: body.message.slice(0, 80) });
+    } else if (matchedProds[0] && matchedProds.length === 1) {
+      actions.push({
+        type: 'navigate_to_product',
+        productId: matchedProds[0].id,
+        slug: matchedProds[0].slug,
+        storeSlug: storeById.get(matchedProds[0].store_id)?.slug ?? '',
+      });
+    } else {
+      actions.push({ type: 'navigate_to_search', query: body.message.slice(0, 80) });
+    }
+
+    const isUnavailable = err instanceof AIUnavailableError;
+    const fallbackReply = isUnavailable
+      ? `Smart AI reasoning is temporarily busy, so I ran a direct marketplace match and found ${matchedProds.length} product(s) and ${matchedStores.length} store(s).`
+      : `I found ${matchedProds.length} matching product(s) and navigated you to the best results.`;
+
+    return jsonOk(
+      c,
+      PlatformAIResponseSchema.parse({
+        reply: fallbackReply,
+        actions,
+        matchedProductIds: matchedProds.map((p) => p.id),
+        matchedStoreIds: matchedStores.map((s) => s.id),
+      })
+    );
+  }
+});

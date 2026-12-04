@@ -3,15 +3,21 @@ import { cors } from 'hono/cors';
 import { registerErrorHandlers } from './lib/errors.js';
 import type { AppEnv } from './lib/types.js';
 import { requestContext } from './middleware/auth.js';
-import { authRoutes } from './routes/auth.js';
-import { healthRoutes } from './routes/health.js';
-import { marketplaceRoutes } from './routes/marketplace.js';
-import { storesRoutes } from './routes/stores.js';
-import { cartRoutes } from './routes/cart.js';
-import { checkoutRoutes } from './routes/checkout.js';
-import { ordersRoutes } from './routes/orders.js';
-import { engagementRoutes } from './routes/engagement.js';
 import { adminReadRoutes } from './routes/admin-read.js';
+import { adminRoutes } from './routes/admin.js';
+import { aiRoutes } from './routes/ai.js';
+import { authRoutes } from './routes/auth.js';
+import { cartRoutes } from './routes/cart.js';
+import { chatRoutes } from './routes/chat.js';
+import { checkoutRoutes } from './routes/checkout.js';
+import { engagementRoutes } from './routes/engagement.js';
+import { healthRoutes } from './routes/health.js';
+import { leadsRoutes } from './routes/leads.js';
+import { marketplaceRoutes } from './routes/marketplace.js';
+import { ordersRoutes } from './routes/orders.js';
+import { sellerAiRoutes } from './routes/seller-ai.js';
+import { sellerRoutes } from './routes/seller.js';
+import { storesRoutes } from './routes/stores.js';
 
 export type { Env, AppEnv, AuthUser } from './lib/types.js';
 
@@ -23,6 +29,7 @@ app.use(
     origin: '*',
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Idempotency-Key', 'X-Request-Id'],
+    maxAge: 86400,
   })
 );
 
@@ -36,7 +43,13 @@ app.route('/api/v1', cartRoutes);
 app.route('/api/v1', checkoutRoutes);
 app.route('/api/v1', ordersRoutes);
 app.route('/api/v1', engagementRoutes);
+app.route('/api/v1', aiRoutes);
+app.route('/api/v1', chatRoutes);
+app.route('/api/v1', leadsRoutes);
+app.route('/api/v1', sellerRoutes);
+app.route('/api/v1', sellerAiRoutes);
 app.route('/api/v1', adminReadRoutes);
+app.route('/api/v1', adminRoutes);
 
 registerErrorHandlers(app);
 
