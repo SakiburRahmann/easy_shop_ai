@@ -21,7 +21,7 @@ interface ApiPdpPayload {
   store: PdpPayload['store'];
   variants: PdpPayload['variants'];
   reviews: PdpPayload['reviews'];
-  questions: PdpPayload['questions'];
+  qna: PdpPayload['questions'];
   crossSellProducts: ProductDTO[];
 }
 
@@ -53,8 +53,8 @@ export function ProductPageClient() {
           payload: {
             store: data.store,
             variants: data.variants ?? [],
-            reviews: data.reviews ?? [],
-            questions: data.questions ?? [],
+            reviews: (data.reviews ?? []).map((r) => ({ ...r, customerName: r.customerName ?? (r as { authorName?: string }).authorName })),
+            questions: data.qna ?? [],
             crossSell: data.crossSellProducts ?? [],
           },
         });
