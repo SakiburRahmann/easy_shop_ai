@@ -8,6 +8,70 @@ import { requireAuth } from '../middleware/auth.js';
 
 export const authRoutes = new Hono<AppEnv>();
 
+/**
+ * Server-side sign-up.
+ *
+ * Why this exists: the client-side flow (`supabase.auth.signUp`) is subject to
+ * the project's "Confirm email" setting, and the built-in Supabase SMTP
+ * rate-limits confirmation emails so aggressively (2/hour on free plans) that
+ * most users never receive them. They are stuck forever with
+ * "Email not confirmed" at sign-in — reported by the owner on 2026-12-05.
+ *
+ * Creating the account through the GoTrue admin API with `email_confirm:
+ * true` yields an instantly usable account with zero SMTP dependency. The
+ * client signs in immediately afterwards. The `handle_new_user` DB trigger
+ * still fires, so the profile row is created as usual.
+ */
+const SignUpSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(200),
+  password: z.string().min(8).max(72),
+  fullName: z.string().trim().min(1).max(120),
+});
+
+authRoutes.post('/auth/sign-up', async (c) => {
+  const body = await parseJsonBody(c, SignUpSchema);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin.auth.admin.createUser({
+    email: body.email,
+    password: body.password,
+    email_confirm: true,
+    user_metadata: { full_name: body.fullName },
+  });
+  if (error) {
+    const msg = error.message ?? 'Sign-up failed';
+    if (/already (been )?registered|already exists|duplicate/i.test(msg)) {
+      throw new ApiError(
+        409,
+        'EMAIL_EXISTS',
+        'An account with this email already exists. Please sign in or reset your password.'
+      );
+    }
+    if (/email_address_invalid|invalid email/i.test(msg)) {
+      throw new ApiError(
+        400,
+        'EMAIL_INVALID',
+        'This email address is not accepted. Please use a standard email domain.'
+      );
+    }
+    if (/rate.?limit|too many/i.test(msg)) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many sign-up attempts. Please try again in a few minutes.');
+    }
+    throw new ApiError(502, 'SIGNUP_FAILED', `Sign-up is temporarily unavailable: ${msg}`);
+  }
+  return jsonOk(
+    c,
+    {
+      user: {
+        id: data.user?.id ?? null,
+        email: data.user?.email ?? body.email,
+        fullName: body.fullName,
+      },
+      confirmed: true,
+    },
+    201
+  );
+});
+
 authRoutes.get('/me', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const admin = createAdminClient(c.env);
