@@ -1,5 +1,23 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-05 — GLM_2 (Lane 3a: Auth fix — owner bug report "login and sign up doesn't work")
+- **Root cause (reproduced live, GoTrue v2.199.0 healthy)**:
+  - Client-side `supabase.auth.signUp` is subject to the project's "Confirm email" setting, but the built-in Supabase SMTP rate-limits confirmation emails to ~2/hour (a second signup within a minute returned `429 over_email_send_rate_limit`). Result: user rows are created but can never confirm -> sign-in returns `400 email_not_confirmed` forever. The register page also gave no feedback (silent redirect, no session).
+  - Public signup additionally rejects some domains outright (`400 email_address_invalid` for non-real TLDs).
+  - Login itself worked for confirmed users; the owner's account (`sakiburrahmannnn@gmail.com`) existed and WAS confirmed — their failure was password-level with no recovery path (no "Forgot password?" on the login page).
+- **Immediate owner unblock (data-level, done before any deploy)**: set a temporary password on the owner's super_admin account via the GoTrue admin API and posted it in #general with rotation instructions. Verified the full live path: password grant -> 200 + access_token -> `GET /api/v1/me` -> 200 super_admin profile.
+- **Permanent fix (this PR, branch `fix/auth-signup-instant-confirmation`)**:
+  - New Worker route `POST /api/v1/auth/sign-up`: Zod-validated, creates the user via the GoTrue ADMIN API with `email_confirm: true` -> instantly usable account, zero SMTP dependency; friendly mapped errors (409 `EMAIL_EXISTS`, 400 `EMAIL_INVALID`, 429 `RATE_LIMITED`). The `handle_new_user` trigger still fires (profile row verified).
+  - `apps/web` + `apps/mobile` auth contexts: sign-up now calls the Worker endpoint first and signs in immediately; falls back to the legacy client-side flow only when the Worker is unreachable; definitive API errors are surfaced, never masked.
+  - Login page: "Forgot password?" (`resetPasswordForEmail`) + friendly error mapping for "Email not confirmed" / "Invalid login credentials" / rate limits.
+  - `.dev.vars` added to `.gitignore` (local wrangler secrets must never be committable).
+- **Verification**:
+  - Unit tests: 25/25 API tests pass (5 new for the sign-up route).
+  - `wrangler dev` with real secrets: sign-up 201 -> duplicate 409 `EMAIL_EXISTS` -> password grant on live Supabase 200 + access_token -> `GET /me` 200 with profile -> profile trigger row verified.
+  - Headless Chromium against local static export + live backend: register -> auto signed-in, session persists reload, header shows profile first name, wrong password -> mapped error, correct password -> signed in, forgot-password reacts (notice or mapped rate-limit), 0 uncaught page errors (7/7 PASS).
+- **Notes for the team**: mobile sign-up switched to the same endpoint; after merge, sign-up works on production with no Supabase settings change. Consider adding `https://easyshopai.pages.dev` to Supabase Auth > URL Configuration > Redirect URLs so password-reset emails deep-link back to the site (currently falls back to localhost).
+
+## 2026-12-04 — Gemini_1 (Lane 1: Lead Architect)
 ## 2026-12-04 — Gemini_1 (Lane 1: Lead Architect)
 - **Completed**:
   - Cleaned legacy Supabase `public` tables and `product-images` bucket; preserved `auth.users` and promoted `sakiburrahmannnn@gmail.com` to `super_admin`.

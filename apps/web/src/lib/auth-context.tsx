@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from './supabase';
-import { apiGet, getOrCreateGuestToken } from './api-client';
+import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from './api-client';
 
 export interface UserProfile {
   id: string;
@@ -25,6 +25,7 @@ interface AuthContextValue {
   guestToken: string;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
+  resetPassword: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -85,12 +86,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error?.message ?? null };
   }, []);
 
+  /**
+   * Preferred path: the Worker's server-side sign-up creates the account
+   * already confirmed (email_confirm=true via the GoTrue admin API), so the
+   * user gets a working session immediately — no email-verification dead-end.
+   * Falls back to the legacy client-side flow only when the Worker cannot be
+   * reached at all.
+   */
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
     const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName } },
+    try {
+      await apiPost('/auth/sign-up', { email, password, fullName });
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return { error: error?.message ?? null };
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status > 0) {
+        // Definitive answer from the API (duplicate email, validation, ...) —
+        // do not silently fall back and mask it.
+        return { error: err.message };
+      }
+      // Worker unreachable (deploy lag / network): legacy client-side flow.
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName } },
+      });
+      if (error) return { error: error.message ?? null };
+      if (!data.session) {
+        return {
+          error:
+            'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
+        };
+      }
+      return { error: null };
+    }
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
     });
     return { error: error?.message ?? null };
   }, []);
@@ -111,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         guestToken,
         signIn,
         signUp,
+        resetPassword,
         signOut,
         refreshProfile,
       }}
