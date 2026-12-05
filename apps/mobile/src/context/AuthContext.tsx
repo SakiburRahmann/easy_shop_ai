@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
-import { apiGet, apiPost, getOrCreateGuestToken } from '../lib/api';
+import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from '../lib/api';
 
 export interface SavedAddress {
   id?: string;
@@ -137,12 +137,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
     const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { full_name: fullName.trim() } },
-    });
-    return { error: error?.message ?? null };
+    const cleanEmail = email.trim();
+    const cleanName = fullName.trim();
+    try {
+      // Server-side sign-up: account created already confirmed, then sign in
+      // immediately (avoids the email-confirmation dead-end on this project).
+      await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
+      const { error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+      return { error: error?.message ?? null };
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status > 0) {
+        // Definitive API answer (duplicate email, validation, ...) — surface it.
+        return { error: err.message };
+      }
+      // Worker unreachable: legacy client-side flow.
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: { data: { full_name: cleanName } },
+      });
+      if (error) return { error: error.message ?? null };
+      if (!data.session) {
+        return {
+          error:
+            'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
+        };
+      }
+      return { error: null };
+    }
   }, []);
 
   const signOut = useCallback(async () => {
