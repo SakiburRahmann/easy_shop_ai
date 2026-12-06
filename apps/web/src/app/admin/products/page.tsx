@@ -103,7 +103,7 @@ function ProductsView() {
             const busy = busyId === product.id;
             const suspended = product.status === 'suspended';
             return (
-              <li key={product.id} className="flex gap-4 rounded-2xl border border-stone-200 bg-white p-4">
+              <li key={product.id} className="flex gap-4 rounded-lg border border-zinc-200 bg-white p-4">
                 <ProductThumb images={product.images} title={product.title} className="h-20 w-20" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -112,14 +112,14 @@ function ProductsView() {
                     {product.isFeatured ? <Badge tone="brand">Featured</Badge> : null}
                   </div>
                   <p className="mt-1 text-xs text-stone-500">
-                    {product.storeName ?? 'Store'} · {formatMoney(product.priceCents)} · {product.fulfillmentType}
+                    {product.storeName ?? 'Store'} · {formatMoney(product.priceCents, product.storeCurrency)} · {product.fulfillmentType}
                     {product.trackInventory ? ` · ${product.stockQty} in stock` : ''}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {product.slug ? (
                       <Link
                         href={`/product/${product.slug}`}
-                        className="inline-flex items-center rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
+                        className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
                       >
                         View
                       </Link>

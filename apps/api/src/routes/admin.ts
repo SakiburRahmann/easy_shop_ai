@@ -61,7 +61,7 @@ adminRoutes.patch('/admin/products/:productId', requireSuperAdmin, async (c) => 
     .from('products')
     .update(updates)
     .eq('id', productId)
-    .select('*, stores(name, slug)')
+    .select('*, stores(name, slug, currency)')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   if (!data) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');

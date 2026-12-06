@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { PaginationQuerySchema, type AdminOverviewDTO } from '@easyshop/shared';
-import { resolveModerationStatusesFilter } from '../lib/admin-policy.js';
+import { resolveModerationStatusesFilter, sanitizeSearchFilterTerm } from '../lib/admin-policy.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -73,8 +73,8 @@ adminReadRoutes.get('/admin/stores', requireSuperAdmin, async (c) => {
 
   let query = admin.from('stores').select('*', { count: 'exact' }).order('created_at', { ascending: false });
   if (status) query = query.eq('status', status);
-  if (term && term.trim()) {
-    const safe = term.trim().replace(/[,()]/g, ' ');
+  const safe = sanitizeSearchFilterTerm(term);
+  if (safe) {
     query = query.or(`name.ilike.%${safe}%,slug.ilike.%${safe}%`);
   }
 
@@ -98,11 +98,11 @@ adminReadRoutes.get('/admin/products', requireSuperAdmin, async (c) => {
 
   let query = admin
     .from('products')
-    .select('*, stores(name, slug)', { count: 'exact' })
+    .select('*, stores(name, slug, currency)', { count: 'exact' })
     .order('created_at', { ascending: false });
   if (status) query = query.eq('status', status);
-  if (term && term.trim()) {
-    const safe = term.trim().replace(/[,()]/g, ' ');
+  const safe = sanitizeSearchFilterTerm(term);
+  if (safe) {
     query = query.ilike('title', `%${safe}%`);
   }
 
@@ -167,8 +167,8 @@ adminReadRoutes.get('/admin/users', requireSuperAdmin, async (c) => {
   if (role === 'customer' || role === 'seller' || role === 'super_admin') {
     query = query.eq('role', role);
   }
-  if (term && term.trim()) {
-    const safe = term.trim().replace(/[,()]/g, ' ');
+  const safe = sanitizeSearchFilterTerm(term);
+  if (safe) {
     query = query.or(`email.ilike.%${safe}%,full_name.ilike.%${safe}%`);
   }
 
@@ -182,8 +182,8 @@ adminReadRoutes.get('/admin/users', requireSuperAdmin, async (c) => {
 
   if (userIds.length > 0) {
     const [storesRes, ordersRes] = await Promise.all([
-      admin.from('stores').select('owner_id').in('owner_id', userIds),
-      admin.from('orders').select('customer_id').in('customer_id', userIds),
+      admin.from('stores').select('owner_id').in('owner_id', userIds).limit(5000),
+      admin.from('orders').select('customer_id').in('customer_id', userIds).limit(5000),
     ]);
     for (const s of storesRes.data ?? []) {
       const uid = String(s.owner_id);

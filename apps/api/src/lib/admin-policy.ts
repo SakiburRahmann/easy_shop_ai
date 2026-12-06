@@ -32,3 +32,16 @@ export function canUpdateUserRole(actorId: string, targetUserId: string, nextRol
   }
   return true;
 }
+/**
+ * Sanitize free-text search terms interpolated into PostgREST `.or()` /
+ * `.ilike()` filter strings so `,`, `(`, `)`, `*`, `%`, `_`, and `\` cannot
+ * break filter grammar or inject full-table wildcard scans.
+ */
+export function sanitizeSearchFilterTerm(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .trim()
+    .replace(/[,()*\\%_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

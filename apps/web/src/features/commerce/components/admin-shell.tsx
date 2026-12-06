@@ -26,8 +26,8 @@ export function AdminShell({ title, description, actions, children }: { title: s
           <Link
             key={tab.href}
             href={tab.href}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${
-              current === tab.href ? 'bg-stone-950 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition ${
+              current === tab.href ? 'bg-ink text-white' : 'border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400 hover:text-zinc-900'
             }`}
           >
             <tab.icon className="h-4 w-4" />

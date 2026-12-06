@@ -96,7 +96,7 @@ function StoresView() {
       {!loading && stores.length === 0 ? (
         <EmptyState title="No stores found" description="Try another search or status filter." />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
           <ul className="divide-y divide-stone-100">
             {stores.map((store) => {
               const busy = busyId === store.id;
@@ -122,7 +122,7 @@ function StoresView() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link href={`/store/${store.slug}`} className="inline-flex items-center rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500">
+                    <Link href={`/store/${store.slug}`} className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500">
                       Visit
                     </Link>
                     <Button
