@@ -7,6 +7,7 @@ export interface Env {
   SUPABASE_SECRET_KEY?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_FALLBACK_MODELS?: string;
   CORS_ORIGIN?: string;
   // Workers AI REST fallback for embeddings (semantic search) when the `AI`
   // binding is not bound on this deployment. Account ID is public; the token

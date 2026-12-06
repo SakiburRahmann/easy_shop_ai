@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AIUnavailableError,
+  GeminiProvider,
   ResilientAIProvider,
   WorkersAIProvider,
   extractJsonText,
   extractResponseText,
 } from './provider.js';
+import { GoogleModelCooldownTracker } from './google-models.js';
 import type { AIProvider, AIGenerateInput } from './provider.js';
 import { cleanSearchQuery } from './match.js';
 import type { Env } from '../types.js';
@@ -255,4 +257,101 @@ test('image search without a capable fallback rethrows the primary error', async
     () => resilient.generateMultimodal(makeInput({ imageBase64: 'aGk=' })),
     (err: unknown) => err instanceof AIUnavailableError && err.message === 'region blocked'
   );
+});
+
+
+test('GeminiProvider walks owner fallback serial on 429 quota limits and cools down exhausted models', async () => {
+  const tracker = new GoogleModelCooldownTracker();
+  const attempted: string[] = [];
+
+  const provider = new GeminiProvider(
+    { GEMINI_API_KEY: 'test-key' } as Env,
+    {
+      cooldownTracker: tracker,
+      generateContent: async ({ model }) => {
+        attempted.push(model);
+        if (model === 'gemini-3.5-flash-lite') {
+          throw new Error('429 RESOURCE_EXHAUSTED: daily free quota reached');
+        }
+        if (model === 'gemma-4-31b-it') {
+          throw new Error('429 RESOURCE_EXHAUSTED: daily free quota reached');
+        }
+        return { text: '```json\n{"reply":"Handled by Gemma 4 26B"}\n```' };
+      },
+    }
+  );
+
+  const first = await provider.generateStructured(
+    makeInput({ responseSchema: { type: 'OBJECT', properties: { reply: { type: 'STRING' } } } as never })
+  );
+  assert.equal(first.model, 'gemma-4-26b-a4b-it');
+  assert.equal(first.text, '{"reply":"Handled by Gemma 4 26B"}');
+  assert.deepEqual(attempted, [
+    'gemini-3.5-flash-lite',
+    'gemma-4-31b-it',
+    'gemma-4-26b-a4b-it',
+  ]);
+
+  // Next call inside cooldown window goes straight to gemma-4-26b-a4b-it without wasting quota retries.
+  attempted.length = 0;
+  const second = await provider.generateStructured(makeInput());
+  assert.equal(second.model, 'gemma-4-26b-a4b-it');
+  assert.deepEqual(attempted, ['gemma-4-26b-a4b-it']);
+});
+
+test('GeminiProvider retries unsupported_feature once with inline instructions before stepping down', async () => {
+  const tracker = new GoogleModelCooldownTracker();
+  const calls: Array<{ model: string; hasSys: boolean }> = [];
+
+  const provider = new GeminiProvider(
+    { GEMINI_API_KEY: 'test-key', GEMINI_MODEL: 'gemma-4-31b-it' } as Env,
+    {
+      cooldownTracker: tracker,
+      generateContent: async ({ model, config }) => {
+        const hasSys = Boolean(config.systemInstruction);
+        calls.push({ model, hasSys });
+        if (model === 'gemma-4-31b-it' && hasSys) {
+          throw new Error('400 INVALID_ARGUMENT: Developer instruction is not enabled');
+        }
+        return { text: '{"reply":"inline ok"}' };
+      },
+    }
+  );
+
+  const res = await provider.generateStructured(makeInput());
+  assert.equal(res.model, 'gemma-4-31b-it');
+  assert.equal(res.text, '{"reply":"inline ok"}');
+  assert.deepEqual(calls, [
+    { model: 'gemma-4-31b-it', hasSys: true },
+    { model: 'gemma-4-31b-it', hasSys: false },
+  ]);
+});
+
+test('GeminiProvider aborts immediately on region-block so ResilientAIProvider engages Workers AI', async () => {
+  const tracker = new GoogleModelCooldownTracker();
+  const attemptedGoogle: string[] = [];
+
+  const gemini = new GeminiProvider(
+    { GEMINI_API_KEY: 'test-key' } as Env,
+    {
+      cooldownTracker: tracker,
+      generateContent: async ({ model }) => {
+        attemptedGoogle.push(model);
+        throw new Error('400 FAILED_PRECONDITION: User location is not supported for the API use.');
+      },
+    }
+  );
+
+  const workersFallback = new WorkersAIProvider({
+    AI: {
+      run: async () => ({ choices: [{ message: { content: '{"reply":"Served by Workers AI"}' } }] }),
+    },
+  } as unknown as Env);
+
+  const resilient = new ResilientAIProvider(gemini, workersFallback);
+  const res = await resilient.generateStructured(makeInput());
+
+  // Must abort on the very first Google model rather than looping through all 12 models on a region block.
+  assert.deepEqual(attemptedGoogle, ['gemini-3.5-flash-lite']);
+  assert.equal(res.text, '{"reply":"Served by Workers AI"}');
 });
