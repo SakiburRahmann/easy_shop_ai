@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Plus,
@@ -19,6 +19,7 @@ import {
   type StoreDTO,
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
+import { clampShippingProfile } from '@/lib/seller-studio-helpers';
 import {
   formatMoneyCents,
   sellerApi,
@@ -1067,8 +1068,8 @@ export function CustomersLeadsModule({
           )}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+          <table className="w-full min-w-[540px] text-left text-xs">
             <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Customer</th>
@@ -1249,6 +1250,7 @@ export function DiscountsModule({
 
             <button
               type="button"
+              aria-label={`Delete discount ${d.code}`}
               disabled={busy}
               onClick={async () => {
                 setError(null);
@@ -1292,16 +1294,25 @@ export function MarketsShippingModule({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setForm(shipping);
+    setError(null);
+    setSaved(false);
+  }, [store.id, shipping]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    const normalized = clampShippingProfile(form);
     try {
       if (!demoMode) {
-        const updated = await sellerApi.upsertShipping(store.id, form);
+        const updated = await sellerApi.upsertShipping(store.id, normalized);
+        setForm(updated);
         onShippingChange(updated);
       } else {
-        onShippingChange(form);
+        setForm(normalized);
+        onShippingChange(normalized);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -1321,7 +1332,7 @@ export function MarketsShippingModule({
         </p>
       </div>
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
           {error}
         </div>
       ) : null}
@@ -1407,10 +1418,11 @@ export function MarketsShippingModule({
           ) : null}
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
             <Truck className="h-3.5 w-3.5" />
-            <span>Save Shipping Settings</span>
+            <span>{saving ? 'Saving...' : 'Save Shipping Settings'}</span>
           </button>
         </div>
       </form>

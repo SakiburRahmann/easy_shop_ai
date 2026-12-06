@@ -887,4 +887,8 @@ export const sellerApi = {
   async markNotificationRead(id: string): Promise<void> {
     await apiPost(`/notifications/${id}/read`, {});
   },
+
+  async markAllNotificationsRead(): Promise<void> {
+    await apiPost('/notifications/read-all', {});
+  },
 };
