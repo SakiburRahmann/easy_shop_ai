@@ -64,3 +64,34 @@ export function resolveProductSlug(
   }
   return 'index';
 }
+
+/** Human-readable label for a /products/facets price bucket. */
+export function formatFacetPriceBucketLabel(bucket: {
+  label: string;
+  minPriceCents: number;
+  maxPriceCents: number | null;
+}): string {
+  const minDollars = Math.round(bucket.minPriceCents / 100);
+  if (bucket.minPriceCents === 0 && bucket.maxPriceCents !== null) {
+    return `Under $${Math.round(bucket.maxPriceCents / 100)}`;
+  }
+  if (bucket.maxPriceCents === null) {
+    return `$${minDollars}+`;
+  }
+  return `$${minDollars} - $${Math.round(bucket.maxPriceCents / 100)}`;
+}
+
+/** Picks the first bookable service slot that is actually available. */
+export function pickFirstAvailableServiceSlot(
+  slots: Array<{ date?: string; startTime: string; endTime: string; available: boolean }> | undefined | null,
+): { date?: string; startTime: string; endTime: string; available: true } | null {
+  if (!Array.isArray(slots) || slots.length === 0) return null;
+  const open = slots.find((s) => s.available !== false);
+  if (!open) return null;
+  return {
+    date: open.date,
+    startTime: open.startTime,
+    endTime: open.endTime,
+    available: true,
+  };
+}

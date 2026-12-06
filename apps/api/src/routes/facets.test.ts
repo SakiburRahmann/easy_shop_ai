@@ -116,3 +116,41 @@ test('GET /api/v1/products/facets respects search + filter query params', async 
   assert.ok(!capturedUrl.includes('category_id=eq'), 'category filter must not be applied');
   assert.ok(!capturedUrl.includes('subcategory_id=eq'), 'subcategory filter must not be applied');
 });
+
+test('GET /api/v1/products forwards brand filter and exposes storeCurrency', async (t) => {
+  let capturedBrandParam: string | null = null;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      if (url.includes('/rest/v1/products')) {
+        capturedBrandParam = new URL(url).searchParams.get('brand');
+        return jsonResponse([
+          {
+            id: '22222222-2222-4222-8222-222222222201',
+            store_id: '11111111-1111-4111-8111-111111111101',
+            slug: 'kuro-coat',
+            title: 'Atelier Overcoat',
+            brand: 'Atelier Kuro',
+            fulfillment_type: 'physical',
+            category_id: 'fashion-apparel',
+            subcategory_id: 'clothing-store',
+            price_cents: 18000,
+            stock_qty: 5,
+            track_inventory: true,
+            status: 'active',
+            stores: { name: 'Atelier Kuro', slug: 'atelier-kuro', currency: 'GBP' },
+          },
+        ]);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  const res = await app.request('/api/v1/products?brand=Atelier+Kuro', {}, TEST_ENV);
+  assert.equal(res.status, 200);
+  assert.equal(capturedBrandParam, 'ilike.Atelier Kuro', 'brand ilike filter sent to DB');
+  const json = (await res.json()) as { ok: boolean; data: { storeCurrency?: string }[] };
+  assert.equal(json.data[0]?.storeCurrency, 'GBP');
+});

@@ -260,7 +260,7 @@ export default function ComparePage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200">
-            <CompareRow label="Price" values={products.map((p) => formatCents(p.priceCents))} bold />
+            <CompareRow label="Price" values={products.map((p) => formatCents(p.priceCents, p.storeCurrency ?? 'USD'))} bold />
             <CompareRow
               label="Rating"
               values={products.map((p) => `${p.ratingAvg.toFixed(1)} / 5 (${p.ratingCount} rating${p.ratingCount === 1 ? '' : 's'})`)}
@@ -274,7 +274,7 @@ export default function ComparePage() {
               label="Wholesale"
               values={products.map((p) =>
                 p.wholesaleTiers.length > 0
-                  ? `From ${formatCents(Math.min(...p.wholesaleTiers.map((t) => t.unitPriceCents)))}`
+                  ? `From ${formatCents(Math.min(...p.wholesaleTiers.map((t) => t.unitPriceCents)), p.storeCurrency ?? 'USD')}`
                   : '—',
               )}
             />
@@ -304,7 +304,7 @@ function CompareRow({
         {label}
       </th>
       {values.map((v, i) => (
-        <td key={i} className={cx('p-4 text-zinc-800', bold && 'text-base font-bold text-zinc-900')}>
+        <td key={i} className={cx('p-4 text-zinc-800 tabular-nums', bold && 'text-base font-bold text-zinc-900')}>
           {v}
         </td>
       ))}

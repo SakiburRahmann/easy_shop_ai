@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeftRight, Check, ShoppingBag } from 'lucide-react';
+import { ArrowLeftRight, CalendarClock, Check, ShoppingBag } from 'lucide-react';
 import { Badge, Card, StarRating } from '@/components/ui';
+import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { useCart } from '@/lib/cart-context';
 import { thumbnailUrl } from '@/lib/img-variants';
+import { pickFirstAvailableServiceSlot } from '@/lib/marketplace-helpers';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
@@ -25,6 +27,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
   const { addItem } = useCart();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const [inCompare, setInCompare] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -36,29 +39,31 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
   }, [product.id]);
 
   const image = product.images[0];
+  const currency = product.storeCurrency || 'USD';
   const onSale =
     product.compareAtPriceCents !== null && product.compareAtPriceCents > product.priceCents;
+  const unavailable = isProductUnavailable(product);
+  const availableServiceSlot =
+    product.fulfillmentType === 'service'
+      ? pickFirstAvailableServiceSlot(product.serviceSlots)
+      : null;
+  const needsSlotOnPdp = product.fulfillmentType === 'service' && !availableServiceSlot;
 
   async function handleAdd(e: React.MouseEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || unavailable || needsSlotOnPdp) return;
     setBusy(true);
+    setAddError(null);
     try {
       await addItem({
         productId: product.id,
         quantity: 1,
-        serviceSlot:
-          product.fulfillmentType === 'service' && product.serviceSlots?.[0]
-            ? {
-                date: product.serviceSlots[0].date,
-                startTime: product.serviceSlots[0].startTime,
-                endTime: product.serviceSlots[0].endTime,
-                available: true,
-              }
-            : null,
+        serviceSlot: availableServiceSlot,
       });
       setAdded(true);
       setTimeout(() => setAdded(false), 1800);
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : 'Unable to add item.');
     } finally {
       setBusy(false);
     }
@@ -101,12 +106,12 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           )}
           <div className="absolute top-2 left-2 flex gap-1.5">
             {product.fulfillmentType !== 'physical' && (
-              <Badge tone="slate" className="bg-white/90">
+              <Badge tone="slate" className="bg-white/95">
                 {fulfillmentLabel(product.fulfillmentType)}
               </Badge>
             )}
             {onSale && (
-              <Badge tone="red" className="bg-white/90">
+              <Badge tone="red" className="bg-white/95">
                 Sale
               </Badge>
             )}
@@ -117,10 +122,10 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
             aria-label={inCompare ? `Remove ${product.title} from compare` : `Add ${product.title} to compare`}
             title={inCompare ? 'In compare list' : 'Compare product'}
             className={cx(
-              'absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition',
+              'absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition',
               inCompare
                 ? 'border-ink bg-ink text-white'
-                : 'border-zinc-200 bg-white/90 text-zinc-600 hover:bg-white hover:text-zinc-900',
+                : 'border-zinc-200 bg-white/95 text-zinc-600 hover:bg-white hover:text-zinc-900',
             )}
           >
             <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden />
@@ -134,28 +139,46 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
         >
           {product.title}
         </Link>
+        {product.storeName && (
+          <p className="mt-0.5 truncate text-xs text-zinc-500">{product.storeName}</p>
+        )}
         <div className="mt-1.5 flex items-center gap-1.5">
           <StarRating rating={product.ratingAvg} />
-          <span className="text-xs text-zinc-500">({product.ratingCount})</span>
+          <span className="text-xs text-zinc-500 tabular-nums">({product.ratingCount})</span>
         </div>
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-lg font-bold text-zinc-900">
-            {formatCents(product.priceCents)}
+          <span className="text-lg font-bold text-zinc-900 tabular-nums">
+            {formatCents(product.priceCents, currency)}
           </span>
           {onSale && (
-            <span className="text-sm text-zinc-400 line-through">
-              {formatCents(product.compareAtPriceCents ?? 0)}
+            <span className="text-sm text-zinc-400 line-through tabular-nums">
+              {formatCents(product.compareAtPriceCents ?? 0, currency)}
             </span>
           )}
         </div>
         {product.wholesaleTiers.length > 0 && (
-          <p className="mt-1 text-xs text-emerald-700">
+          <p className="mt-1 text-xs text-emerald-700 tabular-nums">
             Bulk from{' '}
-            {formatCents(Math.min(...product.wholesaleTiers.map((t) => t.unitPriceCents)))}
+            {formatCents(Math.min(...product.wholesaleTiers.map((t) => t.unitPriceCents)), currency)}
           </p>
         )}
-        {product.stockQty === 0 ? (
-          <p className="mt-2 text-xs font-medium text-red-600">Out of stock</p>
+        {addError && (
+          <p className="mt-2 text-xs font-medium text-red-600" role="alert">
+            {addError}
+          </p>
+        )}
+        {unavailable ? (
+          <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-xs font-medium text-zinc-500">
+            Out of stock
+          </p>
+        ) : needsSlotOnPdp ? (
+          <Link
+            href={`/product/${product.slug}`}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 transition-colors hover:border-ink hover:text-ink"
+          >
+            <CalendarClock className="h-4 w-4" aria-hidden />
+            Choose time
+          </Link>
         ) : (
           <button
             type="button"
@@ -170,7 +193,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           >
             {added ? <Check className="h-4 w-4" aria-hidden /> : <ShoppingBag className="h-4 w-4" aria-hidden />}
             <span className="sr-only">{product.title} — </span>
-            {busy ? 'Adding…' : added ? 'Added' : 'Add to cart'}
+            {busy ? 'Adding…' : added ? 'Added' : product.fulfillmentType === 'service' ? 'Book first slot' : 'Add to cart'}
           </button>
         )}
       </div>

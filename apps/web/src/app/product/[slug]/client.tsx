@@ -101,7 +101,29 @@ function ProductPageInner() {
     setError(null);
     setNotFound(false);
     apiGet<ApiPdpPayload>(`/products/${slug}`)
-      .then(({ data }) => {
+      .then(async ({ data }) => {
+        if (cancelled) return;
+        const baseCross = data.crossSellProducts ?? [];
+        let crossSell = baseCross.slice(0, 4);
+        if (crossSell.length < 4) {
+          try {
+            const rel = await apiGet<{ products: ProductDTO[] }>(
+              `/products/${encodeURIComponent(slug)}/related?limit=4`,
+            );
+            const seen = new Set(crossSell.map((p) => p.id));
+            const merged = [...crossSell];
+            for (const p of rel.data.products ?? []) {
+              if (!seen.has(p.id) && p.id !== data.product.id) {
+                seen.add(p.id);
+                merged.push(p);
+              }
+              if (merged.length >= 4) break;
+            }
+            crossSell = merged;
+          } catch {
+            // Keep server cross-sell when related recommendations fail
+          }
+        }
         if (cancelled) return;
         setData({
           product: data.product,
@@ -116,7 +138,7 @@ function ProductPageInner() {
               ...q,
               answeredByAi: q.answeredByAi ?? q.answeredBy === 'ai',
             })),
-            crossSell: data.crossSellProducts ?? [],
+            crossSell,
           },
         });
       })

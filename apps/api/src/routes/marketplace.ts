@@ -27,21 +27,21 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .limit(8),
     admin
       .from('products')
-      .select('*, stores(name, slug)')
+      .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
       .order('is_featured', { ascending: false })
       .order('sales_count', { ascending: false })
       .limit(12),
     admin
       .from('products')
-      .select('*, stores(name, slug)')
+      .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
       .order('sales_count', { ascending: false })
       .order('rating_avg', { ascending: false })
       .limit(12),
     admin
       .from('products')
-      .select('*, stores(name, slug)')
+      .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
       .order('created_at', { ascending: false })
       .limit(12),
@@ -71,6 +71,7 @@ marketplaceRoutes.get('/products', async (c) => {
     categoryId?: string;
     subcategoryId?: string;
     storeId?: string;
+    brand?: string;
     fulfillmentType?: 'physical' | 'digital' | 'service';
     minPriceCents?: number;
     maxPriceCents?: number;
@@ -83,12 +84,13 @@ marketplaceRoutes.get('/products', async (c) => {
   const admin = createAdminClient(c.env);
   let query = admin
     .from('products')
-    .select('*, stores(name, slug)', { count: 'exact' })
+    .select('*, stores(name, slug, currency)', { count: 'exact' })
     .eq('status', 'active');
 
   if (q.categoryId) query = query.eq('category_id', q.categoryId);
   if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
   if (q.storeId) query = query.eq('store_id', q.storeId);
+  if (q.brand && q.brand.trim()) query = query.ilike('brand', q.brand.trim());
   if (q.fulfillmentType) query = query.eq('fulfillment_type', q.fulfillmentType);
   if (q.minPriceCents !== undefined) query = query.gte('price_cents', q.minPriceCents);
   if (q.maxPriceCents !== undefined) query = query.lte('price_cents', q.maxPriceCents);
@@ -151,10 +153,11 @@ marketplaceRoutes.get('/products', async (c) => {
 
 /** Facets the SQL semantic function does not cover; applied in JS instead. */
 function passesRowFacets(
-  row: { store_id?: string; fulfillment_type?: string; rating_avg?: number },
-  q: { storeId?: string; fulfillmentType?: 'physical' | 'digital' | 'service'; minRating?: number }
+  row: { store_id?: string; brand?: string; fulfillment_type?: string; rating_avg?: number },
+  q: { storeId?: string; brand?: string; fulfillmentType?: 'physical' | 'digital' | 'service'; minRating?: number }
 ): boolean {
   if (q.storeId && String(row.store_id) !== q.storeId) return false;
+  if (q.brand && q.brand.trim() && String(row.brand ?? '').trim().toLowerCase() !== q.brand.trim().toLowerCase()) return false;
   if (q.fulfillmentType && row.fulfillment_type !== q.fulfillmentType) return false;
   if (q.minRating !== undefined && Number(row.rating_avg ?? 0) < q.minRating) return false;
   return true;
@@ -191,6 +194,7 @@ async function semanticProductSearch(
     categoryId?: string;
     subcategoryId?: string;
     storeId?: string;
+    brand?: string;
     fulfillmentType?: 'physical' | 'digital' | 'service';
     minPriceCents?: number;
     maxPriceCents?: number;
@@ -217,7 +221,7 @@ async function semanticProductSearch(
   const ranked = matches as Array<{ id: string }>;
   const { data: rows, error: rowsError } = await admin
     .from('products')
-    .select('*, stores(name, slug)')
+    .select('*, stores(name, slug, currency)')
     .eq('status', 'active')
     .in('id', ranked.map((m) => String(m.id)));
   if (rowsError) return null;
@@ -351,7 +355,7 @@ marketplaceRoutes.get('/products/compare', async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('products')
-    .select('*, stores(name, slug), product_variants(*)')
+    .select('*, stores(name, slug, currency), product_variants(*)')
     .in('id', ids)
     .eq('status', 'active');
 
@@ -486,7 +490,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
 
     const { data: candidates, error } = await admin
       .from('products')
-      .select('*, stores(name, slug)')
+      .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
       .neq('id', sourceId)
       .or(`store_id.eq.${storeId},category_id.eq.${categoryId}`)
@@ -524,7 +528,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
       const excluded = new Set([sourceId, ...picked.map((p) => String(p.row.id))]);
       const { data: filler, error: fillerError } = await admin
         .from('products')
-        .select('*, stores(name, slug)')
+        .select('*, stores(name, slug, currency)')
         .eq('status', 'active')
         .order('is_featured', { ascending: false })
         .order('sales_count', { ascending: false })
@@ -589,7 +593,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .limit(25),
     admin
       .from('products')
-      .select('*, stores(name, slug)')
+      .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
       .neq('id', productId)
       .or(`store_id.eq.${storeId},category_id.eq.${String(row.category_id)}`)
@@ -600,11 +604,12 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   // Helpfulness votes for the returned reviews (migration 2006). Skipped when
   // the product has no reviews; the catch keeps the PDP healthy if the table
   // is missing pre-migration (degrades to zero counts).
+  const viewerId = c.get('userId');
   const reviewIds = (revRes.data ?? []).map((r) => String(r.id));
   const voteRes = reviewIds.length
     ? await admin
         .from('product_review_votes')
-        .select('review_id, vote')
+        .select('review_id, user_id, vote')
         .in('review_id', reviewIds)
         .then(
           (r) => r,
@@ -615,23 +620,31 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   const variants = (varRes.data ?? []).map(mapVariantRow);
   const product = mapProductRow(row, { store: storeRow, variants: varRes.data ?? [] });
 
-  // Aggregate helpfulness counts per review (Amazon's "N found this helpful")
-  const voteTally = new Map<string, { helpful: number; notHelpful: number }>();
+  // Aggregate helpfulness counts per review (and preserve signed-in viewer vote)
+  const voteTally = new Map<string, { helpful: number; notHelpful: number; userVote: 1 | -1 | null }>();
   for (const v of voteRes.data ?? []) {
-    const tally = voteTally.get(String(v.review_id)) ?? { helpful: 0, notHelpful: 0 };
-    if (Number(v.vote) >= 1) tally.helpful += 1;
+    const rid = String(v.review_id);
+    const tally = voteTally.get(rid) ?? { helpful: 0, notHelpful: 0, userVote: null };
+    const val = Number(v.vote) >= 1 ? 1 : -1;
+    if (val === 1) tally.helpful += 1;
     else tally.notHelpful += 1;
-    voteTally.set(String(v.review_id), tally);
+    if (viewerId && String(v.user_id ?? '') === viewerId) {
+      tally.userVote = val;
+    }
+    voteTally.set(rid, tally);
   }
 
-  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+  c.header(
+    'Cache-Control',
+    viewerId ? 'private, max-age=0, must-revalidate' : 'public, max-age=20, stale-while-revalidate=40'
+  );
   return jsonOk(c, {
     product,
     store: storeRow ? mapStoreRow(storeRow) : null,
     variants,
     reviews: (revRes.data ?? []).map((r) => {
       const p = r.profiles as Record<string, unknown> | null;
-      const tally = voteTally.get(String(r.id)) ?? { helpful: 0, notHelpful: 0 };
+      const tally = voteTally.get(String(r.id)) ?? { helpful: 0, notHelpful: 0, userVote: null };
       return {
         id: r.id,
         rating: r.rating,
@@ -642,6 +655,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
         createdAt: r.created_at,
         helpfulCount: tally.helpful,
         notHelpfulCount: tally.notHelpful,
+        userVote: tally.userVote,
       };
     }),
     qna: (qnaRes.data ?? []).map((item) => ({
