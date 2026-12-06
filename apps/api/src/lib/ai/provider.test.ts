@@ -110,3 +110,38 @@ test('cleanSearchQuery strips natural-language noise from requests', () => {
   // Falls back to the original when everything is a stop word.
   assert.equal(cleanSearchQuery('can you help me?'), 'can you help me?');
 });
+
+test('ResilientAIProvider routes image-less multimodal calls through the structured path', async () => {
+  const calls: string[] = [];
+  const primary = fakeProvider(async () => {
+    calls.push('primary-multimodal');
+    throw new AIUnavailableError('region blocked');
+  }, 'primary');
+  const fallback = fakeProvider(async () => {
+    calls.push('fallback-structured');
+    return { text: '{"reply":"ok"}', functionCalls: [], model: 'fb' };
+  }, 'fallback');
+  const resilient = new ResilientAIProvider(primary, fallback);
+
+  // No image: must engage the structured path so the fallback can serve the
+  // request (Workers AI cannot read images, but text needs no vision).
+  const res = await resilient.generateMultimodal(makeInput());
+  assert.equal(res.text, '{"reply":"ok"}');
+  assert.deepEqual(calls, ['primary-multimodal', 'fallback-structured']);
+
+  // With an image: keep the real multimodal contract (fallback fail-fasts).
+  const imageFallback: AIProvider = {
+    name: 'image-fallback',
+    generateStructured: async () => ({ text: '{"reply":"ok"}', functionCalls: [], model: 'fb' }),
+    generateMultimodal: async () => {
+      throw new AIUnavailableError('Workers AI fallback does not support image input');
+    },
+  };
+  const resilientImage = new ResilientAIProvider(primary, imageFallback);
+  calls.length = 0;
+  await assert.rejects(
+    () => resilientImage.generateMultimodal(makeInput({ imageBase64: 'aGk=', imageMimeType: 'image/png' })),
+    (err: unknown) => err instanceof AIUnavailableError
+  );
+  assert.deepEqual(calls, ['primary-multimodal']);
+});
