@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import app from '../index.js';
 
 const TEST_ENV = {
@@ -71,4 +73,18 @@ test('PATCH and DELETE /api/v1/cart/items/:itemId reject malformed UUIDs with 40
   const delJson = (await delRes.json()) as { ok: boolean; error: { code: string } };
   assert.equal(delJson.ok, false);
   assert.equal(delJson.error.code, 'INVALID_CART_ITEM_ID');
+});
+
+
+test('seller chat_conversations queries disambiguate the profiles FK for PostgREST', () => {
+  const sellerSrc = fs.readFileSync(path.resolve(import.meta.dirname, './seller.ts'), 'utf8');
+  assert.equal(
+    /from\('chat_conversations'\)[\s\S]{0,160}profiles\(/.test(sellerSrc),
+    false,
+    'chat_conversations has customer_id and assigned_seller_id FKs to profiles and must use explicit FK hint'
+  );
+  assert.equal(
+    sellerSrc.includes('profiles!chat_conversations_customer_id_fkey('),
+    true
+  );
 });

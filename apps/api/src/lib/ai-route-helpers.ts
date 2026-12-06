@@ -87,6 +87,60 @@ export function parseStructuredAiJson(rawText: string | null | undefined): Recor
 }
 
 /**
+ * Parses Seller AI's `astOpsJson` whether the model returned an actual JSON
+ * array, a JSON string, a fenced block, or single-quoted Workers AI output.
+ */
+export function parseAiAstOps(rawAstOps: unknown): Array<Record<string, unknown>> {
+  const filterOps = (val: unknown): Array<Record<string, unknown>> => {
+    if (!Array.isArray(val)) return [];
+    return val.filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === 'object' && !Array.isArray(item) && typeof (item as Record<string, unknown>).op === 'string'
+    );
+  };
+
+  if (Array.isArray(rawAstOps)) {
+    return filterOps(rawAstOps);
+  }
+  if (typeof rawAstOps !== 'string') return [];
+
+  let cleaned = rawAstOps.trim();
+  if (!cleaned) return [];
+
+  const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) {
+    cleaned = fenced[1].trim();
+  }
+
+  const tryParseArray = (candidate: string): Array<Record<string, unknown>> | null => {
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (Array.isArray(parsed)) return filterOps(parsed);
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const parseSpan = (candidate: string): Array<Record<string, unknown>> | null => {
+    const direct = tryParseArray(candidate);
+    if (direct) return direct;
+    const normalized = normalizeAiQuotes(candidate);
+    return normalized ? tryParseArray(normalized) : null;
+  };
+
+  const direct = parseSpan(cleaned);
+  if (direct) return direct;
+
+  const firstBracket = cleaned.indexOf('[');
+  const lastBracket = cleaned.lastIndexOf(']');
+  if (firstBracket >= 0 && lastBracket > firstBracket) {
+    return parseSpan(cleaned.slice(firstBracket, lastBracket + 1)) ?? [];
+  }
+  return [];
+}
+
+/**
  * Builds a URL-safe product slug and prevents leading hyphens when titles
  * consist solely of punctuation or non-ASCII characters.
  */

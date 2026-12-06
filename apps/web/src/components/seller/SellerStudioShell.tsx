@@ -24,8 +24,9 @@ import {
   Store as StoreIcon,
   TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
-import type { StoreDTO } from '@easyshop/shared';
+import { createDefaultAst, type StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import { isEmailExistsError, mapAuthError, normalizeAuthEmail, validateSignInInput, validateSignUpInput } from '@/lib/auth-utils';
 import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib/demo-studio-data';
@@ -113,6 +114,7 @@ export function SellerStudioShell({
   );
   const [loadingStudio, setLoadingStudio] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [partialWarning, setPartialWarning] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
 
   const isAuthenticated = Boolean(user || demoMode);
@@ -127,25 +129,9 @@ export function SellerStudioShell({
       }
       setLoadingStudio(true);
       setLoadError(null);
+      setPartialWarning(null);
       try {
-        const [
-          overview,
-          website,
-          products,
-          collections,
-          orders,
-          returns,
-          quotes,
-          abandonedCarts,
-          custLeads,
-          chatList,
-          discounts,
-          shipping,
-          contents,
-          aiConfig,
-          analytics,
-          notifications,
-        ] = await Promise.all([
+        const results = await Promise.allSettled([
           sellerApi.getOverview(storeId),
           sellerApi.getWebsite(storeId),
           sellerApi.listProducts(storeId),
@@ -164,29 +150,115 @@ export function SellerStudioShell({
           sellerApi.listNotifications(),
         ]);
 
-        const hydratedChats = await Promise.all(
+        const failedSections: string[] = [];
+        const take = <T,>(idx: number, label: string, fallback: T): T => {
+          const r = results[idx];
+          if (r && r.status === 'fulfilled') return r.value as T;
+          failedSections.push(label);
+          return fallback;
+        };
+
+        const overview = take(0, 'Overview', {
+          kpis: {
+            revenueCents: 0,
+            ordersCount: 0,
+            productsCount: 0,
+            activeChatsCount: 0,
+            escalatedChatsCount: 0,
+            openLeadsCount: 0,
+            liveVisitorsCount: 0,
+          },
+          checklist: [],
+          recentOrders: [],
+        });
+        const fallbackAst = createDefaultAst({ storeName: 'Storefront', tagline: '' });
+        const website = take(1, 'Website', {
+          id: storeId,
+          storeId,
+          templateId: fallbackAst.templateId,
+          draftAst: fallbackAst,
+          publishedAst: fallbackAst,
+          publishedAt: null,
+          version: 1,
+        });
+        const products = take(2, 'Products', []);
+        const collections = take(3, 'Collections', []);
+        const orders = take(4, 'Orders', []);
+        const returns = take(5, 'Returns', []);
+        const quotes = take(6, 'Quotes', []);
+        const abandonedCarts = take(7, 'Abandoned Carts', []);
+        const custLeads = take(8, 'Customers & Leads', { customers: [], leads: [] });
+        const chatList = take(9, 'Chats', [] as Awaited<ReturnType<typeof sellerApi.listChats>>);
+        const discounts = take(10, 'Discounts', []);
+        const shipping = take(11, 'Shipping', {
+          name: 'Standard Shipping',
+          region: 'GLOBAL',
+          flatRateCents: 0,
+          freeShippingThresholdCents: null,
+          localPickupEnabled: false,
+          estimatedDays: '3-5 business days',
+          taxRateBps: 0,
+        });
+        const contents = take(12, 'Contents', []);
+        const aiConfig = take(13, 'AI Config', {
+          enabled: true,
+          personaName: 'Store Concierge',
+          tone: 'warm, helpful, concise',
+          systemRules: '',
+          faqs: [],
+          capabilities: {
+            checkStock: true,
+            recommendProducts: true,
+            checkOrderStatus: true,
+            prepareCartActions: true,
+          },
+          autoEscalateOnUncertainty: true,
+        });
+        const analytics = take(14, 'Analytics', {
+          liveVisitorsCount: 0,
+          conversionRatePct: 0,
+          revenueCents30d: 0,
+          ordersCount30d: 0,
+          funnel: { pageViews: 0, productViews: 0, addToCarts: 0, checkoutStarts: 0, ordersCompleted: 0 },
+          timeseries: [],
+          topProducts: [],
+        });
+        const notifications = take(15, 'Notifications', []);
+
+        const chatResults = await Promise.allSettled(
           chatList.slice(0, 12).map((conv) => sellerApi.getChatMessages(storeId, conv.id))
         );
+        const hydratedChats = chatResults
+          .filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof sellerApi.getChatMessages>>> => r.status === 'fulfilled')
+          .map((r) => r.value);
 
-        setBundle({
-          overview,
-          website,
-          products,
-          collections,
-          orders,
-          returns,
-          quotes,
-          abandonedCarts,
-          customers: custLeads.customers,
-          leads: custLeads.leads,
-          chats: hydratedChats,
-          discounts,
-          shipping,
-          contents,
-          aiConfig,
-          analytics,
-          notifications,
-        });
+        if (failedSections.length === results.length) {
+          const firstErr = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+          setLoadError(firstErr?.reason instanceof Error ? firstErr.reason.message : 'Unable to load Seller Dashboard');
+        } else {
+          if (failedSections.length > 0) {
+            setPartialWarning(`Some feeds could not be loaded right now: ${failedSections.join(', ')}.`);
+          }
+          setBundle({
+            overview,
+            website,
+            products,
+            collections,
+            orders,
+            returns,
+            quotes,
+            abandonedCarts,
+            customers: custLeads.customers,
+            leads: custLeads.leads,
+            chats: hydratedChats,
+            discounts,
+            shipping,
+            contents,
+            aiConfig,
+            analytics,
+            notifications,
+          });
+        }
       } catch (err) {
         setLoadError(err instanceof Error ? err.message : 'Unable to load Seller Dashboard');
       } finally {
@@ -598,6 +670,31 @@ export function SellerStudioShell({
             </div>
           ) : activeStore && bundle ? (
             <>
+              {partialWarning ? (
+                <div
+                  role="alert"
+                  className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+                >
+                  <span>{partialWarning}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void loadStoreBundle(activeStore.id)}
+                      className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 cursor-pointer"
+                    >
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPartialWarning(null)}
+                      aria-label="Dismiss warning"
+                      className="text-amber-700 hover:text-amber-950 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {activeTab === 'home' ? (
                 <div className="space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-4">
@@ -791,6 +888,16 @@ export function SellerStudioShell({
                   onAiConfigChange={(aiConfig) => setBundle((prev) => (prev ? { ...prev, aiConfig } : prev))}
                   onAstUpdatedFromAi={(draftAst) =>
                     setBundle((prev) => (prev ? { ...prev, website: { ...prev.website, draftAst } } : prev))
+                  }
+                  onProductCreatedFromAi={(prod) =>
+                    setBundle((prev) =>
+                      prev ? { ...prev, products: [prod, ...prev.products.filter((p) => p.id !== prod.id)] } : prev
+                    )
+                  }
+                  onDiscountCreatedFromAi={(disc) =>
+                    setBundle((prev) =>
+                      prev ? { ...prev, discounts: [disc, ...prev.discounts.filter((d) => d.id !== disc.id)] } : prev
+                    )
                   }
                 />
               ) : null}

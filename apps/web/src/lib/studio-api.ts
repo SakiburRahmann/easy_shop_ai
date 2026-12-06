@@ -342,6 +342,28 @@ function mapContentRow(c: AnyRecord): StoreContentDTO {
   };
 }
 
+function mapCollectionRow(row: AnyRecord, fallbackProductIds?: string[]): CollectionDTO {
+  const rel = Array.isArray(row.collection_products) ? (row.collection_products as AnyRecord[]) : null;
+  const relIds = rel
+    ? [...rel]
+        .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+        .map((r) => String(r.product_id ?? ''))
+        .filter(Boolean)
+    : undefined;
+  return {
+    id: String(row.id),
+    storeId: String(row.storeId ?? row.store_id ?? ''),
+    slug: String(row.slug ?? ''),
+    title: String(row.title ?? ''),
+    description: String(row.description ?? ''),
+    imageUrl: (row.imageUrl ?? row.image_url ?? null) as string | null,
+    isPublished: Boolean(row.isPublished ?? row.is_published ?? true),
+    productIds: Array.isArray(row.productIds)
+      ? (row.productIds as string[])
+      : relIds ?? fallbackProductIds ?? [],
+  };
+}
+
 // Public Storefront & Chat
 export async function fetchStorefront(slug: string): Promise<StorefrontPayload> {
   const { data } = await apiGet<StorefrontPayload>(`/stores/${encodeURIComponent(slug)}`);
@@ -538,13 +560,14 @@ export const sellerApi = {
   },
 
   async listCollections(storeId: string): Promise<CollectionDTO[]> {
-    const { data } = await apiGet<CollectionDTO[]>(`/seller/stores/${storeId}/collections`);
-    return data;
+    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/collections`);
+    return (data ?? []).map((row) => mapCollectionRow(row));
   },
 
   async createCollection(storeId: string, payload: Record<string, unknown>): Promise<CollectionDTO> {
-    const { data } = await apiPost<CollectionDTO>(`/seller/stores/${storeId}/collections`, payload);
-    return data;
+    const { data } = await apiPost<AnyRecord>(`/seller/stores/${storeId}/collections`, payload);
+    const ids = Array.isArray(payload.productIds) ? (payload.productIds as string[]) : [];
+    return mapCollectionRow(data, ids);
   },
 
   async updateCollection(
@@ -552,11 +575,12 @@ export const sellerApi = {
     collectionId: string,
     payload: Record<string, unknown>
   ): Promise<CollectionDTO> {
-    const { data } = await apiPatch<CollectionDTO>(
+    const { data } = await apiPatch<AnyRecord>(
       `/seller/stores/${storeId}/collections/${collectionId}`,
       payload
     );
-    return data;
+    const ids = Array.isArray(payload.productIds) ? (payload.productIds as string[]) : undefined;
+    return mapCollectionRow(data, ids);
   },
 
   async deleteCollection(storeId: string, collectionId: string): Promise<void> {

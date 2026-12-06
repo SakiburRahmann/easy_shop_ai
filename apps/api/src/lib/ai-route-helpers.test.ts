@@ -4,6 +4,7 @@ import {
   buildSafeProductSlug,
   normalizeAiDiscountInput,
   normalizeAiQuotes,
+  parseAiAstOps,
   parseStructuredAiJson,
 } from './ai-route-helpers.js';
 
@@ -95,4 +96,23 @@ test('normalizeAiQuotes stays balanced or gives up cleanly', () => {
   assert.equal(normalizeAiQuotes("{'a': 'b"), null);
   // Apostrophes inside double-quoted spans are left alone.
   assert.equal(normalizeAiQuotes(`{"reply": "the seller's shop"}`), `{"reply": "the seller's shop"}`);
+});
+
+
+test('parseAiAstOps handles arrays, JSON strings, fenced blocks, and single-quoted Llama output', () => {
+  assert.deepEqual(
+    parseAiAstOps([{ op: 'update_theme', patch: { animationPreset: 'bold' } }]),
+    [{ op: 'update_theme', patch: { animationPreset: 'bold' } }]
+  );
+  assert.deepEqual(
+    parseAiAstOps("[{'op':'update_theme','patch':{'palette':{'primary':'#111111'}}}]"),
+    [{ op: 'update_theme', patch: { palette: { primary: '#111111' } } }]
+  );
+  assert.deepEqual(
+    parseAiAstOps('```json\n[{"op":"remove_section","pageSlug":"home","sectionId":"sec-1"}]\n```'),
+    [{ op: 'remove_section', pageSlug: 'home', sectionId: 'sec-1' }]
+  );
+  assert.deepEqual(parseAiAstOps([{ notAnOp: true }]), []);
+  assert.deepEqual(parseAiAstOps('invalid json'), []);
+  assert.deepEqual(parseAiAstOps(null), []);
 });

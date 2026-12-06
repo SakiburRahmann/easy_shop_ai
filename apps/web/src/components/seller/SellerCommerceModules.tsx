@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  Pencil,
   Plus,
   Send,
   Tag,
@@ -20,6 +21,17 @@ import {
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
 import { clampShippingProfile } from '@/lib/seller-studio-helpers';
+import {
+  centsToDollarInput,
+  parseDollarsToCents,
+  parseServiceSlotsDraft,
+  parseVariantsDraft,
+  parseWholesaleTiersDraft,
+  upcomingDateIso,
+  type ProductVariantDraft,
+  type ServiceSlotDraft,
+  type WholesaleTierDraft,
+} from '@/lib/seller-catalog-helpers';
 import {
   formatMoneyCents,
   sellerApi,
@@ -479,113 +491,285 @@ export function ProductsModule({
 }) {
   const [subtab, setSubtab] = useState<'products' | 'collections'>('products');
   const [showForm, setShowForm] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
   const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>('physical');
   const [priceDollars, setPriceDollars] = useState('49.00');
+  const [compareAtDollars, setCompareAtDollars] = useState('');
   const [stockQty, setStockQty] = useState('25');
-  const [imageUrl, setImageUrl] = useState(
-    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1000&q=80'
-  );
+  const [status, setStatus] = useState<'active' | 'draft' | 'archived'>('active');
+  const [imageUrl, setImageUrl] = useState('');
   const [digitalUrl, setDigitalUrl] = useState('');
   const [serviceMins, setServiceMins] = useState('60');
+  const [serviceSlotsDraft, setServiceSlotsDraft] = useState<ServiceSlotDraft[]>(() => [
+    { date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true },
+  ]);
+  const [wholesaleDraft, setWholesaleDraft] = useState<WholesaleTierDraft[]>([]);
+  const [variantsDraft, setVariantsDraft] = useState<ProductVariantDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [colTitle, setColTitle] = useState('');
   const [colDesc, setColDesc] = useState('');
+  const [editingColId, setEditingColId] = useState<string | null>(null);
+  const [editColTitle, setEditColTitle] = useState('');
+  const [editColDesc, setEditColDesc] = useState('');
+  const [editColPublished, setEditColPublished] = useState(true);
+  const [editColProductIds, setEditColProductIds] = useState<string[]>([]);
+  const [savingCol, setSavingCol] = useState(false);
+
+  const resetProductForm = () => {
+    setEditingProductId(null);
+    setTitle('');
+    setSubtitle('');
+    setDescription('');
+    setFulfillmentType('physical');
+    setPriceDollars('49.00');
+    setCompareAtDollars('');
+    setStockQty('25');
+    setStatus('active');
+    setImageUrl('');
+    setDigitalUrl('');
+    setServiceMins('60');
+    setServiceSlotsDraft([
+      { date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true },
+    ]);
+    setWholesaleDraft([]);
+    setVariantsDraft([]);
+    setError(null);
+  };
+
+  const openCreateForm = () => {
+    if (showForm && !editingProductId) {
+      setShowForm(false);
+      return;
+    }
+    resetProductForm();
+    setShowForm(true);
+  };
+
+  const openEditForm = (prod: ProductDTO) => {
+    setError(null);
+    setEditingProductId(prod.id);
+    setTitle(prod.title);
+    setSubtitle(prod.subtitle ?? '');
+    setDescription(prod.description ?? '');
+    setFulfillmentType(prod.fulfillmentType);
+    setPriceDollars(centsToDollarInput(prod.priceCents) || '0.00');
+    setCompareAtDollars(centsToDollarInput(prod.compareAtPriceCents));
+    setStockQty(String(prod.stockQty ?? 0));
+    setStatus(prod.status === 'draft' || prod.status === 'archived' ? prod.status : 'active');
+    setImageUrl(prod.images[0] ?? '');
+    setDigitalUrl(prod.digitalFileUrl ?? '');
+    setServiceMins(String(prod.serviceDurationMins ?? 60));
+    setServiceSlotsDraft(
+      (prod.serviceSlots ?? []).length > 0
+        ? prod.serviceSlots.map((s) => ({
+            date: s.date ?? '',
+            startTime: s.startTime,
+            endTime: s.endTime,
+            available: s.available !== false,
+          }))
+        : [{ date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true }]
+    );
+    setWholesaleDraft(
+      (prod.wholesaleTiers ?? []).map((t) => ({
+        minQty: String(t.minQty),
+        unitPriceDollars: centsToDollarInput(t.unitPriceCents),
+      }))
+    );
+    setVariantsDraft(
+      (prod.variants ?? []).map((v) => ({
+        id: v.id,
+        title: v.title,
+        sku: v.sku ?? '',
+        priceDollars: centsToDollarInput(v.priceCents),
+        stockQty: String(v.stockQty),
+        isDefault: Boolean(v.isDefault),
+      }))
+    );
+    setShowForm(true);
+  };
 
   const handleUploadImage = async (file: File | undefined) => {
     if (!file) return;
-    if (demoMode) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') setImageUrl(reader.result);
-      };
-      reader.readAsDataURL(file);
-      return;
+    setError(null);
+    try {
+      if (demoMode) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') setImageUrl(reader.result);
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      const url = await uploadMediaAsset('product-media', store.id, file);
+      setImageUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload product image.');
     }
-    const url = await uploadMediaAsset('product-media', store.id, file);
-    setImageUrl(url);
   };
 
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const priceCents = Math.max(0, Math.round((Number(priceDollars) || 0) * 100));
-    const slug = `${slugifyText(title)}-${Math.random().toString(36).slice(2, 5)}`;
+
+    const priceCents = parseDollarsToCents(priceDollars);
+    if (priceCents == null) {
+      setError('Enter a valid non-negative product price.');
+      return;
+    }
+    const compareAtPriceCents = compareAtDollars.trim() ? parseDollarsToCents(compareAtDollars) : null;
+    if (compareAtDollars.trim() && compareAtPriceCents == null) {
+      setError('Compare-at price must be a valid amount.');
+      return;
+    }
+
+    const parsedWholesale = parseWholesaleTiersDraft(wholesaleDraft);
+    if (parsedWholesale.error) {
+      setError(parsedWholesale.error);
+      return;
+    }
+    const parsedVariants = parseVariantsDraft(variantsDraft, priceCents);
+    if (parsedVariants.error) {
+      setError(parsedVariants.error);
+      return;
+    }
+    const parsedSlots =
+      fulfillmentType === 'service' ? parseServiceSlotsDraft(serviceSlotsDraft) : { slots: [] };
+    if (parsedSlots.error) {
+      setError(parsedSlots.error);
+      return;
+    }
+
     const cat = BUSINESS_TAXONOMY.find((c) => c.id === store.categoryId) ?? BUSINESS_TAXONOMY[0]!;
     const subId = store.subcategoryId || cat.subcategories[0]!.id;
+    const existing = editingProductId ? products.find((p) => p.id === editingProductId) : null;
+    const cleanedImages = imageUrl.trim()
+      ? [imageUrl.trim(), ...(existing?.images.slice(1) ?? [])]
+      : [];
 
     setSaving(true);
     try {
-      if (demoMode) {
-        const created: ProductDTO = {
-          id: `demo-prod-${Date.now()}`,
-          storeId: store.id,
-          storeName: store.name,
-          storeSlug: store.slug,
-          slug,
+      if (editingProductId && existing) {
+        const patchPayload = {
           title: title.trim(),
           subtitle: subtitle.trim(),
           description: description.trim(),
-          brand: store.name,
           fulfillmentType,
-          categoryId: store.categoryId,
-          subcategoryId: subId,
           priceCents,
-          compareAtPriceCents: null,
-          stockQty: Number(stockQty) || 0,
-          trackInventory: fulfillmentType === 'physical',
-          digitalFileUrl: fulfillmentType === 'digital' ? digitalUrl.trim() || null : null,
-          serviceDurationMins: fulfillmentType === 'service' ? Number(serviceMins) || 60 : null,
-          serviceSlots:
-            fulfillmentType === 'service'
-              ? [{ date: '2026-12-15', startTime: '10:00', endTime: '11:00', available: true }]
-              : [],
-          wholesaleTiers: [],
-          images: [imageUrl.trim()].filter(Boolean),
-          specs: {},
-          tags: [fulfillmentType],
-          status: 'active',
-          isFeatured: false,
-          ratingAvg: 5,
-          ratingCount: 0,
-          salesCount: 0,
-          createdAt: new Date().toISOString(),
-        };
-        onProductsChange([created, ...products]);
-      } else {
-        const created = await sellerApi.createProduct(store.id, {
-          title: title.trim(),
-          slug,
-          subtitle: subtitle.trim(),
-          description: description.trim(),
-          brand: store.name,
-          fulfillmentType,
-          categoryId: store.categoryId,
-          subcategoryId: subId,
-          priceCents,
-          stockQty: Number(stockQty) || 0,
+          compareAtPriceCents,
+          stockQty: Math.max(0, Math.round(Number(stockQty) || 0)),
           trackInventory: fulfillmentType === 'physical',
           digitalFileUrl: fulfillmentType === 'digital' && digitalUrl.trim() ? digitalUrl.trim() : undefined,
-          serviceDurationMins: fulfillmentType === 'service' ? Number(serviceMins) || 60 : undefined,
-          serviceSlots:
-            fulfillmentType === 'service'
-              ? [{ date: '2026-12-15', startTime: '10:00', endTime: '11:00', available: true }]
-              : [],
-          images: [imageUrl.trim()].filter(Boolean),
-          status: 'active',
-        });
-        onProductsChange([created, ...products]);
+          serviceDurationMins: fulfillmentType === 'service' ? Math.max(15, Number(serviceMins) || 60) : undefined,
+          serviceSlots: parsedSlots.slots,
+          wholesaleTiers: parsedWholesale.tiers,
+          variants: parsedVariants.variants,
+          images: cleanedImages,
+          status,
+        };
+        if (demoMode) {
+          const updated: ProductDTO = {
+            ...existing,
+            ...patchPayload,
+            digitalFileUrl: patchPayload.digitalFileUrl ?? null,
+            serviceDurationMins: patchPayload.serviceDurationMins ?? null,
+            variants: parsedVariants.variants.map((v, i) => ({
+              id: v.id ?? `demo-var-${Date.now()}-${i}`,
+              productId: existing.id,
+              title: v.title,
+              sku: v.sku ?? null,
+              priceCents: v.priceCents,
+              stockQty: v.stockQty,
+              options: v.options,
+              imageUrl: null,
+              isDefault: v.isDefault,
+            })),
+          };
+          onProductsChange(products.map((p) => (p.id === existing.id ? updated : p)));
+        } else {
+          const updated = await sellerApi.updateProduct(store.id, existing.id, patchPayload);
+          onProductsChange(products.map((p) => (p.id === existing.id ? updated : p)));
+        }
+      } else {
+        const slug = `${slugifyText(title) || 'item'}-${Math.random().toString(36).slice(2, 5)}`;
+        if (demoMode) {
+          const createdId = `demo-prod-${Date.now()}`;
+          const created: ProductDTO = {
+            id: createdId,
+            storeId: store.id,
+            storeName: store.name,
+            storeSlug: store.slug,
+            slug,
+            title: title.trim(),
+            subtitle: subtitle.trim(),
+            description: description.trim(),
+            brand: store.name,
+            fulfillmentType,
+            categoryId: store.categoryId,
+            subcategoryId: subId,
+            priceCents,
+            compareAtPriceCents,
+            stockQty: Math.max(0, Math.round(Number(stockQty) || 0)),
+            trackInventory: fulfillmentType === 'physical',
+            digitalFileUrl: fulfillmentType === 'digital' ? digitalUrl.trim() || null : null,
+            serviceDurationMins: fulfillmentType === 'service' ? Math.max(15, Number(serviceMins) || 60) : null,
+            serviceSlots: parsedSlots.slots,
+            wholesaleTiers: parsedWholesale.tiers,
+            variants: parsedVariants.variants.map((v, i) => ({
+              id: `demo-var-${Date.now()}-${i}`,
+              productId: createdId,
+              title: v.title,
+              sku: v.sku ?? null,
+              priceCents: v.priceCents,
+              stockQty: v.stockQty,
+              options: v.options,
+              imageUrl: null,
+              isDefault: v.isDefault,
+            })),
+            images: cleanedImages,
+            specs: {},
+            tags: [fulfillmentType],
+            status,
+            isFeatured: false,
+            ratingAvg: 5,
+            ratingCount: 0,
+            salesCount: 0,
+            createdAt: new Date().toISOString(),
+          };
+          onProductsChange([created, ...products]);
+        } else {
+          const created = await sellerApi.createProduct(store.id, {
+            title: title.trim(),
+            slug,
+            subtitle: subtitle.trim(),
+            description: description.trim(),
+            brand: store.name,
+            fulfillmentType,
+            categoryId: store.categoryId,
+            subcategoryId: subId,
+            priceCents,
+            ...(compareAtPriceCents != null ? { compareAtPriceCents } : {}),
+            stockQty: Math.max(0, Math.round(Number(stockQty) || 0)),
+            trackInventory: fulfillmentType === 'physical',
+            digitalFileUrl: fulfillmentType === 'digital' && digitalUrl.trim() ? digitalUrl.trim() : undefined,
+            serviceDurationMins: fulfillmentType === 'service' ? Math.max(15, Number(serviceMins) || 60) : undefined,
+            serviceSlots: parsedSlots.slots,
+            wholesaleTiers: parsedWholesale.tiers,
+            variants: parsedVariants.variants,
+            images: cleanedImages,
+            status,
+          });
+          onProductsChange([created, ...products]);
+        }
       }
-      setTitle('');
-      setSubtitle('');
-      setDescription('');
+      resetProductForm();
       setShowForm(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create product');
+      setError(err instanceof Error ? err.message : 'Failed to save product.');
     } finally {
       setSaving(false);
     }
@@ -596,6 +780,10 @@ export function ProductsModule({
     try {
       if (!demoMode) await sellerApi.deleteProduct(store.id, productId);
       onProductsChange(products.filter((p) => p.id !== productId));
+      if (editingProductId === productId) {
+        resetProductForm();
+        setShowForm(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete product.');
     }
@@ -618,6 +806,7 @@ export function ProductsModule({
             description: colDesc.trim(),
             imageUrl: store.coverUrl,
             isPublished: true,
+            productIds: [],
           },
         ]);
       } else {
@@ -627,6 +816,7 @@ export function ProductsModule({
           description: colDesc.trim(),
           imageUrl: store.coverUrl || undefined,
           isPublished: true,
+          productIds: [],
         });
         onCollectionsChange([...collections, created]);
       }
@@ -637,11 +827,58 @@ export function ProductsModule({
     }
   };
 
+  const openEditCollection = (c: CollectionDTO) => {
+    setError(null);
+    setEditingColId(c.id);
+    setEditColTitle(c.title);
+    setEditColDesc(c.description);
+    setEditColPublished(c.isPublished !== false);
+    setEditColProductIds(c.productIds ?? []);
+  };
+
+  const handleSaveCollection = async (e: React.FormEvent, collectionId: string) => {
+    e.preventDefault();
+    if (!editColTitle.trim()) return;
+    setSavingCol(true);
+    setError(null);
+    try {
+      if (demoMode) {
+        onCollectionsChange(
+          collections.map((c) =>
+            c.id === collectionId
+              ? {
+                  ...c,
+                  title: editColTitle.trim(),
+                  description: editColDesc.trim(),
+                  isPublished: editColPublished,
+                  productIds: editColProductIds,
+                }
+              : c
+          )
+        );
+      } else {
+        const updated = await sellerApi.updateCollection(store.id, collectionId, {
+          title: editColTitle.trim(),
+          description: editColDesc.trim(),
+          isPublished: editColPublished,
+          productIds: editColProductIds,
+        });
+        onCollectionsChange(collections.map((c) => (c.id === collectionId ? updated : c)));
+      }
+      setEditingColId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update collection.');
+    } finally {
+      setSavingCol(false);
+    }
+  };
+
   const handleDeleteCollection = async (collectionId: string) => {
     setError(null);
     try {
       if (!demoMode) await sellerApi.deleteCollection(store.id, collectionId);
       onCollectionsChange(collections.filter((item) => item.id !== collectionId));
+      if (editingColId === collectionId) setEditingColId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete collection.');
     }
@@ -653,7 +890,7 @@ export function ProductsModule({
         <div>
           <h2 className="text-xl font-semibold text-stone-900">Products & Collections</h2>
           <p className="text-xs text-stone-500">
-            Support physical goods, instant digital downloads, and bookable service time slots.
+            Manage physical goods, digital downloads, bookable services, variants, wholesale tiers &amp; collections.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -680,7 +917,7 @@ export function ProductsModule({
           {subtab === 'products' ? (
             <button
               type="button"
-              onClick={() => setShowForm((v) => !v)}
+              onClick={openCreateForm}
               className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -709,9 +946,25 @@ export function ProductsModule({
 
       {subtab === 'products' && showForm ? (
         <form
-          onSubmit={handleCreateProduct}
+          onSubmit={handleSaveProduct}
           className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2"
         >
+          <div className="sm:col-span-2 flex items-center justify-between border-b border-stone-100 pb-2">
+            <h3 className="text-sm font-semibold text-stone-900">
+              {editingProductId ? 'Edit Product' : 'Add New Product'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                resetProductForm();
+                setShowForm(false);
+              }}
+              className="text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+
           <label className="space-y-1 text-xs font-medium">
             <span>Product Title *</span>
             <input
@@ -723,30 +976,59 @@ export function ProductsModule({
             />
           </label>
 
-          <label className="space-y-1 text-xs font-medium">
-            <span>Fulfillment Type</span>
-            <select
-              value={fulfillmentType}
-              onChange={(e) => setFulfillmentType(e.target.value as FulfillmentType)}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-            >
-              <option value="physical">Physical Shipped Item</option>
-              <option value="digital">Digital Download Unlock</option>
-              <option value="service">Bookable Service Slot</option>
-            </select>
-          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs font-medium">
+              <span>Fulfillment Type</span>
+              <select
+                value={fulfillmentType}
+                onChange={(e) => setFulfillmentType(e.target.value as FulfillmentType)}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              >
+                <option value="physical">Physical Shipped Item</option>
+                <option value="digital">Digital Download Unlock</option>
+                <option value="service">Bookable Service Slot</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-medium">
+              <span>Listing Status</span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'active' | 'draft' | 'archived')}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              >
+                <option value="active">Active (Live)</option>
+                <option value="draft">Draft (Hidden)</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+          </div>
 
-          <label className="space-y-1 text-xs font-medium">
-            <span>Price ({store.currency}) *</span>
-            <input
-              required
-              type="number"
-              step="0.01"
-              value={priceDollars}
-              onChange={(e) => setPriceDollars(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs font-medium">
+              <span>Price ({store.currency}) *</span>
+              <input
+                required
+                type="number"
+                step="0.01"
+                min={0}
+                value={priceDollars}
+                onChange={(e) => setPriceDollars(e.target.value)}
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              />
+            </label>
+            <label className="space-y-1 text-xs font-medium">
+              <span>Compare-At ({store.currency})</span>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={compareAtDollars}
+                onChange={(e) => setCompareAtDollars(e.target.value)}
+                placeholder="Optional"
+                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              />
+            </label>
+          </div>
 
           <label className="space-y-1 text-xs font-medium">
             <span>Stock Quantity</span>
@@ -772,16 +1054,79 @@ export function ProductsModule({
           ) : null}
 
           {fulfillmentType === 'service' ? (
-            <label className="space-y-1 text-xs font-medium sm:col-span-2">
-              <span>Session Duration (Minutes)</span>
-              <input
-                type="number"
-                min={15}
-                value={serviceMins}
-                onChange={(e) => setServiceMins(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-              />
-            </label>
+            <div className="sm:col-span-2 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-stone-800">Bookable Service Schedule</div>
+                <label className="flex items-center gap-2 text-xs font-medium">
+                  <span>Duration (mins)</span>
+                  <input
+                    type="number"
+                    min={15}
+                    value={serviceMins}
+                    onChange={(e) => setServiceMins(e.target.value)}
+                    className="w-20 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs tabular-nums"
+                  />
+                </label>
+              </div>
+              <div className="space-y-2">
+                {serviceSlotsDraft.map((slot, idx) => (
+                  <div key={idx} className="grid grid-cols-12 items-center gap-2">
+                    <input
+                      type="date"
+                      value={slot.date}
+                      onChange={(e) =>
+                        setServiceSlotsDraft((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, date: e.target.value } : s))
+                        )
+                      }
+                      className="col-span-4 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                    />
+                    <input
+                      type="time"
+                      value={slot.startTime}
+                      onChange={(e) =>
+                        setServiceSlotsDraft((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, startTime: e.target.value } : s))
+                        )
+                      }
+                      className="col-span-3 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                    />
+                    <input
+                      type="time"
+                      value={slot.endTime}
+                      onChange={(e) =>
+                        setServiceSlotsDraft((prev) =>
+                          prev.map((s, i) => (i === idx ? { ...s, endTime: e.target.value } : s))
+                        )
+                      }
+                      className="col-span-3 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setServiceSlotsDraft((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                      aria-label="Remove slot"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setServiceSlotsDraft((prev) => [
+                      ...prev,
+                      { date: upcomingDateIso(7), startTime: '14:00', endTime: '15:00', available: true },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Add Time Slot
+                </button>
+              </div>
+            </div>
           ) : null}
 
           <label className="space-y-1 text-xs font-medium sm:col-span-2">
@@ -825,22 +1170,175 @@ export function ProductsModule({
             />
           </label>
 
-          {error ? <p className="text-xs text-rose-600 sm:col-span-2">{error}</p> : null}
+          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-stone-200 bg-stone-50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-stone-800">Wholesale &amp; Bulk Tiers (Optional)</div>
+                <div className="text-[11px] text-stone-500">
+                  Buyers automatically unlock lower unit pricing when ordering at or above each quantity.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setWholesaleDraft((prev) => [...prev, { minQty: '10', unitPriceDollars: '' }])
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 cursor-pointer"
+              >
+                <Plus className="h-3 w-3" /> Add Tier
+              </button>
+            </div>
+            {wholesaleDraft.map((tier, idx) => (
+              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+                <input
+                  type="number"
+                  min={2}
+                  placeholder="Min Qty (e.g. 10)"
+                  value={tier.minQty}
+                  onChange={(e) =>
+                    setWholesaleDraft((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, minQty: e.target.value } : row))
+                    )
+                  }
+                  className="col-span-5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0.01}
+                  placeholder={`Unit Price (${store.currency})`}
+                  value={tier.unitPriceDollars}
+                  onChange={(e) =>
+                    setWholesaleDraft((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, unitPriceDollars: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                />
+                <button
+                  type="button"
+                  onClick={() => setWholesaleDraft((prev) => prev.filter((_, i) => i !== idx))}
+                  className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                  aria-label="Remove tier"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-stone-200 bg-stone-50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-stone-800">Variants (Sizes, Colors, Editions)</div>
+                <div className="text-[11px] text-stone-500">
+                  Leave empty for single-SKU products or add options with individual prices &amp; stock.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setVariantsDraft((prev) => [
+                    ...prev,
+                    {
+                      title: '',
+                      sku: '',
+                      priceDollars,
+                      stockQty: stockQty || '10',
+                      isDefault: prev.length === 0,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 cursor-pointer"
+              >
+                <Plus className="h-3 w-3" /> Add Variant
+              </button>
+            </div>
+            {variantsDraft.map((variant, idx) => (
+              <div key={idx} className="grid grid-cols-12 items-center gap-2">
+                <input
+                  placeholder="Option name (e.g. Black / L)"
+                  value={variant.title}
+                  onChange={(e) =>
+                    setVariantsDraft((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, title: e.target.value } : row))
+                    )
+                  }
+                  className="col-span-4 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  placeholder="SKU"
+                  value={variant.sku}
+                  onChange={(e) =>
+                    setVariantsDraft((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, sku: e.target.value } : row))
+                    )
+                  }
+                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="Price"
+                  value={variant.priceDollars}
+                  onChange={(e) =>
+                    setVariantsDraft((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, priceDollars: e.target.value } : row
+                      )
+                    )
+                  }
+                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Stock"
+                  value={variant.stockQty}
+                  onChange={(e) =>
+                    setVariantsDraft((prev) =>
+                      prev.map((row, i) => (i === idx ? { ...row, stockQty: e.target.value } : row))
+                    )
+                  }
+                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+                <button
+                  type="button"
+                  onClick={() => setVariantsDraft((prev) => prev.filter((_, i) => i !== idx))}
+                  className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                  aria-label="Remove variant"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {error ? (
+            <p role="alert" className="text-xs text-rose-600 sm:col-span-2">
+              {error}
+            </p>
+          ) : null}
 
           <div className="sm:col-span-2 flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-medium"
+              onClick={() => {
+                resetProductForm();
+                setShowForm(false);
+              }}
+              className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-stone-900 px-5 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-lg bg-stone-900 px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save Product'}
+              {saving ? 'Saving...' : editingProductId ? 'Update Product' : 'Save Product'}
             </button>
           </div>
         </form>
@@ -857,20 +1355,41 @@ export function ProductsModule({
                 className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src={prod.images[0] || store.coverUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80'}
-                    alt={prod.title}
-                    referrerPolicy="no-referrer"
-                    className="h-14 w-14 rounded-xl object-cover border border-stone-200 shrink-0"
-                  />
+                  {prod.images[0] || store.coverUrl ? (
+                    <img
+                      src={prod.images[0] || store.coverUrl || ''}
+                      alt={prod.title}
+                      referrerPolicy="no-referrer"
+                      className="h-14 w-14 rounded-xl object-cover border border-stone-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-stone-200 bg-stone-100 text-[11px] font-semibold text-stone-500 shrink-0">
+                      {prod.title.slice(0, 2).toUpperCase() || 'PR'}
+                    </div>
+                  )}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold text-sm text-stone-900">
                         {prod.title}
                       </span>
                       <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-medium uppercase text-stone-600">
                         {prod.fulfillmentType}
                       </span>
+                      {prod.status !== 'active' ? (
+                        <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium uppercase text-amber-800">
+                          {prod.status}
+                        </span>
+                      ) : null}
+                      {(prod.wholesaleTiers ?? []).length > 0 ? (
+                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                          {prod.wholesaleTiers.length} Wholesale Tiers
+                        </span>
+                      ) : null}
+                      {(prod.variants ?? []).length > 0 ? (
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                          {prod.variants!.length} Variants
+                        </span>
+                      ) : null}
                     </div>
                     <p className="truncate text-xs text-stone-500">{prod.subtitle}</p>
                     <div className="mt-1 flex items-center gap-3 text-xs text-stone-600 tabular-nums">
@@ -882,14 +1401,26 @@ export function ProductsModule({
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteProduct(prod.id)}
-                  className="rounded-lg p-2 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                  title="Delete product"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditForm(prod)}
+                    className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                    title="Edit product"
+                    aria-label={`Edit ${prod.title}`}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteProduct(prod.id)}
+                    className="rounded-lg p-2 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    title="Delete product"
+                    aria-label={`Delete ${prod.title}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))
           )}
@@ -921,26 +1452,126 @@ export function ProductsModule({
             </button>
           </form>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {collections.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4"
-              >
-                <div>
-                  <div className="font-semibold text-sm text-stone-900">{c.title}</div>
-                  <div className="text-xs text-stone-500 mt-0.5">{c.description}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteCollection(c.id)}
-                  className="text-stone-400 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-          </div>
+          {collections.length === 0 ? (
+            <EmptyBox text="No collections yet. Create a collection to organize your storefront catalog." />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {collections.map((c) => {
+                const isEditing = editingColId === c.id;
+                const assignedCount = (c.productIds ?? []).length;
+                return (
+                  <div
+                    key={c.id}
+                    className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3"
+                  >
+                    {isEditing ? (
+                      <form onSubmit={(e) => void handleSaveCollection(e, c.id)} className="space-y-3">
+                        <input
+                          required
+                          value={editColTitle}
+                          onChange={(e) => setEditColTitle(e.target.value)}
+                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium"
+                        />
+                        <input
+                          value={editColDesc}
+                          onChange={(e) => setEditColDesc(e.target.value)}
+                          placeholder="Description"
+                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
+                        />
+                        <label className="flex items-center gap-2 text-xs font-medium">
+                          <input
+                            type="checkbox"
+                            checked={editColPublished}
+                            onChange={(e) => setEditColPublished(e.target.checked)}
+                          />
+                          <span>Published on Storefront</span>
+                        </label>
+                        <div className="space-y-1.5 rounded-xl border border-stone-100 bg-stone-50 p-2.5 max-h-40 overflow-y-auto">
+                          <div className="text-[11px] font-semibold text-stone-600">
+                            Assign Products ({editColProductIds.length})
+                          </div>
+                          {products.length === 0 ? (
+                            <p className="text-[11px] text-stone-400">Add products first to assign them.</p>
+                          ) : (
+                            products.map((prod) => {
+                              const checked = editColProductIds.includes(prod.id);
+                              return (
+                                <label key={prod.id} className="flex items-center gap-2 text-xs text-stone-700">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                      setEditColProductIds((prev) =>
+                                        e.target.checked
+                                          ? [...prev, prod.id]
+                                          : prev.filter((id) => id !== prod.id)
+                                      )
+                                    }
+                                  />
+                                  <span className="truncate">{prod.title}</span>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingColId(null)}
+                            className="rounded-lg border border-stone-200 px-3 py-1 text-xs"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingCol}
+                            className="rounded-lg bg-stone-900 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                          >
+                            {savingCol ? 'Saving...' : 'Save'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-sm text-stone-900">{c.title}</span>
+                            <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                              {assignedCount} {assignedCount === 1 ? 'product' : 'products'}
+                            </span>
+                            {c.isPublished === false ? (
+                              <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                                Hidden
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-xs text-stone-500 mt-0.5">{c.description}</div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditCollection(c)}
+                            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                            aria-label={`Edit collection ${c.title}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteCollection(c.id)}
+                            className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            aria-label={`Delete collection ${c.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
