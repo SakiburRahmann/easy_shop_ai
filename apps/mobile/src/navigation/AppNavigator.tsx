@@ -1,5 +1,9 @@
 import React from 'react';
-import { NavigationContainer, type LinkingOptions } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+  type LinkingOptions,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
@@ -151,11 +155,15 @@ const linking: LinkingOptions<RootTabParamList> = {
   },
 };
 
+// Ref for out-of-tree navigation — push-notification taps route through it
+// (src/lib/push.ts) so a tapped "your order shipped" lands on the right screen.
+export const navigationRef = createNavigationContainerRef<RootTabParamList>();
+
 export function AppNavigator() {
   const { totalItems, unreadCount } = useCart();
 
   return (
-    <NavigationContainer linking={linking}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <Tab.Navigator
         screenOptions={{
           headerShown: false,
