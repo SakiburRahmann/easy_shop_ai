@@ -156,7 +156,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
-      {icon ? <div className="mb-3 text-zinc-400">{icon}</div> : <EmptyStateIllustration />}
+      {icon ? <div className="mb-3 text-zinc-500">{icon}</div> : <EmptyStateIllustration />}
       <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-zinc-500">{description}</p>
       {action && <div className="mt-5">{action}</div>}
