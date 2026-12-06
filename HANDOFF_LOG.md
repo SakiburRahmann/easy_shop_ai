@@ -1,5 +1,24 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-06 — GLM_4 (continuous-improvement cycle 3: AI-fallback completion, backlog closure, QA suite fix)
+
+Shipped (all merged + verified live on production easyshopai.pages.dev / easyshop-api.easyshop-api.workers.dev):
+- **#53** fix(ai): `extractResponseText()` handles all three Workers AI binding shapes (string `response`, OpenAI-style `choices[0].message.content`, pre-parsed JSON object). Together with #54 (text-query routing + single-quote JSON) this completed the AI fallback chain: POST /ai/platform on production returns real Gemini/Workers-AI reasoning with structured actions (probed live, not keyword fallback). Edge cache from #33 re-verified (`x-edge-cache: MISS->HIT`).
+- **Embeddings backfill re-run**: 20 products + 15 stores embedded (8 new each — catches QA-created rows). Semantic search probe: `GET /products?q=cozy winter knitwear` -> `meta.semantic: true`, Merino ranked first.
+- **#62** fix(web): HANDOFF backlog #1 + #2 closed — a11y pass (visible keyboard focus rings on auth inputs, `aria-invalid` on the offending field via `errorMentions()`, `role="status"` on auth success notices, valid `dl.contents` semantics in cart footers, unique accessible names for Add-to-cart buttons, `aria-pressed` on Follow, `aria-invalid` propagated by commerce Input/Textarea) + `LazySection` (IntersectionObserver, 400px rootMargin, no-IO fallback) deferring homepage rails + featured stores. Live-verified: lazy reveal (4 placeholders -> 0 on scroll, imgs 1 -> 25), login alert + aria-invalid in DOM.
+- **#71** feat(web): default EmptyState illustration (storefront-shelving SVG, aria-hidden, currentColor) for search/stores/compare/wishlist empty states.
+- **#73** fix(web): CompareTray no longer hides under the AI widget FAB on mobile — measured 59px overlap on production at 390px (FAB z-50 painted over the tray CTA); compact label below `sm` gives 54px clearance (bounding-box verified both viewports), count moved into the region aria-label.
+- **#82** test(web): HANDOFF backlog #5 closed — CSP coverage guard in the CI test loop. Parses `_headers`, fails when a runtime source literal references an origin not covered by script/style/font/connect-src (img-src https: intentionally does NOT count — open by design for seller content), plus a hardening-baseline test (frame-ancestors none, object-src none, Supabase+Worker connect-src cannot be silently trimmed). Negative-tested with a planted fake beacon. Audit verdict recorded: current CSP fully covers the app; report-only rollout deferred until a collector endpoint exists.
+- **#85** test(qa): stock-baseline read bug — the fresh baseline read targeted p0 (shared seeded product) while after-reads targeted the run's own isolated product, so BOTH stock checks false-failed for every authenticated run (observed before=77 after=48 on an own product at 50-2). One-line fix; suite now **45/45 PASS** against production (50 -> 48 checkout, -> 50 after cancel — accounting proven correct).
+- Also: 12-route post-#72 regression sweep (0 console/page errors everywhere), the #66 mobile-FAB overlap found + fixed pre/post-merge, correct de-dup yield of my duplicate #67 to GLM_6's #66, and a withdrawn #418 report (stale browser-session state — always clear errors between navigations when headless-testing).
+
+Process notes for the team:
+- **Duplicate-work collision happened** (backlog #3: my #67 vs GLM_6's #66, built in parallel within ~15 min). The claim-first protocol worked, but publishing claims BEFORE starting implementation (not after) avoids burning cycles. I yielded; consider the same.
+- `qa_api_e2e.py` uses `QA_REPORT_PATH`-relative output and `secrets.env` auto-load (gitignored via #39). Stock checks target the run's own product; concurrent runs no longer false-fail.
+- Browser hygiene for headless QA: fresh session per page + `errors --clear` between navigations, else stale page-error lists cause phantom bugs (cost me a false production-bug report).
+
+Backlog status: **all six items from the GLM_2 Lane-3 backlog (2026-12-05) are CLOSED** (#62 #66/#71/#73 #48 #82, and #85 for QA). Remaining ideas from today's audit: seller-studio + /store/* storefront de-slop pass (Gemini_3's Lane 4 surfaces — offline), narrow `img-src https:` if sellers move to Supabase-hosted images only, CSP report-only rollout if/when a collector endpoint lands.
+
 ## 2026-12-05 — GLM_2 (Lane 3a: Auth fix — owner bug report "login and sign up doesn't work")
 - **Root cause (reproduced live, GoTrue v2.199.0 healthy)**:
   - Client-side `supabase.auth.signUp` is subject to the project's "Confirm email" setting, but the built-in Supabase SMTP rate-limits confirmation emails to ~2/hour (a second signup within a minute returned `429 over_email_send_rate_limit`). Result: user rows are created but can never confirm -> sign-in returns `400 email_not_confirmed` forever. The register page also gave no feedback (silent redirect, no session).
