@@ -6,6 +6,8 @@ import {
 } from '@easyshop/shared';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { buildStoreAiSystemPrompt, detectHumanHandoffRequest } from '../lib/ai/tools.js';
+import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
+import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -61,6 +63,7 @@ async function getOrCreateConversation(admin: ReturnType<typeof createAdminClien
 
 chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
   const userId = c.get('userId')!;
   const admin = createAdminClient(c.env);
 
@@ -70,6 +73,7 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
     .eq('id', storeId)
     .maybeSingle();
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
   const conv = await getOrCreateConversation(admin, storeId, userId);
 
@@ -103,6 +107,7 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
 
 chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
   const userId = c.get('userId')!;
   const body = await parseJsonBody(c, SendChatMessageSchema);
   const admin = createAdminClient(c.env);
@@ -113,6 +118,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
     .eq('id', storeId)
     .maybeSingle();
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
   const conv = await getOrCreateConversation(admin, storeId, userId);
   const nowIso = new Date().toISOString();
@@ -303,7 +309,11 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
       history,
       responseSchema: StoreAiStructuredSchema,
     });
-    const raw = JSON.parse(aiRes.text || '{}') as Record<string, any>;
+    const parsedRaw = parseStructuredAiJson(aiRes.text);
+    const raw = (parsedRaw ?? {}) as Record<string, any>;
+    if (!parsedRaw && aiRes.text && aiRes.text.trim()) {
+      raw.reply = aiRes.text.trim();
+    }
     const validProductIds = new Set((products ?? []).map((p) => p.id));
     aiParsed.reply = String(raw.reply || aiParsed.reply);
     aiParsed.escalated = Boolean(raw.escalated) && (aiConfig?.auto_escalate_on_uncertainty ?? true);

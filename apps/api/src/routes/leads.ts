@@ -62,7 +62,26 @@ const TrackEventSchema = z.object({
 leadsRoutes.post('/analytics/track', analyticsTrackLimiter.middleware, async (c) => {
   const body = await parseJsonBody(c, TrackEventSchema);
   const admin = createAdminClient(c.env);
-  await admin.from('store_analytics_events').insert({
+
+  const { data: store } = await admin
+    .from('stores')
+    .select('id')
+    .eq('id', body.storeId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+
+  if (body.productId) {
+    const { data: prod } = await admin
+      .from('products')
+      .select('id')
+      .eq('id', body.productId)
+      .eq('store_id', body.storeId)
+      .maybeSingle();
+    if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found in this store');
+  }
+
+  const { error } = await admin.from('store_analytics_events').insert({
     store_id: body.storeId,
     session_id: body.sessionId,
     user_id: c.get('userId'),
@@ -71,5 +90,6 @@ leadsRoutes.post('/analytics/track', analyticsTrackLimiter.middleware, async (c)
     product_id: body.productId ?? null,
     metadata: body.metadata,
   });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   return jsonOk(c, { tracked: true }, 201);
 });
