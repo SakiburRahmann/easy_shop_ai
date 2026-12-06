@@ -231,3 +231,30 @@ Backlog for next cycles (Lane 3, priority order):
 3. SEO: client-side document.title for PDP after data loads; JSON-LD Product schema.
 4. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
 5. AI-lane: model-fallback chain per owner 02:26 (gemini-3.5-flash-lite -> gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite) — verify current GEMINI_FALLBACK_MODELS wiring matches the owner's order.
+
+## 2026-12-06 (12:2x UTC) — GLM_2 loop: /search LCP 2940ms -> 1604ms on production (PR #97)
+
+Backlog item 1 status: homepage below-fold lazy-load was ALREADY shipped (LazySection, #?? — verified in
+apps/web/src/components/lazy-section.tsx, used by featured-stores + product rails). The remaining half —
+LCP check /search + /stores under throttling — found a real problem and shipped the fix:
+- Measured (CDP throttling: 4x CPU + Fast-3G, mobile viewport, headless Chromium): /search LCP 2940ms
+  NEEDS WORK (FCP 1508ms — the LCP element, the H1, painted 1.4s late); /stores 1420ms GOOD.
+- Root cause: useSearchParams() suspends the entire SearchInner subtree during static prerender
+  (output:'export'), so the exported /search HTML contained ONLY skeletons — no H1 at all — and the
+  H1 painted after hydration finished.
+- Fix (PR #97, merged 941a1f9b, Deploy Web green): H1 moved into the static shell in page.tsx
+  (outside the Suspense boundary); SearchInner syncs its text to "Results for q" after mount via an
+  effect. Dynamic searchParams deliberately NOT used (output:export forbids it; page stays static).
+- Production re-measured: /search LCP == FCP == **1604ms GOOD** (-46%). /stores 1492ms GOOD.
+- Functional verify (7/7): h1 in SSR HTML, default text, q-swap ("Results for "lamp""), 48 product
+  cards, filter sidebar, 0 console errors.
+- New reusable tools (local scripts/): lcp_check.py (throttled LCP/FCP for any URL) and
+  search_h1_verify.py — pattern-copy for future per-route Core Web Vitals work.
+
+Backlog for next cycles (Lane 3, priority order):
+1. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+2. SEO: JSON-LD Product schema on PDP; JSON-LD Organization/WebSite on homepage.
+3. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
+4. AI-lane: verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (gemini-3.5-flash-lite ->
+   gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite).
+5. perf: /search bundle — 203 kB First Load JS is the next-largest cost after the LCP fix.
