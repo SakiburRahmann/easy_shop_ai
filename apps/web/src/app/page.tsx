@@ -3,20 +3,20 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  BookOpen,
+  Baby,
   Briefcase,
+  CalendarCheck,
   Car,
   Coffee,
   Cpu,
-  Dumbbell,
   HeartPulse,
   Home,
-  Package,
   Palette,
+  PawPrint,
   Shirt,
   ShoppingBag,
   Sparkles,
-  Wrench,
+  Store,
   type LucideIcon,
 } from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
@@ -33,20 +33,20 @@ interface HomePayload {
   categoryCounts: Record<string, number>;
 }
 
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  fashion: Shirt,
-  electronics: Cpu,
-  beauty: Sparkles,
-  home_living: Home,
-  food_grocery: Coffee,
-  sports_outdoors: Dumbbell,
-  health_wellness: HeartPulse,
-  automotive: Car,
-  digital_media: BookOpen,
-  b2b_wholesale: Briefcase,
-  services: Wrench,
-  handmade_crafts: Palette,
-  general: Package,
+const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
+  'fashion-apparel': { icon: Shirt, tone: 'bg-rose-50 text-rose-600' },
+  'beauty-personal-care': { icon: Sparkles, tone: 'bg-fuchsia-50 text-fuchsia-600' },
+  'home-living': { icon: Home, tone: 'bg-amber-50 text-amber-700' },
+  'food-drink': { icon: Coffee, tone: 'bg-orange-50 text-orange-600' },
+  'electronics-tech': { icon: Cpu, tone: 'bg-indigo-50 text-indigo-600' },
+  'health-fitness': { icon: HeartPulse, tone: 'bg-emerald-50 text-emerald-600' },
+  'baby-kids-toys': { icon: Baby, tone: 'bg-sky-50 text-sky-600' },
+  pets: { icon: PawPrint, tone: 'bg-teal-50 text-teal-600' },
+  'art-crafts-media': { icon: Palette, tone: 'bg-purple-50 text-purple-600' },
+  'automotive-transport': { icon: Car, tone: 'bg-slate-100 text-slate-700' },
+  'services-bookings-events': { icon: CalendarCheck, tone: 'bg-cyan-50 text-cyan-700' },
+  'digital-products-b2b': { icon: Briefcase, tone: 'bg-violet-50 text-violet-600' },
+  'other-general': { icon: Store, tone: 'bg-zinc-100 text-zinc-700' },
 };
 
 export default function HomePage() {
@@ -113,14 +113,16 @@ export default function HomePage() {
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {BUSINESS_TAXONOMY.map((cat) => {
-            const Icon = CATEGORY_ICONS[cat.id] ?? ShoppingBag;
+            const meta = CATEGORY_META[cat.id];
+            const Icon = meta?.icon ?? ShoppingBag;
+            const tone = meta?.tone ?? 'bg-indigo-50 text-indigo-600';
             return (
               <Link
                 key={cat.id}
                 href={`/search?categoryId=${cat.id}`}
                 className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-5 text-center"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-110">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="mt-2.5 text-xs font-medium text-zinc-700 group-hover:text-indigo-700">
