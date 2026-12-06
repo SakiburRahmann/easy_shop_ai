@@ -56,6 +56,14 @@ jobs:
             yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           fi
 
+      - name: Cache Gradle dependencies
+        if: steps.check_expo.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Expo prebuild & Gradle APK
         if: steps.check_expo.outputs.ready == 'true'
         working-directory: apps/mobile
@@ -66,6 +74,13 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
         run: |
           npx expo prebuild --platform android --clean
+          # Maven Central rate-limits CI runners (HTTP 429 on transitive plugin
+          # deps, e.g. gson via foojay-resolver) — add retries + backoff so the
+          # build survives transient throttling instead of hard-failing.
+          cat >> android/gradle.properties <<'PROPS'
+          systemProp.org.gradle.internal.repository.max.retries=10
+          systemProp.org.gradle.internal.repository.initial.backoff=500
+          PROPS
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
