@@ -79,7 +79,7 @@ export default function AccountPage() {
   return (
     <div className="py-6">
       <h1 className="text-2xl font-bold text-zinc-900">
-        Hi{profile?.fullName ? `, ${profile.fullName.split(' ')[0]}` : ''} 👋
+        Hi{profile?.fullName ? `, ${profile.fullName.split(' ')[0]}` : ''}
       </h1>
       <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
         {profile?.email}

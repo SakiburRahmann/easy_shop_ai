@@ -571,7 +571,7 @@ export function StorefrontRenderer({
               </div>
               <p className="max-w-md text-sm opacity-70">{store.description || store.tagline}</p>
               <div className="flex items-center gap-4 text-xs opacity-70 pt-1">
-                <span>Rating {store.ratingAvg.toFixed(1)}★ ({store.ratingCount})</span>
+                <span>Rating {store.ratingAvg.toFixed(1)} / 5 ({store.ratingCount})</span>
                 <span>•</span>
                 <span>{store.followerCount.toLocaleString()} followers</span>
               </div>
@@ -1164,7 +1164,7 @@ function SectionBlock({
           : reviews.map((r) => ({
               quote: r.body,
               author: r.profiles?.full_name || r.authorName || 'Verified Buyer',
-              role: `${r.rating}★ Review`,
+              role: `${r.rating} / 5 Review`,
             }));
 
       return (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ImagePlus, Send, Sparkles, X } from 'lucide-react';
+import { Check, ImagePlus, Send, X } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
@@ -202,10 +202,9 @@ export function PlatformAiWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-[1.03] sm:right-5 sm:bottom-5 sm:h-12 sm:gap-2 sm:px-5 sm:text-sm"
+        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
         aria-label="Open Platform AI shopping assistant"
       >
-        <Sparkles className="h-4 w-4" aria-hidden />
         <span>Ask EasyShop AI</span>
       </button>
     );
@@ -217,9 +216,8 @@ export function PlatformAiWidget() {
       role="dialog"
       aria-label="Platform AI assistant"
     >
-      <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-white">
+      <div className="flex items-center justify-between bg-ink px-4 py-3 text-white">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4" aria-hidden />
           <span className="text-sm font-semibold">EasyShop AI Assistant</span>
           <Badge className="bg-white/20 text-white">Multimodal</Badge>
         </div>
@@ -271,8 +269,8 @@ export function PlatformAiWidget() {
               )}
               <p className="whitespace-pre-wrap">{turn.content}</p>
               {turn.actedOn && actedLabel(turn.actedOn) && (
-                <p className="mt-1.5 text-xs font-medium text-emerald-600">
-                  ✓ {actedLabel(turn.actedOn)}
+                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                  <Check className="h-3.5 w-3.5" aria-hidden /> {actedLabel(turn.actedOn)}
                 </p>
               )}
               {turn.pendingAdd && (
