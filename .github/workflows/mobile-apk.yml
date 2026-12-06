@@ -74,6 +74,11 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          # apps/mobile lib/config.ts reads this for deep-link prefixes and
+          # the notification-link allowlist; without it APK builds bake in the
+          # prod origin forever and a custom-domain deploy can never reach the
+          # app.
+          EXPO_PUBLIC_APP_URL: ${{ secrets.EXPO_PUBLIC_APP_URL || 'https://easyshopai.pages.dev' }}
         run: |
           npx expo prebuild --platform android --clean
           # Maven Central rate-limits CI runners (HTTP 429 on transitive plugin
