@@ -81,3 +81,90 @@ export function buildNewsletterLeadPayload(email: string, activePageSlug: string
     sourcePage: activePageSlug || 'home',
   };
 }
+export interface StorefrontNavItem {
+  id: string;
+  label: string;
+  href: string;
+  pageSlug?: string;
+}
+
+export type StorefrontNavAction =
+  | { type: 'page'; slug: string }
+  | { type: 'scroll'; sectionId: string }
+  | { type: 'internal_route'; href: string }
+  | { type: 'external_url'; href: string }
+  | { type: 'noop' };
+
+export function resolveStorefrontNavAction(
+  rawHref: string,
+  pages: PageBuilderAST['pages']
+): StorefrontNavAction {
+  const href = rawHref.trim();
+  if (!href) return { type: 'noop' };
+
+  if (href.startsWith('#')) {
+    const target = href.slice(1).trim();
+    if (!target) {
+      return { type: 'page', slug: pages[0]?.slug || 'home' };
+    }
+    if (pages.some((p) => p.slug === target)) {
+      return { type: 'page', slug: target };
+    }
+    return { type: 'scroll', sectionId: target };
+  }
+
+  if (/^https?:\/\//i.test(href)) {
+    return { type: 'external_url', href };
+  }
+
+  if (href.startsWith('/')) {
+    return { type: 'internal_route', href };
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) {
+    return { type: 'noop' };
+  }
+
+  if (pages.some((p) => p.slug === href)) {
+    return { type: 'page', slug: href };
+  }
+
+  return { type: 'scroll', sectionId: href };
+}
+
+export function buildStorefrontMobileNavItems(ast: PageBuilderAST): StorefrontNavItem[] {
+  const items: StorefrontNavItem[] = [];
+  const seenHrefs = new Set<string>();
+  const seenPageSlugs = new Set<string>();
+
+  for (const item of ast.header.navItems) {
+    const action = resolveStorefrontNavAction(item.href, ast.pages);
+    const normHref = item.href.trim();
+    if (!normHref || seenHrefs.has(normHref)) continue;
+    seenHrefs.add(normHref);
+    const pageSlug = action.type === 'page' ? action.slug : undefined;
+    if (pageSlug) seenPageSlugs.add(pageSlug);
+    items.push({
+      id: item.id,
+      label: item.label,
+      href: normHref,
+      pageSlug,
+    });
+  }
+
+  for (const page of ast.pages) {
+    if (seenPageSlugs.has(page.slug)) continue;
+    const hashHref = `#${page.slug}`;
+    if (seenHrefs.has(hashHref)) continue;
+    seenPageSlugs.add(page.slug);
+    seenHrefs.add(hashHref);
+    items.push({
+      id: `page-${page.slug}`,
+      label: page.title,
+      href: hashHref,
+      pageSlug: page.slug,
+    });
+  }
+
+  return items;
+}

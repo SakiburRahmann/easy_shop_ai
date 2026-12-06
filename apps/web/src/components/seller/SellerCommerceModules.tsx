@@ -9,6 +9,7 @@ import {
   Trash2,
   Truck,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   BUSINESS_TAXONOMY,
@@ -63,10 +64,12 @@ export function OrdersModule({
   const [quoteRates, setQuoteRates] = useState<Record<string, string>>({});
   const [quoteNotes, setQuoteNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleOrderStatus = async (orderId: string, nextStatus: OrderDTO['status']) => {
     const tracking = trackingInputs[orderId]?.trim();
     setBusyId(orderId);
+    setActionError(null);
     try {
       if (demoMode) {
         onOrdersChange(
@@ -83,6 +86,8 @@ export function OrdersModule({
         });
         onOrdersChange(orders.map((o) => (o.id === orderId ? updated : o)));
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update order status.');
     } finally {
       setBusyId(null);
     }
@@ -93,6 +98,7 @@ export function OrdersModule({
     status: 'approved' | 'rejected' | 'refunded'
   ) => {
     setBusyId(returnId);
+    setActionError(null);
     try {
       if (demoMode) {
         onReturnsChange(returns.map((r) => (r.id === returnId ? { ...r, status } : r)));
@@ -100,6 +106,8 @@ export function OrdersModule({
         const updated = await sellerApi.resolveReturn(store.id, returnId, { status });
         onReturnsChange(returns.map((r) => (r.id === returnId ? updated : r)));
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to resolve return request.');
     } finally {
       setBusyId(null);
     }
@@ -108,6 +116,7 @@ export function OrdersModule({
   const handleRespondQuote = async (quoteId: string, status: 'quoted' | 'declined') => {
     const unitCents = Math.round((Number(quoteRates[quoteId] || 0) || 0) * 100);
     setBusyId(quoteId);
+    setActionError(null);
     try {
       if (demoMode) {
         onQuotesChange(
@@ -130,6 +139,8 @@ export function OrdersModule({
         });
         onQuotesChange(quotes.map((q) => (q.id === quoteId ? updated : q)));
       }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to send quote response.');
     } finally {
       setBusyId(null);
     }
@@ -137,6 +148,7 @@ export function OrdersModule({
 
   const handleNudge = async (cartId: string) => {
     setBusyId(cartId);
+    setActionError(null);
     try {
       if (!demoMode) {
         await sellerApi.nudgeAbandonedCart(store.id, cartId);
@@ -146,6 +158,8 @@ export function OrdersModule({
           c.id === cartId ? { ...c, nudgedAt: new Date().toISOString() } : c
         )
       );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to send recovery nudge.');
     } finally {
       setBusyId(null);
     }
@@ -182,6 +196,23 @@ export function OrdersModule({
           ))}
         </div>
       </div>
+
+      {actionError ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss error"
+            className="text-rose-600 hover:text-rose-900 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {subtab === 'orders' ? (
         <div className="space-y-3">
@@ -244,21 +275,25 @@ export function OrdersModule({
                     placeholder="Tracking # (e.g. UPS-1Z...)"
                     className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs outline-none"
                   />
-                  {(['processing', 'shipped', 'delivered', 'cancelled'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      disabled={busyId === order.id || order.status === st}
-                      onClick={() => void handleOrderStatus(order.id, st)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize cursor-pointer ${
-                        order.status === st
-                          ? 'border-stone-900 bg-stone-900 text-white'
-                          : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                      }`}
-                    >
-                      Mark {st}
-                    </button>
-                  ))}
+                  {(['processing', 'shipped', 'delivered', 'cancelled'] as const).map((st) => {
+                    const isTerminalOrder =
+                      order.status === 'cancelled' || order.status === 'refunded';
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={busyId === order.id || order.status === st || isTerminalOrder}
+                        onClick={() => void handleOrderStatus(order.id, st)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                          order.status === st
+                            ? 'border-stone-900 bg-stone-900 text-white'
+                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                        }`}
+                      >
+                        Mark {st}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))
@@ -286,30 +321,40 @@ export function OrdersModule({
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busyId === ret.id}
-                    onClick={() => void handleResolveReturn(ret.id, 'approved')}
-                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50 cursor-pointer"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === ret.id}
-                    onClick={() => void handleResolveReturn(ret.id, 'refunded')}
-                    className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 cursor-pointer"
-                  >
-                    Issue Refund
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === ret.id}
-                    onClick={() => void handleResolveReturn(ret.id, 'rejected')}
-                    className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer"
-                  >
-                    Reject
-                  </button>
+                  {(() => {
+                    const isFinalReturn =
+                      ret.status === 'refunded' || ret.status === 'rejected';
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          disabled={
+                            busyId === ret.id || isFinalReturn || ret.status === 'approved'
+                          }
+                          onClick={() => void handleResolveReturn(ret.id, 'approved')}
+                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === ret.id || isFinalReturn}
+                          onClick={() => void handleResolveReturn(ret.id, 'refunded')}
+                          className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          Issue Refund
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === ret.id || isFinalReturn}
+                          onClick={() => void handleResolveReturn(ret.id, 'rejected')}
+                          className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             ))
@@ -546,39 +591,59 @@ export function ProductsModule({
   };
 
   const handleDeleteProduct = async (productId: string) => {
-    if (!demoMode) await sellerApi.deleteProduct(store.id, productId);
-    onProductsChange(products.filter((p) => p.id !== productId));
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.deleteProduct(store.id, productId);
+      onProductsChange(products.filter((p) => p.id !== productId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete product.');
+    }
   };
 
   const handleCreateCollection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!colTitle.trim()) return;
+    setError(null);
     const slug = slugifyText(colTitle) || `col-${Date.now()}`;
-    if (demoMode) {
-      onCollectionsChange([
-        ...collections,
-        {
-          id: `col-${Date.now()}`,
-          storeId: store.id,
-          slug,
+    try {
+      if (demoMode) {
+        onCollectionsChange([
+          ...collections,
+          {
+            id: `col-${Date.now()}`,
+            storeId: store.id,
+            slug,
+            title: colTitle.trim(),
+            description: colDesc.trim(),
+            imageUrl: store.coverUrl,
+            isPublished: true,
+          },
+        ]);
+      } else {
+        const created = await sellerApi.createCollection(store.id, {
           title: colTitle.trim(),
+          slug,
           description: colDesc.trim(),
-          imageUrl: store.coverUrl,
+          imageUrl: store.coverUrl || undefined,
           isPublished: true,
-        },
-      ]);
-    } else {
-      const created = await sellerApi.createCollection(store.id, {
-        title: colTitle.trim(),
-        slug,
-        description: colDesc.trim(),
-        imageUrl: store.coverUrl || undefined,
-        isPublished: true,
-      });
-      onCollectionsChange([...collections, created]);
+        });
+        onCollectionsChange([...collections, created]);
+      }
+      setColTitle('');
+      setColDesc('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create collection.');
     }
-    setColTitle('');
-    setColDesc('');
+  };
+
+  const handleDeleteCollection = async (collectionId: string) => {
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.deleteCollection(store.id, collectionId);
+      onCollectionsChange(collections.filter((item) => item.id !== collectionId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete collection.');
+    }
   };
 
   return (
@@ -623,6 +688,23 @@ export function ProductsModule({
           ) : null}
         </div>
       </div>
+
+      {error && !showForm ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="text-rose-600 hover:text-rose-900 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {subtab === 'products' && showForm ? (
         <form
@@ -850,10 +932,7 @@ export function ProductsModule({
                 </div>
                 <button
                   type="button"
-                  onClick={async () => {
-                    if (!demoMode) await sellerApi.deleteCollection(store.id, c.id);
-                    onCollectionsChange(collections.filter((item) => item.id !== c.id));
-                  }}
+                  onClick={() => void handleDeleteCollection(c.id)}
                   className="text-stone-400 hover:text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -884,12 +963,22 @@ export function CustomersLeadsModule({
   onLeadsChange: (next: LeadSubmissionDTO[]) => void;
 }) {
   const [tab, setTab] = useState<'leads' | 'customers'>('leads');
+  const [busyLeadId, setBusyLeadId] = useState<string | null>(null);
+  const [leadError, setLeadError] = useState<string | null>(null);
 
   const updateLead = async (leadId: string, status: LeadSubmissionDTO['status']) => {
-    if (!demoMode) {
-      await sellerApi.updateLeadStatus(store.id, leadId, status);
+    setBusyLeadId(leadId);
+    setLeadError(null);
+    try {
+      if (!demoMode) {
+        await sellerApi.updateLeadStatus(store.id, leadId, status);
+      }
+      onLeadsChange(leads.map((l) => (l.id === leadId ? { ...l, status } : l)));
+    } catch (err) {
+      setLeadError(err instanceof Error ? err.message : 'Unable to update lead status.');
+    } finally {
+      setBusyLeadId(null);
     }
-    onLeadsChange(leads.map((l) => (l.id === leadId ? { ...l, status } : l)));
   };
 
   return (
@@ -923,6 +1012,23 @@ export function CustomersLeadsModule({
         </div>
       </div>
 
+      {leadError ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800"
+        >
+          <span>{leadError}</span>
+          <button
+            type="button"
+            onClick={() => setLeadError(null)}
+            aria-label="Dismiss error"
+            className="text-rose-600 hover:text-rose-900 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       {tab === 'leads' ? (
         <div className="space-y-3">
           {leads.length === 0 ? (
@@ -942,8 +1048,9 @@ export function CustomersLeadsModule({
                       <button
                         key={st}
                         type="button"
+                        disabled={busyLeadId === lead.id}
                         onClick={() => void updateLead(lead.id, st)}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium capitalize cursor-pointer ${
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium capitalize disabled:opacity-50 cursor-pointer ${
                           lead.status === st
                             ? 'border-stone-900 bg-stone-900 text-white'
                             : 'border-stone-200 text-stone-600 hover:bg-stone-50'
