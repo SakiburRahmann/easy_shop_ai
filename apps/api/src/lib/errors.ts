@@ -79,6 +79,24 @@ export function parseQuery<S extends ZodTypeAny>(c: Context<AppEnv>, schema: S):
 export function registerErrorHandlers(app: Hono<AppEnv>) {
   app.onError((err, c) => {
     if (err instanceof ApiError) {
+      // 5xx ApiErrors are internal failures, NOT intentional client-facing
+      // UX: 80+ call sites construct them with raw upstream messages
+      // (supabase-js / PostgREST error bodies — a full upstream Cloudflare
+      // HTML block page was observed live inside a DB_ERROR message on
+      // 2026-12-06). Clients get the generic professional message plus the
+      // requestId correlation handle; the original goes to server logs.
+      // 4xx messages stay untouched — those are deliberate UX copy.
+      if (err.status >= 500) {
+        const requestId = c.get('requestId');
+        console.error('[API_INTERNAL]', requestId, err.code, err.message);
+        return jsonError(
+          c,
+          err.status,
+          err.code,
+          'Something went wrong on our side. Please try again shortly.',
+          requestId ? { requestId } : undefined
+        );
+      }
       return jsonError(c, err.status, err.code, err.message, err.details);
     }
     if (err instanceof ZodError) {

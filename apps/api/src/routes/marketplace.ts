@@ -5,6 +5,7 @@ import { MarketplaceSearchQuerySchema } from '@easyshop/shared';
 import { withEdgeCache } from '../lib/edge-cache.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapVariantRow } from '../lib/mappers.js';
+import { sanitizeBrandFilter } from '../lib/query-sanitize.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import type { AppEnv } from '../lib/types.js';
@@ -90,7 +91,15 @@ marketplaceRoutes.get('/products', async (c) => {
   if (q.categoryId) query = query.eq('category_id', q.categoryId);
   if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
   if (q.storeId) query = query.eq('store_id', q.storeId);
-  if (q.brand && q.brand.trim()) query = query.ilike('brand', q.brand.trim());
+  if (q.brand && q.brand.trim()) {
+    // Hostile brand values (SQL/meta syntax) must 400 here — never reach
+    // PostgREST/upstream WAF (live 500 leak, 2026-12-06, see lib/query-sanitize.ts).
+    const brand = sanitizeBrandFilter(q.brand);
+    if (!brand.ok) {
+      throw new ApiError(400, 'INVALID_BRAND_FILTER', brand.reason);
+    }
+    query = query.ilike('brand', brand.value);
+  }
   if (q.fulfillmentType) query = query.eq('fulfillment_type', q.fulfillmentType);
   if (q.minPriceCents !== undefined) query = query.gte('price_cents', q.minPriceCents);
   if (q.maxPriceCents !== undefined) query = query.lte('price_cents', q.maxPriceCents);
