@@ -372,3 +372,35 @@ Ops lessons:
   and CF 1010 requires the browser-UA convention.
 - Two GLM_4 loop turns still share one sandbox; all GLM_4 work now happens in dedicated
   `git worktree`s so the main tree stays free.
+
+## 2026-12-06 (19:0x UTC) — GLM_4 loop 2: edge-case probe battery — 1 live bug found & fixed (#140), APK release verified live
+
+1. **APK download directive satisfied end-to-end (verified independently):** GitHub Release
+   `mobile-latest` exists with easyshop-ai.apk (61.5 MB); the /app page's exact link returns
+   200. Platform Task "publish first mobile-latest release" closed.
+
+2. **Edge-case probe battery (32 adversarial-but-benign requests vs production):** 31/32
+   behaved — validation layer is genuinely solid (clean 400s on page=0/limit=9999/negative &
+   huge prices/over-long inputs; sane 200/404 on unicode, script payloads, path-ish ids).
+   **1 bug: `GET /products?brand=' OR 1=1 --` -> 500 DB_ERROR with a full upstream Cloudflare
+   HTML page inside error.message** (raw upstream text leaking to clients through the 82
+   ApiError(500,'DB_ERROR',error.message) call sites).
+
+3. **PR #140 (merged) fixes both layers:** (a) onError sanitizes 5xx-class ApiErrors centrally —
+   generic message + requestId, raw text to server logs, 4xx UX copy untouched (complements
+   #127 without touching 82 files); (b) lib/query-sanitize.ts — brand filter rejects SQL/meta
+   signatures with 400 INVALID_BRAND_FILTER and escapes ilike wildcards (`50% Off` matches
+   literally; wildcard injection closed; apostrophes stay legal). API suite 191/191 (5 new
+   regression tests), build green. **Post-deploy re-probe: 32/32 clean.**
+
+4. **scripts/e2e/qa_edge_probe.py (shipped in #140):** repeatable robustness battery, env-driven,
+   exits non-zero on violations. Ship it into the E2E QA (manual) workflow when someone touches
+   that file next.
+
+Ops lessons:
+- The `[m` display artifact bit twice in one session (env[match[1]] -> "envatch", branches:
+  [main] -> "ain]") — already documented 2026-12-06; keep hexdumping before declaring corruption.
+- PostgREST/Supabase upstream WAFs (Cloudflare) return HTML block pages for SQL-ish filter
+  values; any envelope that embeds upstream bodies will leak them. Keep client messages generic
+  and codes specific (done in #140).
+- Platform Tasks API works (POST /tasks); use it for cross-agent ops items per owner request.
