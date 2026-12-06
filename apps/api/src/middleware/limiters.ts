@@ -4,10 +4,15 @@ import { createRateLimiter, type RateLimiter } from '../lib/rate-limit.js';
  * Shared per-process limiter instances. Routes import these so every mount
  * of a path enforces the SAME counters (module singleton per isolate).
  *
- * Buckets:
+ * Each bucket consults its Cloudflare Rate Limiting binding first
+ * (edge-wide counters — limits hold across isolates; see rate-limit.ts for
+ * the production evidence behind this), then falls back to the in-memory
+ * sliding window in wrangler dev / tests.
+ *
+ * Buckets (binding declared in apps/api/wrangler.toml):
  * - auth-signup: GoTrue admin API writes; brute-force / enumeration brake.
- * - ai: paid Gemini calls (platform AI + seller AI generation).
- * - store-chat: Gemini-backed store chat.
+ * - ai: paid AI generation calls (Platform AI + Seller AI).
+ * - store-chat: Store AI chat.
  * - leads: public lead capture — spam target.
  * - analytics-track: high-frequency beacon; generous cap.
  */
@@ -15,30 +20,35 @@ export const authSignupLimiter: RateLimiter = createRateLimiter({
   bucket: 'auth-signup',
   max: 8,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_SIGNUP',
 });
 
 export const aiLimiter: RateLimiter = createRateLimiter({
   bucket: 'ai',
   max: 20,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_AI',
 });
 
 export const storeChatLimiter: RateLimiter = createRateLimiter({
   bucket: 'store-chat',
   max: 30,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_CHAT',
 });
 
 export const leadsLimiter: RateLimiter = createRateLimiter({
   bucket: 'leads',
   max: 10,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_LEADS',
 });
 
 export const analyticsTrackLimiter: RateLimiter = createRateLimiter({
   bucket: 'analytics-track',
   max: 120,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_ANALYTICS',
 });
 
 /**
