@@ -69,14 +69,36 @@ ordersRoutes.get('/orders/:orderId', requireAuth, async (c) => {
     throw new ApiError(403, 'FORBIDDEN', 'Access denied');
   }
 
-  const [itemsRes, returnsRes] = await Promise.all([
+  const [itemsRes, returnsRes, statusRes] = await Promise.all([
     admin.from('order_items').select('*').eq('order_id', orderId),
     admin.from('order_returns').select('*').eq('order_id', orderId).order('created_at', { ascending: false }),
+    // Order timeline (migration 2005): every status transition recorded by the
+    // DB trigger, oldest first. Missing table (pre-migration deploy) must not
+    // break the order detail response — degrade to an empty timeline.
+    admin
+      .from('order_status_events')
+      .select('id, from_status, to_status, note, created_at')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: true })
+      .limit(50)
+      .then(
+        (r) => r,
+        () => ({ data: null, error: null })
+      ),
   ]);
+
+  const statusHistory = (statusRes.data ?? []).map((e) => ({
+    id: String(e.id),
+    fromStatus: e.from_status ?? null,
+    toStatus: String(e.to_status),
+    note: String(e.note ?? ''),
+    createdAt: String(e.created_at),
+  }));
 
   return jsonOk(c, {
     order: mapOrderRow(order, itemsRes.data ?? []),
     returns: returnsRes.data ?? [],
+    statusHistory,
   });
 });
 

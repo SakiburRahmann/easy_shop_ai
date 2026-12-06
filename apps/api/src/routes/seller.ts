@@ -1336,3 +1336,53 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
     liveVisitors: liveSessions,
   });
 });
+
+/**
+ * GET /seller/stores/:storeId/low-stock?threshold=5&limit=1..50
+ *
+ * Established platforms (Shopify, Etsy) surface a low-stock alert list in the
+ * seller dashboard — out-of-stock listings lose sales silently. This returns
+ * the store's tracked-inventory active products at or below the threshold,
+ * emptiest first, so the dashboard can render an "restock these" list.
+ * Lean projection: a dashboard widget needs one image and the stock number,
+ * not the full product DTO.
+ */
+sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+
+  const rawThreshold = Number(c.req.query('threshold'));
+  const threshold = Number.isFinite(rawThreshold) && rawThreshold > 0 ? Math.min(Math.trunc(rawThreshold), 50) : 5;
+  const rawLimit = Number(c.req.query('limit'));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 50) : 20;
+
+  const admin = createAdminClient(c.env);
+  const { data: rows, error } = await admin
+    .from('products')
+    .select('id, slug, title, sku, stock_qty, price_cents, images, updated_at')
+    .eq('store_id', storeId)
+    .eq('status', 'active')
+    .eq('track_inventory', true)
+    .lte('stock_qty', threshold)
+    .order('stock_qty', { ascending: true })
+    .order('updated_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const products = (rows ?? []).map((row) => {
+    const images = Array.isArray(row.images) ? row.images : [];
+    return {
+      id: String(row.id),
+      slug: String(row.slug),
+      title: String(row.title),
+      sku: row.sku ? String(row.sku) : null,
+      stockQty: Number(row.stock_qty ?? 0),
+      priceCents: Number(row.price_cents ?? 0),
+      image: typeof images[0] === 'string' ? images[0] : null,
+      updatedAt: String(row.updated_at ?? ''),
+    };
+  });
+
+  return jsonOk(c, { products, meta: { threshold, count: products.length } });
+});
