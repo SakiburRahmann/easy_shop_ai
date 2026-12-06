@@ -95,3 +95,8 @@ export function pickFirstAvailableServiceSlot(
     available: true,
   };
 }
+
+/** True only for profiles whose role grants access to Seller Studio navigation. */
+export function shouldShowSellerStudioNav(profile: { role?: string | null } | null | undefined): boolean {
+  return Boolean(profile && profile.role && profile.role !== 'customer');
+}

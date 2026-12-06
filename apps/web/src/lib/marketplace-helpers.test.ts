@@ -8,6 +8,7 @@ import {
   normalizeAuthEmail,
   formatFacetPriceBucketLabel,
   pickFirstAvailableServiceSlot,
+  shouldShowSellerStudioNav,
   resolveProductSlug,
 } from './marketplace-helpers';
 
@@ -64,4 +65,12 @@ test('pickFirstAvailableServiceSlot skips unavailable slots', () => {
     pickFirstAvailableServiceSlot([{ startTime: '09:00', endTime: '10:00', available: false }]),
     null,
   );
+});
+
+test('shouldShowSellerStudioNav only exposes Seller Studio for seller/admin profiles', () => {
+  assert.equal(shouldShowSellerStudioNav(null), false);
+  assert.equal(shouldShowSellerStudioNav(undefined), false);
+  assert.equal(shouldShowSellerStudioNav({ role: 'customer' }), false);
+  assert.equal(shouldShowSellerStudioNav({ role: 'seller' }), true);
+  assert.equal(shouldShowSellerStudioNav({ role: 'super_admin' }), true);
 });

@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Menu, Search, ShoppingCart, Sparkles, X } from 'lucide-react';
+import { Menu, MessageSquare, Search, ShoppingCart, X } from 'lucide-react';
 import { NotificationBell } from '@/components/notification-bell';
 import { Badge, Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
+import { shouldShowSellerStudioNav } from '@/lib/marketplace-helpers';
 
 const NAV_LINKS = [
   { href: '/', label: 'Marketplace' },
@@ -71,10 +72,10 @@ export function SiteHeader() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search products, stores, categories…"
-              className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+              className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
               aria-label="Search the marketplace"
             />
-            <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-400" aria-hidden />
+            <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500" aria-hidden />
           </div>
         </form>
 
@@ -82,10 +83,10 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
-            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
+            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink px-3.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
             title="Ask the Platform AI assistant"
           >
-            <Sparkles className="h-4 w-4" aria-hidden />
+            <MessageSquare className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">AI Assistant</span>
           </button>
 
@@ -123,7 +124,7 @@ export function SiteHeader() {
               >
                 {profile?.fullName?.split(' ')[0] ?? 'Account'}
               </Link>
-              {profile && profile.role !== 'customer' ? (
+              {shouldShowSellerStudioNav(profile) ? (
                 <Link
                   href="/seller"
                   className="hidden whitespace-nowrap shrink-0 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 sm:block"
@@ -173,10 +174,10 @@ export function SiteHeader() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search products, stores, categories…"
-                className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                 aria-label="Mobile search"
               />
-              <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-400" aria-hidden />
+              <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500" aria-hidden />
             </div>
           </form>
           <div className="flex flex-wrap gap-2">
@@ -201,9 +202,20 @@ export function SiteHeader() {
                 <Link href="/account" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
                   Account
                 </Link>
-                <Link href="/seller" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
-                  Seller Studio
-                </Link>
+                {shouldShowSellerStudioNav(profile) ? (
+                  <Link href="/seller" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+                    Seller Studio
+                  </Link>
+                ) : (
+                  <Link href="/sell" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                    Become a seller
+                  </Link>
+                )}
+                {profile?.role === 'super_admin' && (
+                  <Link href="/admin" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
+                    Admin console
+                  </Link>
+                )}
               </>
             ) : (
               <Link href="/sell" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
