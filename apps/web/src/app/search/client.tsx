@@ -22,7 +22,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<ResultsSkeleton />}>
+    <Suspense fallback={<div className="mt-6"><ResultsSkeleton /></div>}>
       <SearchInner />
     </Suspense>
   );
@@ -36,6 +36,13 @@ function SearchInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const q = params.get('q') ?? '';
+  // Keep the static-shell H1 (owned by page.tsx, outside the Suspense
+  // boundary) in sync with the visitor's query after mount.
+  useEffect(() => {
+    const el = document.getElementById('search-heading');
+    if (el) el.textContent = q ? `Results for \u201c${q}\u201d` : 'Search the marketplace';
+  }, [q]);
   const paramString = params.toString();
   const [selectedCategory, setSelectedCategory] = useState(params.get('categoryId') ?? '');
   const [selectedSubcategory, setSelectedSubcategory] = useState(params.get('subcategoryId') ?? '');
@@ -101,11 +108,7 @@ function SearchInner() {
     BUSINESS_TAXONOMY.find((c) => c.id === selectedCategory)?.subcategories ?? [];
 
   return (
-    <div className="py-6">
-      <h1 className="font-display text-[26px] font-semibold leading-tight text-zinc-900">
-        {params.get('q') ? `Results for “${params.get('q')}”` : 'Search the marketplace'}
-      </h1>
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
         <aside className="space-y-5 self-start rounded-xl border border-zinc-200 bg-white p-5">
           <form key={paramString} onSubmit={applyFilters} className="space-y-5">
             <input type="hidden" name="q" value={params.get('q') ?? ''} />
@@ -285,7 +288,6 @@ function SearchInner() {
           )}
         </div>
       </div>
-    </div>
   );
 
   function pageHref(page: number) {
