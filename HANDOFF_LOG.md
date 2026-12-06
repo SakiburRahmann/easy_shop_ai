@@ -152,8 +152,16 @@ Also today:
 - Root-caused the owner's "sign-up says exists / login says wrong password": every email the owner tried is already registered (4 accounts in Supabase auth) + password mismatch; real product traps were fixed by #19 (recovery) and are UX-guided now.
 - Cron loop upgraded: job 564391 runs the full improvement cycle 3x daily (11:00/19:00/03:00 +08).
 
+Shipped in same session, after #86 (merged + prod-verified):
+- **#90 feat(a11y): screen-reader cart announcements + global keyboard focus ring.** CartProvider now
+  renders a visually-hidden aria-live=polite region (add with item count / quantity change / removal
+  announced on every route); global :focus-visible 2px teal ring (#0f766e) for keyboard users only.
+  Audit found alt text + role=alert regions already complete on Lane 3. 158/158 tests; SSR HTML verified
+  on production (aria-live present, focus-visible CSS shipped, 0 purple classes, 0 glyph remnants).
+  Closes HANDOFF backlog item 1.
+
 Backlog for next cycles (Lane 3, priority order):
-1. a11y: aria-live on auth/cart error regions, focus-visible audit, alt-text pass on Lane 3 pages.
+1. perf: lazy-load below-the-fold homepage sections; LCP check /search + /stores under throttling.
 2. perf: lazy-load below-the-fold homepage sections; check LCP of /search and /stores with throttling.
 3. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
 4. SEO (follow-up): client-side document.title for product detail after data loads.
@@ -184,8 +192,16 @@ Ops note: sandbox tree mutated between commands this session (stale branch resur
 stash vanished then re-appeared). Lesson: commit immediately after each verified unit; re-verify `git status`
 + file content before every commit and push; never trust remembered tree state.
 
+Shipped in same session, after #86 (merged + prod-verified):
+- **#90 feat(a11y): screen-reader cart announcements + global keyboard focus ring.** CartProvider now
+  renders a visually-hidden aria-live=polite region (add with item count / quantity change / removal
+  announced on every route); global :focus-visible 2px teal ring (#0f766e) for keyboard users only.
+  Audit found alt text + role=alert regions already complete on Lane 3. 158/158 tests; SSR HTML verified
+  on production (aria-live present, focus-visible CSS shipped, 0 purple classes, 0 glyph remnants).
+  Closes HANDOFF backlog item 1.
+
 Backlog for next cycles (Lane 3, priority order):
-1. a11y: aria-live on auth/cart error regions, focus-visible audit, alt-text pass on Lane 3 pages.
+1. perf: lazy-load below-the-fold homepage sections; LCP check /search + /stores under throttling.
 2. perf: lazy-load below-the-fold homepage sections; LCP check /search + /stores under throttling.
 3. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
 4. SEO: client-side document.title for PDP after data loads; JSON-LD Product schema.
