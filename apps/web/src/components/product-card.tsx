@@ -5,20 +5,9 @@ import Link from 'next/link';
 import { ArrowLeftRight, Check, ShoppingBag } from 'lucide-react';
 import { Badge, Card, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
+import { toggleCompareId, readCompareIds } from '@/lib/compare-store';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
-
-const COMPARE_KEY = 'esai_compare_v1';
-
-function readCompareIds(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(COMPARE_KEY) ?? '[]') as string[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 export function ProductCard({ product, className }: { product: ProductDTO; className?: string }) {
   const { addItem } = useCart();
@@ -65,12 +54,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
 
   function toggleCompare(e: React.MouseEvent) {
     e.preventDefault();
-    const ids = readCompareIds();
-    const next = ids.includes(product.id)
-      ? ids.filter((id) => id !== product.id)
-      : [...ids, product.id].slice(-4);
-    window.localStorage.setItem(COMPARE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event('esai:compare-changed'));
+    toggleCompareId(product.id);
   }
 
   return (

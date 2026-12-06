@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { PlatformAiWidget } from '@/components/platform-ai-widget';
+import { CompareBar } from '@/components/compare-bar';
 
 export function MarketplaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
@@ -20,6 +21,7 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
       <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-16 sm:px-6">{children}</main>
       <SiteFooter />
       <PlatformAiWidget />
+      <CompareBar />
     </>
   );
 }
