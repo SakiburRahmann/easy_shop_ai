@@ -402,6 +402,53 @@ ai_contract = (isinstance(ai_data.get("actions"), list) and len(ai_data.get("act
 record("hardening", "Platform AI response contract (actions[]+matches)", ai_contract,
        json.dumps(d)[:160] if not ai_contract else f"actions={[a.get('type') for a in ai_data['actions']]}")
 
+# ------------------------------------------------- 10. new-surface regression guards
+# Guards the newest shipped features so their contracts cannot silently drift.
+# Observed live 2026-12-06 on production.
+
+# 10a. Search autocomplete (PR #64): envelope + empty-query rejection.
+st, d = req("GET", "/search/suggest?q=hea&limit=5")
+sug = d.get("data", {}) if ok_shape(d) else {}
+sug_ok = (isinstance(sug.get("products"), list) and isinstance(sug.get("stores"), list)
+          and isinstance(sug.get("meta"), dict) and sug["meta"].get("q") == "hea")
+record("new-surfaces", "autocomplete envelope (products+stores+meta)", sug_ok,
+       json.dumps(d)[:160] if not sug_ok else f"p={sug['meta'].get('productCount')} s={sug['meta'].get('storeCount')}")
+st, d = req("GET", "/search/suggest?q=")
+record("new-surfaces", "autocomplete rejects empty q with 400 INVALID_QUERY",
+       st == 400 and (d or {}).get("error", {}).get("code") == "INVALID_QUERY", f"status={st}")
+
+# 10b. Related products (PR #58): shape on a valid product, 404 on unknown.
+if p0:
+    st, d = req("GET", f"/products/{p0['id']}/related?limit=4")
+    rel = d.get("data", {}).get("products") if ok_shape(d) else None
+    record("new-surfaces", "related products envelope", isinstance(rel, list),
+           f"n={len(rel) if isinstance(rel, list) else json.dumps(d)[:120]}")
+st, d = req("GET", "/products/22222222-2222-4222-8222-222222222299/related")
+record("new-surfaces", "related products 404 on unknown product", st == 404, f"status={st}")
+
+# 10c. Faceted search counts (PR #84): top-level category/subcategory maps.
+st, d = req("GET", "/products/facets?q=")
+facets = d.get("data", {}) if ok_shape(d) else {}
+record("new-surfaces", "facets envelope (categories+subcategories maps)",
+       ok_shape(d) and isinstance(facets.get("categories"), dict) and isinstance(facets.get("subcategories"), dict),
+       json.dumps(d)[:140] if not ok_shape(d) else f"categories={len(facets.get('categories', {}))} subcategories={len(facets.get('subcategories', {}))}")
+
+# 10d. Guest store chat (PR #74): the web client sends `guest_<uuid>` as
+# X-Guest-Token (same identity as the guest cart); bare UUIDs are rejected.
+if s0:
+    GUEST_CHAT = f"guest_{uuid.uuid4()}"
+    st, d = req("POST", f"/stores/{s0['id']}/chat/messages",
+                {"content": "Guest question: what are your shipping options?"},
+                guest=GUEST_CHAT)
+    guest_chat = ok_shape(d) and isinstance((d.get("data", {}) or {}).get("assistantMessage"), dict)
+    record("new-surfaces", "guest store chat (X-Guest-Token, PR #74)", guest_chat,
+           json.dumps(d)[:160] if not guest_chat else "assistant replied without signup")
+    st, d = req("POST", f"/stores/{s0['id']}/chat/messages",
+                {"content": "Guest question without a valid token"},
+                guest=str(uuid.uuid4()))
+    record("new-surfaces", "guest chat rejects malformed guest token (401)",
+           st == 401 and (d or {}).get("error", {}).get("code") == "CHAT_IDENTITY_REQUIRED", f"status={st}")
+
 # ---------------------------------------------------------------- report
 fails = [r for r in results if not r["ok"]]
 print("\n" + "=" * 70)
