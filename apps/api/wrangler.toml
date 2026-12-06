@@ -52,3 +52,25 @@ name = "RATE_LIMITER_ANALYTICS"
 type = "ratelimit"
 namespace_id = "1005"
 simple = { limit = 120, period = 60 }
+
+# ============================================================================
+
+# ============================================================================
+# AUTHORITATIVE cross-isolate rate limiter (Durable Object).
+# Live evidence (2026-12-06): the ratelimit bindings above over-allow from
+# some colos (Cloudflare developer-platform#123) and per-isolate in-memory
+# counters never accumulate under isolate spreading (30-burst -> 30x 201,
+# zero 429). A single-threaded DO with SQLite storage is the only layer that
+# truly holds a global limit. Consulted FIRST by src/lib/rate-limit.ts; the
+# binding + in-memory layers stay as defense in depth. DOs are free-plan
+# capable with SQLite storage (new_sqlite_classes).
+# ============================================================================
+[durable_objects]
+bindings = [
+  { name = "RATE_LIMIT_DO", class_name = "RateLimiterDO" }
+]
+
+[[migrations]]
+tag = "v1-rate-limit-do"
+new_sqlite_classes = ["RateLimiterDO"]
+
