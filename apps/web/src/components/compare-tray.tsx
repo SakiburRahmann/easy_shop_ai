@@ -42,12 +42,19 @@ export function CompareTray() {
   return (
     <div
       role="region"
-      aria-label="Product comparison tray"
+      aria-label={`Product comparison tray, ${count} ${count === 1 ? 'item' : 'items'}`}
       className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
     >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 sm:text-sm">
         <ArrowLeftRight className="h-4 w-4 text-indigo-600" aria-hidden />
-        <span>
+        {/*
+          Compact on <sm: at 390px the full label pushes the pill's right edge
+          to ~281px, underneath the Platform AI widget FAB (left edge 222px,
+          z-50) — measured on production, the FAB paints over the Compare CTA.
+          Icon + CTA keep the pill at ~154px wide (68px clearance). The count
+          stays available to assistive tech via the region aria-label above.
+        */}
+        <span className="hidden sm:block">
           {count} {count === 1 ? 'item' : 'items'} to compare
         </span>
       </span>
