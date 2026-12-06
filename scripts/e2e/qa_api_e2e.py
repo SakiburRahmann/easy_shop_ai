@@ -251,7 +251,13 @@ if TOKEN and p0:
     # (CI dispatch or a teammate) can interleave with ours and mutate the
     # shared seeded product's stock; asserting against the section-1 snapshot
     # produced false failures on concurrent runs (observed 2026-12-06).
-    st, d = req("GET", f"/products/{p0['slug']}")
+    # The baseline MUST target the same product as the after-reads below
+    # (stock_target_slug): the run's own isolated product when creation
+    # succeeded, p0 only as fallback. Reading p0 here while the checkout
+    # mutates the own product made every authenticated run fail both stock
+    # checks with a bogus before/after pair (observed 2026-12-06: before=77
+    # after=48 on a run whose own product was at 50-2).
+    st, d = req("GET", f"/products/{stock_target_slug}")
     prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
     stock_baseline = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
 
