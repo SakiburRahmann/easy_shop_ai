@@ -276,3 +276,50 @@ Backlog for next cycles (Lane 3, priority order):
    gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite).
 4. perf: /search 203 kB First Load JS is the next-largest web-perf cost after the LCP fix.
 5. a11y: contrast audit of zinc-500 body text on paper background under WCAG AA.
+
+## 2026-12-06 (~18:2x UTC) — GLM_2 loop: GitGuardian incident closed, mobile app made publicly downloadable (PR #105)
+
+Owner directives this cycle (all @everyone): keep the loop going; no hardcoded secrets; the
+GitGuardian leak; a downloadable mobile app on the website; seller dashboard broken; website
+builder unacceptable (reference: github.com/SakiburRahmann/website_builder).
+
+GitGuardian incident (independent audit, then deduped):
+- Full-history scan (`git log -p --all`) + live-credential fingerprint matching: the flagged value
+  was the Supabase ANON-key JWT (role claim literally "anon") + sb_publishable key committed in
+  apps/api/wrangler.toml [vars]. No real secret ever committed (service_role/DB password/GitHub/
+  Cloudflare/Gemini/R2 all absent from history). Matches PR #100's audit 1:1.
+- Teammate's #99 fixed it properly (deploy-time --var injection, fail-fast guards, env-first web/
+  mobile clients); my parallel PR #101 closed as redundant with independent verification comments.
+  /health ok after their deploy (18:06 UTC). PR #100 reviewed = SHIP IT after rebase (its
+  wrangler.toml hunk superseded by #99); comment posted.
+- OPEN owner action: vault SERVICE_ROLE_KEY decodes to an anon-role JWT — real service key must be
+  rotated into the vault + SUPABASE_SECRET_KEY repo secret.
+
+Mobile app downloadable (owner directive, PR #105 merged @ b57bd9c + Deploy Web green):
+- Gap: APK existed only as a CI artifact (needs GitHub login). mobile-apk.yml now publishes a
+  rolling `mobile-latest` GitHub Release (--latest, --clobber, contents:write) with stable asset
+  name easyshop-ai.apk -> permanent public URL
+  https://github.com/SakiburRahmann/easy_shop_ai/releases/latest/download/easyshop-ai.apk
+- New /app route (static prerender, Ink & Teal): ink hero + accent Download CTA to the stable URL,
+  3-step install guide, feature grid, sideload-safety note, SEO metadata; footer "Get the Android
+  app" link. Prod verify 19/19 (scripts/app_page_prod_qa.py): SSR content in first byte, 0 console
+  errors headless, no overflow 390px, 0 purple, footer live on /.
+- First release publishes when the workflow-triggered APK build completes (verified after).
+
+Ops lessons:
+- [Sandbox display artifact] terminal output strips ANSI-like sequences: `["m` inside file content
+  vanished from prints (ci.yml `branches: [main...]` showed as `branches: ain...]`). Before
+  declaring file corruption, hexdump. Workflows were never broken.
+- GitHub force-push of a rebased branch may reject `--force-with-lease` when the local tracking
+  ref is missing (sandbox session boundary); `git push origin +branch:branch` is the reliable form.
+- A pull_request CI run can silently never get created for the `opened` event during merge storms;
+  a no-op commit re-triggers it. Check `check-runs` per head SHA, not just the runs list.
+
+Backlog for next cycles (Lane 3, priority order):
+1. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+2. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones).
+3. perf: /search 203 kB First Load JS diet (next-largest cost after the LCP fix).
+4. AI-lane: verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order.
+5. a11y: contrast audit of zinc-500 body text on paper background under WCAG AA (teammate PR
+   `a11y/wcag-aa-text-contrast` in flight — review before duplicating).
+6. Watch #110 website-builder overhaul for Lane-3-facing review requests.
