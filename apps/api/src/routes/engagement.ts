@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { CreateQnaQuestionSchema, CreateReviewSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { isValidUuid } from '../lib/security.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -76,6 +77,7 @@ engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
 engagementRoutes.post('/products/:productId/qna', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
+  if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const body = await parseJsonBody(c, CreateQnaQuestionSchema);
   const admin = createAdminClient(c.env);
 
@@ -134,6 +136,7 @@ engagementRoutes.get('/me/wishlist', requireAuth, async (c) => {
 engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
+  if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const admin = createAdminClient(c.env);
   const { error } = await admin
     .from('wishlists')
@@ -145,6 +148,7 @@ engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
 engagementRoutes.delete('/me/wishlist/:productId', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
+  if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const admin = createAdminClient(c.env);
   await admin.from('wishlists').delete().eq('user_id', userId).eq('product_id', productId);
   return jsonOk(c, { saved: false });
@@ -169,6 +173,7 @@ engagementRoutes.get('/me/following', requireAuth, async (c) => {
 engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const admin = createAdminClient(c.env);
   const { error } = await admin
     .from('store_follows')
@@ -180,6 +185,7 @@ engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
 engagementRoutes.delete('/stores/:storeId/follow', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const admin = createAdminClient(c.env);
   await admin.from('store_follows').delete().eq('user_id', userId).eq('store_id', storeId);
   return jsonOk(c, { following: false });

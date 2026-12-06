@@ -197,7 +197,7 @@ export function PlatformAiWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-5 bottom-5 z-50 flex h-14 items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03]"
+        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-[1.03] sm:right-5 sm:bottom-5 sm:h-12 sm:gap-2 sm:px-5 sm:text-sm"
         aria-label="Open Platform AI shopping assistant"
       >
         <Sparkles className="h-4 w-4" aria-hidden />
@@ -262,7 +262,7 @@ export function PlatformAiWidget() {
             >
               {turn.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={turn.imageUrl} alt="attached" className="mb-2 max-h-28 rounded-lg object-cover" />
+                <img src={turn.imageUrl} alt="attached" referrerPolicy="no-referrer" className="mb-2 max-h-28 rounded-lg object-cover" />
               )}
               <p className="whitespace-pre-wrap">{turn.content}</p>
               {turn.actedOn && actedLabel(turn.actedOn) && (
@@ -298,7 +298,7 @@ export function PlatformAiWidget() {
                   >
                     {p.images[0] ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.images[0]} alt={p.title} className="h-10 w-10 rounded-md object-cover" />
+                      <img src={p.images[0]} alt={p.title} referrerPolicy="no-referrer" className="h-10 w-10 rounded-md object-cover" />
                     ) : (
                       <div className="h-10 w-10 rounded-md bg-zinc-100" />
                     )}

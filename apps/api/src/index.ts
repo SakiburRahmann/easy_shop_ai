@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { registerErrorHandlers } from './lib/errors.js';
+import { isAllowedCorsOrigin } from './lib/security.js';
 import type { AppEnv } from './lib/types.js';
 import { requestContext } from './middleware/auth.js';
 import { adminReadRoutes } from './routes/admin-read.js';
@@ -26,7 +27,10 @@ const app = new Hono<AppEnv>();
 app.use(
   '*',
   cors({
-    origin: '*',
+    origin: (origin) => {
+      if (!origin) return '*';
+      return isAllowedCorsOrigin(origin) ? origin : null;
+    },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Idempotency-Key', 'X-Request-Id'],
     maxAge: 86400,

@@ -2,15 +2,20 @@
 
 /**
  * Marketplace search (PRD 3.1): multi-facet filtering (category, subcategory,
- * price range, rating, fulfillment type, sort) + pagination. Client-side data
- * via GET /products (static export, no server rendering).
+ * price range in USD, rating, fulfillment type, sort) + pagination. Client-side
+ * data via GET /products (static export, no server rendering).
  */
 
 import { ProductCard } from '@/components/product-card';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
-import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 import type { PaginatedMeta } from '@/lib/api-client';
+import {
+  centsToDollarsInput,
+  dollarsInputToCents,
+  formatCountLabel,
+} from '@/lib/marketplace-helpers';
+import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
@@ -30,11 +35,16 @@ function SearchInner() {
   const [meta, setMeta] = useState<PaginatedMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const paramString = params.toString();
   const [selectedCategory, setSelectedCategory] = useState(params.get('categoryId') ?? '');
+  const [selectedSubcategory, setSelectedSubcategory] = useState(params.get('subcategoryId') ?? '');
 
   useEffect(() => {
     setSelectedCategory(params.get('categoryId') ?? '');
-  }, [params]);
+    setSelectedSubcategory(params.get('subcategoryId') ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramString]);
 
   const query = {
     q: params.get('q') ?? undefined,
@@ -62,7 +72,7 @@ function SearchInner() {
       )
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.toString()]);
+  }, [paramString]);
 
   useEffect(() => {
     void load();
@@ -74,12 +84,12 @@ function SearchInner() {
     const sp = new URLSearchParams();
     for (const [k, v] of fd.entries()) {
       if (typeof v !== 'string' || !v.trim()) continue;
-      if (k === 'minPriceUsd') {
-        const cents = Math.round(Number(v) * 100);
-        if (Number.isFinite(cents) && cents >= 0) sp.set('minPriceCents', String(cents));
-      } else if (k === 'maxPriceUsd') {
-        const cents = Math.round(Number(v) * 100);
-        if (Number.isFinite(cents) && cents >= 0) sp.set('maxPriceCents', String(cents));
+      if (k === 'minPriceDollars') {
+        const cents = dollarsInputToCents(v);
+        if (cents) sp.set('minPriceCents', cents);
+      } else if (k === 'maxPriceDollars') {
+        const cents = dollarsInputToCents(v);
+        if (cents) sp.set('maxPriceCents', cents);
       } else {
         sp.set(k, v.trim());
       }
@@ -87,12 +97,8 @@ function SearchInner() {
     router.push(`/search?${sp.toString()}`);
   }
 
-  const minPriceUsdDefault = params.get('minPriceCents')
-    ? String(Math.round(Number(params.get('minPriceCents')) / 100))
-    : '';
-  const maxPriceUsdDefault = params.get('maxPriceCents')
-    ? String(Math.round(Number(params.get('maxPriceCents')) / 100))
-    : '';
+  const subcategories =
+    BUSINESS_TAXONOMY.find((c) => c.id === selectedCategory)?.subcategories ?? [];
 
   return (
     <div className="py-6">
@@ -100,8 +106,8 @@ function SearchInner() {
         {params.get('q') ? `Results for “${params.get('q')}”` : 'Search the marketplace'}
       </h1>
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-        <aside className="space-y-5 rounded-xl border border-zinc-200 bg-white p-5">
-          <form onSubmit={applyFilters} className="space-y-5">
+        <aside className="space-y-5 self-start rounded-xl border border-zinc-200 bg-white p-5">
+          <form key={paramString} onSubmit={applyFilters} className="space-y-5">
             <input type="hidden" name="q" value={params.get('q') ?? ''} />
             <div>
               <label htmlFor="categoryId" className="mb-1.5 block text-sm font-medium text-zinc-700">
@@ -111,8 +117,11 @@ function SearchInner() {
                 id="categoryId"
                 name="categoryId"
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                onChange={(e) => {
+                  setSelectedCategory(e.target.value);
+                  setSelectedSubcategory('');
+                }}
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="">All categories</option>
                 {BUSINESS_TAXONOMY.map((c) => (
@@ -129,11 +138,15 @@ function SearchInner() {
               <select
                 id="subcategoryId"
                 name="subcategoryId"
-                defaultValue={params.get('subcategoryId') ?? ''}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                value={selectedSubcategory}
+                onChange={(e) => setSelectedSubcategory(e.target.value)}
+                disabled={subcategories.length === 0}
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500 disabled:bg-zinc-50 disabled:text-zinc-400"
               >
-                <option value="">All subcategories</option>
-                {BUSINESS_TAXONOMY.find((c) => c.id === selectedCategory)?.subcategories.map((s) => (
+                <option value="">
+                  {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
+                </option>
+                {subcategories.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -148,7 +161,7 @@ function SearchInner() {
                 id="fulfillmentType"
                 name="fulfillmentType"
                 defaultValue={params.get('fulfillmentType') ?? ''}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="">All types</option>
                 <option value="physical">Physical products</option>
@@ -161,21 +174,21 @@ function SearchInner() {
               <div className="flex gap-2">
                 <input
                   type="number"
-                  name="minPriceUsd"
+                  name="minPriceDollars"
                   min={0}
-                  step={1}
-                  placeholder="Min ($)"
-                  defaultValue={minPriceUsdDefault}
+                  step="0.01"
+                  placeholder="$ Min"
+                  defaultValue={centsToDollarsInput(params.get('minPriceCents'))}
                   className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
                   aria-label="Minimum price in USD"
                 />
                 <input
                   type="number"
-                  name="maxPriceUsd"
+                  name="maxPriceDollars"
                   min={0}
-                  step={1}
-                  placeholder="Max ($)"
-                  defaultValue={maxPriceUsdDefault}
+                  step="0.01"
+                  placeholder="$ Max"
+                  defaultValue={centsToDollarsInput(params.get('maxPriceCents'))}
                   className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
                   aria-label="Maximum price in USD"
                 />
@@ -189,12 +202,12 @@ function SearchInner() {
                 id="minRating"
                 name="minRating"
                 defaultValue={params.get('minRating') ?? ''}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="">Any rating</option>
-                <option value="4.5">4.5 & up</option>
-                <option value="4">4 & up</option>
-                <option value="3">3 & up</option>
+                <option value="4.5">4.5 &amp; up</option>
+                <option value="4">4 &amp; up</option>
+                <option value="3">3 &amp; up</option>
               </select>
             </div>
             <div>
@@ -205,7 +218,7 @@ function SearchInner() {
                 id="sort"
                 name="sort"
                 defaultValue={params.get('sort') ?? 'relevance'}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
               >
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -237,7 +250,9 @@ function SearchInner() {
           )}
           {!loading && !error && items.length > 0 && (
             <div>
-              <p className="mb-4 text-sm text-zinc-500">{meta?.total ?? items.length} products found</p>
+              <p className="mb-4 text-sm text-zinc-500">
+                {formatCountLabel(meta?.total ?? items.length, 'product')} found
+              </p>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
                 {items.map((p) => (
                   <ProductCard key={p.id} product={p} />
