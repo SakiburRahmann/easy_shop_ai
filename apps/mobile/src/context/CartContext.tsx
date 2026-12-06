@@ -28,7 +28,9 @@ interface CartContextValue {
   appliedPromos: Record<string, AppliedPromo>;
   compareIds: string[];
   wishlistIds: string[];
+  wishlistProducts: ProductDTO[];
   followedStoreIds: string[];
+  followedStores: StoreDTO[];
   notifications: NotificationItem[];
   unreadCount: number;
   refreshCart: () => Promise<void>;
@@ -50,6 +52,7 @@ interface CartContextValue {
   toggleWishlist: (productId: string) => Promise<void>;
   toggleFollowStore: (storeId: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const EMPTY_CART: CartDTO = {
@@ -75,7 +78,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [appliedPromos, setAppliedPromos] = useState<Record<string, AppliedPromo>>({});
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [wishlistProducts, setWishlistProducts] = useState<ProductDTO[]>([]);
   const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
+  const [followedStores, setFollowedStores] = useState<StoreDTO[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const refreshCart = useCallback(async () => {
@@ -141,7 +146,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const refreshEngagement = useCallback(async () => {
     if (!user) {
       setWishlistIds([]);
+      setWishlistProducts([]);
       setFollowedStoreIds([]);
+      setFollowedStores([]);
       setNotifications([]);
       return;
     }
@@ -152,10 +159,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         apiGet<NotificationItem[]>('/notifications'),
       ]);
       if (wishRes.status === 'fulfilled') {
-        setWishlistIds((wishRes.value.data?.products ?? []).map((p) => p.id));
+        const prods = wishRes.value.data?.products ?? [];
+        setWishlistProducts(prods);
+        setWishlistIds(prods.map((p) => p.id));
       }
       if (followRes.status === 'fulfilled') {
-        setFollowedStoreIds((followRes.value.data?.stores ?? []).map((s) => s.id));
+        const stores = followRes.value.data?.stores ?? [];
+        setFollowedStores(stores);
+        setFollowedStoreIds(stores.map((s) => s.id));
       }
       if (notifRes.status === 'fulfilled') {
         setNotifications(notifRes.value.data ?? []);
@@ -290,30 +301,60 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     async (productId: string) => {
       if (!user) return;
       const exists = wishlistIds.includes(productId);
+      const prevIds = wishlistIds;
+      const prevProducts = wishlistProducts;
       if (exists) {
         setWishlistIds((prev) => prev.filter((id) => id !== productId));
-        await apiDelete(`/me/wishlist/${productId}`);
+        setWishlistProducts((prev) => prev.filter((p) => p.id !== productId));
+        try {
+          await apiDelete(`/me/wishlist/${productId}`);
+        } catch (err) {
+          setWishlistIds(prevIds);
+          setWishlistProducts(prevProducts);
+          throw err;
+        }
       } else {
         setWishlistIds((prev) => [...prev, productId]);
-        await apiPost(`/me/wishlist/${productId}`);
+        try {
+          await apiPost(`/me/wishlist/${productId}`);
+          await refreshEngagement();
+        } catch (err) {
+          setWishlistIds(prevIds);
+          throw err;
+        }
       }
     },
-    [user, wishlistIds]
+    [user, wishlistIds, wishlistProducts, refreshEngagement]
   );
 
   const toggleFollowStore = useCallback(
     async (storeId: string) => {
       if (!user) return;
       const exists = followedStoreIds.includes(storeId);
+      const prevIds = followedStoreIds;
+      const prevStores = followedStores;
       if (exists) {
         setFollowedStoreIds((prev) => prev.filter((id) => id !== storeId));
-        await apiDelete(`/stores/${storeId}/follow`);
+        setFollowedStores((prev) => prev.filter((s) => s.id !== storeId));
+        try {
+          await apiDelete(`/stores/${storeId}/follow`);
+        } catch (err) {
+          setFollowedStoreIds(prevIds);
+          setFollowedStores(prevStores);
+          throw err;
+        }
       } else {
         setFollowedStoreIds((prev) => [...prev, storeId]);
-        await apiPost(`/stores/${storeId}/follow`);
+        try {
+          await apiPost(`/stores/${storeId}/follow`);
+          await refreshEngagement();
+        } catch (err) {
+          setFollowedStoreIds(prevIds);
+          throw err;
+        }
       }
     },
-    [user, followedStoreIds]
+    [user, followedStoreIds, followedStores, refreshEngagement]
   );
 
   const markNotificationRead = useCallback(async (id: string) => {
@@ -324,6 +365,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // Non-blocking
     }
   }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    const prevSnapshot = notifications;
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    try {
+      await apiPost('/notifications/read-all');
+    } catch (err) {
+      setNotifications(prevSnapshot);
+      throw err;
+    }
+  }, [notifications]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -337,7 +389,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         appliedPromos,
         compareIds,
         wishlistIds,
+        wishlistProducts,
         followedStoreIds,
+        followedStores,
         notifications,
         unreadCount,
         refreshCart,
@@ -354,6 +408,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         toggleWishlist,
         toggleFollowStore,
         markNotificationRead,
+        markAllNotificationsRead,
       }}
     >
       {children}
