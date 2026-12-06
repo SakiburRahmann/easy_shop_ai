@@ -124,6 +124,12 @@ export function CreateStoreWizard({
         publish: true,
       });
 
+      setStep(1);
+      setName('');
+      setSlug('');
+      setSlugTouched(false);
+      setTagline('');
+      setDescription('');
       onCreated(res.store, chosenTpl.id);
       onClose();
     } catch (err) {
@@ -266,7 +272,11 @@ export function CreateStoreWizard({
                     <button
                       key={sub.id}
                       type="button"
-                      onClick={() => setSubcategoryId(sub.id)}
+                      onClick={() => {
+                        setSubcategoryId(sub.id);
+                        const nextTpls = getTemplatesForCategory(categoryId, sub.id);
+                        if (nextTpls[0]) setTemplateId(nextTpls[0].id);
+                      }}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                         subcategoryId === sub.id
                           ? 'border-stone-900 bg-stone-900 text-white'
@@ -347,7 +357,18 @@ export function CreateStoreWizard({
           {step < 3 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
+              onClick={() => {
+                if (step === 1) {
+                  const cleanName = name.trim();
+                  const cleanSlug = slugifyText(slug || cleanName);
+                  if (cleanName.length < 2 || cleanSlug.length < 2) {
+                    setError('Store name and URL slug must be at least 2 characters.');
+                    return;
+                  }
+                }
+                setError(null);
+                setStep((s) => (s + 1) as 1 | 2 | 3);
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
             >
               <span>Continue</span>
