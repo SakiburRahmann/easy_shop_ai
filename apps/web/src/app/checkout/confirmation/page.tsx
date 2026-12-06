@@ -87,7 +87,7 @@ function ConfirmationView() {
                 <div className="text-right">
                   <OrderStatusBadge status={entry.order.status} />
                   <p className="mt-1.5 text-sm font-semibold text-stone-950 tabular-nums">
-                    <Money cents={entry.order.totalCents} />
+                    <Money cents={entry.order.totalCents} currency={entry.order.storeCurrency} />
                   </p>
                 </div>
               </div>
@@ -114,7 +114,7 @@ function ConfirmationView() {
                         )
                       ) : (
                         <span className="tabular-nums text-stone-900">
-                          <Money cents={item.lineTotalCents} />
+                          <Money cents={item.lineTotalCents} currency={entry.order?.storeCurrency} />
                         </span>
                       )}
                     </li>
