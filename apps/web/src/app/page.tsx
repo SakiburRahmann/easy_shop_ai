@@ -15,7 +15,7 @@ import {
   PawPrint,
   Shirt,
   ShoppingBag,
-  Sparkles,
+  Gem,
   Store,
   type LucideIcon,
 } from 'lucide-react';
@@ -71,7 +71,7 @@ const HOME_JSON_LD = {
 
 const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
   'fashion-apparel': { icon: Shirt, tone: 'bg-zinc-100 text-zinc-700' },
-  'beauty-personal-care': { icon: Sparkles, tone: 'bg-zinc-100 text-zinc-700' },
+  'beauty-personal-care': { icon: Gem, tone: 'bg-zinc-100 text-zinc-700' },
   'home-living': { icon: Home, tone: 'bg-zinc-100 text-zinc-700' },
   'food-drink': { icon: Coffee, tone: 'bg-zinc-100 text-zinc-700' },
   'electronics-tech': { icon: Cpu, tone: 'bg-zinc-100 text-zinc-700' },
@@ -192,9 +192,11 @@ export default function HomePage() {
                 decoding="async"
                 className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
               />
-              <div className="flex items-center justify-between bg-black/60 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-black/65 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
                 <span>Physical · Digital · Bookable Services</span>
-                <span className="font-semibold text-white tabular-nums">{BUSINESS_TAXONOMY.length} Categories</span>
+                <span className="shrink-0 whitespace-nowrap font-semibold text-white tabular-nums">
+                  {BUSINESS_TAXONOMY.length} Categories
+                </span>
               </div>
             </div>
           </div>
@@ -229,7 +231,7 @@ export default function HomePage() {
                   {cat.name}
                 </span>
                 {count > 0 && (
-                  <span className="mt-1 text-[11px] text-zinc-400 tabular-nums">
+                  <span className="mt-1 text-[11px] text-zinc-500 tabular-nums">
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}

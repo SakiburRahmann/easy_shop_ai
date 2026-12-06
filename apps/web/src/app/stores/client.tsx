@@ -124,7 +124,7 @@ function DirectoryInner() {
             name="q"
             defaultValue={params.get('q') ?? ''}
             placeholder="Search stores, brands, or products they sell…"
-            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm outline-none focus:ring-2 focus:ring-accent/40"
+            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-500 shadow-sm outline-none focus:ring-2 focus:ring-accent/40"
             aria-label="Search stores"
           />
           <button

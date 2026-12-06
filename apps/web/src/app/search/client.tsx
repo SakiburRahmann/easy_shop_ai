@@ -250,7 +250,7 @@ function SearchInner() {
               value={selectedSubcategory}
               onChange={(e) => setSelectedSubcategory(e.target.value)}
               disabled={subcategories.length === 0}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-400"
+              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-500"
             >
               <option value="">
                 {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
@@ -288,7 +288,7 @@ function SearchInner() {
                       }
                     >
                       {entry.brand}{' '}
-                      <span className={isActive ? 'text-zinc-300 tabular-nums' : 'text-zinc-400 tabular-nums'}>
+                      <span className={isActive ? 'text-zinc-300 tabular-nums' : 'text-zinc-500 tabular-nums'}>
                         ({entry.count})
                       </span>
                     </button>
