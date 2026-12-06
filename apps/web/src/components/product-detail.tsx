@@ -473,6 +473,7 @@ export function ProductDetail({
               variants={payload.variants}
               selectedId={selectedVariantId}
               currency={storeCurrency}
+              trackInventory={product.trackInventory}
               onSelect={handleSelectVariant}
             />
           )}
@@ -645,7 +646,7 @@ export function ProductDetail({
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-medium text-zinc-600">
-                  Target unit price (optional, $)
+                  Target unit price (optional, {storeCurrency})
                   <input
                     type="number"
                     min="0.01"
@@ -806,7 +807,7 @@ export function ProductDetail({
                           <span className="text-sm font-medium text-zinc-900">
                             {r.customerName ?? 'Verified buyer'}
                           </span>
-                          <span className="text-xs text-zinc-400">{formatDate(r.createdAt)}</span>
+                          <span className="text-xs text-zinc-500">{formatDate(r.createdAt)}</span>
                         </div>
                         <StarRating rating={r.rating} />
                         {r.title && <p className="mt-1 text-sm font-medium text-zinc-800">{r.title}</p>}
@@ -898,7 +899,7 @@ export function ProductDetail({
                           {q.answer}
                         </p>
                       ) : (
-                        <p className="mt-1.5 text-sm italic text-zinc-400">Awaiting answer…</p>
+                        <p className="mt-1.5 text-sm italic text-zinc-500">Awaiting answer…</p>
                       )}
                     </li>
                   ))}
@@ -916,11 +917,13 @@ function VariantGroups({
   variants,
   selectedId,
   currency,
+  trackInventory,
   onSelect,
 }: {
   variants: NonNullable<ProductDTO['variants']>;
   selectedId: string | null;
   currency: string;
+  trackInventory: boolean;
   onSelect: (id: string) => void;
 }) {
   const keys = [...new Set(variants.flatMap((v) => Object.keys(v.options)))];
@@ -937,21 +940,22 @@ function VariantGroups({
             <div className="flex flex-wrap gap-2">
               {values.map((value) => {
                 const candidate =
-                  variants.find((v) => v.options[key] === value && v.stockQty > 0) ??
+                  variants.find((v) => v.options[key] === value && (!trackInventory || v.stockQty > 0)) ??
                   variants.find((v) => v.options[key] === value);
+                const isUnavailable = !candidate || (trackInventory && candidate.stockQty === 0);
                 const isChosen = selectedValue === value;
                 return (
                   <button
                     key={value}
                     type="button"
                     onClick={() => candidate && onSelect(candidate.id)}
-                    disabled={!candidate || candidate.stockQty === 0}
+                    disabled={isUnavailable}
                     className={cx(
                       'rounded-lg border px-3 py-1.5 text-sm transition-colors',
                       isChosen
                         ? 'border-accent bg-accent-soft text-accent'
                         : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400',
-                      (!candidate || candidate.stockQty === 0) && 'cursor-not-allowed opacity-40',
+                      isUnavailable && 'cursor-not-allowed opacity-40',
                     )}
                   >
                     {value}

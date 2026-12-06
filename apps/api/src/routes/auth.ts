@@ -137,8 +137,8 @@ authRoutes.get('/me', requireAuth, async (c) => {
 });
 
 const UpdateProfileSchema = z.object({
-  fullName: z.string().min(1).max(120).optional(),
-  phone: z.string().max(40).nullable().optional(),
+  fullName: z.string().trim().min(1).max(120).optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
   avatarUrl: z.string().url().refine(isSafeHttpUrl, 'Avatar URL must use http or https').nullable().optional(),
   savedAddresses: z.array(AddressSchema).max(10).optional(),
 });
@@ -153,6 +153,10 @@ authRoutes.patch('/me', requireAuth, async (c) => {
   if (body.phone !== undefined) updates.phone = body.phone;
   if (body.avatarUrl !== undefined) updates.avatar_url = body.avatarUrl;
   if (body.savedAddresses !== undefined) updates.saved_addresses = body.savedAddresses;
+
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(400, 'EMPTY_UPDATE', 'Provide at least one profile field to update');
+  }
 
   const { data, error } = await admin
     .from('profiles')
@@ -187,7 +191,7 @@ authRoutes.post('/me/become-seller', requireAuth, async (c) => {
 });
 
 const DeviceTokenSchema = z.object({
-  expoPushToken: z.string().min(5).max(300),
+  expoPushToken: z.string().trim().min(5).max(300),
   platform: z.enum(['ios', 'android', 'web']).default('android'),
 });
 

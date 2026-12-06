@@ -6,6 +6,7 @@ import { withEdgeCache } from '../lib/edge-cache.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
 import { capMetadata, isValidUuid } from '../lib/security.js';
+import { sanitizeIlikeSearchTerm } from '../lib/search-query.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import { analyticsTrackLimiter } from '../middleware/limiters.js';
@@ -32,8 +33,8 @@ storesRoutes.get('/stores', async (c) => {
   if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
   if (q.minRating !== undefined) query = query.gte('rating_avg', q.minRating);
 
-  if (q.q && q.q.trim()) {
-    const safeTerm = q.q.trim().replace(/[,()]/g, ' ');
+  const safeTerm = sanitizeIlikeSearchTerm(q.q);
+  if (safeTerm) {
     const { data: prodMatches } = await admin
       .from('products')
       .select('store_id')
@@ -74,7 +75,7 @@ storesRoutes.get('/stores', async (c) => {
   // Same zero-hit semantic fallback as /products: a query like "stores selling
   // knitwear" matches no store name/tagline with ilike, but pgvector finds the
   // relevant active stores. Degrades to the empty result on any failure.
-  if ((count ?? 0) === 0 && q.q && q.q.trim()) {
+  if ((count ?? 0) === 0 && safeTerm) {
     const semantic = await semanticStoreSearch(c, admin, q);
     if (semantic) {
       c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
@@ -307,7 +308,27 @@ storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (
   if (!allowed.has(eventType)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid eventType');
 
   const admin = createAdminClient(c.env);
-  await admin.from('store_analytics_events').insert({
+  const { data: store, error: storeErr } = await admin
+    .from('stores')
+    .select('id')
+    .eq('id', storeId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (storeErr) throw new ApiError(500, 'DB_ERROR', storeErr.message);
+  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+
+  if (productId) {
+    const { data: prod, error: prodErr } = await admin
+      .from('products')
+      .select('id')
+      .eq('id', productId)
+      .eq('store_id', storeId)
+      .maybeSingle();
+    if (prodErr) throw new ApiError(500, 'DB_ERROR', prodErr.message);
+    if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found in this store');
+  }
+
+  const { error: insertErr } = await admin.from('store_analytics_events').insert({
     store_id: storeId,
     session_id: sessionId.slice(0, 100),
     user_id: c.get('userId'),
@@ -316,6 +337,7 @@ storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (
     product_id: productId,
     metadata: capMetadata(body.metadata),
   });
+  if (insertErr) throw new ApiError(500, 'DB_ERROR', insertErr.message);
 
   return jsonOk(c, { recorded: true }, 201);
 });
