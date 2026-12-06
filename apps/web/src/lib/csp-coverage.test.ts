@@ -101,7 +101,7 @@ test('every external https origin referenced by web source is CSP-covered', () =
   const csp = parseCspDirectives(readFileSync(HEADERS_FILE, 'utf8'));
   // Strict directives only — img-src https: is open by design and would make
   // this check vacuous (see file docstring).
-  const strictDirectives = ['script-src', 'style-src', 'font-src', 'connect-src'];
+  const strictDirectives = ['script-src', 'style-src', 'font-src', 'connect-src', 'frame-src'];
   const violations: string[] = [];
 
   for (const file of walk(join(WEB_ROOT, 'src'))) {
