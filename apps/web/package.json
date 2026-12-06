@@ -6,7 +6,8 @@
     "dev": "next dev -p 3000",
     "build": "NODE_ENV=production next build",
     "typecheck": "tsc --noEmit",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "prebuild": "node ../../scripts/generate-sitemap.mjs"
   },
   "dependencies": {
     "@easyshop/shared": "*",
