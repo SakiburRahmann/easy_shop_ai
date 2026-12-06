@@ -158,3 +158,31 @@ test('POST /api/v1/analytics/track validates eventType enum', async () => {
   );
   assert.equal(res.status, 400);
 });
+
+test('POST /api/v1/analytics/events rejects non-UUID storeId and productId cleanly', async () => {
+  const badStoreRes = await app.request(
+    '/api/v1/analytics/events',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storeId: 'not-a-uuid', eventType: 'page_view' }),
+    },
+    TEST_ENV
+  );
+  assert.equal(badStoreRes.status, 400);
+
+  const badProductRes = await app.request(
+    '/api/v1/analytics/events',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storeId: '11111111-1111-4111-8111-111111111111',
+        productId: 'bad-prod',
+        eventType: 'product_view',
+      }),
+    },
+    TEST_ENV
+  );
+  assert.equal(badProductRes.status, 400);
+});

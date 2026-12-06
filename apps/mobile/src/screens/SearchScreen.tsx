@@ -20,16 +20,31 @@ import { EmptyView, ErrorView, LoadingView, ProductCard } from '../components/UI
 
 type Props = NativeStackScreenProps<MarketplaceStackParamList, 'Search'>;
 
+const PRICE_CAPS = [
+  { label: 'Any Price', cents: undefined },
+  { label: 'Under $50', cents: 5000 },
+  { label: 'Under $100', cents: 10000 },
+  { label: 'Under $250', cents: 25000 },
+] as const;
+
+const MIN_RATINGS = [
+  { label: 'Any Rating', value: undefined },
+  { label: '4.0★+', value: 4 },
+  { label: '4.5★+', value: 4.5 },
+] as const;
+
 export function SearchScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const { wishlistIds, toggleWishlist, compareIds, toggleCompare } = useCart();
   const [q, setQ] = useState(route.params?.q ?? '');
   const [categoryId, setCategoryId] = useState<string | undefined>(route.params?.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState<string | undefined>(undefined);
   const [fulfillmentType, setFulfillmentType] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState<string>(route.params?.sort ?? 'relevance');
   const [maxPriceCents, setMaxPriceCents] = useState<number | undefined>(
     route.params?.maxPriceCents
   );
+  const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +52,12 @@ export function SearchScreen({ navigation, route }: Props) {
   useEffect(() => {
     setQ(route.params?.q ?? '');
     setCategoryId(route.params?.categoryId);
+    setSubcategoryId(undefined);
     setMaxPriceCents(route.params?.maxPriceCents);
     if (route.params?.sort) setSort(route.params.sort);
   }, [route.params]);
+
+  const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === categoryId);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -48,8 +66,10 @@ export function SearchScreen({ navigation, route }: Props) {
       const params = new URLSearchParams();
       if (q.trim()) params.set('q', q.trim());
       if (categoryId) params.set('categoryId', categoryId);
+      if (subcategoryId) params.set('subcategoryId', subcategoryId);
       if (fulfillmentType) params.set('fulfillmentType', fulfillmentType);
       if (maxPriceCents != null) params.set('maxPriceCents', String(maxPriceCents));
+      if (minRating != null) params.set('minRating', String(minRating));
       if (sort) params.set('sort', sort);
       params.set('limit', '30');
 
@@ -60,7 +80,7 @@ export function SearchScreen({ navigation, route }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [q, categoryId, fulfillmentType, maxPriceCents, sort]);
+  }, [q, categoryId, subcategoryId, fulfillmentType, maxPriceCents, minRating, sort]);
 
   useEffect(() => {
     void fetchProducts();
@@ -86,7 +106,7 @@ export function SearchScreen({ navigation, route }: Props) {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated'] as const).map((s) => (
+          {(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated', 'newest'] as const).map((s) => (
             <TouchableOpacity
               key={s}
               style={[styles.chip, sort === s ? styles.chipActive : null]}
@@ -119,11 +139,57 @@ export function SearchScreen({ navigation, route }: Props) {
               </Text>
             </TouchableOpacity>
           ))}
+          {PRICE_CAPS.map((cap) => {
+            const active = maxPriceCents === cap.cents;
+            return (
+              <TouchableOpacity
+                key={cap.label}
+                style={[styles.chip, active ? styles.chipActive : null]}
+                onPress={() => setMaxPriceCents(cap.cents)}
+              >
+                <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                  {cap.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+          {MIN_RATINGS.map((mr) => {
+            const active = minRating === mr.value;
+            return (
+              <TouchableOpacity
+                key={mr.label}
+                style={[styles.chip, active ? styles.chipActive : null]}
+                onPress={() => setMinRating(mr.value)}
+              >
+                <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                  {mr.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <TouchableOpacity
+            style={[styles.chip, !categoryId ? styles.chipActive : null]}
+            onPress={() => {
+              setCategoryId(undefined);
+              setSubcategoryId(undefined);
+            }}
+          >
+            <Text style={[styles.chipText, !categoryId ? { color: '#FFFFFF' } : null]}>
+              All Categories
+            </Text>
+          </TouchableOpacity>
           {BUSINESS_TAXONOMY.map((cat) => (
             <TouchableOpacity
               key={cat.id}
               style={[styles.chip, categoryId === cat.id ? styles.chipActive : null]}
-              onPress={() => setCategoryId(categoryId === cat.id ? undefined : cat.id)}
+              onPress={() => {
+                const next = categoryId === cat.id ? undefined : cat.id;
+                setCategoryId(next);
+                setSubcategoryId(undefined);
+              }}
             >
               <Text style={[styles.chipText, categoryId === cat.id ? { color: '#FFFFFF' } : null]}>
                 {cat.name}
@@ -131,6 +197,30 @@ export function SearchScreen({ navigation, route }: Props) {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {activeCategory && activeCategory.subcategories.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <TouchableOpacity
+              style={[styles.chip, !subcategoryId ? styles.chipActive : null]}
+              onPress={() => setSubcategoryId(undefined)}
+            >
+              <Text style={[styles.chipText, !subcategoryId ? { color: '#FFFFFF' } : null]}>
+                All {activeCategory.name}
+              </Text>
+            </TouchableOpacity>
+            {activeCategory.subcategories.map((sub) => (
+              <TouchableOpacity
+                key={sub.id}
+                style={[styles.chip, subcategoryId === sub.id ? styles.chipActive : null]}
+                onPress={() => setSubcategoryId(subcategoryId === sub.id ? undefined : sub.id)}
+              >
+                <Text style={[styles.chipText, subcategoryId === sub.id ? { color: '#FFFFFF' } : null]}>
+                  {sub.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       {loading ? (
@@ -147,13 +237,15 @@ export function SearchScreen({ navigation, route }: Props) {
           ListEmptyComponent={
             <EmptyView
               title="No matching products"
-              subtitle="Try adjusting your category, fulfillment type, or search query."
+              subtitle="Try adjusting your category, price cap, rating, or search query."
               actionLabel="Reset Filters"
               onAction={() => {
                 setQ('');
                 setCategoryId(undefined);
+                setSubcategoryId(undefined);
                 setFulfillmentType(undefined);
                 setMaxPriceCents(undefined);
+                setMinRating(undefined);
               }}
             />
           }
