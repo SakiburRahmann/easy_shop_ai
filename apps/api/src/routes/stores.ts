@@ -4,8 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { StoresDirectoryQuerySchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
+import { isValidUuid } from '../lib/security.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
+import { analyticsTrackLimiter } from '../middleware/limiters.js';
 import type { AppEnv } from '../lib/types.js';
 
 export const storesRoutes = new Hono<AppEnv>();
@@ -279,17 +281,22 @@ storesRoutes.get('/stores/:slug', async (c) => {
   });
 });
 
-storesRoutes.post('/analytics/events', async (c) => {
+storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (c) => {
   let body: Record<string, unknown>;
   try {
     body = (await c.req.json()) as Record<string, unknown>;
   } catch {
     throw new ApiError(400, 'INVALID_JSON', 'Invalid JSON');
   }
-  const storeId = typeof body.storeId === 'string' ? body.storeId : '';
+  const storeId = typeof body.storeId === 'string' ? body.storeId.trim() : '';
   const eventType = typeof body.eventType === 'string' ? body.eventType : 'page_view';
   const sessionId = typeof body.sessionId === 'string' && body.sessionId ? body.sessionId : c.get('guestToken') || c.get('userId') || 'anon';
-  if (!storeId) throw new ApiError(400, 'VALIDATION_ERROR', 'storeId is required');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'VALIDATION_ERROR', 'Valid storeId UUID is required');
+
+  const productId = typeof body.productId === 'string' && body.productId.trim() ? body.productId.trim() : null;
+  if (productId && !isValidUuid(productId)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid productId UUID');
+  }
 
   const allowed = new Set(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']);
   if (!allowed.has(eventType)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid eventType');
@@ -301,7 +308,7 @@ storesRoutes.post('/analytics/events', async (c) => {
     user_id: c.get('userId'),
     event_type: eventType,
     path: typeof body.path === 'string' ? body.path.slice(0, 300) : '/',
-    product_id: typeof body.productId === 'string' ? body.productId : null,
+    product_id: productId,
     metadata: typeof body.metadata === 'object' && body.metadata ? body.metadata : {},
   });
 

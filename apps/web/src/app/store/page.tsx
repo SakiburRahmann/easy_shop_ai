@@ -22,14 +22,31 @@ function StorefrontViewInner() {
   const searchParams = useSearchParams();
   const { totalItems, addItem } = useCart();
 
-  const pathMatch = pathname?.match(/^\/store\/([^/?#]+)/);
-  const slug = pathMatch?.[1] || searchParams.get('slug') || 'atelier-kuro';
+  const { slug, pageSlug } = parseStorePath(
+    pathname,
+    searchParams.get('slug'),
+    searchParams.get('page')
+  );
   const demoMode = searchParams.get('demo') === '1';
 
   const [data, setData] = useState<StorefrontPayload | null>(
     demoMode ? buildDemoStorefront(slug) : null
   );
-  const [activePageSlug, setActivePageSlug] = useState('home');
+  const [activePageSlug, setActivePageSlug] = useState(pageSlug);
+
+  useEffect(() => {
+    setActivePageSlug(pageSlug);
+  }, [pageSlug]);
+
+  const handleChangePage = (nextPage: string) => {
+    setActivePageSlug(nextPage);
+    if (typeof window !== 'undefined') {
+      const nextPath = nextPage === 'home' ? `/store/${slug}` : `/store/${slug}/${nextPage}`;
+      const qs = demoMode ? '?demo=1' : '';
+      window.history.replaceState(null, '', `${nextPath}${qs}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
   const [chatOpen, setChatOpen] = useState(false);
   const [demoCartCount, setDemoCartCount] = useState(0);
   const [cartNotice, setCartNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -187,7 +204,7 @@ function StorefrontViewInner() {
         reviews={data.reviews}
         contents={data.contents}
         activePageSlug={activePageSlug}
-        onChangePage={setActivePageSlug}
+        onChangePage={handleChangePage}
         onOpenChat={aiMeta.enabled ? () => setChatOpen(true) : undefined}
         onAddToCart={handleAddToCart}
         cartCount={demoMode ? demoCartCount : totalItems + demoCartCount}
