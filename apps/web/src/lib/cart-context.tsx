@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { CartDTO } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken, rotateGuestToken } from './api-client';
 import { useAuth } from './auth-context';
+import { asCartDTO, displayItemCount } from './cart-mutation-response';
 
 interface CartContextValue {
   cart: CartDTO;
@@ -44,6 +45,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
   const [announcement, setAnnouncement] = useState('');
   const [loading, setLoading] = useState(false);
+  // Optimistic badge bumps still in flight (see addItem). Tracked as a separate
+  // integer — never folded into the cart object — so concurrent adds compose
+  // correctly and a failed add can never clobber cart state that another
+  // in-flight add already reconciled from its server response.
+  const [pendingBump, setPendingBump] = useState(0);
 
   const refreshCart = useCallback(async () => {
     setLoading(true);
@@ -87,23 +93,38 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       quantity?: number;
       serviceSlot?: { date?: string; startTime: string; endTime: string; available: boolean } | null;
     }) => {
-      await apiPost('/cart/items', {
-        productId: input.productId,
-        variantId: input.variantId ?? null,
-        quantity: input.quantity ?? 1,
-        serviceSlot: input.serviceSlot ?? null,
-        guestToken: getOrCreateGuestToken(),
-      });
-      await refreshCart();
-      setAnnouncement(`Added to cart: ${input.quantity ?? 1} item${(input.quantity ?? 1) === 1 ? '' : 's'}`);
+      const quantity = input.quantity ?? 1;
+      // Instant badge feedback: the POST round trip takes ~2s on production,
+      // and a silent 2s gap after "Add to cart" reads as a dead button.
+      setPendingBump((d) => d + quantity);
+      try {
+        const { data } = await apiPost<CartDTO>('/cart/items', {
+          productId: input.productId,
+          variantId: input.variantId ?? null,
+          quantity,
+          serviceSlot: input.serviceSlot ?? null,
+          guestToken: getOrCreateGuestToken(),
+        });
+        // POST /cart/items already returns the full updated cart — use it
+        // directly instead of paying for another GET /cart round trip.
+        const nextCart = asCartDTO(data);
+        if (nextCart) setCart(nextCart);
+        else await refreshCart();
+        setAnnouncement(`Added to cart: ${quantity} item${quantity === 1 ? '' : 's'}`);
+      } finally {
+        setPendingBump((d) => Math.max(0, d - quantity));
+      }
     },
     [refreshCart]
   );
 
   const updateQuantity = useCallback(
     async (itemId: string, quantity: number) => {
-      await apiPatch(`/cart/items/${itemId}`, { quantity });
-      await refreshCart();
+      // PATCH /cart/items/:id returns the full updated cart — no re-GET needed.
+      const { data } = await apiPatch<CartDTO>(`/cart/items/${itemId}`, { quantity });
+      const nextCart = asCartDTO(data);
+      if (nextCart) setCart(nextCart);
+      else await refreshCart();
       setAnnouncement('Cart quantity updated');
     },
     [refreshCart]
@@ -111,8 +132,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const removeItem = useCallback(
     async (itemId: string) => {
-      await apiDelete(`/cart/items/${itemId}`);
-      await refreshCart();
+      // DELETE /cart/items/:id returns the full updated cart — no re-GET needed.
+      const { data } = await apiDelete<CartDTO>(`/cart/items/${itemId}`);
+      const nextCart = asCartDTO(data);
+      if (nextCart) setCart(nextCart);
+      else await refreshCart();
       setAnnouncement('Item removed from cart');
     },
     [refreshCart]
@@ -122,7 +146,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     <CartContext.Provider
       value={{
         cart,
-        totalItems: cart.totals.itemCount,
+        totalItems: displayItemCount(cart.totals.itemCount, pendingBump),
         subtotalCents: cart.totals.subtotalCents,
         loading,
         refreshCart,
