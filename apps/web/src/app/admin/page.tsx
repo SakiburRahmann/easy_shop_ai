@@ -1,7 +1,8 @@
 'use client';
 
-import { ShieldCheck, Store } from 'lucide-react';
-import { errorMessage, getAdminOverview } from '@/features/commerce/api';
+import Link from 'next/link';
+import { ShieldCheck, Store, Users } from 'lucide-react';
+import { getAdminOverview } from '@/features/commerce/api';
 import { formatMoney } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
 import { AdminShell } from '@/features/commerce/components/admin-shell';
@@ -36,39 +37,51 @@ function OverviewView() {
           </div>
         ))}
       </div>
+
       {data && (data.flaggedReviewsCount > 0 || data.flaggedQnaCount > 0) ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5">
           <p className="text-sm text-amber-900">
             {data.flaggedReviewsCount + data.flaggedQnaCount} piece{data.flaggedReviewsCount + data.flaggedQnaCount === 1 ? '' : 's'} of customer content need
             a moderation decision.
           </p>
-          <a href="/admin/moderation" className="rounded-full bg-stone-950 px-4 py-2 text-xs font-medium text-white">
+          <Link href="/admin/moderation" className="rounded-full bg-stone-950 px-4 py-2 text-xs font-medium text-white hover:bg-stone-800">
             Review queue
-          </a>
+          </Link>
         </div>
       ) : null}
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
+
+      <div className="mt-6 grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-stone-200 bg-white p-5">
           <ShieldCheck className="h-5 w-5 text-stone-500" />
           <h2 className="mt-3 font-serif text-lg text-stone-950">Curate the marketplace</h2>
-          <p className="mt-1 text-sm text-stone-600">Feature the best stores and products on the homepage, or suspend listings that break the rules.</p>
+          <p className="mt-1 text-sm text-stone-600">Feature standout stores and products on the homepage, or suspend policy-violating listings.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href="/admin/stores" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/stores" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
               Manage stores
-            </a>
-            <a href="/admin/products" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            </Link>
+            <Link href="/admin/products" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
               Manage products
-            </a>
+            </Link>
           </div>
         </div>
         <div className="rounded-2xl border border-stone-200 bg-white p-5">
           <Store className="h-5 w-5 text-stone-500" />
           <h2 className="mt-3 font-serif text-lg text-stone-950">Moderation</h2>
-          <p className="mt-1 text-sm text-stone-600">Reviews and product questions flagged by customers or the stores wait in the queue until you publish or hide them.</p>
+          <p className="mt-1 text-sm text-stone-600">Review product reviews, store reviews, and Q&amp;A. Publish cleared content or hide violations.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a href="/admin/moderation" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/moderation" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
               Open moderation queue
-            </a>
+            </Link>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-stone-200 bg-white p-5">
+          <Users className="h-5 w-5 text-stone-500" />
+          <h2 className="mt-3 font-serif text-lg text-stone-950">Users &amp; roles</h2>
+          <p className="mt-1 text-sm text-stone-600">Browse registered accounts, inspect store and order counts, and manage seller or admin roles.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/admin/users" className="rounded-full border border-stone-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+              Manage users
+            </Link>
           </div>
         </div>
       </div>
