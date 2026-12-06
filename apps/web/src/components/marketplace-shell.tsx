@@ -79,6 +79,12 @@ function SiteFooter() {
               A multi-store marketplace for independent brands — physical goods, digital downloads
               and bookable services, with AI-guided merchandising.
             </p>
+            <Link
+              href="/app"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong"
+            >
+              Get the Android app
+            </Link>
           </div>
           {columns.map((col) => (
             <nav key={col.heading} aria-label={`Footer — ${col.heading}`}>
