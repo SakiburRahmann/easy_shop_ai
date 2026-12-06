@@ -53,6 +53,12 @@ type = "ratelimit"
 namespace_id = "1005"
 simple = { limit = 120, period = 60 }
 
+[[unsafe.bindings]]
+name = "RATE_LIMITER_DISCOUNT"
+type = "ratelimit"
+namespace_id = "1006"
+simple = { limit = 20, period = 60 }
+
 # ============================================================================
 
 # ============================================================================
