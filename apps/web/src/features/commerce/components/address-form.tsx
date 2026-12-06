@@ -33,10 +33,11 @@ export interface AddressFormProps {
   /** Validation errors raised outside the form (for example by "Place order"). */
   forcedErrors?: FieldErrors;
   onSubmit: (address: Address) => Promise<void> | void;
+  onDraftChange?: (partial: Partial<Address>) => void;
   onCancel?: () => void;
 }
 
-export function AddressForm({ initial, submitLabel = 'Save address', cancelLabel = 'Cancel', showDefaultToggle = true, forcedErrors, onSubmit, onCancel }: AddressFormProps) {
+export function AddressForm({ initial, submitLabel = 'Save address', cancelLabel = 'Cancel', showDefaultToggle = true, forcedErrors, onSubmit, onDraftChange, onCancel }: AddressFormProps) {
   const [form, setForm] = useState<Partial<Address>>({ ...EMPTY_ADDRESS, ...initial });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -45,7 +46,11 @@ export function AddressForm({ initial, submitLabel = 'Save address', cancelLabel
   const shown: FieldErrors = { ...forcedErrors, ...errors };
 
   function update<K extends keyof Address>(key: K, value: Address[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      onDraftChange?.(next);
+      return next;
+    });
     setErrors((current) => {
       if (!(key in current)) return current;
       const next = { ...current };

@@ -1,6 +1,3 @@
-/store/* /store.html 200
-/product/* /product/index.html 200
-/seller/editor /seller/editor.html 200
-/seller/* /seller.html 200
-/orders/* /orders.html 200
-/order/* /order.html 200
+# Dynamic routes (/store/*, /product/*, /order/*, /orders/*, /seller/*) are
+# served directly by Cloudflare Pages Functions in `apps/web/functions/` so
+# Cloudflare Pages clean-URL canonicalization never triggers *.html 308 loops.
