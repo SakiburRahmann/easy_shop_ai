@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { StoresDirectoryQuerySchema } from '@easyshop/shared';
+import { withEdgeCache } from '../lib/edge-cache.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -11,6 +12,7 @@ import type { AppEnv } from '../lib/types.js';
 export const storesRoutes = new Hono<AppEnv>();
 
 storesRoutes.get('/stores', async (c) => {
+  return withEdgeCache(c, async () => {
   const q = parseQuery(c, StoresDirectoryQuerySchema as never) as {
     q?: string;
     categoryId?: string;
@@ -83,6 +85,7 @@ storesRoutes.get('/stores', async (c) => {
 
   c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
   return jsonOk(c, stores, 200, buildPaginatedMeta(q.page, q.limit, count ?? stores.length));
+  });
 });
 
 /** Top preview products per store, shared by the full-text and semantic paths. */
@@ -201,6 +204,7 @@ async function semanticStoreSearch(
 }
 
 storesRoutes.get('/stores/:slug', async (c) => {
+  return withEdgeCache(c, async () => {
   const slug = c.req.param('slug');
   const admin = createAdminClient(c.env);
 
@@ -276,6 +280,7 @@ storesRoutes.get('/stores/:slug', async (c) => {
       enabled: aiRes.data ? Boolean(aiRes.data.enabled) : true,
       personaName: aiRes.data?.persona_name ?? `${storeRow.name} Concierge`,
     },
+  });
   });
 });
 
