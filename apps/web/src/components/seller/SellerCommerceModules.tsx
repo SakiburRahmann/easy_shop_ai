@@ -20,7 +20,7 @@ import {
   type StoreDTO,
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
-import { clampShippingProfile } from '@/lib/seller-studio-helpers';
+import { clampShippingProfile, formatTaxBpsPercent } from '@/lib/seller-studio-helpers';
 import {
   centsToDollarInput,
   parseDollarsToCents,
@@ -1987,27 +1987,38 @@ export function MarketsShippingModule({
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
-            <span>Flat Shipping Rate (cents)</span>
+            <span className="flex items-center justify-between">
+              <span>Flat Shipping Rate (cents)</span>
+              <span className="font-mono text-[11px] text-stone-500">
+                = {formatMoneyCents(form.flatRateCents, store.currency)}
+              </span>
+            </span>
             <input
               type="number"
               min={0}
               value={form.flatRateCents}
-              onChange={(e) => setForm({ ...form, flatRateCents: Number(e.target.value) || 0 })}
+              onChange={(e) => setForm({ ...form, flatRateCents: Math.max(0, Number(e.target.value) || 0) })}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
-            <span>Free Shipping Threshold (cents)</span>
+            <span className="flex items-center justify-between">
+              <span>Free Shipping Threshold (cents)</span>
+              <span className="font-mono text-[11px] text-stone-500">
+                {form.freeShippingThresholdCents ? `= ${formatMoneyCents(form.freeShippingThresholdCents, store.currency)}` : 'Disabled'}
+              </span>
+            </span>
             <input
               type="number"
               min={0}
               value={form.freeShippingThresholdCents ?? 0}
-              onChange={(e) =>
+              onChange={(e) => {
+                const val = Math.max(0, Number(e.target.value) || 0);
                 setForm({
                   ...form,
-                  freeShippingThresholdCents: Number(e.target.value) || null,
-                })
-              }
+                  freeShippingThresholdCents: val > 0 ? val : null,
+                });
+              }}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
@@ -2020,13 +2031,18 @@ export function MarketsShippingModule({
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
-            <span>Tax Rate (bps, e.g. 500 = 5%)</span>
+            <span className="flex items-center justify-between">
+              <span>Tax Rate (bps, 100 = 1%)</span>
+              <span className="font-mono text-[11px] text-stone-500">
+                = {formatTaxBpsPercent(form.taxRateBps)}
+              </span>
+            </span>
             <input
               type="number"
               min={0}
               max={5000}
               value={form.taxRateBps}
-              onChange={(e) => setForm({ ...form, taxRateBps: Number(e.target.value) || 0 })}
+              onChange={(e) => setForm({ ...form, taxRateBps: Math.max(0, Math.min(5000, Number(e.target.value) || 0)) })}
               className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>

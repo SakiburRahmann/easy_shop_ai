@@ -379,7 +379,7 @@ export function SellerStudioShell({
               EasyShop Seller Studio
             </h1>
             <p className="text-xs text-stone-600">
-              Sign in to manage your storefronts, open the Odoo Visual Editor, and reply to escalated Store AI chats.
+              Sign in to manage your storefronts, customize pages in the Visual Editor, and reply to escalated Store AI chats.
             </p>
           </div>
 
@@ -649,7 +649,7 @@ export function SellerStudioShell({
               </div>
               <h2 className="text-2xl font-semibold text-stone-900">Launch Your First Storefront</h2>
               <p className="text-sm text-stone-600">
-                Choose from 13 business verticals and 26 agency templates, customize every pixel with our Odoo-style Visual Editor, and unlock your built-in Store AI concierge.
+                Choose from 13 business verticals and 26 agency templates, customize every section and element with our Visual Storefront Editor, and unlock your built-in Store AI concierge.
               </p>
               <button
                 type="button"

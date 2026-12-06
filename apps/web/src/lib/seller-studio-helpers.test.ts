@@ -6,6 +6,8 @@ import {
   countUnreadNotifications,
   markAllNotificationsReadInList,
   markNotificationReadInList,
+  computeAnalyticsBarPct,
+  formatTaxBpsPercent,
   pickNextChatConversationId,
 } from './seller-studio-helpers';
 import type { SellerNotificationDTO } from './studio-api';
@@ -71,4 +73,19 @@ test('pickNextChatConversationId resets stale selection when switching stores', 
 test('buildSellerAssistantWelcome includes active store name', () => {
   const msg = buildSellerAssistantWelcome('SonicLabs Audio');
   assert.ok(msg.includes('SonicLabs Audio'));
+});
+
+
+test('computeAnalyticsBarPct handles zero, normal, and clamped values', () => {
+  assert.equal(computeAnalyticsBarPct(0, 1000), 4);
+  assert.equal(computeAnalyticsBarPct(500, 0), 4);
+  assert.equal(computeAnalyticsBarPct(100, 10000), 8);
+  assert.equal(computeAnalyticsBarPct(5000, 10000), 50);
+  assert.equal(computeAnalyticsBarPct(25000, 10000), 100);
+});
+
+test('formatTaxBpsPercent formats basis points accurately with clamping', () => {
+  assert.equal(formatTaxBpsPercent(0), '0.00%');
+  assert.equal(formatTaxBpsPercent(825), '8.25%');
+  assert.equal(formatTaxBpsPercent(9000), '50.00%');
 });
