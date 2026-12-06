@@ -102,6 +102,7 @@ const RV_P1 = {
   tags: [],
   status: 'active',
   title: 'QA Recently Viewed 1',
+  stores: { name: 'Atelier Kuro', slug: 'atelier-kuro', currency: 'EUR' },
 };
 const RV_P2 = {
   id: 'bbbbbbbb-0000-4000-8000-000000000002',
@@ -221,12 +222,13 @@ test('GET /api/v1/me/recently-viewed dedups by product, keeps recency order, dro
     TEST_ENV
   );
   assert.equal(res.status, 200);
-  const json = (await res.json()) as { ok: boolean; data: { products: { id: string }[] } };
+  const json = (await res.json()) as { ok: boolean; data: { products: { id: string; storeCurrency?: string }[] } };
   assert.equal(json.ok, true);
   assert.deepEqual(
     json.data.products.map((p) => p.id),
     [RV_P1.id, RV_P2.id]
   );
+  assert.equal(json.data.products[0]?.storeCurrency, 'EUR');
 });
 
 test('GET /api/v1/products/:slug/related ranks by score and excludes the source product', async (t) => {

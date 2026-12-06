@@ -7,6 +7,7 @@ import {
   mergeStoreChatTurn,
   buildStorefrontMobileNavItems,
   resolveStoreAiMeta,
+  buildStorefrontAddToCartPlan,
   resolveStorefrontNavAction,
 } from './storefront-helpers';
 
@@ -159,4 +160,85 @@ test('resolveStorefrontNavAction routes hashes, pages, internal paths, external 
   assert.deepEqual(resolveStorefrontNavAction('javascript:alert(1)', ast.pages), {
     type: 'noop',
   });
+});
+
+test('buildStorefrontAddToCartPlan selects available variant/slot and redirects when selection or stock is missing', () => {
+  const base = {
+    id: 'p1',
+    storeId: 's1',
+    slug: 'item-1',
+    title: 'Item 1',
+    subtitle: '',
+    description: '',
+    categoryId: 'electronics-tech',
+    subcategoryId: 'audio-headphones',
+    brand: 'Acme',
+    tags: [],
+    fulfillmentType: 'physical' as const,
+    priceCents: 2500,
+    compareAtPriceCents: null,
+    sku: 'SKU-1',
+    stockQty: 5,
+    trackInventory: true,
+    images: [],
+    specs: {},
+    wholesaleTiers: [],
+    serviceDurationMins: null,
+    serviceSlots: [],
+    digitalAssetInfo: null,
+    status: 'active' as const,
+    isFeatured: false,
+    ratingAvg: 4.5,
+    ratingCount: 2,
+    salesCount: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  assert.deepEqual(buildStorefrontAddToCartPlan(base), {
+    kind: 'add',
+    productId: 'p1',
+    variantId: null,
+    serviceSlot: null,
+  });
+
+  assert.deepEqual(
+    buildStorefrontAddToCartPlan({
+      ...base,
+      variants: [
+        { id: 'v1', productId: 'p1', title: 'Red', sku: 'R', priceCents: 2500, stockQty: 0, options: {}, imageUrl: null, isDefault: true },
+        { id: 'v2', productId: 'p1', title: 'Blue', sku: 'B', priceCents: 2700, stockQty: 3, options: {}, imageUrl: null, isDefault: false },
+      ],
+    }),
+    { kind: 'add', productId: 'p1', variantId: 'v2', serviceSlot: null }
+  );
+
+  assert.deepEqual(
+    buildStorefrontAddToCartPlan({
+      ...base,
+      fulfillmentType: 'service',
+      trackInventory: false,
+      stockQty: 0,
+      serviceSlots: [
+        { date: '2026-12-10', startTime: '09:00', endTime: '10:00', available: false },
+        { date: '2026-12-10', startTime: '11:00', endTime: '12:00', available: true },
+      ],
+    }),
+    {
+      kind: 'add',
+      productId: 'p1',
+      variantId: null,
+      serviceSlot: { date: '2026-12-10', startTime: '11:00', endTime: '12:00', available: true },
+    }
+  );
+
+  assert.deepEqual(
+    buildStorefrontAddToCartPlan({
+      ...base,
+      fulfillmentType: 'service',
+      trackInventory: false,
+      stockQty: 0,
+      serviceSlots: [{ date: '2026-12-10', startTime: '09:00', endTime: '10:00', available: false }],
+    }),
+    { kind: 'redirect', href: '/product/item-1', reason: 'select_slot' }
+  );
 });

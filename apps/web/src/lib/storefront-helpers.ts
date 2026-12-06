@@ -1,4 +1,4 @@
-import type { ChatConversationDTO, ChatMessageDTO, PageBuilderAST, PageSection } from '@easyshop/shared';
+import type { ChatConversationDTO, ChatMessageDTO, PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 
 export interface SendStoreChatApiData {
   conversation: ChatConversationDTO;
@@ -167,4 +167,59 @@ export function buildStorefrontMobileNavItems(ast: PageBuilderAST): StorefrontNa
   }
 
   return items;
+}
+
+export type StorefrontAddToCartPlan =
+  | {
+      kind: 'add';
+      productId: string;
+      variantId: string | null;
+      serviceSlot: ProductDTO['serviceSlots'][number] | null;
+    }
+  | {
+      kind: 'redirect';
+      href: string;
+      reason: 'unavailable' | 'select_slot' | 'select_variant';
+    };
+
+/**
+ * Decides how storefront quick-add should handle a product: picks the default/in-stock
+ * variant and first open service slot when unambiguous, or routes to the PDP when
+ * slot/variant choice is required or inventory is exhausted.
+ */
+export function buildStorefrontAddToCartPlan(product: ProductDTO): StorefrontAddToCartPlan {
+  const pdpHref = `/product/${product.slug}`;
+  const variants = product.variants ?? [];
+  if (variants.length > 0) {
+    const defaultVariant = variants.find((v) => v.isDefault);
+    const chosen =
+      (defaultVariant && (!product.trackInventory || defaultVariant.stockQty > 0) ? defaultVariant : null) ??
+      variants.find((v) => !product.trackInventory || v.stockQty > 0) ??
+      null;
+    if (!chosen) {
+      return { kind: 'redirect', href: pdpHref, reason: 'unavailable' };
+    }
+    if (product.fulfillmentType === 'service') {
+      const slot = (product.serviceSlots ?? []).find((s) => s.available !== false) ?? null;
+      if (!slot) {
+        return { kind: 'redirect', href: pdpHref, reason: 'select_slot' };
+      }
+      return { kind: 'add', productId: product.id, variantId: chosen.id, serviceSlot: slot };
+    }
+    return { kind: 'add', productId: product.id, variantId: chosen.id, serviceSlot: null };
+  }
+
+  if (product.trackInventory && product.stockQty <= 0) {
+    return { kind: 'redirect', href: pdpHref, reason: 'unavailable' };
+  }
+
+  if (product.fulfillmentType === 'service') {
+    const slot = (product.serviceSlots ?? []).find((s) => s.available !== false) ?? null;
+    if (!slot) {
+      return { kind: 'redirect', href: pdpHref, reason: 'select_slot' };
+    }
+    return { kind: 'add', productId: product.id, variantId: null, serviceSlot: slot };
+  }
+
+  return { kind: 'add', productId: product.id, variantId: null, serviceSlot: null };
 }

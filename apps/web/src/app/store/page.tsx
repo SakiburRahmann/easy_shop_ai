@@ -1,7 +1,8 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, MessageSquare, Store as StoreIcon, X } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
 import { createDefaultAst } from '@easyshop/shared';
@@ -13,11 +14,12 @@ import {
   trackStorefrontEvent,
   type StorefrontPayload,
 } from '@/lib/studio-api';
-import { resolveStoreAiMeta } from '@/lib/storefront-helpers';
+import { buildStorefrontAddToCartPlan, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 import { StoreChatWidget } from '@/components/storefront/StoreChatWidget';
 
 function StorefrontViewInner() {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { totalItems, addItem } = useCart();
@@ -114,19 +116,19 @@ function StorefrontViewInner() {
         <p className="max-w-md text-sm text-stone-600">
           {error ?? 'This storefront does not exist or has not been published yet.'}
         </p>
-        <div className="flex gap-3">
-          <a
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link
             href="/stores"
-            className="rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white"
+            className="rounded-lg bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-stone-800"
           >
             Browse Stores Directory
-          </a>
-          <a
-            href={`/store/${slug}?demo=1`}
-            className="rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-semibold text-stone-800"
+          </Link>
+          <Link
+            href="/search"
+            className="rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
           >
-            Preview Demo Storefront
-          </a>
+            Search Marketplace
+          </Link>
         </div>
       </div>
     );
@@ -151,11 +153,17 @@ function StorefrontViewInner() {
       setCartNotice({ kind: 'ok', text: `Added ${product.title} to demo cart.` });
       return;
     }
+    const plan = buildStorefrontAddToCartPlan(product);
+    if (plan.kind === 'redirect') {
+      router.push(plan.href);
+      return;
+    }
     try {
       await addItem({
-        productId: product.id,
+        productId: plan.productId,
+        variantId: plan.variantId,
         quantity: 1,
-        serviceSlot: product.serviceSlots?.[0] ?? null,
+        serviceSlot: plan.serviceSlot,
       });
       setCartNotice({ kind: 'ok', text: `Added ${product.title} to your cart.` });
       void trackStorefrontEvent({
