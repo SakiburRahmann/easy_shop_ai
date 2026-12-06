@@ -312,7 +312,7 @@ function CheckoutView() {
                     <input type="checkbox" className="h-4 w-4 accent-stone-900" checked={saveNewAddress} onChange={(e) => setSaveNewAddress(e.target.checked)} />
                     Save this address to my account
                   </label>
-                  {draft && draft.line1 ? (
+                  {parseAddress(draft) ? (
                     <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                       Delivering to: {formatAddressLines(draft as Address).join(' · ')}
                     </p>

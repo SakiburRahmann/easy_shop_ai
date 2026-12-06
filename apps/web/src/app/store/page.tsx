@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { MessageSquare, Store as StoreIcon } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
 import { createDefaultAst } from '@easyshop/shared';
+import { parseStorePath } from '@/lib/pages-routing';
 import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
 import {

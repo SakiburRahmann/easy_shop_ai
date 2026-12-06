@@ -56,11 +56,19 @@ jobs:
       - name: Verify live Pages deployment
         run: |
           for i in 1 2 3 4 5; do
-            if curl -sfI "https://easyshopai.pages.dev" >/dev/null; then
-              echo "Pages live!"
+            ok=1
+            for route in "/" "/seller" "/seller/editor" "/store/atelier-kuro" "/store/atelier-kuro/about" "/product/anc-studio-wireless-headphones" "/orders/test" "/order/test"; do
+              code=$(curl -s -o /dev/null -w "%{http_code}" "https://easyshopai.pages.dev$route")
+              if [ "$code" != "200" ]; then
+                echo "Route $route returned $code (expected 200)"
+                ok=0
+              fi
+            done
+            if [ "$ok" = "1" ]; then
+              echo "All Pages routes returned HTTP 200!"
               exit 0
             fi
-            sleep 3
+            sleep 4
           done
           echo "Pages check failed"
           exit 1

@@ -101,6 +101,7 @@ export function VisualWebsiteEditor({
   );
   const [leftTab, setLeftTab] = useState<'sections' | 'theme' | 'chrome' | 'templates'>('sections');
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [mobilePane, setMobilePane] = useState<'canvas' | 'layers' | 'inspector'>('canvas');
   const [showAddPalette, setShowAddPalette] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [addingPage, setAddingPage] = useState(false);
@@ -362,20 +363,22 @@ export function VisualWebsiteEditor({
             type="button"
             disabled={savingState === 'saving'}
             onClick={() => void handleSave(false)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Save className="h-3.5 w-3.5" />
-            <span>Save Draft</span>
+            <span className="sm:hidden">Save</span>
+            <span className="hidden sm:inline">Save Draft</span>
           </button>
 
           <button
             type="button"
             disabled={savingState === 'saving'}
             onClick={() => void handleSave(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-950 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-stone-950 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Rocket className="h-3.5 w-3.5" />
-            <span>{savingState === 'saving' ? 'Publishing...' : 'Publish Live'}</span>
+            <span className="sm:hidden">{savingState === 'saving' ? '...' : 'Publish'}</span>
+            <span className="hidden sm:inline">{savingState === 'saving' ? 'Publishing...' : 'Publish Live'}</span>
           </button>
 
           <a
@@ -438,10 +441,30 @@ export function VisualWebsiteEditor({
         </div>
       ) : null}
 
+      {/* Mobile Pane Switcher (< md) */}
+      <div className="flex md:hidden items-center justify-around border-b border-stone-200 bg-stone-50 px-2 py-1.5 text-xs font-medium">
+        {(['canvas', 'layers', 'inspector'] as const).map((pane) => (
+          <button
+            key={pane}
+            type="button"
+            onClick={() => setMobilePane(pane)}
+            className={`flex-1 rounded-lg py-1.5 capitalize ${
+              mobilePane === pane ? 'bg-stone-900 text-white' : 'text-stone-600'
+            }`}
+          >
+            {pane === 'layers' ? 'Layers & Theme' : pane}
+          </button>
+        ))}
+      </div>
+
       {/* 3-Column Odoo Studio Workspace */}
       <div className="flex flex-1 overflow-hidden">
         {/* Left Rail: Sections / Theme / Header+Footer / Templates */}
-        <aside className="flex w-72 shrink-0 flex-col border-r border-stone-200 bg-white">
+        <aside
+          className={`${
+            mobilePane === 'layers' ? 'flex w-full' : 'hidden'
+          } md:flex md:w-72 shrink-0 flex-col border-r border-stone-200 bg-white`}
+        >
           <div className="grid grid-cols-4 border-b border-stone-200 text-[11px] font-medium">
             <button
               type="button"
@@ -791,7 +814,7 @@ export function VisualWebsiteEditor({
         </aside>
 
         {/* Center Live Interactive Canvas */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">
+        <main className={`${mobilePane === 'canvas' ? 'block' : 'hidden'} md:block flex-1 overflow-y-auto p-3 sm:p-4 md:p-6`}>
           <div
             className={`mx-auto transition-all duration-200 overflow-hidden rounded-2xl border border-stone-300 bg-white shadow-lg ${canvasMaxWidth}`}
           >
@@ -819,7 +842,7 @@ export function VisualWebsiteEditor({
         </main>
 
         {/* Right Inspector Panel */}
-        <aside className="hidden md:flex w-80 shrink-0 flex-col border-l border-stone-200 bg-white overflow-y-auto">
+        <aside className={`${mobilePane === 'inspector' ? 'flex w-full' : 'hidden'} md:flex md:w-80 shrink-0 flex-col border-l border-stone-200 bg-white overflow-y-auto`}>
           <SectionInspector
             storeId={store.id}
             section={selectedSection}

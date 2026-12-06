@@ -484,14 +484,14 @@ export function SellerStudioShell({
       {/* Main Studio Shell */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Top 3-Zone Header with Store Switcher */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-stone-200 bg-white px-3 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {stores.length > 0 ? (
               <select
                 aria-label="Switch active store"
                 value={activeStore?.id ?? ''}
                 onChange={(e) => handleSelectStore(e.target.value)}
-                className="rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-900 outline-none"
+                className="min-w-0 max-w-[155px] sm:max-w-[260px] truncate rounded-xl border border-stone-300 bg-stone-50 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-stone-900 outline-none"
               >
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -504,18 +504,20 @@ export function SellerStudioShell({
             <button
               type="button"
               onClick={() => setWizardOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer shrink-0"
+              aria-label="Create Store"
+              title="Create Store"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Create Store</span>
+              <span className="hidden sm:inline">Create Store</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('notifications')}
-              className="relative rounded-xl border border-stone-200 p-2 text-stone-700 hover:bg-stone-50 cursor-pointer"
+              className="relative rounded-xl border border-stone-200 p-2 text-stone-700 hover:bg-stone-50 cursor-pointer shrink-0"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -532,17 +534,18 @@ export function SellerStudioShell({
                   href={`/store/${activeStore.slug}${demoMode ? '?demo=1' : ''}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 whitespace-nowrap"
                 >
                   <span>Live Store</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
                 <a
                   href={`/seller/editor?storeId=${activeStore.id}${demoMode ? '&demo=1' : ''}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-950 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-950 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 whitespace-nowrap"
                 >
                   <Paintbrush className="h-3.5 w-3.5" />
-                  <span>Visual Editor</span>
+                  <span className="sm:hidden">Editor</span>
+                  <span className="hidden sm:inline">Visual Editor</span>
                 </a>
               </>
             ) : null}
