@@ -53,12 +53,31 @@ jobs:
           npx wrangler secret bulk /tmp/worker-secrets.json
           rm -f /tmp/worker-secrets.json
 
+      - name: Guard required deploy config
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          missing=0
+          for v in SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Repo secret $v is not set"; missing=1; fi
+          done
+          exit $missing
+
       - name: Deploy Worker to Cloudflare
         working-directory: apps/api
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx wrangler deploy
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: >
+          npx wrangler deploy
+          --var SUPABASE_URL:"$SUPABASE_URL"
+          --var SUPABASE_ANON_KEY:"$SUPABASE_ANON_KEY"
+          --var SUPABASE_PUBLISHABLE_KEY:"$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Verify live API health
         run: |
