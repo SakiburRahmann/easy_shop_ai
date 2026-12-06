@@ -6,7 +6,8 @@ import {
   PlatformAIResponseSchema,
   type PlatformAINavigationAction,
 } from '@easyshop/shared';
-import { enrichPlatformAiMatches, cleanSearchQuery } from '../lib/ai/match.js';
+import { conversationalReplyFor, hasProductIntent } from '../lib/ai/intent.js';
+import { cleanSearchQuery, enrichPlatformAiMatches } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
 import { jsonOk, parseJsonBody } from '../lib/errors.js';
@@ -52,6 +53,17 @@ const PlatformPlannerSchema = {
 
 aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
   const body = await parseJsonBody(c, PlatformAIRequestSchema);
+
+  // Need-based behaviour (owner request, 2026-12-06): pure small talk gets a
+  // conversational answer — no catalog snapshot, no search, no "zero found".
+  const cannedReply = body.imageBase64 ? null : conversationalReplyFor(body.message);
+  if (cannedReply) {
+    return jsonOk(
+      c,
+      PlatformAIResponseSchema.parse({ reply: cannedReply, actions: [], matchedProductIds: [], matchedStoreIds: [] }),
+    );
+  }
+
   const admin = createAdminClient(c.env);
 
   // Pull compact live catalog & stores snapshot for grounded tool-free single-hop planning
@@ -117,6 +129,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     '- Use open_compare when user asks to compare 2-4 products.',
     '- Use add_to_cart (with targetProductId) ONLY if user asks to add a specific product to cart.',
     '- Use open_cart when user asks to view their cart or checkout.',
+    'Need-based intent rule (owner requirement): greetings, thanks, small talk and non-shopping questions get a short conversational reply — set matchedProductIds and matchedStoreIds to [] and emit NO navigation action. NEVER say you searched or found zero products for such messages. Only ground in the catalog when the user is actually looking for products, stores, prices or availability.',
     `TAXONOMY:\n${taxonomySummary}`,
     `STORES:\n${JSON.stringify(compactStores)}`,
     `PRODUCTS:\n${JSON.stringify(compactProducts)}`,
@@ -221,7 +234,9 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       });
     }
 
-    if (actions.length === 0) {
+    // Only fall back to a raw search page when the shopper actually wants
+    // products; conversational turns must not navigate anywhere.
+    if (actions.length === 0 && (body.imageBase64 || hasProductIntent(body.message))) {
       actions.push({
         type: 'navigate_to_search',
         query: body.message.slice(0, 120),
@@ -238,6 +253,18 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     return jsonOk(c, payload);
   } catch (err) {
     // Graceful keyword fallback if Gemini is unavailable or edge-blocked
+    if (!body.imageBase64 && !hasProductIntent(body.message)) {
+      return jsonOk(
+        c,
+        PlatformAIResponseSchema.parse({
+          reply:
+            'I am having a brief connection problem. Please try again in a moment — and if you tell me what you are shopping for, I will find it right away.',
+          actions: [],
+          matchedProductIds: [],
+          matchedStoreIds: [],
+        }),
+      );
+    }
     const q = body.message.toLowerCase();
     const tokens = q.split(/\s+/).filter((t) => t.length > 2);
     const matchedProds = productList
