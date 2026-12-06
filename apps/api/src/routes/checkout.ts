@@ -6,7 +6,11 @@ import {
   type OrderDTO,
   type WholesaleTier,
 } from '@easyshop/shared';
-import { findUnavailableCartItem } from '../lib/cart-checkout-policy.js';
+import {
+  unwrapJoinedRecord,
+  validateCartLinesBeforeCheckout,
+  validateShippingAddressFields,
+} from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -15,6 +19,16 @@ import type { AppEnv } from '../lib/types.js';
 import { findActiveCart } from './cart.js';
 
 export const checkoutRoutes = new Hono<AppEnv>();
+
+interface PreparedStoreBatch {
+  storeId: string;
+  storeName: string;
+  storeSlug: string;
+  discountId: string | null;
+  discountCents: number;
+  orderPayload: Record<string, unknown>;
+  itemPayloads: Record<string, unknown>[];
+}
 
 checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   const userId = c.get('userId')!;
@@ -61,21 +75,21 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   if (ciErr) throw new ApiError(500, 'DB_ERROR', ciErr.message);
   if (!cartItems || cartItems.length === 0) throw new ApiError(400, 'EMPTY_CART', 'Your cart is empty');
 
-  const unavailable = findUnavailableCartItem(cartItems as Array<{ products?: Record<string, unknown> | null; stores?: Record<string, unknown> | null }>);
-  if (unavailable) {
-    throw new ApiError(
-      409,
-      'PRODUCT_UNAVAILABLE',
-      `"${unavailable.title}" is no longer available for checkout. Please remove it from your cart.`
-    );
+  // Pre-flight line, variant, service slot, and aggregated physical stock checks across ALL stores
+  const lineCheck = validateCartLinesBeforeCheckout(cartItems);
+  if (!lineCheck.ok) {
+    throw new ApiError(lineCheck.status, lineCheck.code, lineCheck.message);
   }
 
   const hasPhysical = cartItems.some((ci) => {
-    const p = ci.products as Record<string, unknown> | null;
+    const p = unwrapJoinedRecord(ci.products);
     return (p?.fulfillment_type ?? 'physical') === 'physical';
   });
-  if (hasPhysical && !body.shippingAddress) {
-    throw new ApiError(400, 'SHIPPING_ADDRESS_REQUIRED', 'Shipping address is required for physical items');
+  if (hasPhysical) {
+    const addrError = validateShippingAddressFields(body.shippingAddress);
+    if (addrError) {
+      throw new ApiError(400, 'INVALID_SHIPPING_ADDRESS', addrError);
+    }
   }
 
   const groups = new Map<string, Record<string, unknown>[]>();
@@ -86,10 +100,13 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
     groups.set(sid, arr);
   }
 
-  const createdOrders: OrderDTO[] = [];
-
+  // Pre-compute shipping, tax, and promo validation across ALL stores BEFORE writing any order.
+  const preparedBatches: PreparedStoreBatch[] = [];
   for (const [storeId, groupItems] of groups.entries()) {
-    const storeMeta = (groupItems[0]?.stores as Record<string, unknown> | null) ?? {};
+    const storeMeta = unwrapJoinedRecord(groupItems[0]?.stores) ?? {};
+    const storeName = String(storeMeta.name ?? 'Store');
+    const storeSlug = String(storeMeta.slug ?? '');
+
     const { data: sp } = await admin
       .from('shipping_profiles')
       .select('*')
@@ -116,12 +133,19 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         .eq('code', rawCode)
         .eq('is_active', true)
         .maybeSingle();
-      discountRow = d ?? null;
+      if (!d) {
+        throw new ApiError(
+          400,
+          'INVALID_DISCOUNT',
+          `Promo code "${rawCode}" was not found or is inactive for ${storeName}.`
+        );
+      }
+      discountRow = d;
     }
 
     const pricedInputs = groupItems.map((ci) => {
-      const p = ci.products as Record<string, unknown>;
-      const v = (ci.product_variants as Record<string, unknown> | null) ?? null;
+      const p = unwrapJoinedRecord(ci.products) ?? {};
+      const v = unwrapJoinedRecord(ci.product_variants);
       const tiers = Array.isArray(p.wholesale_tiers) ? (p.wholesale_tiers as WholesaleTier[]) : [];
       const qty = Number(ci.quantity ?? 1);
       const unit = resolveUnitPriceCents({
@@ -161,11 +185,14 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         : null,
     });
 
-    // ATOMIC ORDER WRITE — order + items + stock + discount + notification in
-    // ONE SQL transaction (migration 2001). Fixes: stock loss when a failure
-    // hit between the old decrement-then-insert steps, digital/service lines
-    // draining stock_qty, and concurrent same-idempotency-key checkouts
-    // (unique_violation replay path returns the winner instead of erroring).
+    if (rawCode && discountRow && totals.discountCents <= 0) {
+      throw new ApiError(
+        400,
+        'DISCOUNT_INELIGIBLE',
+        `Promo code "${rawCode}" does not meet order requirements for ${storeName}.`
+      );
+    }
+
     const orderPayload = {
       store_id: storeId,
       customer_id: userId,
@@ -197,29 +224,84 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
       service_slot: (line.ci.service_slot as Record<string, unknown> | null) ?? null,
     }));
 
-    const { data: rpcResult, error: rpcErr } = await admin.rpc('create_store_order_atomic', {
-      p_order: orderPayload,
-      p_items: itemPayloads,
+    preparedBatches.push({
+      storeId,
+      storeName,
+      storeSlug,
+      discountId: totals.discountCents > 0 && discountRow ? String(discountRow.id) : null,
+      discountCents: totals.discountCents,
+      orderPayload,
+      itemPayloads,
     });
-    if (rpcErr) {
-      const msg = String(rpcErr.message ?? '');
-      if (msg.includes('INSUFFICIENT_STOCK')) {
-        throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
-      }
-      throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create order');
-    }
-    const result = (rpcResult ?? {}) as {
-      replayed?: boolean;
-      order?: Record<string, unknown>;
-      items?: Record<string, unknown>[];
-    };
-    if (!result.order) {
-      throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
-    }
+  }
 
-    createdOrders.push(
-      mapOrderRow({ ...result.order, stores: { name: storeMeta.name, slug: storeMeta.slug } }, result.items ?? [])
-    );
+  // Commit each prepared store batch; if any later batch fails (e.g. concurrent stock race),
+  // run compensation rollback on previously committed orders in this batch so multi-store checkouts
+  // never strand a half-completed cart with duplicate-replay hazards.
+  const createdOrders: OrderDTO[] = [];
+  const committedMeta: Array<{ orderId: string; discountId: string | null; discountCents: number }> = [];
+
+  for (const batch of preparedBatches) {
+    try {
+      const { data: rpcResult, error: rpcErr } = await admin.rpc('create_store_order_atomic', {
+        p_order: batch.orderPayload,
+        p_items: batch.itemPayloads,
+      });
+      if (rpcErr) {
+        const msg = String(rpcErr.message ?? '');
+        if (msg.includes('INSUFFICIENT_STOCK')) {
+          throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
+        }
+        throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create order');
+      }
+      const result = (rpcResult ?? {}) as {
+        replayed?: boolean;
+        order?: Record<string, unknown>;
+        items?: Record<string, unknown>[];
+      };
+      if (!result.order) {
+        throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
+      }
+      const mappedOrder = mapOrderRow(
+        { ...result.order, stores: { name: batch.storeName, slug: batch.storeSlug } },
+        result.items ?? []
+      );
+      createdOrders.push(mappedOrder);
+      if (!result.replayed) {
+        committedMeta.push({
+          orderId: mappedOrder.id,
+          discountId: batch.discountId,
+          discountCents: batch.discountCents,
+        });
+      }
+    } catch (err) {
+      for (const prev of committedMeta.reverse()) {
+        try {
+          await admin.rpc('cancel_order_restock', {
+            p_order_id: prev.orderId,
+            p_customer_id: userId,
+          });
+          // Clear idempotency_key on the rolled-back row so buyer retries create fresh orders cleanly.
+          await admin.from('orders').update({ idempotency_key: null }).eq('id', prev.orderId);
+          if (prev.discountId && prev.discountCents > 0) {
+            const { data: discount } = await admin
+              .from('discounts')
+              .select('id, used_count')
+              .eq('id', prev.discountId)
+              .maybeSingle();
+            if (discount) {
+              await admin
+                .from('discounts')
+                .update({ used_count: Math.max(0, Number(discount.used_count ?? 0) - 1) })
+                .eq('id', discount.id);
+            }
+          }
+        } catch {
+          // Best-effort compensation; continue rolling back remaining orders in the batch.
+        }
+      }
+      throw err;
+    }
   }
 
   await admin.from('cart_items').delete().eq('cart_id', cart.id);
