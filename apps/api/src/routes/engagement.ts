@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { CreateQnaQuestionSchema, CreateReviewSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { isValidUuid } from '../lib/security.js';
@@ -41,6 +42,57 @@ engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => 
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   return jsonOk(c, { review }, 201);
+});
+
+const ReviewVoteSchema = z.object({
+  vote: z.union([z.literal(1), z.literal(-1)]),
+});
+
+/**
+ * POST /products/:productId/reviews/:reviewId/votes — "Was this review
+ * helpful?" (+1 / -1), Amazon-style. One vote per user per review (unique
+ * index): re-voting upserts, so switching helpfulness is a single call.
+ * Aggregated counts are surfaced in the PDP payload (marketplace.ts).
+ */
+engagementRoutes.post('/products/:productId/reviews/:reviewId/votes', requireAuth, async (c) => {
+  const userId = c.get('userId')!;
+  const productId = c.req.param('productId');
+  const reviewId = c.req.param('reviewId');
+  if (!isValidUuid(productId) || !isValidUuid(reviewId)) {
+    throw new ApiError(400, 'INVALID_ID', 'Invalid product or review id');
+  }
+  const body = (await parseJsonBody(c, ReviewVoteSchema as never)) as { vote: 1 | -1 };
+  const admin = createAdminClient(c.env);
+
+  const { data: review } = await admin
+    .from('product_reviews')
+    .select('id')
+    .eq('id', reviewId)
+    .eq('product_id', productId)
+    .maybeSingle();
+  if (!review) throw new ApiError(404, 'REVIEW_NOT_FOUND', 'Review not found for this product');
+
+  const { error } = await admin
+    .from('product_review_votes')
+    .upsert({ review_id: reviewId, user_id: userId, vote: body.vote }, { onConflict: 'review_id,user_id' });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, { saved: true, vote: body.vote }, 201);
+});
+
+engagementRoutes.delete('/products/:productId/reviews/:reviewId/votes', requireAuth, async (c) => {
+  const productId = c.req.param('productId');
+  const reviewId = c.req.param('reviewId');
+  if (!isValidUuid(productId) || !isValidUuid(reviewId)) {
+    throw new ApiError(400, 'INVALID_ID', 'Invalid product or review id');
+  }
+  const userId = c.get('userId')!;
+  const admin = createAdminClient(c.env);
+  await admin
+    .from('product_review_votes')
+    .delete()
+    .eq('review_id', reviewId)
+    .eq('user_id', userId);
+  return jsonOk(c, { saved: false });
 });
 
 engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
