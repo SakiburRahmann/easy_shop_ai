@@ -131,15 +131,17 @@ export function PlatformAiWidget() {
   }
 
   async function send(text: string) {
+    if (busy) return;
     if (!text.trim() && !imageData) return;
 
+    const draftText = text;
+    const attached = imageData;
     const userTurn: ChatTurn = {
       role: 'user',
-      content: text || 'Find products matching this image',
-      imageUrl: imageData ? `data:${imageData.mimeType};base64,${imageData.base64}` : undefined,
+      content: draftText || 'Find products matching this image',
+      imageUrl: attached ? `data:${attached.mimeType};base64,${attached.base64}` : undefined,
     };
     const history = turns.map((t) => ({ role: t.role, content: t.content }));
-    const attached = imageData;
 
     setTurns((t) => [...t, userTurn]);
     setInput('');
@@ -149,7 +151,7 @@ export function PlatformAiWidget() {
 
     try {
       const { data } = await apiPost<PlatformAIResponse>('/ai/platform', {
-        message: text.trim() || 'Find products matching this photo',
+        message: draftText.trim() || 'Find products matching this photo',
         imageBase64: attached?.base64,
         imageMimeType: attached?.mimeType,
         history,
@@ -171,6 +173,8 @@ export function PlatformAiWidget() {
       ]);
       executeActions(data);
     } catch (err) {
+      if (draftText.trim()) setInput((current) => (current ? current : draftText));
+      if (attached) setImageData((current) => current ?? attached);
       setError(err instanceof Error ? err.message : 'The assistant is unavailable right now.');
     } finally {
       setBusy(false);
@@ -209,7 +213,7 @@ export function PlatformAiWidget() {
 
   return (
     <div
-      className="fixed right-5 bottom-5 z-50 flex h-[540px] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in"
+      className="fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in"
       role="dialog"
       aria-label="Platform AI assistant"
     >

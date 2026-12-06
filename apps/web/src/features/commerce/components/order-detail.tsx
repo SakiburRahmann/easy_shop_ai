@@ -11,6 +11,7 @@ import { formatAddressLines, type Address } from '../checkout-rules';
 import { formatDate, formatDateTime, formatMoney, pluralize } from '../format';
 import { useRealtime, useResource } from '../hooks';
 import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, returnStatusMeta } from '../order-status';
+import { summarizeRebuyOutcome, toRebuyServiceSlot } from '../rebuy-helpers';
 import { OrderStatusBadge, OrderTimeline, OrderTotals, ServiceSlotLine } from './order-parts';
 import { ProductThumb } from './cart-parts';
 import { Badge, Button, ErrorState, LoadingBlock, Textarea } from './primitives';
@@ -69,6 +70,8 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [buyingAgain, setBuyingAgain] = useState(false);
+  const [rebuyBanner, setRebuyBanner] = useState<{ tone: 'success' | 'warning' | 'error'; message: string } | null>(null);
 
   // Sellers update order status from their dashboard; the customer's view follows live.
   useRealtime(order ? { table: 'orders', event: 'UPDATE', filter: `id=eq.${order.id}` } : null, () => void reload());
@@ -102,12 +105,28 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   }
 
   async function buyAgain() {
-    for (const item of order?.items ?? []) {
-      try {
-        await addItem({ productId: item.productId, variantId: item.variantId, quantity: item.quantity });
-      } catch {
-        // A product that is no longer available is skipped; the others still go in the cart.
+    if (buyingAgain) return;
+    setBuyingAgain(true);
+    setRebuyBanner(null);
+    let addedCount = 0;
+    let skippedCount = 0;
+    try {
+      for (const item of order?.items ?? []) {
+        try {
+          await addItem({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            serviceSlot: toRebuyServiceSlot(item.serviceSlot),
+          });
+          addedCount += 1;
+        } catch {
+          skippedCount += 1;
+        }
       }
+      setRebuyBanner(summarizeRebuyOutcome(addedCount, skippedCount));
+    } finally {
+      setBuyingAgain(false);
     }
   }
 
@@ -136,7 +155,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               <ExternalLink className="h-3.5 w-3.5" /> Visit {order.storeName ?? 'store'}
             </Link>
           ) : null}
-          <Button variant="secondary" size="sm" onClick={() => void buyAgain()}>
+          <Button variant="secondary" size="sm" loading={buyingAgain} onClick={() => void buyAgain()}>
             <ShoppingBag className="h-3.5 w-3.5" /> Buy again
           </Button>
           {cancellable ? (
@@ -151,6 +170,24 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ) : null}
         </div>
       </div>
+
+      {rebuyBanner ? (
+        <div
+          role="status"
+          className={
+            rebuyBanner.tone === 'success'
+              ? 'flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900'
+              : rebuyBanner.tone === 'warning'
+                ? 'flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900'
+                : 'flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900'
+          }
+        >
+          <span>{rebuyBanner.message}</span>
+          <Link href="/cart" className="font-semibold underline">
+            View cart
+          </Link>
+        </div>
+      ) : null}
 
       {action ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-5">
