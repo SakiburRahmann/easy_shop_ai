@@ -6,7 +6,7 @@ import {
   PlatformAIResponseSchema,
   type PlatformAINavigationAction,
 } from '@easyshop/shared';
-import { conversationalReplyFor, hasProductIntent } from '../lib/ai/intent.js';
+import { conversationalReplyFor, hasProductIntent, shouldAttachCatalogMatches } from '../lib/ai/intent.js';
 import { cleanSearchQuery, enrichPlatformAiMatches } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
@@ -129,7 +129,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     '- Use open_compare when user asks to compare 2-4 products.',
     '- Use add_to_cart (with targetProductId) ONLY if user asks to add a specific product to cart.',
     '- Use open_cart when user asks to view their cart or checkout.',
-    'Need-based intent rule (owner requirement): greetings, thanks, small talk and non-shopping questions get a short conversational reply — set matchedProductIds and matchedStoreIds to [] and emit NO navigation action. NEVER say you searched or found zero products for such messages. Only ground in the catalog when the user is actually looking for products, stores, prices or availability.',
+    'Need-based intent rule (owner requirement): greetings, thanks, small talk, platform help, seller onboarding, and general non-shopping questions MUST use actionType="show_message", set matchedProductIds and matchedStoreIds to [], and emit NO navigation action. NEVER say you searched or found zero products for such messages. Only ground in the catalog when the user is actually looking for products, stores, prices or availability.',
     `TAXONOMY:\n${taxonomySummary}`,
     `STORES:\n${JSON.stringify(compactStores)}`,
     `PRODUCTS:\n${JSON.stringify(compactProducts)}`,
@@ -151,25 +151,38 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     // was unusable — keep the parsed envelope empty so the response still
     // carries the enrichment-driven actions below instead of a 500.
     const parsed = (parseStructuredAiJson(aiRes.text) ?? {}) as Record<string, any>;
-    const rawMatchedProductIds = Array.isArray(parsed.matchedProductIds)
-      ? parsed.matchedProductIds.filter((id): id is string => typeof id === 'string' && productById.has(id)).slice(0, 6)
-      : [];
-    const rawMatchedStoreIds = Array.isArray(parsed.matchedStoreIds)
-      ? parsed.matchedStoreIds.filter((id): id is string => typeof id === 'string' && storeById.has(id)).slice(0, 4)
-      : [];
-    const { matchedProductIds, matchedStoreIds } = enrichPlatformAiMatches(productList, storeList, {
-      userMessage: body.message,
-      searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : undefined,
-      categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : undefined,
-      subcategoryId: typeof parsed.subcategoryId === 'string' ? parsed.subcategoryId : undefined,
-      minPriceCents: typeof parsed.minPriceCents === 'number' ? parsed.minPriceCents : undefined,
-      maxPriceCents: typeof parsed.maxPriceCents === 'number' ? parsed.maxPriceCents : undefined,
-      existingProductIds: rawMatchedProductIds,
-      existingStoreIds: rawMatchedStoreIds,
-    });
+    const hasImage = Boolean(body.imageBase64);
+    const defaultActionType =
+      hasImage || hasProductIntent(body.message) ? 'navigate_to_search' : 'show_message';
+    const actionType = String(parsed.actionType || defaultActionType);
+    const attachMatches = shouldAttachCatalogMatches(actionType, hasImage);
+
+    const rawMatchedProductIds =
+      attachMatches && Array.isArray(parsed.matchedProductIds)
+        ? parsed.matchedProductIds
+            .filter((id): id is string => typeof id === 'string' && productById.has(id))
+            .slice(0, 6)
+        : [];
+    const rawMatchedStoreIds =
+      attachMatches && Array.isArray(parsed.matchedStoreIds)
+        ? parsed.matchedStoreIds
+            .filter((id): id is string => typeof id === 'string' && storeById.has(id))
+            .slice(0, 4)
+        : [];
+    const { matchedProductIds, matchedStoreIds } = attachMatches
+      ? enrichPlatformAiMatches(productList, storeList, {
+          userMessage: body.message,
+          searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : undefined,
+          categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : undefined,
+          subcategoryId: typeof parsed.subcategoryId === 'string' ? parsed.subcategoryId : undefined,
+          minPriceCents: typeof parsed.minPriceCents === 'number' ? parsed.minPriceCents : undefined,
+          maxPriceCents: typeof parsed.maxPriceCents === 'number' ? parsed.maxPriceCents : undefined,
+          existingProductIds: rawMatchedProductIds,
+          existingStoreIds: rawMatchedStoreIds,
+        })
+      : { matchedProductIds: [], matchedStoreIds: [] };
 
     const actions: PlatformAINavigationAction[] = [];
-    const actionType = String(parsed.actionType || 'navigate_to_search');
 
     if (actionType === 'navigate_to_product') {
       const pid = typeof parsed.targetProductId === 'string' && productById.has(parsed.targetProductId)
@@ -244,7 +257,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     }
 
     const payload = PlatformAIResponseSchema.parse({
-      reply: String(parsed.reply || 'Here is what I found for you across EasyShop.'),
+      reply: String(parsed.reply || (attachMatches ? 'Here is what I found for you across EasyShop.' : 'How can I help you on EasyShop today?')),
       actions,
       matchedProductIds,
       matchedStoreIds,
