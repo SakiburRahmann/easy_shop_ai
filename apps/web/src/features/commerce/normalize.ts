@@ -412,7 +412,7 @@ export function normalizeAdminOverview(data: unknown): AdminOverviewDTO {
 }
 
 /** Queue names as used by `PATCH /admin/moderation/:kind/:id`. */
-export type ModerationKind = 'product-review' | 'qna';
+export type ModerationKind = 'product-review' | 'store-review' | 'qna';
 
 export interface ModerationItem {
   id: string;
@@ -421,7 +421,11 @@ export interface ModerationItem {
   title: string;
   body: string;
   productId: string | null;
+  productSlug: string | null;
   productName: string | null;
+  storeId: string | null;
+  storeSlug: string | null;
+  storeName: string | null;
   authorName: string | null;
   rating: number | null;
   createdAt: string;
@@ -429,6 +433,7 @@ export interface ModerationItem {
 
 export interface ModerationQueue {
   reviews: ModerationItem[];
+  storeReviews: ModerationItem[];
   questions: ModerationItem[];
 }
 
@@ -437,6 +442,7 @@ function normalizeModerationItem(kind: ModerationKind, raw: unknown): Moderation
   const id = asString(raw.id);
   if (!id) return null;
   const product = isRecord(raw.product) ? raw.product : isRecord(raw.products) ? raw.products : null;
+  const store = isRecord(raw.store) ? raw.store : isRecord(raw.stores) ? raw.stores : null;
   const author = isRecord(raw.author) ? raw.author : isRecord(raw.profiles) ? raw.profiles : null;
   const rating = asNumber(raw.rating, Number.NaN);
   const question = asString(raw.question);
@@ -448,7 +454,11 @@ function normalizeModerationItem(kind: ModerationKind, raw: unknown): Moderation
     title: asString(raw.title, kind === 'qna' ? question : ''),
     body: asString(raw.body, kind === 'qna' ? answer ?? question : ''),
     productId: asNullableString(raw.productId ?? raw.product_id ?? product?.id),
+    productSlug: asNullableString(product?.slug ?? raw.productSlug ?? raw.product_slug),
     productName: asNullableString(product?.title ?? raw.productTitle ?? raw.product_title),
+    storeId: asNullableString(raw.storeId ?? raw.store_id ?? store?.id),
+    storeSlug: asNullableString(store?.slug ?? raw.storeSlug ?? raw.store_slug),
+    storeName: asNullableString(store?.name ?? raw.storeName ?? raw.store_name),
     authorName: asNullableString(author?.fullName ?? author?.full_name ?? raw.authorName ?? raw.author_name ?? raw.customerName),
     rating: Number.isNaN(rating) ? null : rating,
     createdAt: asString(raw.createdAt ?? raw.created_at, ''),
@@ -458,15 +468,54 @@ function normalizeModerationItem(kind: ModerationKind, raw: unknown): Moderation
 export function normalizeModeration(data: unknown): ModerationQueue {
   const raw = isRecord(data) ? data : {};
   const reviewsRaw = raw.reviews ?? raw.flaggedReviews ?? raw.flagged_reviews ?? [];
+  const storeReviewsRaw = raw.storeReviews ?? raw.store_reviews ?? [];
   const questionsRaw = raw.questions ?? raw.qna ?? raw.flaggedQna ?? raw.flagged_qna ?? [];
   return {
     reviews: asArray<unknown>(reviewsRaw)
       .map((item) => normalizeModerationItem('product-review', item))
       .filter((item): item is ModerationItem => item !== null),
+    storeReviews: asArray<unknown>(storeReviewsRaw)
+      .map((item) => normalizeModerationItem('store-review', item))
+      .filter((item): item is ModerationItem => item !== null),
     questions: asArray<unknown>(questionsRaw)
       .map((item) => normalizeModerationItem('qna', item))
       .filter((item): item is ModerationItem => item !== null),
   };
+}
+
+export type AdminUserRole = 'customer' | 'seller' | 'super_admin';
+
+export interface AdminUserDTO {
+  id: string;
+  email: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: AdminUserRole;
+  storeCount: number;
+  orderCount: number;
+  createdAt: string;
+}
+
+export function normalizeAdminUsers(data: unknown): AdminUserDTO[] {
+  return asArray<unknown>(data)
+    .map((entry): AdminUserDTO | null => {
+      if (!isRecord(entry)) return null;
+      const id = asString(entry.id);
+      if (!id) return null;
+      const rawRole = asString(entry.role, 'customer');
+      const role: AdminUserRole = rawRole === 'seller' || rawRole === 'super_admin' ? rawRole : 'customer';
+      return {
+        id,
+        email: asString(entry.email),
+        fullName: asString(entry.fullName ?? entry.full_name),
+        avatarUrl: asNullableString(entry.avatarUrl ?? entry.avatar_url),
+        role,
+        storeCount: asNumber(entry.storeCount ?? entry.store_count),
+        orderCount: asNumber(entry.orderCount ?? entry.order_count),
+        createdAt: asString(entry.createdAt ?? entry.created_at),
+      };
+    })
+    .filter((entry): entry is AdminUserDTO => entry !== null);
 }
 
 export function readPagination(raw: unknown, fallback: { page: number; limit: number }): PaginatedMeta {

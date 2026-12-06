@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { PaginationQuerySchema, type AdminOverviewDTO } from '@easyshop/shared';
+import { resolveModerationStatusesFilter } from '../lib/admin-policy.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -10,12 +11,12 @@ export const adminReadRoutes = new Hono<AppEnv>();
 
 adminReadRoutes.get('/admin/overview', requireSuperAdmin, async (c) => {
   const admin = createAdminClient(c.env);
-
-  const [usersRes, storesRes, ordersRes, flaggedRevRes, flaggedQnaRes] = await Promise.all([
+  const [usersRes, storesRes, ordersRes, flaggedProdRevRes, flaggedStoreRevRes, flaggedQnaRes] = await Promise.all([
     admin.from('profiles').select('id', { count: 'exact', head: true }),
     admin.from('stores').select('status', { count: 'exact' }).limit(1000),
     admin.from('orders').select('total_cents, status', { count: 'exact' }).limit(5000),
     admin.from('product_reviews').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
+    admin.from('store_reviews').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
     admin.from('product_qna').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
   ]);
 
@@ -23,14 +24,24 @@ adminReadRoutes.get('/admin/overview', requireSuperAdmin, async (c) => {
     .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
     .reduce((sum, o) => sum + Number(o.total_cents ?? 0), 0);
 
-  const overview: AdminOverviewDTO = {
+  const flaggedProductReviewsCount = flaggedProdRevRes.count ?? 0;
+  const flaggedStoreReviewsCount = flaggedStoreRevRes.count ?? 0;
+
+  const overview: AdminOverviewDTO & {
+    flaggedProductReviewsCount: number;
+    flaggedStoreReviewsCount: number;
+    suspendedStoresCount: number;
+  } = {
     totalUsers: usersRes.count ?? 0,
     totalStores: storesRes.count ?? (storesRes.data ?? []).length,
     activeStores: (storesRes.data ?? []).filter((s) => s.status === 'active').length,
     totalOrders: ordersRes.count ?? (ordersRes.data ?? []).length,
     totalGmvCents: gmvCents,
-    flaggedReviewsCount: flaggedRevRes.count ?? 0,
+    flaggedReviewsCount: flaggedProductReviewsCount + flaggedStoreReviewsCount,
     flaggedQnaCount: flaggedQnaRes.count ?? 0,
+    flaggedProductReviewsCount,
+    flaggedStoreReviewsCount,
+    suspendedStoresCount: (storesRes.data ?? []).filter((s) => s.status === 'suspended').length,
   };
 
   return jsonOk(c, overview);
@@ -90,24 +101,92 @@ adminReadRoutes.get('/admin/products', requireSuperAdmin, async (c) => {
 });
 
 adminReadRoutes.get('/admin/moderation', requireSuperAdmin, async (c) => {
+  const statuses = resolveModerationStatusesFilter(c.req.query('status'));
   const admin = createAdminClient(c.env);
-  const [reviewsRes, qnaRes] = await Promise.all([
+  const [reviewsRes, storeReviewsRes, qnaRes] = await Promise.all([
     admin
       .from('product_reviews')
-      .select('*, profiles(full_name), products(title)')
-      .in('status', ['flagged', 'published'])
+      .select('*, profiles(full_name), products(title, slug)')
+      .in('status', statuses)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    admin
+      .from('store_reviews')
+      .select('*, profiles(full_name), stores(name, slug)')
+      .in('status', statuses)
       .order('created_at', { ascending: false })
       .limit(50),
     admin
       .from('product_qna')
-      .select('*, profiles(full_name), products(title)')
-      .in('status', ['flagged', 'published'])
+      .select('*, profiles(full_name), products(title, slug)')
+      .in('status', statuses)
       .order('created_at', { ascending: false })
       .limit(50),
   ]);
 
+  if (reviewsRes.error) throw new ApiError(500, 'DB_ERROR', reviewsRes.error.message);
+  if (storeReviewsRes.error) throw new ApiError(500, 'DB_ERROR', storeReviewsRes.error.message);
+  if (qnaRes.error) throw new ApiError(500, 'DB_ERROR', qnaRes.error.message);
+
   return jsonOk(c, {
     reviews: reviewsRes.data ?? [],
+    storeReviews: storeReviewsRes.data ?? [],
     questions: qnaRes.data ?? [],
   });
+});
+
+adminReadRoutes.get('/admin/users', requireSuperAdmin, async (c) => {
+  const q = parseQuery(c, PaginationQuerySchema as never) as { page: number; limit: number };
+  const term = c.req.query('q');
+  const role = c.req.query('role');
+  const admin = createAdminClient(c.env);
+
+  let query = admin
+    .from('profiles')
+    .select('id, email, full_name, avatar_url, role, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false });
+
+  if (role === 'customer' || role === 'seller' || role === 'super_admin') {
+    query = query.eq('role', role);
+  }
+  if (term && term.trim()) {
+    const safe = term.trim().replace(/[,()]/g, ' ');
+    query = query.or(`email.ilike.%${safe}%,full_name.ilike.%${safe}%`);
+  }
+
+  const { from, to } = getPaginationRange(q.page, q.limit);
+  const { data: rows, error, count } = await query.range(from, to);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const userIds = (rows ?? []).map((r) => String(r.id));
+  const storeCountByUser = new Map<string, number>();
+  const orderCountByUser = new Map<string, number>();
+
+  if (userIds.length > 0) {
+    const [storesRes, ordersRes] = await Promise.all([
+      admin.from('stores').select('owner_id').in('owner_id', userIds),
+      admin.from('orders').select('customer_id').in('customer_id', userIds),
+    ]);
+    for (const s of storesRes.data ?? []) {
+      const uid = String(s.owner_id);
+      storeCountByUser.set(uid, (storeCountByUser.get(uid) ?? 0) + 1);
+    }
+    for (const o of ordersRes.data ?? []) {
+      const uid = String(o.customer_id);
+      orderCountByUser.set(uid, (orderCountByUser.get(uid) ?? 0) + 1);
+    }
+  }
+
+  const users = (rows ?? []).map((r) => ({
+    id: String(r.id),
+    email: String(r.email ?? ''),
+    fullName: String(r.full_name ?? ''),
+    avatarUrl: r.avatar_url ?? null,
+    role: r.role === 'seller' || r.role === 'super_admin' ? r.role : 'customer',
+    storeCount: storeCountByUser.get(String(r.id)) ?? 0,
+    orderCount: orderCountByUser.get(String(r.id)) ?? 0,
+    createdAt: String(r.created_at ?? ''),
+  }));
+
+  return jsonOk(c, users, 200, buildPaginatedMeta(q.page, q.limit, count ?? users.length));
 });

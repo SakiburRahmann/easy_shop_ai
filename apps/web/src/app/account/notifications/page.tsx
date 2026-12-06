@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { getNotifications, markAllNotificationsRead, markNotificationRead } from '@/features/commerce/api';
+import { errorMessage, getNotifications, markAllNotificationsRead, markNotificationRead } from '@/features/commerce/api';
 import { formatDateTime } from '@/features/commerce/format';
 import { useRealtime, useResource } from '@/features/commerce/hooks';
 import type { NotificationDTO } from '@/features/commerce/normalize';
@@ -16,10 +16,13 @@ function NotificationsView() {
   const router = useRouter();
   const { user } = useAuth();
   const { data, loading, error, reload, setData } = useResource(getNotifications, []);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
-  // New notifications (order status, chat replies) arrive over the Realtime
-  // publication; the list re-syncs instead of waiting for a reload.
-  useRealtime(user?.id ? { table: 'notifications', event: 'INSERT', filter: `user_id=eq.${user.id}` } : null, () => void reload());
+  const live = useRealtime(
+    user?.id ? { table: 'notifications', event: '*', filter: `user_id=eq.${user.id}` } : null,
+    () => void reload(),
+  );
 
   const notifications = data ?? [];
   const unread = notifications.filter((entry) => !entry.isRead).length;
@@ -45,8 +48,17 @@ function NotificationsView() {
   async function markAll() {
     const ids = notifications.filter((entry) => !entry.isRead).map((entry) => entry.id);
     if (ids.length === 0) return;
+    setMarkingAll(true);
+    setActionError(null);
     setData((current) => (current ?? []).map((entry) => ({ ...entry, isRead: true })));
-    await markAllNotificationsRead(ids);
+    try {
+      await markAllNotificationsRead(ids);
+    } catch (err) {
+      setActionError(errorMessage(err, 'Could not mark all notifications as read.'));
+      void reload();
+    } finally {
+      setMarkingAll(false);
+    }
   }
 
   return (
@@ -54,15 +66,26 @@ function NotificationsView() {
       <PageHeader
         eyebrow="Account"
         title="Notifications"
-        description="Order updates and replies from stores, delivered live while you are signed in."
+        description={
+          live
+            ? 'Order updates and replies from stores, delivered live while you are signed in.'
+            : 'Order updates and replies from stores.'
+        }
         actions={
-          <Button variant="secondary" onClick={() => void markAll()} disabled={unread === 0}>
+          <Button variant="secondary" loading={markingAll} onClick={() => void markAll()} disabled={unread === 0}>
             Mark all as read
           </Button>
         }
       />
+
+      {actionError ? (
+        <p className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700" role="alert">
+          {actionError}
+        </p>
+      ) : null}
       {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
       {loading && !data ? <LoadingBlock rows={4} /> : null}
+
       {!loading && notifications.length === 0 ? (
         <EmptyState icon={<Bell className="h-5 w-5" />} title="No notifications yet" description="Order updates and store replies will show up here." />
       ) : (

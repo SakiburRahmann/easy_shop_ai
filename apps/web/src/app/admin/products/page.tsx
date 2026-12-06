@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
 import { errorMessage, getAdminProducts, updateAdminProduct } from '@/features/commerce/api';
@@ -18,14 +19,15 @@ function ProductsView() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+
   const { data, loading, error, reload, setData } = useResource(
     () => getAdminProducts({ page, limit: PAGE_SIZE, q: query || undefined, status: status || undefined }),
     [page, query, status],
   );
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
 
-  async function act(product: ProductDTO, body: { status: 'active' | 'suspended'; isFeatured?: boolean }, message: string) {
+  async function act(product: ProductDTO, body: { status?: 'active' | 'suspended'; isFeatured?: boolean }, message: string) {
     setBusyId(product.id);
     setNotice(null);
     try {
@@ -42,9 +44,9 @@ function ProductsView() {
             }
           : current,
       );
-      setNotice(message);
+      setNotice({ text: message, tone: 'info' });
     } catch (err) {
-      setNotice(errorMessage(err, 'The product could not be updated.'));
+      setNotice({ text: errorMessage(err, 'The product could not be updated.'), tone: 'error' });
     } finally {
       setBusyId(null);
     }
@@ -80,12 +82,19 @@ function ProductsView() {
       </form>
 
       {notice ? (
-        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status">
-          {notice}
+        <p
+          className={`mb-4 rounded-xl px-4 py-2 text-sm ${
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+          }`}
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+        >
+          {notice.text}
         </p>
       ) : null}
+
       {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
       {loading && !data ? <LoadingBlock rows={3} /> : null}
+
       {!loading && products.length === 0 ? (
         <EmptyState title="No products found" description="Try another search or status filter." />
       ) : (
@@ -104,8 +113,17 @@ function ProductsView() {
                   </div>
                   <p className="mt-1 text-xs text-stone-500">
                     {product.storeName ?? 'Store'} · {formatMoney(product.priceCents)} · {product.fulfillmentType}
+                    {product.trackInventory ? ` · ${product.stockQty} in stock` : ''}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {product.slug ? (
+                      <Link
+                        href={`/product/${product.slug}`}
+                        className="inline-flex items-center rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
+                      >
+                        View
+                      </Link>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="secondary"
@@ -113,7 +131,7 @@ function ProductsView() {
                       onClick={() =>
                         void act(
                           product,
-                          { status: suspended ? 'suspended' : 'active', isFeatured: !product.isFeatured },
+                          { isFeatured: !product.isFeatured },
                           product.isFeatured ? 'Removed from featured.' : 'Product featured.',
                         )
                       }
@@ -136,6 +154,7 @@ function ProductsView() {
           })}
         </ul>
       )}
+
       {meta && meta.totalPages > 1 ? (
         <div className="mt-4 flex items-center justify-between">
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
