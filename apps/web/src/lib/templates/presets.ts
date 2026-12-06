@@ -288,7 +288,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       announcementText: 'New weekday facial slots open — Book online with instant confirmation',
       stats: [
         { value: '12+', label: 'Senior Therapists' },
-        { value: '4.95★', label: 'Client Satisfaction' },
+        { value: '4.95 / 5', label: 'Client Satisfaction' },
         { value: '60 min', label: 'Signature Facial' },
         { value: 'Instant', label: 'Slot Confirmation' },
       ],
@@ -405,7 +405,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: 'Lifetime', label: 'Cast-Iron Guarantee' },
         { value: '-20°C', label: 'Frost-Proof Glaze' },
         { value: '24 hrs', label: 'Support Response' },
-        { value: '4.8★', label: 'Trade Rating' },
+        { value: '4.8 / 5', label: 'Trade Rating' },
       ],
       faqs: [
         { question: 'How do you pack heavy stoneware and iron?', answer: 'Custom molded pulp cradles prevent transit breakage; instant replacements ship free if damaged.' },
@@ -502,7 +502,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       stats: [
         { value: 'Early Harvest', label: 'Cold-Pressed Oils' },
         { value: '15 Min', label: 'Prep at Home' },
-        { value: '4.9★', label: 'Chef Rating' },
+        { value: '4.9 / 5', label: 'Chef Rating' },
         { value: 'Direct', label: 'Local Pickup Ready' },
       ],
       faqs: [
@@ -601,7 +601,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '24-Point', label: 'Bench Diagnostic' },
         { value: '90-Day', label: 'Repair Guarantee' },
         { value: 'Same Day', label: 'Express Turnaround' },
-        { value: '4.9★', label: 'Verified Repairs' },
+        { value: '4.9 / 5', label: 'Verified Repairs' },
       ],
       faqs: [
         { question: 'Do you cover water damage or logic board repair?', answer: 'Select our diagnostic bench service slot below for full board-level testing.' },
@@ -650,7 +650,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: 'NSF / Lab', label: 'Heavy Metal Tested' },
         { value: '0 g', label: 'Added Sugar' },
         { value: '100%', label: 'Transparent Labels' },
-        { value: '4.9★', label: 'Athlete Reviews' },
+        { value: '4.9 / 5', label: 'Athlete Reviews' },
       ],
       faqs: [
         { question: 'Are supplements batch-tested for banned substances?', answer: 'Yes — every lot undergoes independent third-party testing before dispatch.' },
@@ -793,7 +793,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '50+ Projects', label: 'Hands-On STEM' },
         { value: 'School Bulk', label: 'Classroom Discounts' },
         { value: '24 hrs', label: 'Fast Dispatch' },
-        { value: '4.9★', label: 'Teacher Approved' },
+        { value: '4.9 / 5', label: 'Teacher Approved' },
       ],
       faqs: [
         { question: 'Do you offer bulk discounts for classrooms?', answer: 'Yes — wholesale tiers trigger automatically for 10+ kits, or message us for school PO quotes.' },
@@ -842,7 +842,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '100%', label: 'Human-Grade Meat' },
         { value: 'Biothane', label: 'Waterproof Gear' },
         { value: '30-Day', label: 'Clean-Bowl Guarantee' },
-        { value: '4.95★', label: 'Pet Parent Rating' },
+        { value: '4.95 / 5', label: 'Pet Parent Rating' },
       ],
       faqs: [
         { question: 'How do I size a harness correctly?', answer: 'Measure chest girth behind front legs and confirm with our Store AI breed sizer.' },
@@ -889,7 +889,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: 'Cage-Free', label: 'Fear-Free Certified' },
         { value: 'Oat + Aloe', label: 'pH-Balanced Baths' },
         { value: 'Instant', label: 'Online Slot Booking' },
-        { value: '5.0★', label: 'Local Reviews' },
+        { value: '5.0 / 5', label: 'Local Reviews' },
       ],
       faqs: [
         { question: 'How long does a full groom take?', answer: 'Typically 75–90 minutes depending on coat length and breed size.' },
@@ -985,7 +985,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '2,400 sq ft', label: 'Daylight Cyclorama' },
         { value: '72 hrs', label: 'Proof Delivery' },
         { value: 'Clothbound', label: 'Hardcover Books' },
-        { value: '4.9★', label: 'Creative Clients' },
+        { value: '4.9 / 5', label: 'Creative Clients' },
       ],
       faqs: [
         { question: 'Can brands book half-day or full-day studio packages?', answer: 'Yes — choose half-day or full-day slots directly on our service card or send a creative brief below.' },
@@ -1034,7 +1034,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '6061-T6', label: 'Billet Aluminum' },
         { value: 'Same-Day', label: 'Pallet & Parcel Ship' },
         { value: 'Fleet B2B', label: 'Garage Wholesale' },
-        { value: '4.9★', label: 'Fitment Accuracy' },
+        { value: '4.9 / 5', label: 'Fitment Accuracy' },
       ],
       faqs: [
         { question: 'How do I confirm wheel or brake clearance?', answer: 'Message our Store AI specialist with your chassis code and brake caliper size for instant verification.' },
@@ -1081,7 +1081,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '9H SiO2', label: 'Ceramic Protection' },
         { value: 'Mobile + Bay', label: 'Service Options' },
         { value: '2–3 hrs', label: 'Express Detail' },
-        { value: '4.98★', label: 'Vehicle Owners' },
+        { value: '4.98 / 5', label: 'Vehicle Owners' },
       ],
       faqs: [
         { question: 'Do you service SUVs and fleet vans?', answer: 'Yes — select vehicle size variant on any service package.' },
@@ -1130,7 +1130,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '120+', label: 'Launches Shipped' },
         { value: '5 Days', label: 'Sprint Turnaround' },
         { value: 'Fixed Price', label: 'Zero Retainer Creep' },
-        { value: '4.95★', label: 'Founder NPS' },
+        { value: '4.95 / 5', label: 'Founder NPS' },
       ],
       faqs: [
         { question: 'What happens after booking a sprint?', answer: 'You receive an instant onboarding pack and confirmed kickoff video slot.' },
@@ -1177,7 +1177,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '4,500 sq ft', label: 'Main Loft Venue' },
         { value: '2 hrs', label: 'Quote Turnaround' },
         { value: '100%', label: 'Insured Crew' },
-        { value: '4.9★', label: 'Event Host Rating' },
+        { value: '4.9 / 5', label: 'Event Host Rating' },
       ],
       faqs: [
         { question: 'Can I request a custom quote for multi-day rentals?', answer: 'Yes — submit the lead form below with your dates and headcount.' },
@@ -1226,7 +1226,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { value: '420+', label: 'UI Components' },
         { value: 'Instant', label: 'Post-Order Unlock' },
         { value: 'MIT / Team', label: 'Commercial License' },
-        { value: '4.96★', label: 'Creator Rating' },
+        { value: '4.96 / 5', label: 'Creator Rating' },
       ],
       faqs: [
         { question: 'How do I download files after checkout?', answer: 'Digital licenses unlock immediately on your Order Confirmation and Order History pages.' },
@@ -1320,7 +1320,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       storyBody: 'Transparent inventory, fast shipping, and real human care right inside our storefront chat.',
       announcementText: 'Complimentary shipping available on qualifying orders',
       stats: [
-        { value: '4.9★', label: 'Verified Buyer Score' },
+        { value: '4.9 / 5', label: 'Verified Buyer Score' },
         { value: '1–2 Days', label: 'Fast Fulfillment' },
         { value: '14 Days', label: 'Easy Returns' },
         { value: '24/7', label: 'Store AI Concierge' },
@@ -1369,7 +1369,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       stats: [
         { value: '80+', label: 'Independent Makers' },
         { value: 'Same-Week', label: 'Gift Wrapping' },
-        { value: '4.9★', label: 'Buyer Satisfaction' },
+        { value: '4.9 / 5', label: 'Buyer Satisfaction' },
         { value: 'Direct', label: 'Human Support' },
       ],
       faqs: [

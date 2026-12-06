@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Heart } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
@@ -417,7 +417,7 @@ export function ProductDetail({
                   .sort((a, b) => a.minQty - b.minQty)
                   .map((t) => (
                     <li key={t.minQty}>
-                      Buy {t.minQty}+ units → <strong>{formatCents(t.unitPriceCents)}</strong> each
+                      Buy {t.minQty}+ units for <strong>{formatCents(t.unitPriceCents)}</strong> each
                     </li>
                   ))}
               </ul>
@@ -521,7 +521,7 @@ export function ProductDetail({
               disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(false)}
             >
-              {cartBusy ? 'Adding…' : !purchaseCheck.purchasable ? (purchaseCheck.reason ?? 'Unavailable') : added ? 'Added ✓ — Add again' : 'Add to cart'}
+              {cartBusy ? 'Adding…' : !purchaseCheck.purchasable ? (purchaseCheck.reason ?? 'Unavailable') : added ? 'Added — add again' : 'Add to cart'}
             </Button>
             <Button
               size="lg"
@@ -545,7 +545,8 @@ export function ProductDetail({
                   : 'border-zinc-300 bg-white text-zinc-600 hover:bg-zinc-50',
               )}
             >
-              {wishlisted ? '♥ Saved' : '♡ Save for later'}
+              <Heart className={cx('h-4 w-4', wishlisted && 'fill-current')} aria-hidden />
+              {wishlisted ? 'Saved' : 'Save for later'}
             </button>
             <button
               type="button"
@@ -563,9 +564,9 @@ export function ProductDetail({
                 window.dispatchEvent(new Event('esai:compare-changed'));
                 router.push('/compare');
               }}
-              className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
             >
-              ⇄ Compare
+              <ArrowLeftRight className="h-4 w-4" aria-hidden /> Compare
             </button>
             {product.wholesaleTiers.length > 0 && (
               <button

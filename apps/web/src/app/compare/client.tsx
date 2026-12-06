@@ -244,7 +244,7 @@ export default function ComparePage() {
                         onClick={() => void quickAdd(p)}
                         className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-ink-strong disabled:opacity-50"
                       >
-                        {addedId === p.id ? 'Added ✓' : isProductUnavailable(p) ? 'Out of stock' : 'Add to cart'}
+                        {addedId === p.id ? 'Added' : isProductUnavailable(p) ? 'Out of stock' : 'Add to cart'}
                       </button>
                     )}
                     <button
@@ -263,7 +263,7 @@ export default function ComparePage() {
             <CompareRow label="Price" values={products.map((p) => formatCents(p.priceCents))} bold />
             <CompareRow
               label="Rating"
-              values={products.map((p) => `${p.ratingAvg.toFixed(1)} ★ (${p.ratingCount} rating${p.ratingCount === 1 ? '' : 's'})`)}
+              values={products.map((p) => `${p.ratingAvg.toFixed(1)} / 5 (${p.ratingCount} rating${p.ratingCount === 1 ? '' : 's'})`)}
             />
             <CompareRow label="Type" values={products.map((p) => fulfillmentLabel(p.fulfillmentType))} />
             <CompareRow

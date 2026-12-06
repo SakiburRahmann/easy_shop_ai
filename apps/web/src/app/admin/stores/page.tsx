@@ -118,7 +118,7 @@ function StoresView() {
                     </div>
                     <p className="text-xs text-stone-500">
                       /{store.slug} · {pluralize(store.productCount, 'product')} · {pluralize(store.salesCount, 'sale')} ·{' '}
-                      {store.ratingCount > 0 ? `${store.ratingAvg.toFixed(1)} ★ (${store.ratingCount})` : 'no ratings yet'}
+                      {store.ratingCount > 0 ? `${store.ratingAvg.toFixed(1)} / 5 (${store.ratingCount})` : 'no ratings yet'}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
