@@ -852,7 +852,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats', requireAuth, async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('chat_conversations')
-    .select('*, profiles(full_name, email), stores(name, slug)')
+    .select('*, profiles!chat_conversations_customer_id_fkey(full_name, email), stores(name, slug)')
     .eq('store_id', storeId)
     .order('last_message_at', { ascending: false });
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
@@ -867,7 +867,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats/:conversationId', requireAuth, a
 
   const { data: conv } = await admin
     .from('chat_conversations')
-    .select('*, profiles(full_name, email), stores(name, slug)')
+    .select('*, profiles!chat_conversations_customer_id_fkey(full_name, email), stores(name, slug)')
     .eq('id', conversationId)
     .eq('store_id', storeId)
     .maybeSingle();
