@@ -1,11 +1,21 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
-import { PlatformAiWidget } from '@/components/platform-ai-widget';
 import { CompareTray } from '@/components/compare-tray';
+
+/**
+ * Interactive-only widget: nothing from it paints until the user opens the AI
+ * drawer, so its code is fetched after hydration instead of riding in every
+ * marketplace route's First Load bundle (perf diet — /search & co.).
+ */
+const PlatformAiWidget = dynamic(
+  () => import('@/components/platform-ai-widget').then((m) => ({ default: m.PlatformAiWidget })),
+  { ssr: false },
+);
 
 export function MarketplaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
