@@ -321,18 +321,28 @@ if TOKEN and p0:
                    f"discountCents={d['data']['orders'][0].get('discountCents')}")
 
 # ---------------------------------------------------------------- 5. engagement
-if TOKEN and p0:
-    st, d = req("POST", f"/products/{p0['id']}/reviews", {"rating": 5, "title": "QA", "body": "Automated QA review body for testing."}, token=TOKEN)
+# Target the throwaway product/store this run created (same lesson as the stock
+# math above): probe reviews/Q&A aimed at the seeded flagship visibly pollute
+# the marketplace's money page — by 2026-12-06 it had accumulated 26 identical
+# unanswered "Is this available in blue?" questions + 6 identical 5-star "QA"
+# reviews (fake 5.0/7 rating) + 6 identical store reviews, all of which had to
+# be moderation-hidden. Run-unique markers keep whatever residue remains
+# searchable and dedupable.
+eng_product = own_product_id or (p0["id"] if p0 else None)
+eng_store = own_store_id or (p0["storeId"] if p0 else None)
+if TOKEN and eng_product and eng_store:
+    run_mark = uuid.uuid4().hex[:8]
+    st, d = req("POST", f"/products/{eng_product}/reviews", {"rating": 5, "title": f"QA {run_mark}", "body": f"Automated QA review body for testing. run={run_mark}"}, token=TOKEN)
     record("engagement", "product review create", ok_shape(d) or st == 409, json.dumps(d)[:120])
-    st, d = req("POST", f"/products/{p0['id']}/qna", {"question": "Is this available in blue?"}, token=TOKEN)
+    st, d = req("POST", f"/products/{eng_product}/qna", {"question": f"Is this available in blue? [qa:{run_mark}]"}, token=TOKEN)
     record("engagement", "product Q&A create", ok_shape(d), json.dumps(d)[:120])
     st, d = req("POST", f"/me/wishlist/{p0['id']}", {}, token=TOKEN)
     record("engagement", "wishlist add", ok_shape(d))
     st, d = req("GET", "/me/wishlist", token=TOKEN)
     record("engagement", "wishlist list", ok_shape(d))
-    st, d = req("POST", f"/stores/{p0['storeId']}/follow", {}, token=TOKEN)
+    st, d = req("POST", f"/stores/{eng_store}/follow", {}, token=TOKEN)
     record("engagement", "store follow", ok_shape(d))
-    st, d = req("POST", f"/stores/{p0['storeId']}/reviews", {"rating": 4, "title": "Nice", "body": "Automated QA store review body."}, token=TOKEN)
+    st, d = req("POST", f"/stores/{eng_store}/reviews", {"rating": 4, "title": f"Nice {run_mark}", "body": f"Automated QA store review body. run={run_mark}"}, token=TOKEN)
     record("engagement", "store review create", ok_shape(d) or st == 409, json.dumps(d)[:120])
 
 # ---------------------------------------------------------------- 6. leads + chat + AI
