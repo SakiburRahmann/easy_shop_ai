@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import type { UserRole } from '@easyshop/shared';
 import { getAuthCache } from '../lib/auth-cache.js';
 import { ApiError } from '../lib/errors.js';
+import { isValidUuid } from '../lib/security.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv, AuthUser } from '../lib/types.js';
 
@@ -102,6 +103,9 @@ export async function assertStoreOwner(c: Context<AppEnv>, storeId: string) {
   const user = c.get('user');
   if (!user) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required');
+  }
+  if (!isValidUuid(storeId)) {
+    throw new ApiError(400, 'INVALID_ID', 'Invalid store ID');
   }
   const admin = createAdminClient(c.env);
   const { data: store, error } = await admin
