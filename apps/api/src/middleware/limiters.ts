@@ -64,10 +64,16 @@ export const analyticsTrackLimiter: RateLimiter = createRateLimiter({
  * POST /discounts/validate lets any visitor probe codes per store. 20/min per
  * IP keeps a real shopper (a handful of code tries at checkout) comfortable
  * while making bulk code dictionary attacks impractically slow.
+ *
+ * bindingEnvKey added 2026-12-06: this bucket was created after the binding
+ * rollout (#69/#92/#94/#96) and initially ran in-memory + DO only. The
+ * edge-wide binding closes the cross-colo gap for this bucket too; the
+ * limiters-sync test now asserts every bucket declares one.
  */
 export const discountValidateLimiter: RateLimiter = createRateLimiter({
   bucket: 'discount-validate',
   max: 20,
   windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_DISCOUNT',
   doEnvKey: 'RATE_LIMIT_DO',
 });

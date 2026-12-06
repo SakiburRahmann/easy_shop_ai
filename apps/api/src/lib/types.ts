@@ -30,6 +30,7 @@ export interface Env {
   RATE_LIMITER_CHAT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_LEADS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_ANALYTICS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_DISCOUNT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   /**
    * Durable Object binding for the AUTHORITATIVE cross-isolate limiter
    * (see [durable_objects] in wrangler.toml and lib/rate-limit-do.ts).
