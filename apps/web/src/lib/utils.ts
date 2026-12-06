@@ -1,11 +1,16 @@
 /** Small shared formatting helpers. Money is stored in cents (shared contract). */
 
 export function formatCents(cents: number, currency = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
+  const safeCurrency = currency && currency.trim().length === 3 ? currency.trim().toUpperCase() : 'USD';
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: safeCurrency,
+      maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    }).format(cents / 100);
+  } catch {
+    return `${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+  }
 }
 
 export function formatDate(iso: string): string {

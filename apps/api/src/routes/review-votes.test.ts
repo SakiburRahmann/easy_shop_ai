@@ -184,3 +184,49 @@ test('GET /products/:slug PDP payload aggregates helpfulness counts per review',
   assert.equal(r2.helpfulCount, 0);
   assert.equal(r2.notHelpfulCount, 1);
 });
+
+test('GET /products/:slug hydrates userVote when authenticated and sets private Cache-Control', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      const u = new URL(url);
+      const p = u.pathname;
+      if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
+      if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
+      if (p.includes('/rest/v1/products')) {
+        if (u.searchParams.get('or')) return jsonResponse([]);
+        return jsonResponse({ ...PDP_PRODUCT, stores: { name: 'EuroShop', slug: 'euroshop', currency: 'EUR' } });
+      }
+      if (p.includes('/rest/v1/product_variants')) return jsonResponse([]);
+      if (p.includes('/rest/v1/product_reviews')) return jsonResponse(PDP_REVIEWS);
+      if (p.includes('/rest/v1/product_qna')) return jsonResponse([]);
+      if (p.includes('/rest/v1/product_review_votes')) {
+        return jsonResponse([
+          { review_id: REVIEW_R1, user_id: USER_ID, vote: 1 },
+          { review_id: REVIEW_R2, user_id: '22222222-4444-4111-8111-111111111111', vote: -1 },
+        ]);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  const res = await app.request(
+    '/api/v1/products/qa-vote-product',
+    { headers: { Authorization: `Bearer ${AUTH_TOKEN}` } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
+  const json = (await res.json()) as {
+    ok: boolean;
+    data: {
+      product: { storeCurrency?: string };
+      reviews: { id: string; userVote: number | null }[];
+    };
+  };
+  assert.equal(json.data.product.storeCurrency, 'EUR');
+  assert.equal(json.data.reviews.find((r) => r.id === REVIEW_R1)?.userVote, 1);
+  assert.equal(json.data.reviews.find((r) => r.id === REVIEW_R2)?.userVote, null);
+});

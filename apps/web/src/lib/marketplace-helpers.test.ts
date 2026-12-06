@@ -6,6 +6,8 @@ import {
   formatCountLabel,
   getCategoryName,
   normalizeAuthEmail,
+  formatFacetPriceBucketLabel,
+  pickFirstAvailableServiceSlot,
   resolveProductSlug,
 } from './marketplace-helpers';
 
@@ -42,4 +44,24 @@ test('resolveProductSlug supports dynamic param, pathname, and ?slug= query', ()
   assert.equal(resolveProductSlug('index', '/product/anc-headphones', null), 'anc-headphones');
   assert.equal(resolveProductSlug('index', '/product', 'anc-headphones'), 'anc-headphones');
   assert.equal(resolveProductSlug('index', '/product', null), 'index');
+});
+
+test('formatFacetPriceBucketLabel formats under, range, and open-ended buckets', () => {
+  assert.equal(formatFacetPriceBucketLabel({ label: 'under_$25', minPriceCents: 0, maxPriceCents: 2500 }), 'Under $25');
+  assert.equal(formatFacetPriceBucketLabel({ label: '$25_to_$50', minPriceCents: 2500, maxPriceCents: 5000 }), '$25 - $50');
+  assert.equal(formatFacetPriceBucketLabel({ label: '$250_and_up', minPriceCents: 25000, maxPriceCents: null }), '$250+');
+});
+
+test('pickFirstAvailableServiceSlot skips unavailable slots', () => {
+  assert.equal(
+    pickFirstAvailableServiceSlot([
+      { date: '2026-12-08', startTime: '09:00', endTime: '10:00', available: false },
+      { date: '2026-12-08', startTime: '11:00', endTime: '12:00', available: true },
+    ])?.startTime,
+    '11:00',
+  );
+  assert.equal(
+    pickFirstAvailableServiceSlot([{ startTime: '09:00', endTime: '10:00', available: false }]),
+    null,
+  );
 });

@@ -78,6 +78,7 @@ export interface ProductDTO {
   storeId: string;
   storeName?: string;
   storeSlug?: string;
+  storeCurrency?: string;
   slug: string;
   title: string;
   subtitle: string;
