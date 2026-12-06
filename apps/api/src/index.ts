@@ -22,6 +22,9 @@ import { sellerRoutes } from './routes/seller.js';
 import { storesRoutes } from './routes/stores.js';
 
 export type { Env, AppEnv, AuthUser } from './lib/types.js';
+// Durable Object classes MUST be exported from the entry point so wrangler
+// registers them for the new_sqlite_classes migration (see wrangler.toml).
+export { RateLimiterDO } from './lib/rate-limit-do.js';
 
 const app = new Hono<AppEnv>();
 

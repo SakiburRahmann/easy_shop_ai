@@ -23,6 +23,7 @@ export const authSignupLimiter: RateLimiter = createRateLimiter({
   max: 8,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_SIGNUP',
+  doEnvKey: 'RATE_LIMIT_DO',
 });
 
 export const aiLimiter: RateLimiter = createRateLimiter({
@@ -30,6 +31,7 @@ export const aiLimiter: RateLimiter = createRateLimiter({
   max: 20,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_AI',
+  doEnvKey: 'RATE_LIMIT_DO',
 });
 
 export const storeChatLimiter: RateLimiter = createRateLimiter({
@@ -37,6 +39,7 @@ export const storeChatLimiter: RateLimiter = createRateLimiter({
   max: 30,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_CHAT',
+  doEnvKey: 'RATE_LIMIT_DO',
 });
 
 export const leadsLimiter: RateLimiter = createRateLimiter({
@@ -44,6 +47,7 @@ export const leadsLimiter: RateLimiter = createRateLimiter({
   max: 10,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_LEADS',
+  doEnvKey: 'RATE_LIMIT_DO',
 });
 
 export const analyticsTrackLimiter: RateLimiter = createRateLimiter({
@@ -51,6 +55,7 @@ export const analyticsTrackLimiter: RateLimiter = createRateLimiter({
   max: 120,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_ANALYTICS',
+  doEnvKey: 'RATE_LIMIT_DO',
 });
 
 /**
@@ -64,4 +69,5 @@ export const discountValidateLimiter: RateLimiter = createRateLimiter({
   bucket: 'discount-validate',
   max: 20,
   windowMs: 60_000,
+  doEnvKey: 'RATE_LIMIT_DO',
 });

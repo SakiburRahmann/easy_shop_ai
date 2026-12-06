@@ -30,6 +30,15 @@ export interface Env {
   RATE_LIMITER_CHAT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_LEADS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
   RATE_LIMITER_ANALYTICS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  /**
+   * Durable Object binding for the AUTHORITATIVE cross-isolate limiter
+   * (see [durable_objects] in wrangler.toml and lib/rate-limit-do.ts).
+   * Strongly consistent counters that hold across isolates AND colos —
+   * required because the ratelimit binding over-allows from some colos
+   * (Cloudflare developer-platform#123) and per-isolate counters never
+   * accumulate under Cloudflare's isolate spreading.
+   */
+  RATE_LIMIT_DO?: import('@cloudflare/workers-types').DurableObjectNamespace;
 }
 
 export interface AuthUser {
