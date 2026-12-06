@@ -30,6 +30,11 @@ function SearchInner() {
   const [meta, setMeta] = useState<PaginatedMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState(params.get('categoryId') ?? '');
+
+  useEffect(() => {
+    setSelectedCategory(params.get('categoryId') ?? '');
+  }, [params]);
 
   const query = {
     q: params.get('q') ?? undefined,
@@ -67,9 +72,27 @@ function SearchInner() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const sp = new URLSearchParams();
-    for (const [k, v] of fd.entries()) if (typeof v === 'string' && v) sp.set(k, v);
+    for (const [k, v] of fd.entries()) {
+      if (typeof v !== 'string' || !v.trim()) continue;
+      if (k === 'minPriceUsd') {
+        const cents = Math.round(Number(v) * 100);
+        if (Number.isFinite(cents) && cents >= 0) sp.set('minPriceCents', String(cents));
+      } else if (k === 'maxPriceUsd') {
+        const cents = Math.round(Number(v) * 100);
+        if (Number.isFinite(cents) && cents >= 0) sp.set('maxPriceCents', String(cents));
+      } else {
+        sp.set(k, v.trim());
+      }
+    }
     router.push(`/search?${sp.toString()}`);
   }
+
+  const minPriceUsdDefault = params.get('minPriceCents')
+    ? String(Math.round(Number(params.get('minPriceCents')) / 100))
+    : '';
+  const maxPriceUsdDefault = params.get('maxPriceCents')
+    ? String(Math.round(Number(params.get('maxPriceCents')) / 100))
+    : '';
 
   return (
     <div className="py-6">
@@ -87,7 +110,8 @@ function SearchInner() {
               <select
                 id="categoryId"
                 name="categoryId"
-                defaultValue={params.get('categoryId') ?? ''}
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
                 className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="">All categories</option>
@@ -109,7 +133,7 @@ function SearchInner() {
                 className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
               >
                 <option value="">All subcategories</option>
-                {BUSINESS_TAXONOMY.find((c) => c.id === params.get('categoryId'))?.subcategories.map((s) => (
+                {BUSINESS_TAXONOMY.find((c) => c.id === selectedCategory)?.subcategories.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -137,23 +161,23 @@ function SearchInner() {
               <div className="flex gap-2">
                 <input
                   type="number"
-                  name="minPriceCents"
+                  name="minPriceUsd"
                   min={0}
-                  step={100}
-                  placeholder="Min (cents)"
-                  defaultValue={params.get('minPriceCents') ?? ''}
+                  step={1}
+                  placeholder="Min ($)"
+                  defaultValue={minPriceUsdDefault}
                   className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
-                  aria-label="Minimum price"
+                  aria-label="Minimum price in USD"
                 />
                 <input
                   type="number"
-                  name="maxPriceCents"
+                  name="maxPriceUsd"
                   min={0}
-                  step={100}
-                  placeholder="Max (cents)"
-                  defaultValue={params.get('maxPriceCents') ?? ''}
+                  step={1}
+                  placeholder="Max ($)"
+                  defaultValue={maxPriceUsdDefault}
                   className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
-                  aria-label="Maximum price"
+                  aria-label="Maximum price in USD"
                 />
               </div>
             </div>

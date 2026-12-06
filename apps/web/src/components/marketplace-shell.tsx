@@ -27,7 +27,7 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
 function SiteFooter() {
   return (
     <footer className="border-t border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 pt-8 pb-20 sm:flex-row sm:px-6 sm:pb-14">
         <p className="text-sm text-zinc-500">
           © {new Date().getFullYear()} EasyShop AI — marketplace, storefronts &amp; agentic AI.
         </p>
