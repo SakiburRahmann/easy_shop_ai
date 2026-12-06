@@ -1,6 +1,6 @@
 name: E2E QA (manual)
 
-# Full live API E2E suite against the deployed Worker (35 checks).
+# Full live API E2E suite against the deployed Worker (~55 checks incl. hardening guards).
 # Manual trigger only — informational, does not gate merges.
 on:
   workflow_dispatch:
