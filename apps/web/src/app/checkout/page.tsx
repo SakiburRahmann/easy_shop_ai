@@ -186,7 +186,7 @@ function CheckoutView() {
         notes: notes.trim() || undefined,
       });
       idempotencyKeyRef.current = null;
-      if (shippingAddress && addressMode === 'new' && saveNewAddress) {
+      if (shippingAddress && (addressMode === 'new' || savedAddresses.length === 0) && saveNewAddress) {
         await saveAddressToProfile(shippingAddress).catch(() => {
           // The order is placed; only the convenience of saving the address failed.
         });
@@ -300,6 +300,7 @@ function CheckoutView() {
                 <>
                   <AddressForm
                     forcedErrors={formErrors.address}
+                    onDraftChange={(next) => setDraft(next)}
                     onSubmit={(address) => {
                       setDraft(address);
                       setFormErrors((current) => ({ ...current, address: {} }));
