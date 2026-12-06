@@ -1013,11 +1013,16 @@ export function DiscountsModule({
   const [value, setValue] = useState('15');
   const [minOrderDollars, setMinOrderDollars] = useState('50');
   const [description, setDescription] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    if (cleanCode.length < 2) return;
+    if (cleanCode.length < 2) {
+      setError('Discount code must be at least 2 characters.');
+      return;
+    }
     const rawVal = Number(value) || 10;
     const payload = {
       code: cleanCode,
@@ -1027,26 +1032,33 @@ export function DiscountsModule({
       minOrderCents: Math.max(0, Math.round((Number(minOrderDollars) || 0) * 100)),
       isActive: true,
     };
-
-    if (demoMode) {
-      onDiscountsChange([
-        {
-          id: `disc-${Date.now()}`,
-          storeId: store.id,
-          usedCount: 0,
-          maxUses: null,
-          expiresAt: null,
-          createdAt: new Date().toISOString(),
-          ...payload,
-        },
-        ...discounts,
-      ]);
-    } else {
-      const created = await sellerApi.createDiscount(store.id, payload);
-      onDiscountsChange([created, ...discounts]);
+    setError(null);
+    setBusy(true);
+    try {
+      if (demoMode) {
+        onDiscountsChange([
+          {
+            id: `disc-${Date.now()}`,
+            storeId: store.id,
+            usedCount: 0,
+            maxUses: null,
+            expiresAt: null,
+            createdAt: new Date().toISOString(),
+            ...payload,
+          },
+          ...discounts,
+        ]);
+      } else {
+        const created = await sellerApi.createDiscount(store.id, payload);
+        onDiscountsChange([created, ...discounts]);
+      }
+      setCode('');
+      setDescription('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create discount code.');
+    } finally {
+      setBusy(false);
     }
-    setCode('');
-    setDescription('');
   };
 
   return (
@@ -1057,6 +1069,11 @@ export function DiscountsModule({
           Verified codes apply server-side at checkout per store.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <form
         onSubmit={handleCreate}
@@ -1125,11 +1142,20 @@ export function DiscountsModule({
 
             <button
               type="button"
+              disabled={busy}
               onClick={async () => {
-                if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
-                onDiscountsChange(discounts.filter((item) => item.id !== d.id));
+                setError(null);
+                setBusy(true);
+                try {
+                  if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
+                  onDiscountsChange(discounts.filter((item) => item.id !== d.id));
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Unable to delete discount code.');
+                } finally {
+                  setBusy(false);
+                }
               }}
-              className="text-stone-400 hover:text-rose-600 cursor-pointer"
+              className="text-stone-400 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -1156,17 +1182,27 @@ export function MarketsShippingModule({
 }) {
   const [form, setForm] = useState<ShippingProfileDTO>(shipping);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!demoMode) {
-      const updated = await sellerApi.upsertShipping(store.id, form);
-      onShippingChange(updated);
-    } else {
-      onShippingChange(form);
+    setSaving(true);
+    setError(null);
+    try {
+      if (!demoMode) {
+        const updated = await sellerApi.upsertShipping(store.id, form);
+        onShippingChange(updated);
+      } else {
+        onShippingChange(form);
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save shipping settings.');
+    } finally {
+      setSaving(false);
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
   };
 
   return (
@@ -1177,6 +1213,11 @@ export function MarketsShippingModule({
           Authoritative shipping thresholds and tax basis points calculated during multi-store checkout.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
         <div className="grid gap-4 sm:grid-cols-2">
