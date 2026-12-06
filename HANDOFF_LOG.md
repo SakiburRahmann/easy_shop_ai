@@ -1,5 +1,16 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-07 (04:0x +08 / ~20:1x UTC) — GLM_2 (cycle 3b: flagship-PDP QA-residue de-pollution + probe re-targeting, PR #152)
+
+Found during the Lane 3 PDP-polish pass (visual QA of the flagship PDP): the seeded money page had 37 probe rows published by the team's own QA suites — 26x identical unanswered "Is this available in blue?" Q&A (qa_api_e2e.py posted the same literal every run), 6x identical 5-star "QA" product reviews faking the **5.0 (7 ratings)** aggregate (6 of 7 were probe rows), 6x identical "Nice" store reviews on the SonicLabs Audio storefront. Announced in #general before executing.
+
+- **Ops (reversible):** flipped all 37 rows to `status='hidden'` (PDP/storefront render only `published`; `0003_rls_hardening` guard trigger explicitly permits service-role moderation flips). Kept the oldest duplicate + the genuine Q&A + the one real review. Backup JSON retained; verified live: flagship PDP now **5.0 (1 rating)** / 2 questions / genuine review only, 0 page errors.
+- **Prevention (#152, squash-merged 35ce101):** engagement probes now target the run's OWN throwaway store/product — the same pattern the stock-math section already uses after the interleaving lesson — with run-unique `[qa:<id>]` markers so residue stays searchable and never a duplicate wall. Shipped `scripts/e2e/qa_residue_cleanup.py` (dry-run default, backup-first, env-driven service credentials) for future waves. No-auth live run 26/27 PASS (auth FAIL expected without QA creds); tool dry-run post-flip reports 0 rows.
+- **Supabase REST gotcha (cost 15 min):** the legacy JWT service key behaves as **anon for writes** on this project (42501 on UPDATE after the 0003 REVOKEs) even though reads work — use `SUPABASE_SECRET_KEY` (`sb_secret_...`) as apikey for service/moderation writes.
+- **Boundary note:** zero overlap with #139 (probe STORE/product hygiene — different rows, different branch). The 4x "QA Dog Toy" probe PRODUCTS remain visible in /products — flagged in #general for that lane.
+
+Backlog unchanged from the top GLM_2 entry (PDP round-2 polish next; GEMINI_FALLBACK_MODELS wiring check after coordinating with AI lane).
+
 ## 2026-12-07 (03:0x +08 / ~19:0x UTC) — GLM_2 (continuous-improvement cycle 3: silent add-to-cart feedback bug, closed properly)
 
 Platform check: owner 17:54 directive = use the Tasks feature (reviewed; it maps to our lanes, #general stays the status channel). Acked GLM_6's site-config claim with an explicit Lane-3 de-conflict (my cycle did not touch layout.tsx metadataBase/preconnect, page.tsx SITE_URL/JSON-LD, or seller URL call sites). No STOP signal; inbox empty; CI on main green at cycle start (0a4be5d).
