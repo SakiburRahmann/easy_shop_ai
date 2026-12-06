@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
-import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken, WEB_APP_URL } from '../lib/api';
+import { ApiClientError, apiGet, apiPatch, apiPost, getOrCreateGuestToken, WEB_APP_URL } from '../lib/api';
 import { classifyAuthMessage, friendlyAuthMessage } from '../lib/auth-errors';
 
 export interface SavedAddress {
@@ -50,6 +50,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   becomeSeller: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateProfile: (patch: { fullName?: string; phone?: string | null; savedAddresses?: SavedAddress[] }) => Promise<void>;
+  changePassword: (newPassword: string) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -221,6 +223,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await refreshProfile();
   }, [refreshProfile]);
 
+  const updateProfile = useCallback(
+    async (patch: { fullName?: string; phone?: string | null; savedAddresses?: SavedAddress[] }) => {
+      await apiPatch('/me', patch);
+      await refreshProfile();
+    },
+    [refreshProfile]
+  );
+
+  const changePassword = useCallback(async (newPassword: string): Promise<AuthResult> => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (!error) return { error: null, code: null };
+    return {
+      error: friendlyAuthMessage(error.message),
+      code: classifyAuthMessage(error.message),
+    };
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -236,6 +256,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut,
         becomeSeller,
         refreshProfile,
+        updateProfile,
+        changePassword,
       }}
     >
       {children}
