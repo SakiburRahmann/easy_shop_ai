@@ -22,7 +22,9 @@ export const EMBEDDING_DIMENSIONS = 1024;
 
 /** Subset of `AppEnv` the embedding path needs (kept narrow for tests). */
 export interface SemanticEnv {
-  AI?: { run: (model: string, input: { text: string[] }) => Promise<{ data?: number[][] }> };
+  // Matches the widened `Env['AI']` signature (provider fallback shares the
+  // binding); payloads are validated by parseEmbeddingResponse.
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<unknown> };
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_API_TOKEN?: string;
 }
