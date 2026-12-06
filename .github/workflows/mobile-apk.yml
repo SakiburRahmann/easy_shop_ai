@@ -17,6 +17,8 @@ jobs:
   build-android-apk:
     name: Expo Prebuild & Android APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish the APK to GitHub Releases (mobile-latest tag)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,3 +79,24 @@ jobs:
           name: easyshop-ai-android-apk
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      # Owner directive 2026-12-06: the app must be DOWNLOADABLE from our
+      # website. Artifacts need a GitHub login — a Release asset does not.
+      # Rolling tag `mobile-latest` (marked latest, assets --clobbered) keeps
+      # the URL stable: .../releases/latest/download/easyshop-ai.apk
+      # The /app download page links exactly that URL.
+      - name: Publish APK to GitHub Releases (mobile-latest)
+        if: steps.check_expo.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls apps/mobile/android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK" easyshop-ai.apk
+          if gh release view mobile-latest > /dev/null 2>&1; then
+            gh release upload mobile-latest easyshop-ai.apk --clobber
+          else
+            gh release create mobile-latest easyshop-ai.apk \
+              --title "EasyShop AI — Android app (latest)" \
+              --notes "Automated CI build of the EasyShop AI Android app (Expo/React Native). Install: download easyshop-ai.apk, allow 'Install unknown apps' for your browser, open the APK. Requires Android 8.0+. This release is kept up to date with every successful main build." \
+              --latest
+          fi
