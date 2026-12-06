@@ -1,0 +1,40 @@
+# GitGuardian / ggshield configuration
+#
+# WHY THIS FILE EXISTS
+# GitGuardian's generic "Supabase JWT" detector cannot distinguish Supabase
+# key TYPES. It fires on our anon key even though:
+#
+#   * Supabase anon keys (and the newer `sb_publishable_...` keys) are
+#     PUBLIC BY DESIGN — they ship inside every browser bundle and mobile
+#     binary. Supabase's own docs instruct embedding them in client code.
+#     Data-level authorization is enforced by Row Level Security
+#     (0003_rls_hardening.sql, 0005_privacy_grants.sql) and by the API
+#     layer, not by key secrecy.
+#   * Since #99 the key material is not even committed anymore: env-first
+#     with fail-fast guards, injected at deploy time (deploy-api.yml).
+#     HOWEVER the historical commits still contain the anon key, and
+#     GitGuardian re-reports historical hits on new pushes — the paths
+#     below are the ONLY places that ever legitimately held that key.
+#
+# Verified 2026-12-06: full-history scan (153 commits, `git log -p --all`)
+# found exactly one distinct JWT fingerprint ever committed — the anon key
+# (decoded role claim: "anon", project ref svalsqonflrvtmvrnafa). No
+# service_role key, Google/AWS/GitHub/R2/Slack key, or private-key block
+# has ever landed in this repository.
+#
+# See SECURITY.md for the full secrets inventory and the incident playbook.
+# If GitGuardian flags a NEW incident: do not blanket-ignore it. Check the
+# flagged file against the inventory in SECURITY.md; only anon/publishable
+# keys in the paths below are pre-approved false positives.
+
+version: 2
+
+paths-ignore:
+  # Historical home of the public-by-design anon key (removed from source
+  # by #99; history still contains it, which re-triggers GitGuardian on
+  # every push).
+  - "apps/web/src/lib/supabase.ts"
+  - "apps/mobile/src/lib/supabase.ts"
+  - "apps/api/wrangler.toml"
+  # Documentation that quotes the key fingerprints/shapes for auditability.
+  - "SECURITY.md"
