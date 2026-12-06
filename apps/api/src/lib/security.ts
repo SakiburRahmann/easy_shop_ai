@@ -64,3 +64,31 @@ export function isSafeHttpUrl(raw: string | undefined | null): boolean {
     return false;
   }
 }
+
+/**
+ * Cap free-form analytics metadata before it reaches the DB.
+ *
+ * `metadata` on the public analytics ingestion paths is an arbitrary JSON
+ * object supplied by the caller. Without a cap a single abusive client could
+ * store megabytes per event (the per-IP limiter only bounds request count,
+ * not payload size). The event row itself is always kept — oversized
+ * diagnostics payload is dropped and replaced with a marker so dashboards can
+ * tell the difference between "no metadata" and "metadata dropped".
+ */
+export function capMetadata(
+  metadata: unknown,
+  maxBytes = 2048
+): Record<string, unknown> {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return {};
+  }
+  try {
+    const json = JSON.stringify(metadata);
+    if (json.length <= maxBytes) {
+      return metadata as Record<string, unknown>;
+    }
+    return { dropped: true, originalBytes: json.length };
+  } catch {
+    return {};
+  }
+}

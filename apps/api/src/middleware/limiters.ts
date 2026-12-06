@@ -40,3 +40,16 @@ export const analyticsTrackLimiter: RateLimiter = createRateLimiter({
   max: 120,
   windowMs: 60_000,
 });
+
+/**
+ * Public promo-code validation — brute-force / enumeration brake.
+ *
+ * POST /discounts/validate lets any visitor probe codes per store. 20/min per
+ * IP keeps a real shopper (a handful of code tries at checkout) comfortable
+ * while making bulk code dictionary attacks impractically slow.
+ */
+export const discountValidateLimiter: RateLimiter = createRateLimiter({
+  bucket: 'discount-validate',
+  max: 20,
+  windowMs: 60_000,
+});

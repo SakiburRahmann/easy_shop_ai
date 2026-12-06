@@ -5,7 +5,7 @@ import { StoresDirectoryQuerySchema } from '@easyshop/shared';
 import { withEdgeCache } from '../lib/edge-cache.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
-import { isValidUuid } from '../lib/security.js';
+import { capMetadata, isValidUuid } from '../lib/security.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import { analyticsTrackLimiter } from '../middleware/limiters.js';
@@ -314,7 +314,7 @@ storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (
     event_type: eventType,
     path: typeof body.path === 'string' ? body.path.slice(0, 300) : '/',
     product_id: productId,
-    metadata: typeof body.metadata === 'object' && body.metadata ? body.metadata : {},
+    metadata: capMetadata(body.metadata),
   });
 
   return jsonOk(c, { recorded: true }, 201);

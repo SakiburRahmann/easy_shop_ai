@@ -121,12 +121,18 @@ engagementRoutes.post('/products/:productId/qna', requireAuth, async (c) => {
 
 engagementRoutes.get('/me/wishlist', requireAuth, async (c) => {
   const userId = c.get('userId')!;
+  // Hard cap: this used to be an unbounded query — a hoarder account with
+  // thousands of saved rows paid a huge DB read + JSON payload on every visit.
+  // ?limit is supported for paging clients; default 100 covers every current UI.
+  const rawLimit = Number(c.req.query('limit'));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 200) : 100;
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('wishlists')
     .select('product_id, created_at, products(*, stores(name, slug))')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(limit);
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   const products = (data ?? [])
@@ -214,12 +220,16 @@ engagementRoutes.get('/me/recently-viewed', requireAuth, async (c) => {
 
 engagementRoutes.get('/me/following', requireAuth, async (c) => {
   const userId = c.get('userId')!;
+  // Same unbounded-query hard cap as /me/wishlist above.
+  const rawLimit = Number(c.req.query('limit'));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 200) : 100;
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('store_follows')
     .select('store_id, created_at, stores(*)')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(limit);
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   const stores = (data ?? [])
