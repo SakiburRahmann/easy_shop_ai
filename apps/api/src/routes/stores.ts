@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { StoresDirectoryQuerySchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapWebsiteRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import type { AppEnv } from '../lib/types.js';
 
 export const storesRoutes = new Hono<AppEnv>();
@@ -64,7 +67,29 @@ storesRoutes.get('/stores', async (c) => {
   const { data, error, count } = await query.range(from, to);
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
 
+  // Same zero-hit semantic fallback as /products: a query like "stores selling
+  // knitwear" matches no store name/tagline with ilike, but pgvector finds the
+  // relevant active stores. Degrades to the empty result on any failure.
+  if ((count ?? 0) === 0 && q.q && q.q.trim()) {
+    const semantic = await semanticStoreSearch(c, admin, q);
+    if (semantic) {
+      c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+      return semantic;
+    }
+  }
+
   const storesList = data ?? [];
+  const stores = await attachStorePreviews(admin, storesList);
+
+  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+  return jsonOk(c, stores, 200, buildPaginatedMeta(q.page, q.limit, count ?? stores.length));
+});
+
+/** Top preview products per store, shared by the full-text and semantic paths. */
+async function attachStorePreviews(
+  admin: SupabaseClient,
+  storesList: Record<string, unknown>[]
+): Promise<Array<Record<string, unknown> & { previewProducts: unknown[] }>> {
   const ids = storesList.map((s) => String(s.id));
   const previewMap = new Map<
     string,
@@ -97,14 +122,83 @@ storesRoutes.get('/stores', async (c) => {
     }
   }
 
-  const stores = storesList.map((r) => ({
+  return storesList.map((r) => ({
     ...mapStoreRow(r),
     previewProducts: previewMap.get(String(r.id)) ?? [],
   }));
+}
 
-  c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
-  return jsonOk(c, stores, 200, buildPaginatedMeta(q.page, q.limit, count ?? stores.length));
-});
+type StoreSort = 'featured' | 'top_rated' | 'most_followed' | 'best_selling' | 'newest';
+
+async function semanticStoreSearch(
+  c: Context<AppEnv>,
+  admin: SupabaseClient,
+  q: {
+    q?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    minRating?: number;
+    sort: StoreSort;
+    page: number;
+    limit: number;
+  }
+): Promise<Response | null> {
+  if (!q.q) return null;
+  const embedding = await embedQuery(q.q, c.env);
+  if (!embedding) return null;
+
+  const { data: matches, error } = await admin.rpc('match_stores_semantic', {
+    query_embedding: vectorToText(embedding),
+    match_limit: 24,
+    p_category_id: q.categoryId ?? null,
+    p_subcategory_id: q.subcategoryId ?? null,
+  });
+  if (error || !Array.isArray(matches) || matches.length === 0) return null;
+
+  const ranked = matches as Array<{ id: string }>;
+  const { data: rows, error: rowsError } = await admin
+    .from('stores')
+    .select('*')
+    .eq('status', 'active')
+    .in('id', ranked.map((m) => String(m.id)));
+  if (rowsError) return null;
+
+  const num = (v: unknown) => Number(v ?? 0);
+  const byId = new Map((rows ?? []).map((row) => [String(row.id), row as Record<string, unknown>]));
+  let ordered = ranked.flatMap((m) => {
+    const row = byId.get(String(m.id));
+    if (!row) return [];
+    if (q.minRating !== undefined && num(row.rating_avg) < q.minRating) return [];
+    return [row];
+  });
+
+  if (q.sort !== 'featured') {
+    // `featured` keeps the pgvector similarity order; the other sorts mirror
+    // the SQL ordering used by the full-text path.
+    ordered = [...ordered].sort((a, b) => {
+      switch (q.sort) {
+        case 'top_rated':
+          return num(b.rating_avg) - num(a.rating_avg) || num(b.rating_count) - num(a.rating_count);
+        case 'most_followed':
+          return num(b.follower_count) - num(a.follower_count) || num(b.rating_avg) - num(a.rating_avg);
+        case 'best_selling':
+          return num(b.sales_count) - num(a.sales_count) || num(b.rating_avg) - num(a.rating_avg);
+        case 'newest':
+          return String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
+        default:
+          return 0;
+      }
+    });
+  }
+
+  const paged = inMemoryPaginate(ordered, q.page, q.limit);
+  if (paged.total === 0) return null;
+  const stores = await attachStorePreviews(admin, paged.rows);
+  return jsonOk(c, stores, 200, {
+    ...buildPaginatedMeta(q.page, q.limit, paged.total),
+    semantic: true,
+  });
+}
 
 storesRoutes.get('/stores/:slug', async (c) => {
   const slug = c.req.param('slug');

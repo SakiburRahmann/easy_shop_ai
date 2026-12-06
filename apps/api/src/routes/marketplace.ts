@@ -1,8 +1,11 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceSearchQuerySchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapVariantRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import type { AppEnv } from '../lib/types.js';
 
 export const marketplaceRoutes = new Hono<AppEnv>();
@@ -119,6 +122,21 @@ marketplaceRoutes.get('/products', async (c) => {
   const { data, error, count } = await query.range(from, to);
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
 
+  // Zero exact hits is where the semantic pass earns its keep: `ilike` only
+  // matches literal substrings, so "comfy running shoes" never finds
+  // "Stride Cushioned Trainers" and "headphones under $50" never matches the
+  // price filter at all. Embedding the query and asking pgvector for
+  // facet-filtered neighbors fills the empty page instead of dead-ending the
+  // shopper. Every failure mode (no credentials, model outage, RPC error)
+  // degrades to the plain empty full-text result — never a 500.
+  if ((count ?? 0) === 0 && q.q && q.q.trim()) {
+    const semantic = await semanticProductSearch(c, admin, q);
+    if (semantic) {
+      c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+      return semantic;
+    }
+  }
+
   c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
   return jsonOk(
     c,
@@ -127,6 +145,98 @@ marketplaceRoutes.get('/products', async (c) => {
     buildPaginatedMeta(q.page, q.limit, count ?? (data ?? []).length)
   );
 });
+
+/** Facets the SQL semantic function does not cover; applied in JS instead. */
+function passesRowFacets(
+  row: { store_id?: string; fulfillment_type?: string; rating_avg?: number },
+  q: { storeId?: string; fulfillmentType?: 'physical' | 'digital' | 'service'; minRating?: number }
+): boolean {
+  if (q.storeId && String(row.store_id) !== q.storeId) return false;
+  if (q.fulfillmentType && row.fulfillment_type !== q.fulfillmentType) return false;
+  if (q.minRating !== undefined && Number(row.rating_avg ?? 0) < q.minRating) return false;
+  return true;
+}
+
+type ProductSort = 'relevance' | 'best_selling' | 'price_asc' | 'price_desc' | 'top_rated' | 'newest';
+
+/** Mirror of the SQL ordering for the semantic rows, so ?sort= keeps working. */
+function sortProductRows(rows: Record<string, unknown>[], sort: ProductSort): Record<string, unknown>[] {
+  const num = (v: unknown) => Number(v ?? 0);
+  const sorted = [...rows];
+  switch (sort) {
+    case 'price_asc':
+      return sorted.sort((a, b) => num(a.price_cents) - num(b.price_cents));
+    case 'price_desc':
+      return sorted.sort((a, b) => num(b.price_cents) - num(a.price_cents));
+    case 'top_rated':
+      return sorted.sort((a, b) => num(b.rating_avg) - num(a.rating_avg) || num(b.rating_count) - num(a.rating_count));
+    case 'newest':
+      return sorted.sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
+    case 'best_selling':
+    case 'relevance':
+    default:
+      // `relevance` keeps the pgvector similarity order the RPC returned.
+      return sorted;
+  }
+}
+
+async function semanticProductSearch(
+  c: Context<AppEnv>,
+  admin: SupabaseClient,
+  q: {
+    q?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    storeId?: string;
+    fulfillmentType?: 'physical' | 'digital' | 'service';
+    minPriceCents?: number;
+    maxPriceCents?: number;
+    minRating?: number;
+    sort: ProductSort;
+    page: number;
+    limit: number;
+  }
+): Promise<Response | null> {
+  if (!q.q) return null;
+  const embedding = await embedQuery(q.q, c.env);
+  if (!embedding) return null;
+
+  const { data: matches, error } = await admin.rpc('match_products_semantic', {
+    query_embedding: vectorToText(embedding),
+    match_limit: 24,
+    p_category_id: q.categoryId ?? null,
+    p_subcategory_id: q.subcategoryId ?? null,
+    p_min_price: q.minPriceCents ?? null,
+    p_max_price: q.maxPriceCents ?? null,
+  });
+  if (error || !Array.isArray(matches) || matches.length === 0) return null;
+
+  const ranked = matches as Array<{ id: string }>;
+  const { data: rows, error: rowsError } = await admin
+    .from('products')
+    .select('*, stores(name, slug)')
+    .eq('status', 'active')
+    .in('id', ranked.map((m) => String(m.id)));
+  if (rowsError) return null;
+
+  const byId = new Map((rows ?? []).map((row) => [String(row.id), row]));
+  const ordered = sortProductRows(
+    ranked.flatMap((m) => {
+      const row = byId.get(String(m.id));
+      return row && passesRowFacets(row as Record<string, unknown>, q) ? [row as Record<string, unknown>] : [];
+    }),
+    q.sort
+  );
+
+  const paged = inMemoryPaginate(ordered, q.page, q.limit);
+  if (paged.total === 0) return null;
+  return jsonOk(
+    c,
+    paged.rows.map((r) => mapProductRow(r)),
+    200,
+    { ...buildPaginatedMeta(q.page, q.limit, paged.total), semantic: true }
+  );
+}
 
 marketplaceRoutes.get('/products/compare', async (c) => {
   const rawIds = c.req.query('ids') || '';
