@@ -32,32 +32,79 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
 }
 
 function SiteFooter() {
+  const year = new Date().getFullYear();
+  const columns: { heading: string; links: { href: string; label: string }[] }[] = [
+    {
+      heading: 'Shop',
+      links: [
+        { href: '/', label: 'Marketplace' },
+        { href: '/search', label: 'Search products' },
+        { href: '/stores', label: 'All stores' },
+        { href: '/compare', label: 'Compare products' },
+      ],
+    },
+    {
+      heading: 'Sell',
+      links: [
+        { href: '/sell', label: 'Become a seller' },
+        { href: '/seller', label: 'Seller Studio' },
+        { href: '/seller/editor', label: 'Storefront editor' },
+      ],
+    },
+    {
+      heading: 'Account',
+      links: [
+        { href: '/orders', label: 'Orders' },
+        { href: '/cart', label: 'Cart' },
+        { href: '/wishlist', label: 'Wishlist' },
+        { href: '/account', label: 'Account settings' },
+      ],
+    },
+  ];
+
   return (
     <footer className="border-t border-zinc-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 pt-8 pb-24 sm:flex-row sm:px-6 sm:pb-10 sm:pr-44">
-        <p className="text-sm text-zinc-500">
-          © {new Date().getFullYear()} EasyShop AI — marketplace, storefronts &amp; agentic AI.
-        </p>
-        <nav className="flex flex-wrap gap-4 text-sm text-zinc-500" aria-label="Footer">
-          <Link href="/stores" className="hover:text-zinc-900">
-            All Stores
-          </Link>
-          <Link href="/search" className="hover:text-zinc-900">
-            Search
-          </Link>
-          <Link href="/compare" className="hover:text-zinc-900">
-            Compare
-          </Link>
-          <Link href="/orders" className="hover:text-zinc-900">
-            Orders
-          </Link>
-          <Link href="/seller" className="hover:text-zinc-900">
-            Seller Studio
-          </Link>
-          <Link href="/admin" className="hover:text-zinc-900">
-            Admin
-          </Link>
-        </nav>
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+          <div className="col-span-2 sm:col-span-1">
+            <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-sm font-black text-white">
+                ES
+              </span>
+              <span>
+                EasyShop<span className="text-accent">AI</span>
+              </span>
+            </Link>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-500">
+              A multi-store marketplace for independent brands — physical goods, digital downloads
+              and bookable services, with AI-guided merchandising.
+            </p>
+          </div>
+          {columns.map((col) => (
+            <nav key={col.heading} aria-label={`Footer — ${col.heading}`}>
+              <h3 className="text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase">
+                {col.heading}
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {col.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className="text-sm text-zinc-500 hover:text-accent">
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-zinc-200 pt-6 pb-24 sm:flex-row sm:items-center sm:pb-6 sm:pr-44">
+          <p className="text-xs text-zinc-500">
+            © {year} EasyShop AI — marketplace, storefronts &amp; agentic AI.
+          </p>
+          <p className="text-xs text-zinc-400">
+            Built for sellers. Powered by store AIs that actually answer.
+          </p>
+        </div>
       </div>
     </footer>
   );
