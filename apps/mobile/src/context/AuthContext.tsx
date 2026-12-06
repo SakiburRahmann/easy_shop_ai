@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
 import { ApiClientError, apiGet, apiPatch, apiPost, getOrCreateGuestToken, WEB_APP_URL } from '../lib/api';
+import { registerPushToken } from '../lib/push';
 import { classifyAuthMessage, friendlyAuthMessage } from '../lib/auth-errors';
 
 export interface SavedAddress {
@@ -83,16 +83,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Real Expo push token registration (see src/lib/push.ts). Skips cleanly
+  // when no EAS projectId is configured instead of storing an unpushable
+  // placeholder row on the server.
   const registerDevice = useCallback(async () => {
-    try {
-      const token = `expo_mobile_${Platform.OS}`;
-      await apiPost('/me/device-token', {
-        expoPushToken: token,
-        platform: Platform.OS === 'ios' ? 'ios' : 'android',
-      });
-    } catch {
-      // Non-blocking
-    }
+    await registerPushToken();
   }, []);
 
   useEffect(() => {
