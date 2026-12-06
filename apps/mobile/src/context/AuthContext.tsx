@@ -29,6 +29,22 @@ export interface UserProfile {
   savedAddresses: SavedAddress[];
 }
 
+function mapMobileAuthError(msg: string): string {
+  if (/email not confirmed/i.test(msg)) {
+    return 'Your email is not confirmed yet. Try creating the account again to confirm it automatically.';
+  }
+  if (/invalid login credentials/i.test(msg)) {
+    return 'Wrong email or password. Please double-check and try again.';
+  }
+  if (/already (been )?registered|already exists|email_exists/i.test(msg)) {
+    return 'An account with this email already exists. Please sign in instead.';
+  }
+  if (/rate.?limit|too many|over_email_send_rate_limit/i.test(msg)) {
+    return 'Too many attempts. Please wait a minute and try again.';
+  }
+  return msg;
+}
+
 interface AuthContextValue {
   user: User | null;
   session: Session | null;
@@ -129,15 +145,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
     const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
     });
-    return { error: error?.message ?? null };
+    return { error: error ? mapMobileAuthError(error.message) : null };
   }, []);
 
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
     const supabase = getSupabaseClient();
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
     try {
       // Server-side sign-up: account created already confirmed, then sign in
@@ -147,11 +163,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: cleanEmail,
         password,
       });
-      return { error: error?.message ?? null };
+      return { error: error ? mapMobileAuthError(error.message) : null };
     } catch (err) {
       if (err instanceof ApiClientError && err.status > 0) {
         // Definitive API answer (duplicate email, validation, ...) — surface it.
-        return { error: err.message };
+        return { error: mapMobileAuthError(err.message) };
       }
       // Worker unreachable: legacy client-side flow.
       const { data, error } = await supabase.auth.signUp({

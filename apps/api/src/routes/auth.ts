@@ -1,6 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { AddressSchema } from '@easyshop/shared';
+import {
+  canRecoverUnconfirmedUser,
+  findAuthUserByEmail,
+  isDuplicateEmailErrorMessage,
+  mapAdminCreateUserError,
+  SignUpPayloadSchema,
+} from '../lib/auth-signup.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
@@ -22,14 +29,19 @@ export const authRoutes = new Hono<AppEnv>();
  * client signs in immediately afterwards. The `handle_new_user` DB trigger
  * still fires, so the profile row is created as usual.
  */
-const SignUpSchema = z.object({
-  email: z.string().trim().toLowerCase().email().max(200),
-  password: z.string().min(8).max(72),
-  fullName: z.string().trim().min(1).max(120),
-});
-
 authRoutes.post('/auth/sign-up', async (c) => {
-  const body = await parseJsonBody(c, SignUpSchema);
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch {
+    throw new ApiError(400, 'INVALID_JSON', 'Request body must be valid JSON');
+  }
+  const parsed = SignUpPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    const firstMsg = parsed.error.issues[0]?.message ?? 'Invalid sign-up details';
+    throw new ApiError(400, 'VALIDATION_ERROR', firstMsg, parsed.error.flatten());
+  }
+  const body = parsed.data;
   const admin = createAdminClient(c.env);
   const { data, error } = await admin.auth.admin.createUser({
     email: body.email,
@@ -39,24 +51,38 @@ authRoutes.post('/auth/sign-up', async (c) => {
   });
   if (error) {
     const msg = error.message ?? 'Sign-up failed';
-    if (/already (been )?registered|already exists|duplicate/i.test(msg)) {
-      throw new ApiError(
-        409,
-        'EMAIL_EXISTS',
-        'An account with this email already exists. Please sign in or reset your password.'
-      );
+    if (isDuplicateEmailErrorMessage(msg)) {
+      // Unblock accounts that were created before email confirmation was bypassed
+      // and left unconfirmed with zero successful sign-ins.
+      const existing = await findAuthUserByEmail(admin, body.email);
+      if (canRecoverUnconfirmedUser(existing)) {
+        const { data: updated, error: updateErr } = await admin.auth.admin.updateUserById(existing.id, {
+          password: body.password,
+          email_confirm: true,
+          user_metadata: { ...(existing.user_metadata ?? {}), full_name: body.fullName },
+        });
+        if (!updateErr && updated.user) {
+          await admin.from('profiles').upsert(
+            { id: existing.id, email: body.email, full_name: body.fullName },
+            { onConflict: 'id' }
+          );
+          return jsonOk(
+            c,
+            {
+              user: {
+                id: updated.user.id,
+                email: updated.user.email ?? body.email,
+                fullName: body.fullName,
+              },
+              confirmed: true,
+              recovered: true,
+            },
+            201
+          );
+        }
+      }
     }
-    if (/email_address_invalid|invalid email/i.test(msg)) {
-      throw new ApiError(
-        400,
-        'EMAIL_INVALID',
-        'This email address is not accepted. Please use a standard email domain.'
-      );
-    }
-    if (/rate.?limit|too many/i.test(msg)) {
-      throw new ApiError(429, 'RATE_LIMITED', 'Too many sign-up attempts. Please try again in a few minutes.');
-    }
-    throw new ApiError(502, 'SIGNUP_FAILED', `Sign-up is temporarily unavailable: ${msg}`);
+    throw mapAdminCreateUserError(msg);
   }
   return jsonOk(
     c,
