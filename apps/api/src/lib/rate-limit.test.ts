@@ -109,26 +109,34 @@ function bindingEnv(verdicts: boolean[], calls: string[] = []): Record<string, u
   };
 }
 
-test('binding success passes through without consulting the in-memory window', async () => {
+test('binding success does NOT bypass the in-memory brake (both layers consulted)', async () => {
+  // Production regression guard (2026-12-06): the ratelimit binding's simple
+  // mode can return success:true indefinitely from some colos (Cloudflare
+  // developer-platform#123). A binding allow verdict must never skip the
+  // per-isolate sliding window — otherwise a silently-broken binding disables
+  // rate limiting entirely, which is exactly what a 28x 201 live burst showed.
   const calls: string[] = [];
   const limiter = createRateLimiter({
     bucket: 'bind-ok',
-    max: 1,
+    max: 2,
     windowMs: 60_000,
     bindingEnvKey: 'RATE_LIMITER_T',
   });
   const testApp = harness(limiter.middleware);
-  const env = bindingEnv([true, true, true], calls);
+  const env = bindingEnv([true, true, true, true, true], calls); // binding always over-allows
 
-  for (let i = 0; i < 3; i++) {
-    const res = await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '198.51.100.9' } }, env as never);
-    assert.equal(res.status, 200, `binding-verdict call ${i} should pass`);
-  }
-  assert.equal(limiter.store.size, 0, 'in-memory store must stay untouched when the binding answers');
+  assert.equal((await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '198.51.100.9' } }, env as never)).status, 200);
+  assert.equal((await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '198.51.100.9' } }, env as never)).status, 200);
+  const blocked = await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '198.51.100.9' } }, env as never);
+  assert.equal(blocked.status, 429, 'in-memory window must still enforce when the binding over-allows');
+  const body = (await blocked.json()) as { error: { code: string } };
+  assert.equal(body.error.code, 'RATE_LIMITED');
+  assert.equal(limiter.store.size, 1, 'in-memory store records every binding-passed request');
+  assert.ok(calls.length >= 3, 'binding consulted on every request');
   assert.ok(calls.every((k) => k.startsWith('bind-ok:198.51.100.9')));
 });
 
-test('binding failure returns 429 RATE_LIMITED with Retry-After', async () => {
+test('binding failure returns 429 RATE_LIMITED with Retry-After even before in-memory capacity is reached', async () => {
   const limiter = createRateLimiter({
     bucket: 'bind-deny',
     max: 5,
@@ -145,6 +153,7 @@ test('binding failure returns 429 RATE_LIMITED with Retry-After', async () => {
   assert.ok(blocked.headers.get('Retry-After'));
   const body = (await blocked.json()) as { error: { code: string } };
   assert.equal(body.error.code, 'RATE_LIMITED');
+  assert.equal(limiter.store.size, 1, 'only the binding-passed request was recorded in-memory');
 });
 
 test('binding errors degrade to the in-memory limiter instead of failing requests', async () => {
@@ -167,6 +176,36 @@ test('binding errors degrade to the in-memory limiter instead of failing request
   const blocked = await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '198.51.100.11' } }, env as never);
   assert.equal(blocked.status, 429, 'in-memory window enforces after binding errors');
   assert.equal(limiter.store.size, 1, 'fallback used the in-memory store');
+});
+
+test('leads-shaped limiter with a broken binding (always success:true) still 429s at max', async () => {
+  // Production regression guard: the leads bucket declares RATE_LIMITER_LEADS
+  // and production now always carries that binding. With the observed
+  // Cloudflare bug shape (binding over-allows everything, developer-platform
+  // #123), the 11th call from one IP must still 429 via the in-memory brake —
+  // a working binding would deny earlier, a broken one never later. (max 10/min)
+  const limiter = createRateLimiter({
+    bucket: 'leads',
+    max: 10,
+    windowMs: 60_000,
+    bindingEnvKey: 'RATE_LIMITER_LEADS',
+  });
+  const testApp = harness(limiter.middleware);
+  const env = {
+    ...TEST_ENV,
+    RATE_LIMITER_LEADS: {
+      limit: async () => ({ success: true }), // the #123 broken-binding shape
+    },
+  } as unknown as Record<string, unknown>;
+
+  for (let i = 0; i < 10; i++) {
+    const res = await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '203.0.113.99' } }, env as never);
+    assert.ok(res.status === 200, `call ${i} should pass (binding over-allows, in-memory has capacity)`);
+  }
+  const blocked = await testApp.request('/ping', { headers: { 'CF-Connecting-IP': '203.0.113.99' } }, env as never);
+  assert.equal(blocked.status, 429, 'in-memory brake must fire at max even when the binding allows everything');
+  const body = (await blocked.json()) as { error: { code: string } };
+  assert.equal(body.error.code, 'RATE_LIMITED');
 });
 
 test('missing binding (wrangler dev / tests) keeps pure in-memory behavior', async () => {
