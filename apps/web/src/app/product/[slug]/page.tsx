@@ -6,8 +6,10 @@ import { ProductPageClient } from './client';
  * /product/index.html (the single placeholder export below); the client
  * component then reads the real slug from window.location.pathname.
  *
- * Product-specific titles are set client-side (document.title) by the client
- * component after data loads; the metadata below is the crawlable default.
+ * Once product data loads, the client component syncs document.title, the
+ * meta description, the per-product canonical URL, and schema.org/Product
+ * JSON-LD via `useSeoHead` (apps/web/src/lib/seo-head.ts); the metadata
+ * below is the crawlable default.
  */
 
 export function generateStaticParams() {
