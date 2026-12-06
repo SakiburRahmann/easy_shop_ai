@@ -37,12 +37,24 @@ export function OrdersScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
+  const goToAccount = () => {
+    const parent = navigation.getParent() as { navigate?: (screen: string) => void } | undefined;
+    parent?.navigate?.('AccountTab');
+  };
+
+  const goToMarketplace = () => {
+    const parent = navigation.getParent() as { navigate?: (screen: string) => void } | undefined;
+    parent?.navigate?.('MarketplaceTab');
+  };
+
   if (!user) {
     return (
       <View style={styles.screen}>
         <EmptyView
           title="Sign in to view orders"
           subtitle="Track deliveries, access digital downloads, and manage returns."
+          actionLabel="Go to Account"
+          onAction={goToAccount}
         />
       </View>
     );
@@ -58,7 +70,12 @@ export function OrdersScreen({ navigation }: Props) {
       keyExtractor={(o) => o.id}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
       ListEmptyComponent={
-        <EmptyView title="No orders yet" subtitle="Your completed purchases will appear here." />
+        <EmptyView
+          title="No orders yet"
+          subtitle="Your completed purchases will appear here."
+          actionLabel="Browse Marketplace"
+          onAction={goToMarketplace}
+        />
       }
       renderItem={({ item }) => (
         <TouchableOpacity
