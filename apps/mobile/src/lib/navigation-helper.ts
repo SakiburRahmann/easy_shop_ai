@@ -38,7 +38,29 @@ export type NotificationNavTarget =
   | { tab: 'MarketplaceTab'; screen: 'Search'; params: { q?: string } }
   | { tab: 'CartTab'; screen: 'Cart' };
 
-export function parseNotificationLink(link: string | null | undefined): NotificationNavTarget | null {
+/**
+ * The web-app hosts whose notification deep links the app accepts. Derived
+ * from EXPO_PUBLIC_APP_URL (with the production web origin as the documented
+ * fallback) so a custom domain's notification links keep opening in the app;
+ * every other host stays rejected (no open-redirect). Pure + env-injectable
+ * at call time so unit tests can exercise both branches.
+ */
+export function notificationLinkHostAllowlist(
+  env: { EXPO_PUBLIC_APP_URL?: string } = process.env as NodeJS.ProcessEnv & { EXPO_PUBLIC_APP_URL?: string }
+): string[] {
+  const raw = (env.EXPO_PUBLIC_APP_URL || 'https://easyshopai.pages.dev').trim().replace(/\/+$/, '');
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    return [new URL(withScheme).hostname];
+  } catch {
+    return [];
+  }
+}
+
+export function parseNotificationLink(
+  link: string | null | undefined,
+  env: { EXPO_PUBLIC_APP_URL?: string } = process.env as NodeJS.ProcessEnv & { EXPO_PUBLIC_APP_URL?: string }
+): NotificationNavTarget | null {
   if (!link || typeof link !== 'string') return null;
   const trimmed = link.trim();
   if (!trimmed) return null;
@@ -55,7 +77,7 @@ export function parseNotificationLink(link: string | null | undefined): Notifica
       if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:' && parsed.protocol !== 'easyshop:') {
         return null;
       }
-      if (parsed.protocol !== 'easyshop:' && parsed.hostname !== 'easyshopai.pages.dev') {
+      if (parsed.protocol !== 'easyshop:' && !notificationLinkHostAllowlist(env).includes(parsed.hostname)) {
         return null;
       }
       pathname = parsed.pathname.replace(/\/+$/, '') || '/';

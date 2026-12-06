@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { useCart } from '../context/CartContext';
 import { COLORS } from '../lib/theme';
+import { WEB_APP_URL } from '../lib/api';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { CompareScreen } from '../screens/CompareScreen';
@@ -125,7 +126,7 @@ function AccountNavigator() {
 }
 
 const linking: LinkingOptions<RootTabParamList> = {
-  prefixes: ['easyshop://', 'https://easyshopai.pages.dev'],
+  prefixes: ['easyshop://', WEB_APP_URL],
   config: {
     screens: {
       MarketplaceTab: {

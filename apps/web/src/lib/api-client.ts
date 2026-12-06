@@ -1,9 +1,10 @@
 import type { ApiResponse, PaginatedMeta } from '@easyshop/shared';
 import { getSupabaseClient } from './supabase';
+import { API_ORIGIN } from './site-config';
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || 'https://easyshop-api.easyshop-api.workers.dev'
-).replace(/\/$/, '');
+/** Backend API origin — resolved centrally in lib/site-config from
+ * NEXT_PUBLIC_API_URL (production fallback documented there). */
+export const API_BASE_URL = API_ORIGIN;
 
 const GUEST_TOKEN_KEY = 'easyshop_guest_token';
 

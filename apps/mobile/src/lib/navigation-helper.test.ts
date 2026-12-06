@@ -5,6 +5,7 @@ import {
   analyzeCartFulfillment,
   getVisibleSectionsForPage,
   mapPlatformActionToMobileTarget,
+  notificationLinkHostAllowlist,
   parseNotificationLink,
   removeSavedAddressByIndex,
   setDefaultSavedAddressByIndex,
@@ -138,6 +139,29 @@ test('parseNotificationLink routes internal and EasyShop URLs while rejecting ex
   assert.equal(parseNotificationLink('https://evil.example/store/foo'), null);
   assert.equal(parseNotificationLink('javascript:alert(1)'), null);
   assert.equal(parseNotificationLink(null), null);
+});
+
+test('notificationLinkHostAllowlist defaults to the production web origin', () => {
+  assert.deepEqual(notificationLinkHostAllowlist({}), ['easyshopai.pages.dev']);
+  assert.deepEqual(notificationLinkHostAllowlist({ EXPO_PUBLIC_APP_URL: 'https://easyshopai.pages.dev/' }), [
+    'easyshopai.pages.dev',
+  ]);
+});
+
+test('notification deep links follow EXPO_PUBLIC_APP_URL for custom domains and still reject strangers', () => {
+  const env = { EXPO_PUBLIC_APP_URL: 'https://shop.acme.com' };
+  assert.deepEqual(notificationLinkHostAllowlist(env), ['shop.acme.com']);
+  assert.deepEqual(
+    parseNotificationLink('https://shop.acme.com/orders/ord-9', env),
+    { tab: 'AccountTab', screen: 'OrderDetail', params: { orderId: 'ord-9' } }
+  );
+  assert.equal(parseNotificationLink('https://easyshopai.pages.dev/store/foo', env), null);
+  assert.equal(parseNotificationLink('https://evil.example/store/foo', env), null);
+  assert.equal(parseNotificationLink('javascript:alert(1)', env), null);
+  assert.deepEqual(
+    parseNotificationLink('/product/wool-coat', env),
+    { tab: 'MarketplaceTab', screen: 'ProductDetail', params: { idOrSlug: 'wool-coat' } }
+  );
 });
 
 test('saved address helpers reassign default cleanly on remove or set-default', () => {
