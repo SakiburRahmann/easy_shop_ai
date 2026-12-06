@@ -95,7 +95,7 @@ function EditorPageInner() {
   if (!store || !ast) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-100 text-xs text-stone-500">
-        Loading Odoo Visual Website Editor...
+        Loading EasyShop Storefront Studio...
       </div>
     );
   }

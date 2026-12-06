@@ -12,10 +12,24 @@ export function isSafeHttpOrRelativeUrl(url: string): boolean {
   }
 }
 
+export function isSafeImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 2_500_000;
+  }
+  return isSafeHttpOrRelativeUrl(trimmed);
+}
+
 export const SafeUrlSchema = z
   .string()
   .max(2048)
   .refine(isSafeHttpOrRelativeUrl, { message: 'Only http(s) or relative URLs are allowed' });
+
+export const SafeImageUrlSchema = z
+  .string()
+  .max(2_500_000)
+  .refine(isSafeImageUrl, { message: 'Only http(s), relative URLs, or safe raster image data URLs are allowed' });
 
 export const AnimationEntranceSchema = z.enum([
   'none',
@@ -41,6 +55,50 @@ export const SectionStyleSchema = z.object({
   align: z.enum(['left', 'center', 'right']).default('left'),
 });
 
+export const ElementStyleSchema = z.object({
+  textColor: z.string().max(64).optional(),
+  backgroundColor: z.string().max(64).optional(),
+  fontFamily: z.string().max(80).optional(),
+  fontSizePx: z.number().int().min(10).max(96).optional(),
+  fontWeight: z.enum(['400', '500', '600', '700']).optional(),
+  textAlign: z.enum(['left', 'center', 'right']).optional(),
+  paddingTopPx: z.number().int().min(0).max(160).optional(),
+  paddingBottomPx: z.number().int().min(0).max(160).optional(),
+  paddingXPx: z.number().int().min(0).max(120).optional(),
+  borderWidthPx: z.number().int().min(0).max(8).optional(),
+  borderColor: z.string().max(64).optional(),
+  borderRadiusPx: z.number().int().min(0).max(48).optional(),
+  opacity: z.number().min(0.1).max(1).optional(),
+  hideOnDesktop: z.boolean().optional(),
+  hideOnMobile: z.boolean().optional(),
+});
+
+export const SectionElementTypeSchema = z.enum([
+  'heading',
+  'text',
+  'button',
+  'image',
+  'badge',
+  'feature_card',
+  'pricing_tier',
+  'video_embed',
+  'divider',
+  'spacer',
+]);
+
+export const SectionElementSchema = z.object({
+  id: z.string().min(1).max(80),
+  type: SectionElementTypeSchema,
+  content: z.string().max(4000).optional(),
+  subContent: z.string().max(4000).optional(),
+  badgeText: z.string().max(120).optional(),
+  imageUrl: SafeImageUrlSchema.optional(),
+  href: SafeUrlSchema.optional(),
+  buttonVariant: z.enum(['solid', 'outline', 'ghost']).optional(),
+  spacerHeightPx: z.number().int().min(8).max(200).optional(),
+  style: ElementStyleSchema.optional(),
+});
+
 export const SectionTypeSchema = z.enum([
   'hero',
   'featured_products',
@@ -56,14 +114,19 @@ export const SectionTypeSchema = z.enum([
   'service_booking_cta',
   'countdown_promo',
   'rich_text',
+  'element_canvas',
+  'video_showcase',
 ]);
 
 export const PageSectionSchema = z.object({
   id: z.string().min(1).max(80),
   type: SectionTypeSchema,
+  label: z.string().min(1).max(80).optional(),
   variant: z.string().min(1).max(60).default('default'),
   visible: z.boolean().default(true),
+  columns: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
   props: z.record(z.unknown()).default({}),
+  elements: z.array(SectionElementSchema).max(40).optional(),
   style: SectionStyleSchema.default({ paddingY: 'lg', align: 'left' }),
   animation: SectionAnimationSchema.default({
     entrance: 'fade',
@@ -142,6 +205,9 @@ export const PageBuilderASTSchema = z.object({
   pages: z.array(PageDefinitionSchema).min(1).max(20),
 });
 
+export type ElementStyle = z.infer<typeof ElementStyleSchema>;
+export type SectionElementType = z.infer<typeof SectionElementTypeSchema>;
+export type SectionElement = z.infer<typeof SectionElementSchema>;
 export type SectionType = z.infer<typeof SectionTypeSchema>;
 export type PageSection = z.infer<typeof PageSectionSchema>;
 export type StoreTheme = z.infer<typeof StoreThemeSchema>;
