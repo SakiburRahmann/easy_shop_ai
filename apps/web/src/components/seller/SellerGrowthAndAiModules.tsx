@@ -25,6 +25,13 @@ import type {
 } from '@easyshop/shared';
 import { AGENCY_TEMPLATES, instantiateTemplateAst } from '@/lib/templates';
 import {
+  buildSellerAssistantWelcome,
+  countUnreadNotifications,
+  markAllNotificationsReadInList,
+  markNotificationReadInList,
+  pickNextChatConversationId,
+} from '@/lib/seller-studio-helpers';
+import {
   formatMoneyCents,
   sellerApi,
   uploadMediaAsset,
@@ -59,6 +66,12 @@ export function ChatsModule({
   chatsRef.current = chats;
   const onChatsChangeRef = useRef(onChatsChange);
   onChatsChangeRef.current = onChatsChange;
+
+  useEffect(() => {
+    const ids = chatsRef.current.map((c) => c.conversation.id);
+    setSelectedId((prev) => pickNextChatConversationId(prev, ids));
+    setError(null);
+  }, [store.id]);
 
   const activeThread = chats.find((c) => c.conversation.id === selectedId) ?? chats[0] ?? null;
 
@@ -328,7 +341,24 @@ export function GrowthSeoModule({
   const [ogImageUrl, setOgImageUrl] = useState(store.ogImageUrl || store.coverUrl || '');
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSeoTitle(store.seoTitle || store.name);
+    setSeoDescription(store.seoDescription || store.tagline);
+    setOgImageUrl(store.ogImageUrl || store.coverUrl || '');
+    setError(null);
+    setSaved(false);
+  }, [
+    store.id,
+    store.seoTitle,
+    store.name,
+    store.seoDescription,
+    store.tagline,
+    store.ogImageUrl,
+    store.coverUrl,
+  ]);
 
   const shareUrl =
     typeof window !== 'undefined'
@@ -338,6 +368,7 @@ export function GrowthSeoModule({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSaving(true);
     try {
       if (!demoMode) {
         const updated = await sellerApi.updateStore(store.id, {
@@ -353,6 +384,8 @@ export function GrowthSeoModule({
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save SEO metadata.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -423,9 +456,10 @@ export function GrowthSeoModule({
             {saved ? <span className="text-xs text-emerald-700 font-medium">SEO Saved</span> : null}
             <button
               type="submit"
-              className="rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+              disabled={saving}
+              className="rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
-              Save SEO Settings
+              {saving ? 'Saving...' : 'Save SEO Settings'}
             </button>
           </div>
         </form>
@@ -594,9 +628,10 @@ export function ContentsModule({
           </div>
           <button
             type="submit"
-            className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+            disabled={busy}
+            className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
-            Add Content
+            {busy ? 'Adding...' : 'Add Content'}
           </button>
         </div>
       </form>
@@ -615,6 +650,7 @@ export function ContentsModule({
             </div>
             <button
               type="button"
+              aria-label={`Delete content ${item.title}`}
               disabled={busy}
               onClick={async () => {
                 setError(null);
@@ -738,9 +774,9 @@ export function AnalyticsModule({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
         <div className="border-b border-stone-200 px-5 py-3 text-sm font-semibold">Top Products</div>
-        <table className="w-full text-left text-xs">
+        <table className="w-full min-w-[420px] text-left text-xs">
           <thead className="border-b border-stone-100 bg-stone-50 text-stone-500">
             <tr>
               <th className="px-5 py-2.5">Product</th>
@@ -777,30 +813,59 @@ export function NotificationsModule({
   demoMode: boolean;
   onNotificationsChange: (next: SellerNotificationDTO[]) => void;
 }) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const unreadCount = countUnreadNotifications(notifications);
 
   const handleMarkRead = async (id: string) => {
     setError(null);
+    setBusy(true);
     try {
       if (!demoMode) await sellerApi.markNotificationRead(id);
-      onNotificationsChange(
-        notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-      );
+      onNotificationsChange(markNotificationReadInList(notifications, id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to mark notification as read.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0) return;
+    setError(null);
+    setBusy(true);
+    try {
+      if (!demoMode) await sellerApi.markAllNotificationsRead();
+      onNotificationsChange(markAllNotificationsReadInList(notifications));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to mark all notifications as read.');
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <div className="space-y-4 max-w-3xl">
-      <div>
-        <h2 className="text-xl font-semibold text-stone-900">Notifications</h2>
-        <p className="text-xs text-stone-500">
-          Escalation alerts, new orders, return requests, and storefront contact leads.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold text-stone-900">Notifications</h2>
+          <p className="text-xs text-stone-500">
+            Escalation alerts, new orders, return requests, and storefront contact leads.
+          </p>
+        </div>
+        {unreadCount > 0 ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleMarkAllRead()}
+            className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+          >
+            Mark all read ({unreadCount})
+          </button>
+        ) : null}
       </div>
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
           {error}
         </div>
       ) : null}
@@ -835,8 +900,9 @@ export function NotificationsModule({
               {!n.isRead ? (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => void handleMarkRead(n.id)}
-                  className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium cursor-pointer shrink-0"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-medium disabled:opacity-50 cursor-pointer shrink-0"
                 >
                   Mark Read
                 </button>
@@ -867,28 +933,54 @@ export function AgenticAiModule({
 }) {
   const [config, setConfig] = useState<StoreAIConfigDTO>(aiConfig);
   const [savedConfig, setSavedConfig] = useState(false);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const [aiMessages, setAiMessages] = useState<
     Array<{ role: 'user' | 'assistant'; content: string; changes?: string[] }>
   >([
     {
       role: 'assistant',
-      content: `Hi! I'm your Seller Assistant AI for ${store.name}. Tell me what you want to change—for example: "Update hero headline for Winter Capsule" or "Create a 15% discount code WINTER15".`,
+      content: buildSellerAssistantWelcome(store.name),
     },
   ]);
   const [prompt, setPrompt] = useState('');
   const [runningAi, setRunningAi] = useState(false);
 
+  useEffect(() => {
+    setConfig(aiConfig);
+    setConfigError(null);
+    setSavedConfig(false);
+  }, [store.id, aiConfig]);
+
+  useEffect(() => {
+    setAiMessages([
+      {
+        role: 'assistant',
+        content: buildSellerAssistantWelcome(store.name),
+      },
+    ]);
+  }, [store.id, store.name]);
+
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!demoMode) {
-      const updated = await sellerApi.updateAiConfig(store.id, config);
-      onAiConfigChange(updated);
-    } else {
-      onAiConfigChange(config);
+    setConfigError(null);
+    setSavingConfig(true);
+    try {
+      if (!demoMode) {
+        const updated = await sellerApi.updateAiConfig(store.id, config);
+        setConfig(updated);
+        onAiConfigChange(updated);
+      } else {
+        onAiConfigChange(config);
+      }
+      setSavedConfig(true);
+      setTimeout(() => setSavedConfig(false), 2000);
+    } catch (err) {
+      setConfigError(err instanceof Error ? err.message : 'Unable to save Store AI rules.');
+    } finally {
+      setSavingConfig(false);
     }
-    setSavedConfig(true);
-    setTimeout(() => setSavedConfig(false), 2000);
   };
 
   const handleRunSellerAi = async (e: React.FormEvent) => {
@@ -1128,13 +1220,18 @@ export function AgenticAiModule({
             ))}
           </div>
 
+          {configError ? (
+            <p role="alert" className="text-xs font-medium text-rose-600">{configError}</p>
+          ) : null}
+
           <div className="flex items-center justify-end gap-3">
             {savedConfig ? <span className="text-xs text-emerald-700 font-medium">Saved</span> : null}
             <button
               type="submit"
-              className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              disabled={savingConfig}
+              className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
-              Save Store AI Rules
+              {savingConfig ? 'Saving...' : 'Save Store AI Rules'}
             </button>
           </div>
         </form>
