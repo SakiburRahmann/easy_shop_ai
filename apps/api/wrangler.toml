@@ -15,3 +15,40 @@ GEMINI_MODEL = "gemini-3.5-flash-lite"
 # unavailable from some edge colos (e.g. HKG).
 [ai]
 binding = "AI"
+
+# ============================================================================
+# Rate Limiting bindings (edge-wide counters; limits hold across isolates).
+# The in-memory limiter in src/lib/rate-limit.ts stays as the wrangler-dev /
+# test fallback. Periods are fixed 60s windows matching the per-minute
+# buckets in src/middleware/limiters.ts. Part of Workers itself: free plan,
+# no extra resource, no credit card.
+# ============================================================================
+[[unsafe.bindings]]
+name = "RATE_LIMITER_SIGNUP"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 8, period = 60 }
+
+[[unsafe.bindings]]
+name = "RATE_LIMITER_AI"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
+
+[[unsafe.bindings]]
+name = "RATE_LIMITER_CHAT"
+type = "ratelimit"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
+
+[[unsafe.bindings]]
+name = "RATE_LIMITER_LEADS"
+type = "ratelimit"
+namespace_id = "1004"
+simple = { limit = 10, period = 60 }
+
+[[unsafe.bindings]]
+name = "RATE_LIMITER_ANALYTICS"
+type = "ratelimit"
+namespace_id = "1005"
+simple = { limit = 120, period = 60 }

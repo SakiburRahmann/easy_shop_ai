@@ -20,6 +20,16 @@ export interface Env {
   AI?: {
     run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
   };
+  /**
+   * Cloudflare Rate Limiting bindings (see [[unsafe.bindings]] in
+   * wrangler.toml). Edge-wide counters: limits hold across Worker isolates.
+   * Optional so wrangler dev / tests fall back to the in-memory limiter.
+   */
+  RATE_LIMITER_SIGNUP?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_AI?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_CHAT?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_LEADS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
+  RATE_LIMITER_ANALYTICS?: { limit(input: { key: string }): Promise<{ success: boolean }> };
 }
 
 export interface AuthUser {

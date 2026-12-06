@@ -3,16 +3,24 @@ import { jsonError } from './errors.js';
 import type { AppEnv } from './types.js';
 
 /**
- * In-memory sliding-window rate limiter.
+ * Rate limiting: Cloudflare Rate Limiting binding FIRST, in-memory fallback.
  *
- * Scope note (Cloudflare Workers): each isolate keeps its own counters, so
- * limits are enforced per-isolate rather than globally. That is still an
- * effective abuse brake for expensive endpoints — AI routes call the paid
- * Gemini API, sign-up hits the GoTrue admin API — and Cloudflare's own WAF
- * sits in front of the Worker anyway.
+ * Binding (production): the `ratelimit` bindings declared in wrangler.toml are
+ * backed by Cloudflare's edge-wide counters, so limits hold ACROSS isolates.
+ * Live evidence (2026-12-06): the in-memory limiter alone did not enforce —
+ * a 13-request burst spread over HKG isolates saw 13x 201 against a 10/min
+ * limit. The binding closes that hole; it is part of Workers itself (free
+ * plan, no extra resource, no card).
+ *
+ * In-memory (fallback): still used in `wrangler dev`, tests, and whenever a
+ * binding is missing or errors — same sliding-window semantics as before.
  *
  * `now` is injectable so unit tests can drive the clock deterministically.
  */
+export interface RateLimitBinding {
+  limit(input: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface RateLimitOptions {
   /** Logical name, part of the store key (e.g. 'auth-signup'). */
   bucket: string;
@@ -20,6 +28,8 @@ export interface RateLimitOptions {
   max: number;
   /** Window length in milliseconds. */
   windowMs: number;
+  /** Env key of the ratelimit binding to consult first (optional). */
+  bindingEnvKey?: string;
   /** Injectable clock (ms). Defaults to Date.now. */
   now?: () => number;
 }
@@ -42,7 +52,7 @@ function clientIp(c: { req: { header(name: string): string | undefined } }): str
 }
 
 export function createRateLimiter(options: RateLimitOptions): RateLimiter {
-  const { windowMs, max, bucket, now = Date.now } = options;
+  const { windowMs, max, bucket, bindingEnvKey, now = Date.now } = options;
   const store = new Map<string, number[]>();
 
   const middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -53,6 +63,35 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     const key = `${bucket}:${clientIp(c)}`;
+
+    // 1. Edge-wide binding (production): counters shared across isolates.
+    const binding = bindingEnvKey
+      ? ((c.env as unknown as Record<string, RateLimitBinding | undefined>)[bindingEnvKey])
+      : undefined;
+    if (binding && typeof binding.limit === 'function') {
+      try {
+        const verdict = await binding.limit({ key });
+        if (verdict.success) {
+          await next();
+          return;
+        }
+        // Fixed-window binding: approximate the remaining wait with the
+        // configured window (the verdict payload does not expose resetAt).
+        const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
+        c.header('Retry-After', String(retryAfterSec));
+        return jsonError(
+          c,
+          429,
+          'RATE_LIMITED',
+          `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
+        );
+      } catch {
+        // Binding unavailable/errored (wrangler dev, transient) — degrade to
+        // the in-memory brake below rather than failing the request.
+      }
+    }
+
+    // 2. In-memory sliding window (fallback).
     const current = now();
 
     let timestamps = store.get(key);
