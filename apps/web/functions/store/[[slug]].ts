@@ -3,12 +3,17 @@ import {
   normalizeSegments,
   resolvePagesApiOrigin,
   resolveStoreAssetCandidates,
+  resolveStorefrontSeoFallbacks,
 } from '../../src/lib/pages-routing';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
   API_URL?: string;
   NEXT_PUBLIC_API_URL?: string;
+  /** Storefront slug served when the URL carries none. */
+  STORE_PREVIEW_SLUG?: string;
+  /** OG image used when the store has no usable image. */
+  OG_IMAGE_FALLBACK_STORE?: string;
 }
 
 async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promise<Response> {
@@ -42,7 +47,10 @@ export const onRequest = async (context: {
   }
 
   const segments = normalizeSegments(params.slug);
-  const slug = segments[0] || 'atelier-kuro';
+  // SEO fallbacks resolve from Pages env (owner no-hardcoding directive) —
+  // a custom-domain deploy changes env vars, never code.
+  const seoFallbacks = resolveStorefrontSeoFallbacks(env);
+  const slug = segments[0] || seoFallbacks.storePreviewSlug;
   const pageSlug = segments[1] || 'home';
   const url = new URL(request.url);
   const assetRes = await fetchFirstAsset(env, url.origin, resolveStoreAssetCandidates(slug));
@@ -80,6 +88,8 @@ export const onRequest = async (context: {
     slug,
     pageSlug,
     siteOrigin: url.origin,
+    fallbackSlug: seoFallbacks.storePreviewSlug,
+    fallbackOgImage: seoFallbacks.ogImageStore,
     store: storePayload,
   });
 

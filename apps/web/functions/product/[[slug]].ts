@@ -3,12 +3,15 @@ import {
   normalizeSegments,
   resolvePagesApiOrigin,
   resolveProductAssetCandidates,
+  resolveStorefrontSeoFallbacks,
 } from '../../src/lib/pages-routing';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
   API_URL?: string;
   NEXT_PUBLIC_API_URL?: string;
+  /** OG image used when the product has no usable image. */
+  OG_IMAGE_FALLBACK_PRODUCT?: string;
 }
 
 async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promise<Response> {
@@ -84,6 +87,7 @@ export const onRequest = async (context: {
   const meta = buildProductSeoMetadata({
     slug,
     siteOrigin: url.origin,
+    fallbackOgImage: resolveStorefrontSeoFallbacks(env).ogImageProduct,
     product: productPayload,
   });
 
