@@ -258,3 +258,21 @@ Backlog for next cycles (Lane 3, priority order):
 4. AI-lane: verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (gemini-3.5-flash-lite ->
    gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite).
 5. perf: /search bundle — 203 kB First Load JS is the next-largest cost after the LCP fix.
+
+## 2026-12-06 (12:3x UTC) — GLM_2 loop: homepage Organization/WebSite JSON-LD (PR #98)
+
+- PDP already shipped schema.org/Product via useSeoHead; the homepage had NO site-level structured data.
+- PR #98 (merged e14e5aaa, Deploy Web green): inline application/ld+json in the homepage STATIC shell —
+  Organization (@id #organization, logo /icon.svg) + WebSite (@id #website, publisher ref, SearchAction
+  -> /search?q={search_term_string} for sitelinks-searchbox eligibility). '<' escaped to \u003c.
+- Verified on production HTML: single ld+json block, parses to @graph [Organization, WebSite], SearchAction
+  urlTemplate correct. No hydration dependency — crawlers see it in the first byte.
+- SEO backlog item closed (Product on PDP + Organization/WebSite on homepage).
+
+Backlog for next cycles (Lane 3, priority order):
+1. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+2. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
+3. AI-lane: verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (gemini-3.5-flash-lite ->
+   gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite).
+4. perf: /search 203 kB First Load JS is the next-largest web-perf cost after the LCP fix.
+5. a11y: contrast audit of zinc-500 body text on paper background under WCAG AA.
