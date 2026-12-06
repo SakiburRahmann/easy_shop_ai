@@ -42,6 +42,7 @@ let mergedForUser: string | null = null;
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
+  const [announcement, setAnnouncement] = useState('');
   const [loading, setLoading] = useState(false);
 
   const refreshCart = useCallback(async () => {
@@ -94,6 +95,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         guestToken: getOrCreateGuestToken(),
       });
       await refreshCart();
+      setAnnouncement(`Added to cart: ${input.quantity ?? 1} item${(input.quantity ?? 1) === 1 ? '' : 's'}`);
     },
     [refreshCart]
   );
@@ -102,6 +104,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     async (itemId: string, quantity: number) => {
       await apiPatch(`/cart/items/${itemId}`, { quantity });
       await refreshCart();
+      setAnnouncement('Cart quantity updated');
     },
     [refreshCart]
   );
@@ -110,6 +113,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     async (itemId: string) => {
       await apiDelete(`/cart/items/${itemId}`);
       await refreshCart();
+      setAnnouncement('Item removed from cart');
     },
     [refreshCart]
   );
@@ -127,6 +131,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeItem,
       }}
     >
+      {/* Screen-reader announcement for cart mutations (a11y): changes announced politely */}
+      <div aria-live="polite" role="status" className="sr-only">
+        {announcement}
+      </div>
       {children}
     </CartContext.Provider>
   );
