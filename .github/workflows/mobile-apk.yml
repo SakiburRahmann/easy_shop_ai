@@ -11,7 +11,11 @@ on:
 
 concurrency:
   group: mobile-apk
-  cancel-in-progress: true
+  # NEVER cancel a release-publishing build: with ~10 agents pushing all day,
+  # cancel-in-progress meant every push wiped the in-flight APK build and the
+  # mobile-latest release could never publish. Sequential builds just update
+  # the release asset with --clobber when they finish.
+  cancel-in-progress: false
 
 jobs:
   build-android-apk:
