@@ -6,9 +6,11 @@
  * Top Rated / Most Followed / Best Selling / Newest, pagination.
  */
 
-import { StoreCard } from '@/components/store-card';
+import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
+import { useAuth } from '@/lib/auth-context';
+import { formatCountLabel } from '@/lib/marketplace-helpers';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -33,17 +35,23 @@ export default function StoresDirectoryPage() {
 function DirectoryInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const [stores, setStores] = useState<StoreDTO[]>([]);
+  const { user } = useAuth();
+  const [stores, setStores] = useState<StoreWithPreviews[]>([]);
   const [meta, setMeta] = useState<{ total: number; totalPages: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
 
   const page = Number(params.get('page') ?? '1') || 1;
+  const activeCategoryId = params.get('categoryId') ?? '';
+  const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === activeCategoryId);
+  const activeSubcategoryId = params.get('subcategoryId') ?? '';
+  const activeMinRating = params.get('minRating') ?? '';
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    apiGet<StoreDTO[]>('/stores', {
+    apiGet<StoreWithPreviews[]>('/stores', {
       q: params.get('q') ?? undefined,
       categoryId: params.get('categoryId') ?? undefined,
       subcategoryId: params.get('subcategoryId') ?? undefined,
@@ -67,6 +75,24 @@ function DirectoryInner() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!user) {
+      setFollowedIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    apiGet<{ stores: StoreDTO[] }>('/me/following')
+      .then(({ data }) => {
+        if (!cancelled) {
+          setFollowedIds(new Set((data.stores ?? []).map((s) => s.id)));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   function buildHref(overrides: Record<string, string>) {
     const sp = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(overrides)) {
@@ -85,10 +111,11 @@ function DirectoryInner() {
           products they sell, then follow your favorites.
         </p>
         <form
+          key={params.get('q') ?? ''}
           onSubmit={(e) => {
             e.preventDefault();
             const q = new FormData(e.currentTarget).get('q');
-            router.push(buildHref({ q: typeof q === 'string' && q ? q : '', page: '' }));
+            router.push(buildHref({ q: typeof q === 'string' && q.trim() ? q.trim() : '', page: '' }));
           }}
           className="mt-6 flex max-w-xl gap-2"
         >
@@ -97,44 +124,83 @@ function DirectoryInner() {
             name="q"
             defaultValue={params.get('q') ?? ''}
             placeholder="Search stores, brands, or products they sell…"
-            className="h-11 flex-1 rounded-lg border border-white/20 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-500 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
+            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
             aria-label="Search stores"
           />
           <button
             type="submit"
-            className="h-11 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="h-11 shrink-0 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500"
           >
             Search
           </button>
         </form>
       </header>
 
-      {/* Sort tabs */}
-      <nav className="mt-6 flex flex-wrap gap-2" aria-label="Sort stores">
-        {SORTS.map((s) => {
-          const active = (params.get('sort') ?? 'featured') === s.value;
-          return (
-            <Link
-              key={s.value}
-              href={buildHref({ sort: s.value, page: '' })}
-              className={
-                active
-                  ? 'rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white'
-                  : 'rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
-              }
+      {/* Sort tabs + Secondary filters (PRD 3.1: Subcategory & Min Rating) */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <nav className="flex flex-wrap gap-2" aria-label="Sort stores">
+          {SORTS.map((s) => {
+            const active = (params.get('sort') ?? 'featured') === s.value;
+            return (
+              <Link
+                key={s.value}
+                href={buildHref({ sort: s.value, page: '' })}
+                className={
+                  active
+                    ? 'rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white'
+                    : 'rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
+                }
+              >
+                {s.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {activeCategory && activeCategory.subcategories.length > 0 && (
+            <select
+              aria-label="Filter by subcategory"
+              value={activeSubcategoryId}
+              onChange={(e) => router.push(buildHref({ subcategoryId: e.target.value, page: '' }))}
+              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
             >
-              {s.label}
+              <option value="">All subcategories</option>
+              {activeCategory.subcategories.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <select
+            aria-label="Filter by minimum rating"
+            value={activeMinRating}
+            onChange={(e) => router.push(buildHref({ minRating: e.target.value, page: '' }))}
+            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
+          >
+            <option value="">Any rating</option>
+            <option value="4.5">4.5★ &amp; up</option>
+            <option value="4">4.0★ &amp; up</option>
+            <option value="3">3.0★ &amp; up</option>
+          </select>
+          {(params.get('q') || activeCategoryId || activeSubcategoryId || activeMinRating) && (
+            <Link
+              href="/stores"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+            >
+              Reset filters
             </Link>
-          );
-        })}
-      </nav>
+          )}
+        </div>
+      </div>
 
       {/* Category chips — PRD 3.5 taxonomy */}
       <div className="mt-3 flex flex-wrap gap-1.5">
         <Link
-          href={buildHref({ categoryId: '', page: '' })}
+          href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
           className={
-            !params.get('categoryId')
+            !activeCategoryId
               ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
               : 'rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
           }
@@ -142,11 +208,11 @@ function DirectoryInner() {
           All
         </Link>
         {BUSINESS_TAXONOMY.map((c) => {
-          const active = params.get('categoryId') === c.id;
+          const active = activeCategoryId === c.id;
           return (
             <Link
               key={c.id}
-              href={buildHref({ categoryId: c.id, page: '' })}
+              href={buildHref({ categoryId: c.id, subcategoryId: '', page: '' })}
               className={
                 active
                   ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
@@ -169,16 +235,30 @@ function DirectoryInner() {
         <div className="mt-8">
           <EmptyState
             title="No stores found"
-            description="No stores match your search yet. New stores open every day — try another category or check back soon."
+            description="No stores match your search yet. New stores open every day — try another category or reset your filters."
           />
         </div>
       )}
       {!loading && !error && stores.length > 0 && (
         <>
-          <p className="mt-6 text-sm text-zinc-500">{meta?.total ?? stores.length} stores</p>
+          <p className="mt-6 text-sm text-zinc-500">
+            {formatCountLabel(meta?.total ?? stores.length, 'store')}
+          </p>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {stores.map((store) => (
-              <StoreCard key={store.id} store={store} />
+              <StoreCard
+                key={store.id}
+                store={store}
+                initialFollowing={followedIds.has(store.id)}
+                onFollowChange={(storeId, following) => {
+                  setFollowedIds((prev) => {
+                    const next = new Set(prev);
+                    if (following) next.add(storeId);
+                    else next.delete(storeId);
+                    return next;
+                  });
+                }}
+              />
             ))}
           </div>
           {(meta?.totalPages ?? 1) > 1 && (

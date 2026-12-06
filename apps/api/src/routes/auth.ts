@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { AddressSchema } from '@easyshop/shared';
+import { isSafeHttpUrl } from '../lib/security';
 import {
   canRecoverUnconfirmedUser,
   findAuthUserByEmail,
@@ -137,7 +138,7 @@ authRoutes.get('/me', requireAuth, async (c) => {
 const UpdateProfileSchema = z.object({
   fullName: z.string().min(1).max(120).optional(),
   phone: z.string().max(40).nullable().optional(),
-  avatarUrl: z.string().url().nullable().optional(),
+  avatarUrl: z.string().url().refine(isSafeHttpUrl, 'Avatar URL must use http or https').nullable().optional(),
   savedAddresses: z.array(AddressSchema).max(10).optional(),
 });
 

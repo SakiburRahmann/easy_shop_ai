@@ -23,7 +23,9 @@ import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
-import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
+import { useAuth } from '@/lib/auth-context';
+import { formatCountLabel } from '@/lib/marketplace-helpers';
+import { BUSINESS_TAXONOMY, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 
 interface HomePayload {
   featuredStores: StoreWithPreviews[];
@@ -50,8 +52,10 @@ const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
 };
 
 export default function HomePage() {
+  const { user } = useAuth();
   const [home, setHome] = useState<HomePayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -70,35 +74,75 @@ export default function HomePage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      setFollowedIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    apiGet<{ stores: StoreDTO[] }>('/me/following')
+      .then(({ data }) => {
+        if (!cancelled) {
+          setFollowedIds(new Set((data.stores ?? []).map((s) => s.id)));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   return (
     <div className="space-y-14 py-6">
-      <section className="rise-in overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 px-6 py-14 text-center text-white sm:px-12">
-        <h1 className="mx-auto max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl">
-          Shop everything. Launch your own store in minutes.
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-base text-indigo-100 sm:text-lg">
-          One marketplace, thousands of independent stores, and AI assistants that find exactly
-          what you need — or help you sell what you make.
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link
-            href="/search"
-            className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-indigo-700 shadow hover:bg-indigo-50"
-          >
-            Start shopping
-          </Link>
-          <Link
-            href="/stores"
-            className="rounded-full border border-white/40 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10"
-          >
-            Browse all stores
-          </Link>
-          <Link
-            href="/seller"
-            className="rounded-full border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/20"
-          >
-            Seller Studio
-          </Link>
+      <section className="rise-in overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-800 text-white shadow-sm">
+        <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
+          <div className="lg:col-span-7">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-white/10 px-3 py-1 text-xs font-medium text-indigo-100">
+              Multi-store marketplace &amp; storefront studio
+            </p>
+            <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.1]">
+              Shop everything. Launch your own store in minutes.
+            </h1>
+            <p className="mt-4 max-w-xl text-base text-indigo-100/90 sm:text-lg">
+              Discover independent brands, book services, buy wholesale, or build your own storefront
+              with AI-guided merchandising and visual editing.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link
+                href="/search"
+                className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-indigo-900 shadow-sm transition hover:bg-indigo-50"
+              >
+                Start shopping
+              </Link>
+              <Link
+                href="/stores"
+                className="rounded-full border border-white/35 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Browse all stores
+              </Link>
+              <Link
+                href="/seller"
+                className="rounded-full border border-indigo-300/30 bg-indigo-500/25 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500/40"
+              >
+                Seller Studio
+              </Link>
+            </div>
+          </div>
+          <div className="lg:col-span-5">
+            <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950/40 shadow-2xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/marketplace-hero.jpg"
+                alt="Curated independent marketplace goods from electronics to ceramics and textiles"
+                referrerPolicy="no-referrer"
+                className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
+              />
+              <div className="flex items-center justify-between bg-slate-950/75 px-4 py-2.5 text-xs text-indigo-100 backdrop-blur-sm">
+                <span>Physical · Digital · Bookable Services</span>
+                <span className="font-semibold text-white">13 Categories</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -116,18 +160,24 @@ export default function HomePage() {
             const meta = CATEGORY_META[cat.id];
             const Icon = meta?.icon ?? ShoppingBag;
             const tone = meta?.tone ?? 'bg-indigo-50 text-indigo-600';
+            const count = home?.categoryCounts?.[cat.id] ?? 0;
             return (
               <Link
                 key={cat.id}
                 href={`/search?categoryId=${cat.id}`}
-                className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-5 text-center"
+                className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
               >
                 <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
-                <span className="mt-2.5 text-xs font-medium text-zinc-700 group-hover:text-indigo-700">
+                <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-indigo-700">
                   {cat.name}
                 </span>
+                {count > 0 && (
+                  <span className="mt-1 text-[11px] text-zinc-400">
+                    {formatCountLabel(count, 'item')}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -159,7 +209,19 @@ export default function HomePage() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {home.featuredStores.map((store) => (
-                  <StoreCard key={store.id} store={store} />
+                  <StoreCard
+                    key={store.id}
+                    store={store}
+                    initialFollowing={followedIds.has(store.id)}
+                    onFollowChange={(storeId, following) => {
+                      setFollowedIds((prev) => {
+                        const next = new Set(prev);
+                        if (following) next.add(storeId);
+                        else next.delete(storeId);
+                        return next;
+                      });
+                    }}
+                  />
                 ))}
               </div>
             )}

@@ -25,6 +25,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [inCompare, setInCompare] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     const sync = () => setInCompare(readCompareIds().includes(product.id));
@@ -76,11 +77,13 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
     <Card className={cx('card-lift group overflow-hidden', className)}>
       <Link href={`/product/${product.slug}`} className="block">
         <div className="relative aspect-[4/3] overflow-hidden bg-zinc-100">
-          {image ? (
+          {image && !imgFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={image}
               alt={product.title}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               loading="lazy"
             />
