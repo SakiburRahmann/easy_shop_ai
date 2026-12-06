@@ -36,6 +36,38 @@ interface HomePayload {
   categoryCounts: Record<string, number>;
 }
 
+const SITE_URL = 'https://easyshopai.pages.dev';
+
+/** Homepage structured data: Organization + WebSite (with SearchAction) for
+ * Google rich results / sitelinks. Static shell — ships in the first HTML. */
+const HOME_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': SITE_URL + '/#organization',
+      name: 'EasyShop AI',
+      url: SITE_URL + '/',
+      logo: SITE_URL + '/icon.svg',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': SITE_URL + '/#website',
+      url: SITE_URL + '/',
+      name: 'EasyShop AI',
+      publisher: { '@id': SITE_URL + '/#organization' },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: SITE_URL + '/search?q={search_term_string}',
+        },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+  ],
+};
+
 const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
   'fashion-apparel': { icon: Shirt, tone: 'bg-zinc-100 text-zinc-700' },
   'beauty-personal-care': { icon: Sparkles, tone: 'bg-zinc-100 text-zinc-700' },
@@ -95,6 +127,12 @@ export default function HomePage() {
 
   return (
     <div className="space-y-14 py-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(HOME_JSON_LD).replace(/</g, '\u003c'),
+        }}
+      />
       <section className="rise-in overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
         <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
