@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
-import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from '../lib/api';
+import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken, WEB_APP_URL } from '../lib/api';
+import { classifyAuthMessage, friendlyAuthMessage } from '../lib/auth-errors';
 
 export interface SavedAddress {
   id?: string;
@@ -29,20 +30,11 @@ export interface UserProfile {
   savedAddresses: SavedAddress[];
 }
 
-function mapMobileAuthError(msg: string): string {
-  if (/email not confirmed/i.test(msg)) {
-    return 'Your email is not confirmed yet. Try creating the account again to confirm it automatically.';
-  }
-  if (/invalid login credentials/i.test(msg)) {
-    return 'Wrong email or password. Please double-check and try again.';
-  }
-  if (/already (been )?registered|already exists|email_exists/i.test(msg)) {
-    return 'An account with this email already exists. Please sign in instead.';
-  }
-  if (/rate.?limit|too many|over_email_send_rate_limit/i.test(msg)) {
-    return 'Too many attempts. Please wait a minute and try again.';
-  }
-  return msg;
+/** Result contract shared with the web app (PR #20 guided auth UX). */
+export interface AuthResult {
+  error: string | null;
+  /** Stable machine code for UI branching: EMAIL_NOT_CONFIRMED, INVALID_CREDENTIALS, EMAIL_EXISTS, RATE_LIMITED, VALIDATION, SIGNIN_AFTER_SIGNUP, LEGACY_SIGNUP, UNKNOWN. */
+  code: string | null;
 }
 
 interface AuthContextValue {
@@ -52,8 +44,9 @@ interface AuthContextValue {
   ownedStores: StoreDTO[];
   loading: boolean;
   guestToken: string;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
+  signIn: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (email: string, password: string, fullName: string) => Promise<AuthResult>;
+  resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   becomeSeller: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -142,48 +135,80 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [mergeGuestCartIfNeeded, refreshProfile, registerDevice]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const supabase = getSupabaseClient();
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
     });
-    return { error: error ? mapMobileAuthError(error.message) : null };
+    if (!error) return { error: null, code: null };
+    return {
+      error: friendlyAuthMessage(error.message),
+      code: classifyAuthMessage(error.message),
+    };
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
+  const signUp = useCallback(
+    async (email: string, password: string, fullName: string): Promise<AuthResult> => {
+      const supabase = getSupabaseClient();
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = fullName.trim();
+      try {
+        // Server-side sign-up: account created already confirmed, then sign in
+        // immediately (avoids the email-confirmation dead-end on this project).
+        // Also rescues legacy never-confirmed accounts (PR #20, `rescued: true`).
+        await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        return {
+          error: error ? friendlyAuthMessage(error.message) : null,
+          code: error ? classifyAuthMessage(error.message) : null,
+        };
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status > 0) {
+          // Definitive API answer (duplicate email, validation, ...) — surface it
+          // with a stable code so the UI can offer guided next steps.
+          return {
+            error: friendlyAuthMessage(err.message),
+            code: classifyAuthMessage(err.message),
+          };
+        }
+        // Worker unreachable: legacy client-side flow.
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { full_name: cleanName } },
+        });
+        if (error) {
+          return {
+            error: friendlyAuthMessage(error.message),
+            code: classifyAuthMessage(error.message),
+          };
+        }
+        if (!data.session) {
+          return {
+            error:
+              'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
+            code: 'EMAIL_NOT_CONFIRMED',
+          };
+        }
+        return { error: null, code: null };
+      }
+    },
+    []
+  );
+
+  /** Send a password-reset email. Mirrors the web login recovery path. */
+  const resetPassword = useCallback(async (email: string): Promise<AuthResult> => {
     const supabase = getSupabaseClient();
     const cleanEmail = email.trim().toLowerCase();
-    const cleanName = fullName.trim();
-    try {
-      // Server-side sign-up: account created already confirmed, then sign in
-      // immediately (avoids the email-confirmation dead-end on this project).
-      await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
-      const { error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-      return { error: error ? mapMobileAuthError(error.message) : null };
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status > 0) {
-        // Definitive API answer (duplicate email, validation, ...) — surface it.
-        return { error: mapMobileAuthError(err.message) };
-      }
-      // Worker unreachable: legacy client-side flow.
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: { data: { full_name: cleanName } },
-      });
-      if (error) return { error: error.message ?? null };
-      if (!data.session) {
-        return {
-          error:
-            'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
-        };
-      }
-      return { error: null };
-    }
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${WEB_APP_URL}/login`,
+    });
+    if (error) return { error: error.message, code: classifyAuthMessage(error.message) };
+    return { error: null, code: null };
   }, []);
 
   const signOut = useCallback(async () => {
@@ -207,6 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         guestToken,
         signIn,
         signUp,
+        resetPassword,
         signOut,
         becomeSeller,
         refreshProfile,
