@@ -5,6 +5,7 @@ import {
   ResilientAIProvider,
   WorkersAIProvider,
   extractJsonText,
+  extractResponseText,
 } from './provider.js';
 import type { AIProvider, AIGenerateInput } from './provider.js';
 import { cleanSearchQuery } from './match.js';
@@ -32,6 +33,41 @@ test('extractJsonText strips markdown fences and surrounding prose', () => {
   assert.equal(extractJsonText('[{"op":"update_theme"}]'), '[{"op":"update_theme"}]');
   assert.equal(extractJsonText('no json here'), null);
   assert.equal(extractJsonText(''), null);
+});
+
+test('extractResponseText handles string responses and OpenAI-style completions', () => {
+  // small models: plain string
+  assert.equal(extractResponseText({ response: '{"reply":"hi"}' }), '{"reply":"hi"}');
+  // llama-3.3-70b: full OpenAI-style completion
+  assert.equal(
+    extractResponseText({ choices: [{ message: { content: '{"reply":"hi"}' } }] }),
+    '{"reply":"hi"}'
+  );
+  // llama-3.3-70b also pre-parses JSON replies into `response`
+  assert.equal(extractResponseText({ response: { reply: 'hi' } }), '{"reply":"hi"}');
+  assert.equal(extractResponseText(null), null);
+  assert.equal(extractResponseText({}), null);
+});
+
+test('WorkersAIProvider parses OpenAI-style binding responses (llama-3.3-70b)', async () => {
+  const env = {
+    AI: {
+      run: async () => ({
+        id: 'chatcmpl-1',
+        object: 'chat.completion',
+        model: '@cf/meta/llama-3.3-70b-instruct-sd',
+        choices: [{ index: 0, message: { role: 'assistant', content: '{"reply":"Here you go"}' } }],
+        usage: { total_tokens: 64 },
+        response: { reply: 'Here you go' },
+        tool_calls: [],
+      }),
+    },
+  } as unknown as Env;
+
+  const provider = new WorkersAIProvider(env);
+  const res = await provider.generateStructured(makeInput());
+  assert.equal(res.text, '{"reply":"Here you go"}');
+  assert.equal(res.functionCalls.length, 0);
 });
 
 test('WorkersAIProvider parses JSON responses from the AI binding', async () => {
