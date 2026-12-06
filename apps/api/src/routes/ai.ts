@@ -6,7 +6,7 @@ import {
   PlatformAIResponseSchema,
   type PlatformAINavigationAction,
 } from '@easyshop/shared';
-import { enrichPlatformAiMatches } from '../lib/ai/match.js';
+import { enrichPlatformAiMatches, cleanSearchQuery } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -249,8 +249,11 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       .slice(0, 4);
 
     const actions: PlatformAINavigationAction[] = [];
+    // Clean natural-language noise before the query hits the search page:
+    // "I want to buy a red t-shirt under $50" -> "red t-shirt $50".
+    const cleanQuery = cleanSearchQuery(body.message);
     if (q.includes('store') || q.includes('shop')) {
-      actions.push({ type: 'navigate_to_stores', query: body.message.slice(0, 80) });
+      actions.push({ type: 'navigate_to_stores', query: cleanQuery });
     } else if (matchedProds[0] && matchedProds.length === 1) {
       actions.push({
         type: 'navigate_to_product',
@@ -259,7 +262,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
         storeSlug: storeById.get(matchedProds[0].store_id)?.slug ?? '',
       });
     } else {
-      actions.push({ type: 'navigate_to_search', query: body.message.slice(0, 80) });
+      actions.push({ type: 'navigate_to_search', query: cleanQuery });
     }
 
     const isUnavailable = err instanceof AIUnavailableError;

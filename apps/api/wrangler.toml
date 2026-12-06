@@ -9,3 +9,9 @@ SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xuY65p7wrwLvE6ZI0RSIIQ_ot0c3SPi"
 CORS_ORIGIN = "https://easyshopai.pages.dev"
 GEMINI_MODEL = "gemini-4-hydrogen"
+
+# In-region fallback AI provider: Workers AI runs inside Cloudflare's
+# network and is unaffected by the Google region block that makes Gemini
+# unavailable from some edge colos (e.g. HKG).
+[ai]
+binding = "AI"
