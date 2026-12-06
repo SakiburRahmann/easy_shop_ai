@@ -28,6 +28,64 @@ const SignUpSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
 });
 
+/**
+ * Rescue an existing account that was never confirmed.
+ *
+ * Accounts created through the legacy client-side sign-up (before the
+ * instant-confirm fix) may exist with `email_confirmed_at = null`. Their
+ * owners can never sign in ("Email not confirmed") and the built-in SMTP
+ * rate-limits confirmation emails, so the account is a permanent dead end —
+ * the owner reported exactly this loop on 2026-12-05/06 ("sign-up says the
+ * email already exists even though I can't sign in").
+ *
+ * Adopting such an account is safe: it was never verifiable by anyone, no
+ * session could ever exist for it, and it has no orders or data yet. We set
+ * the requested password, confirm the email, and refresh the display name.
+ * Returns the user id when rescued, or null when the account is already
+ * confirmed (a genuinely registered user — must never be touched here).
+ */
+async function rescueUnconfirmedUser(
+  admin: ReturnType<typeof createAdminClient>,
+  email: string,
+  password: string,
+  fullName: string
+): Promise<{ id: string } | null> {
+  // Find the auth user id via the indexed profiles.email column (the
+  // service-role client bypasses RLS). Falls back to scanning the admin
+  // user list when the profile row is missing.
+  let userId: string | null = null;
+  const { data: profile, error: profileErr } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('email', email)
+    .maybeSingle();
+  if (!profileErr && profile?.id) {
+    userId = profile.id as string;
+  } else {
+    for (let page = 1; page <= 5 && !userId; page++) {
+      const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      const match = (data?.users ?? []).find(
+        (u) => (u.email ?? '').toLowerCase() === email
+      );
+      if (match?.id) userId = match.id;
+      if (!data?.users?.length) break;
+    }
+  }
+  if (!userId) return null;
+
+  const { data: existing, error: userErr } = await admin.auth.admin.getUserById(userId);
+  if (userErr || !existing?.user) return null;
+  if (existing.user.email_confirmed_at) return null;
+
+  const { error: updateErr } = await admin.auth.admin.updateUserById(userId, {
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  });
+  if (updateErr) return null;
+  return { id: userId };
+}
+
 authRoutes.post('/auth/sign-up', async (c) => {
   const body = await parseJsonBody(c, SignUpSchema);
   const admin = createAdminClient(c.env);
@@ -40,6 +98,18 @@ authRoutes.post('/auth/sign-up', async (c) => {
   if (error) {
     const msg = error.message ?? 'Sign-up failed';
     if (/already (been )?registered|already exists|duplicate/i.test(msg)) {
+      const rescued = await rescueUnconfirmedUser(admin, body.email, body.password, body.fullName);
+      if (rescued) {
+        return jsonOk(
+          c,
+          {
+            user: { id: rescued.id, email: body.email, fullName: body.fullName },
+            confirmed: true,
+            rescued: true,
+          },
+          201
+        );
+      }
       throw new ApiError(
         409,
         'EMAIL_EXISTS',

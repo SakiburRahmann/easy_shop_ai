@@ -23,8 +23,12 @@ interface AuthContextValue {
   ownedStores: StoreDTO[];
   loading: boolean;
   guestToken: string;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: string | null; code: string | null }>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string
+  ) => Promise<{ error: string | null; code: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -83,44 +87,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    if (!error) return { error: null, code: null };
+    // Map the handful of GoTrue messages we act on to stable codes so the UI
+    // can guide the user instead of showing a dead-end error line.
+    const msg = error.message ?? 'Sign-in failed';
+    let code: string | null = null;
+    if (/email not confirmed/i.test(msg)) code = 'EMAIL_NOT_CONFIRMED';
+    else if (/invalid login credentials/i.test(msg)) code = 'INVALID_CREDENTIALS';
+    else if (/rate limit|too many/i.test(msg)) code = 'RATE_LIMITED';
+    return { error: msg, code };
   }, []);
 
   /**
    * Preferred path: the Worker's server-side sign-up creates the account
    * already confirmed (email_confirm=true via the GoTrue admin API), so the
    * user gets a working session immediately — no email-verification dead-end.
-   * Falls back to the legacy client-side flow only when the Worker cannot be
-   * reached at all.
+   * It also RESCUES accounts created earlier by the legacy flow that were
+   * never confirmed (returns 201 `rescued: true`). Falls back to the legacy
+   * client-side flow only when the Worker cannot be reached at all.
    */
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-    const supabase = getSupabaseClient();
-    try {
-      await apiPost('/auth/sign-up', { email, password, fullName });
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      return { error: error?.message ?? null };
-    } catch (err) {
-      if (err instanceof ApiClientError && err.status > 0) {
-        // Definitive answer from the API (duplicate email, validation, ...) —
-        // do not silently fall back and mask it.
-        return { error: err.message };
+  const signUp = useCallback(
+    async (email: string, password: string, fullName: string) => {
+      const supabase = getSupabaseClient();
+      try {
+        await apiPost('/auth/sign-up', { email, password, fullName });
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        return { error: error?.message ?? null, code: error ? 'SIGNIN_AFTER_SIGNUP' : null };
+      } catch (err) {
+        if (err instanceof ApiClientError && err.status > 0) {
+          // Definitive answer from the API (duplicate email, validation, ...) —
+          // do not silently fall back and mask it.
+          return { error: err.message, code: err.code };
+        }
+        // Worker unreachable (deploy lag / network): legacy client-side flow.
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName } },
+        });
+        if (error) return { error: error.message ?? null, code: 'LEGACY_SIGNUP' };
+        if (!data.session) {
+          return {
+            error:
+              'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
+            code: 'EMAIL_NOT_CONFIRMED',
+          };
+        }
+        return { error: null, code: null };
       }
-      // Worker unreachable (deploy lag / network): legacy client-side flow.
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: fullName } },
-      });
-      if (error) return { error: error.message ?? null };
-      if (!data.session) {
-        return {
-          error:
-            'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
-        };
-      }
-      return { error: null };
-    }
-  }, []);
+    },
+    []
+  );
 
   const resetPassword = useCallback(async (email: string) => {
     const supabase = getSupabaseClient();
