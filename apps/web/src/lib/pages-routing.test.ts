@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   buildProductSeoMetadata,
   buildStoreSeoMetadata,
+  DEFAULT_OG_IMAGE_PRODUCT,
+  DEFAULT_OG_IMAGE_STORE,
+  DEFAULT_STORE_PREVIEW_SLUG,
   normalizeSegments,
   parseStorePath,
   resolveOrderAssetCandidates,
@@ -10,6 +13,7 @@ import {
   resolveProductAssetCandidates,
   resolveSellerAssetCandidates,
   resolveStoreAssetCandidates,
+  resolveStorefrontSeoFallbacks,
 } from './pages-routing';
 
 test('normalizeSegments handles arrays, strings, and empty values cleanly', () => {
@@ -110,4 +114,64 @@ test('buildProductSeoMetadata emits Product JSON-LD with escaped angles', () => 
   assert.equal(parsed['@type'], 'Product');
   assert.equal(parsed.offers.priceCurrency, 'EUR');
   assert.equal(parsed.offers.price, '199.00');
+});
+
+test('resolveStorefrontSeoFallbacks defaults to production values when env is absent', () => {
+  const fb = resolveStorefrontSeoFallbacks({});
+  assert.equal(fb.storePreviewSlug, DEFAULT_STORE_PREVIEW_SLUG);
+  assert.equal(fb.ogImageStore, DEFAULT_OG_IMAGE_STORE);
+  assert.equal(fb.ogImageProduct, DEFAULT_OG_IMAGE_PRODUCT);
+});
+
+test('resolveStorefrontSeoFallbacks honors env overrides for custom-domain deploys', () => {
+  const fb = resolveStorefrontSeoFallbacks({
+    STORE_PREVIEW_SLUG: 'My-Shop',
+    OG_IMAGE_FALLBACK_STORE: 'https://cdn.customdomain.com/store-og.png',
+    OG_IMAGE_FALLBACK_PRODUCT: 'https://cdn.customdomain.com/product-og.png',
+  });
+  assert.equal(fb.storePreviewSlug, 'my-shop');
+  assert.equal(fb.ogImageStore, 'https://cdn.customdomain.com/store-og.png');
+  assert.equal(fb.ogImageProduct, 'https://cdn.customdomain.com/product-og.png');
+});
+
+test('resolveStorefrontSeoFallbacks fails closed on invalid or dangerous values', () => {
+  const fb = resolveStorefrontSeoFallbacks({
+    STORE_PREVIEW_SLUG: '../etc/passwd',
+    OG_IMAGE_FALLBACK_STORE: 'javascript:alert(1)',
+    OG_IMAGE_FALLBACK_PRODUCT: '   ',
+  });
+  assert.equal(fb.storePreviewSlug, DEFAULT_STORE_PREVIEW_SLUG);
+  assert.equal(fb.ogImageStore, DEFAULT_OG_IMAGE_STORE);
+  assert.equal(fb.ogImageProduct, DEFAULT_OG_IMAGE_PRODUCT);
+});
+
+test('buildStoreSeoMetadata uses env-derived fallbacks without changing defaults', () => {
+  const base = buildStoreSeoMetadata({ slug: '', pageSlug: 'home', siteOrigin: 'https://x.dev' });
+  assert.equal(base.title.includes(DEFAULT_STORE_PREVIEW_SLUG), true);
+  assert.equal(base.ogImage, DEFAULT_OG_IMAGE_STORE);
+  const custom = buildStoreSeoMetadata({
+    slug: '',
+    pageSlug: 'home',
+    siteOrigin: 'https://x.dev',
+    fallbackSlug: 'demo-shop',
+    fallbackOgImage: 'https://cdn.customdomain.com/og.png',
+  });
+  assert.equal(custom.title.includes('demo-shop'), true);
+  assert.equal(custom.ogImage, 'https://cdn.customdomain.com/og.png');
+});
+
+test('buildProductSeoMetadata uses the env-derived OG fallback only when the product has no image', () => {
+  const fallback = buildProductSeoMetadata({
+    slug: 'lamp',
+    siteOrigin: 'https://x.dev',
+    fallbackOgImage: 'https://cdn.customdomain.com/product-og.png',
+  });
+  assert.equal(fallback.ogImage, 'https://cdn.customdomain.com/product-og.png');
+  const withImage = buildProductSeoMetadata({
+    slug: 'lamp',
+    siteOrigin: 'https://x.dev',
+    fallbackOgImage: 'https://cdn.customdomain.com/product-og.png',
+    product: { title: 'Desk Lamp', images: ['https://cdn.example.com/lamp.jpg'] },
+  });
+  assert.equal(withImage.ogImage, 'https://cdn.example.com/lamp.jpg');
 });
