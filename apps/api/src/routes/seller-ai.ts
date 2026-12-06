@@ -9,6 +9,7 @@ import {
 } from '@easyshop/shared';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { applyAstMutations, validateAndSanitizeAst, type AstMutationOp } from '../lib/ai/tools.js';
+import { buildSafeProductSlug, normalizeAiDiscountInput, parseStructuredAiJson } from '../lib/ai-route-helpers.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapWebsiteRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -224,7 +225,11 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       responseSchema: SellerPlannerSchema,
     });
 
-    const parsed = JSON.parse(aiRes.text || '{}') as Record<string, any>;
+    const parsedObj = parseStructuredAiJson(aiRes.text);
+    const parsed = (parsedObj ?? {}) as Record<string, any>;
+    if (!parsedObj && aiRes.text && aiRes.text.trim()) {
+      parsed.reply = aiRes.text.trim();
+    }
     const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
     let updatedDraftAst = currentAst;
 
@@ -253,20 +258,18 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       }
     }
 
-    if (body.applyMutations && parsed.createDiscount && parsed.createDiscount.code) {
-      const code = String(parsed.createDiscount.code).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      const dtype = parsed.createDiscount.type === 'fixed' ? 'fixed' : 'percentage';
-      const val = Math.max(1, Math.round(Number(parsed.createDiscount.value ?? 10)));
-      if (code.length >= 2) {
+    if (body.applyMutations && parsed.createDiscount) {
+      const normalized = normalizeAiDiscountInput(parsed.createDiscount);
+      if (normalized) {
         const { data: createdDiscount, error: dErr } = await admin
           .from('discounts')
           .insert({
             store_id: storeId,
-            code,
-            description: String(parsed.createDiscount.description || `Created by Seller AI`),
-            type: dtype,
-            value: val,
-            min_order_cents: Math.max(0, Math.round(Number(parsed.createDiscount.minOrderCents ?? 0))),
+            code: normalized.code,
+            description: normalized.description,
+            type: normalized.type,
+            value: normalized.value,
+            min_order_cents: normalized.minOrderCents,
             is_active: true,
           })
           .select('*')
@@ -274,7 +277,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
         if (!dErr && createdDiscount) {
           appliedChanges.push({
             kind: 'discount_created',
-            summary: `Created promo code ${code}`,
+            summary: `Created promo code ${normalized.code}`,
             data: createdDiscount,
           });
         }
@@ -282,8 +285,8 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
     }
 
     if (body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
-      const title = String(parsed.createProduct.title).slice(0, 140);
-      const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${Date.now().toString().slice(-4)}`;
+      const title = String(parsed.createProduct.title).trim().slice(0, 140);
+      const slug = buildSafeProductSlug(title);
       const { data: createdProd, error: pErr } = await admin
         .from('products')
         .insert({
