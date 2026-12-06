@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -16,7 +16,9 @@ import { useCart } from '../context/CartContext';
 import { apiPost, createIdempotencyKey } from '../lib/api';
 import {
   calculateAppliedDiscountTotal,
+  computeCartSignature,
   formatServiceSlot,
+  pickDefaultSavedAddress,
   toDiscountCodesPayload,
 } from '../lib/commerce-helpers';
 import { analyzeCartFulfillment } from '../lib/navigation-helper';
@@ -38,21 +40,60 @@ export function CheckoutScreen({ navigation }: Props) {
     refreshCart,
   } = useCart();
   const fulfillment = analyzeCartFulfillment(cart.items);
+  const cartSignature = useMemo(() => computeCartSignature(cart.items), [cart.items]);
 
-  const saved0 = profile?.savedAddresses?.[0];
-  const [recipientName, setRecipientName] = useState(
-    saved0?.recipientName || profile?.fullName || ''
+  const savedAddresses = useMemo(() => profile?.savedAddresses ?? [], [profile?.savedAddresses]);
+  const defaultSaved = useMemo(
+    () => pickDefaultSavedAddress(savedAddresses),
+    [savedAddresses]
   );
-  const [phone, setPhone] = useState(saved0?.phone || profile?.phone || '');
-  const [line1, setLine1] = useState(saved0?.line1 || '');
-  const [city, setCity] = useState(saved0?.city || '');
-  const [postalCode, setPostalCode] = useState(saved0?.postalCode || '');
-  const [country, setCountry] = useState(saved0?.country || 'US');
+
+  const [recipientName, setRecipientName] = useState(
+    defaultSaved?.recipientName || profile?.fullName || ''
+  );
+  const [phone, setPhone] = useState(defaultSaved?.phone || profile?.phone || '');
+  const [line1, setLine1] = useState(defaultSaved?.line1 || '');
+  const [city, setCity] = useState(defaultSaved?.city || '');
+  const [postalCode, setPostalCode] = useState(defaultSaved?.postalCode || '');
+  const [country, setCountry] = useState(defaultSaved?.country || 'US');
+  const [selectedChipIdx, setSelectedChipIdx] = useState<number | null>(() => {
+    if (!defaultSaved) return null;
+    const idx = savedAddresses.indexOf(defaultSaved);
+    return idx >= 0 ? idx : null;
+  });
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'simulated_card'>('cod');
   const [notes, setNotes] = useState('');
   const [promoInputs, setPromoInputs] = useState<Record<string, string>>({});
   const [slotModalItem, setSlotModalItem] = useState<CartItemDTO | null>(null);
   const [placing, setPlacing] = useState(false);
+
+  const userEditedAddressRef = useRef(false);
+  const profileHydratedRef = useRef(false);
+  const idempotencyKeyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  useEffect(() => {
+    if (userEditedAddressRef.current || profileHydratedRef.current || !profile) return;
+    profileHydratedRef.current = true;
+    if (defaultSaved) {
+      setRecipientName(defaultSaved.recipientName || profile.fullName || '');
+      setPhone(defaultSaved.phone || profile.phone || '');
+      setLine1(defaultSaved.line1 || '');
+      setCity(defaultSaved.city || '');
+      setPostalCode(defaultSaved.postalCode || '');
+      setCountry(defaultSaved.country || 'US');
+      const idx = savedAddresses.indexOf(defaultSaved);
+      setSelectedChipIdx(idx >= 0 ? idx : null);
+    } else {
+      if (profile.fullName) setRecipientName((prev) => prev || profile.fullName || '');
+      if (profile.phone) setPhone((prev) => prev || profile.phone || '');
+    }
+  }, [defaultSaved, profile, savedAddresses]);
+
+  useEffect(() => {
+    if (idempotencyKeyRef.current && idempotencyKeyRef.current.signature !== cartSignature) {
+      idempotencyKeyRef.current = null;
+    }
+  }, [cartSignature]);
 
   const missingServiceItems = cart.items.filter(
     (item) => item.fulfillmentType === 'service' && !formatServiceSlot(item.serviceSlot)
@@ -60,19 +101,21 @@ export function CheckoutScreen({ navigation }: Props) {
   const totalDiscountCents = calculateAppliedDiscountTotal(appliedPromos, cart.stores);
   const netGrandTotalCents = Math.max(0, cart.totals.totalCents - totalDiscountCents);
 
-  async function handleApplyStorePromo(storeId: string, subtotalCents: number) {
+  async function handleApplyStorePromo(storeId: string, subtotalCents: number, currency?: string) {
     const code = (promoInputs[storeId] || '').trim().toUpperCase();
     if (!code) return;
     try {
       const promo = await applyPromoCode(storeId, code, subtotalCents);
       setPromoInputs((prev) => ({ ...prev, [storeId]: '' }));
-      Alert.alert('Promo Applied', `${promo.code} saved ${formatMoney(promo.discountCents)}.`);
+      Alert.alert('Promo Applied', `${promo.code} saved ${formatMoney(promo.discountCents, currency)}.`);
     } catch (err) {
       Alert.alert('Invalid Promo Code', err instanceof Error ? err.message : 'Code ineligible');
     }
   }
 
   async function placeOrder() {
+    if (placing) return;
+
     if (fulfillment.missingServiceSlotCount > 0 || missingServiceItems.length > 0) {
       Alert.alert(
         'Booking Time Required',
@@ -88,10 +131,17 @@ export function CheckoutScreen({ navigation }: Props) {
       }
     }
 
+    if (!idempotencyKeyRef.current || idempotencyKeyRef.current.signature !== cartSignature) {
+      idempotencyKeyRef.current = {
+        signature: cartSignature,
+        key: createIdempotencyKey(),
+      };
+    }
+
     setPlacing(true);
     try {
       const { data } = await apiPost<{ orders: OrderDTO[] }>('/checkout', {
-        idempotencyKey: createIdempotencyKey(),
+        idempotencyKey: idempotencyKeyRef.current.key,
         paymentMethod,
         shippingAddress: fulfillment.requiresShippingAddress
           ? {
@@ -109,6 +159,7 @@ export function CheckoutScreen({ navigation }: Props) {
         notes: notes.trim() || undefined,
       });
 
+      idempotencyKeyRef.current = null;
       clearAppliedPromos();
       await refreshCart();
       Alert.alert(
@@ -150,34 +201,96 @@ export function CheckoutScreen({ navigation }: Props) {
       {fulfillment.requiresShippingAddress ? (
         <View style={styles.card}>
           <Text style={styles.title}>Shipping Address</Text>
-          {profile?.savedAddresses?.length ? (
+          {savedAddresses.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 6 }}>
-              {profile.savedAddresses.map((addr, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  style={styles.addrChip}
-                  onPress={() => {
-                    setRecipientName(addr.recipientName);
-                    setPhone(addr.phone);
-                    setLine1(addr.line1);
-                    setCity(addr.city);
-                    setPostalCode(addr.postalCode);
-                    setCountry(addr.country);
-                  }}
-                >
-                  <Text style={styles.addrChipTxt}>{addr.label}: {addr.line1}</Text>
-                </TouchableOpacity>
-              ))}
+              {savedAddresses.map((addr, idx) => {
+                const isSelected = selectedChipIdx === idx;
+                return (
+                  <TouchableOpacity
+                    key={addr.id ?? idx}
+                    style={[styles.addrChip, isSelected ? styles.addrChipActive : null]}
+                    onPress={() => {
+                      userEditedAddressRef.current = true;
+                      setSelectedChipIdx(idx);
+                      setRecipientName(addr.recipientName);
+                      setPhone(addr.phone);
+                      setLine1(addr.line1);
+                      setCity(addr.city);
+                      setPostalCode(addr.postalCode);
+                      setCountry(addr.country || 'US');
+                    }}
+                  >
+                    <Text style={[styles.addrChipTxt, isSelected ? styles.addrChipTxtActive : null]}>
+                      {addr.isDefault ? '★ ' : ''}
+                      {addr.label}: {addr.line1}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           ) : null}
-          <TextInput style={styles.input} placeholder="Recipient Name *" value={recipientName} onChangeText={setRecipientName} />
-          <TextInput style={styles.input} placeholder="Phone *" value={phone} onChangeText={setPhone} />
-          <TextInput style={styles.input} placeholder="Street Address *" value={line1} onChangeText={setLine1} />
+          <TextInput
+            style={styles.input}
+            placeholder="Recipient Name *"
+            value={recipientName}
+            onChangeText={(txt) => {
+              userEditedAddressRef.current = true;
+              setSelectedChipIdx(null);
+              setRecipientName(txt);
+            }}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Phone *"
+            value={phone}
+            onChangeText={(txt) => {
+              userEditedAddressRef.current = true;
+              setSelectedChipIdx(null);
+              setPhone(txt);
+            }}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Street Address *"
+            value={line1}
+            onChangeText={(txt) => {
+              userEditedAddressRef.current = true;
+              setSelectedChipIdx(null);
+              setLine1(txt);
+            }}
+          />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="City *" value={city} onChangeText={setCity} />
-            <TextInput style={[styles.input, { flex: 1 }]} placeholder="Postal Code *" value={postalCode} onChangeText={setPostalCode} />
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              placeholder="City *"
+              value={city}
+              onChangeText={(txt) => {
+                userEditedAddressRef.current = true;
+                setSelectedChipIdx(null);
+                setCity(txt);
+              }}
+            />
+            <TextInput
+              style={[styles.input, { flex: 1 }]}
+              placeholder="Postal Code *"
+              value={postalCode}
+              onChangeText={(txt) => {
+                userEditedAddressRef.current = true;
+                setSelectedChipIdx(null);
+                setPostalCode(txt);
+              }}
+            />
           </View>
-          <TextInput style={styles.input} placeholder="Country *" value={country} onChangeText={setCountry} />
+          <TextInput
+            style={styles.input}
+            placeholder="Country *"
+            value={country}
+            onChangeText={(txt) => {
+              userEditedAddressRef.current = true;
+              setSelectedChipIdx(null);
+              setCountry(txt);
+            }}
+          />
         </View>
       ) : (
         <View style={styles.card}>
@@ -251,7 +364,13 @@ export function CheckoutScreen({ navigation }: Props) {
                     />
                     <TouchableOpacity
                       style={styles.applyBtn}
-                      onPress={() => void handleApplyStorePromo(group.store.id, group.subtotalCents)}
+                      onPress={() =>
+                        void handleApplyStorePromo(
+                          group.store.id,
+                          group.subtotalCents,
+                          group.store.currency
+                        )
+                      }
                     >
                       <Text style={styles.applyTxt}>Apply</Text>
                     </TouchableOpacity>
@@ -389,9 +508,16 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: RADII.pill,
     backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: 'transparent',
     marginRight: 8,
   },
+  addrChipActive: {
+    backgroundColor: COLORS.ink,
+    borderColor: COLORS.ink,
+  },
   addrChipTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
+  addrChipTxtActive: { color: '#FFFFFF' },
   payOpt: {
     flex: 1,
     paddingVertical: 12,

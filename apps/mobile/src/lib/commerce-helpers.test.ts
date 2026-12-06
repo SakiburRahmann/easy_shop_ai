@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addMinutesToTime,
+  computeCartSignature,
+  pickDefaultSavedAddress,
+  sanitizeCartQuantity,
   buildCustomServiceSlot,
   buildMobileTemplateAst,
   calculateAppliedDiscountTotal,
@@ -106,4 +109,41 @@ test('mobile templates prioritize matching category and produce valid PageBuilde
   assert.equal(ast.theme.palette.primary, '#0F172A');
   assert.equal(ast.theme.palette.accent, '#2563EB');
   assert.ok(ast.pages.length >= 1);
+});
+
+
+test('pickDefaultSavedAddress prioritizes isDefault and handles empty arrays', () => {
+  assert.equal(pickDefaultSavedAddress(undefined), undefined);
+  assert.equal(pickDefaultSavedAddress([]), undefined);
+  const picked = pickDefaultSavedAddress([
+    { label: 'Office', isDefault: false },
+    { label: 'Home', isDefault: true },
+  ]);
+  assert.equal(picked?.label, 'Home');
+  const fallback = pickDefaultSavedAddress([{ label: 'First' }, { label: 'Second' }]);
+  assert.equal(fallback?.label, 'First');
+});
+
+test('sanitizeCartQuantity clamps non-finite and negative quantities cleanly', () => {
+  assert.equal(sanitizeCartQuantity(-3), 0);
+  assert.equal(sanitizeCartQuantity(NaN), 0);
+  assert.equal(sanitizeCartQuantity(2.9), 2);
+});
+
+test('computeCartSignature stays stable across ordering and changes on mutation', () => {
+  const sigA = computeCartSignature([
+    { productId: 'p2', variantId: null, quantity: 1 },
+    { productId: 'p1', variantId: 'v1', quantity: 2, serviceSlot: { date: '2026-12-20', startTime: '09:00', endTime: '10:00' } },
+  ]);
+  const sigB = computeCartSignature([
+    { productId: 'p1', variantId: 'v1', quantity: 2, serviceSlot: { date: '2026-12-20', startTime: '09:00', endTime: '10:00' } },
+    { productId: 'p2', variantId: null, quantity: 1 },
+  ]);
+  const sigChanged = computeCartSignature([
+    { productId: 'p1', variantId: 'v1', quantity: 3, serviceSlot: { date: '2026-12-20', startTime: '09:00', endTime: '10:00' } },
+    { productId: 'p2', variantId: null, quantity: 1 },
+  ]);
+  assert.equal(sigA, sigB);
+  assert.notEqual(sigA, sigChanged);
+  assert.equal(computeCartSignature([]), 'empty');
 });

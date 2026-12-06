@@ -82,7 +82,7 @@ function WishlistView() {
     <>
       <PageHeader eyebrow="Account" title="Wishlist" description="Save items from any store and come back to them later." />
       {notice ? (
-        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status">
+        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status" aria-live="polite">
           {notice}
         </p>
       ) : null}
@@ -152,7 +152,7 @@ function WishlistView() {
                       <ShoppingBag className="h-3.5 w-3.5" /> {unavailable ? 'Out of stock' : 'Add to cart'}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(entry)}>
+                  <Button size="sm" variant="ghost" disabled={busy} aria-label={product ? `Remove ${product.title} from wishlist` : 'Remove from wishlist'} onClick={() => void remove(entry)}>
                     Remove
                   </Button>
                 </div>
