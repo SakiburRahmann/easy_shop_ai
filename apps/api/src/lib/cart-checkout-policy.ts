@@ -12,10 +12,21 @@ export function serviceSlotKey(slot: unknown): string {
   if (!slot || typeof slot !== 'object' || Array.isArray(slot)) return '';
   const rec = slot as Record<string, unknown>;
   const date = typeof rec.date === 'string' ? rec.date.trim() : '';
-  const start = typeof rec.start === 'string' ? rec.start.trim() : '';
-  const end = typeof rec.end === 'string' ? rec.end.trim() : '';
-  if (!date && !start && !end) return '';
-  return `${date}|${start}|${end}`;
+  const day = typeof rec.dayOfWeek === 'number' && Number.isFinite(rec.dayOfWeek) ? String(rec.dayOfWeek) : '';
+  const start =
+    typeof rec.startTime === 'string'
+      ? rec.startTime.trim()
+      : typeof rec.start === 'string'
+        ? rec.start.trim()
+        : '';
+  const end =
+    typeof rec.endTime === 'string'
+      ? rec.endTime.trim()
+      : typeof rec.end === 'string'
+        ? rec.end.trim()
+        : '';
+  if (!date && !day && !start && !end) return '';
+  return `${date}|${day}|${start}|${end}`;
 }
 
 export function resolveAvailableStock(

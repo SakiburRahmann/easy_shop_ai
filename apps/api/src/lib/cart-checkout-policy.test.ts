@@ -21,12 +21,12 @@ test('serviceSlotKey normalizes object key ordering and empty slots', () => {
   assert.equal(serviceSlotKey(undefined), '');
   assert.equal(serviceSlotKey({}), '');
   assert.equal(
-    serviceSlotKey({ date: '2026-12-20', start: '10:00', end: '11:00' }),
-    serviceSlotKey({ end: '11:00', start: '10:00', date: '2026-12-20' })
+    serviceSlotKey({ date: '2026-12-20', startTime: '10:00', endTime: '11:00', available: true }),
+    serviceSlotKey({ endTime: '11:00', startTime: '10:00', date: '2026-12-20' })
   );
   assert.notEqual(
-    serviceSlotKey({ date: '2026-12-20', start: '10:00', end: '11:00' }),
-    serviceSlotKey({ date: '2026-12-20', start: '11:00', end: '12:00' })
+    serviceSlotKey({ date: '2026-12-20', startTime: '10:00', endTime: '11:00' }),
+    serviceSlotKey({ date: '2026-12-20', startTime: '11:00', endTime: '12:00' })
   );
 });
 
