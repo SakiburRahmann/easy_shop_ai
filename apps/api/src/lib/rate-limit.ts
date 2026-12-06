@@ -88,6 +88,15 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     const key = `${bucket}:${clientIp(c)}`;
+    // Per-request layer-verdict trace (cheap observability; skipped on GET/HEAD
+    // so cached browser-facing responses stay clean).
+    const trace: string[] = [];
+    const rl = c.req.method === 'GET' || c.req.method === 'HEAD'
+      ? undefined
+      : (value: string) => {
+          trace.push(value);
+          c.header('X-RateLimit-Debug', trace.join('|'));
+        };
 
     // 0. Durable Object limiter (production): AUTHORITATIVE cross-isolate and
     //    cross-colo counter — the ONLY layer that actually holds a global
@@ -97,7 +106,9 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     const doNamespace = doEnvKey
       ? (envRecord?.[doEnvKey] as RateLimitDoNamespace | undefined)
       : undefined;
-    if (doNamespace && typeof doNamespace.idFromName === 'function' && typeof doNamespace.get === 'function') {
+    if (!doNamespace) {
+      rl?.('do-missing');
+    } else if (typeof doNamespace.idFromName === 'function' && typeof doNamespace.get === 'function') {
       try {
         const id = doNamespace.idFromName(bucket);
         const stub = doNamespace.get(id);
@@ -108,6 +119,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
         if (doRes.ok) {
           const doVerdict = (await doRes.json()) as { success?: boolean };
           if (doVerdict.success === false) {
+            rl?.('do-deny');
             const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
             c.header('Retry-After', String(retryAfterSec));
             return jsonError(
@@ -117,12 +129,21 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
               `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
             );
           }
+          rl?.('do-allow');
           // success:true -> the remaining layers still run (defense in depth).
+        } else {
+          rl?.(`do-transport-${doRes.status}`);
+          console.warn(`[rate-limit] DO transport ${doRes.status} for bucket ${bucket} key ${key}`);
         }
-        // Non-ok transport: degrade to the layers below rather than fail.
-      } catch {
-        // DO unavailable (wrangler dev, transient) — degrade gracefully.
+      } catch (err) {
+        rl?.('do-error');
+        console.warn(
+          `[rate-limit] DO degraded for bucket ${bucket} key ${key}:`,
+          err instanceof Error ? err.message : String(err)
+        );
       }
+    } else {
+      rl?.('do-badshape');
     }
 
     // 1. Edge-wide binding (production): an ADDITIONAL gate, never a bypass.
@@ -134,8 +155,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
       try {
         const verdict = await binding.limit({ key });
         if (!verdict.success) {
-          // Fixed-window binding: approximate the remaining wait with the
-          // configured window (the verdict payload does not expose resetAt).
+          rl?.('binding-deny');
           const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
           c.header('Retry-After', String(retryAfterSec));
           return jsonError(
@@ -145,14 +165,16 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
             `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
           );
         }
-        // success:true does NOT return here: the binding's simple mode can
-        // silently over-allow (Cloudflare developer-platform#123), so the
-        // per-isolate brake below always runs too. Defense in depth: a
-        // misbehaving binding can only make limits stricter, never looser.
-      } catch {
-        // Binding unavailable/errored (wrangler dev, transient) — degrade to
-        // the in-memory brake below rather than failing the request.
+        rl?.('binding-allow');
+      } catch (err) {
+        rl?.('binding-error');
+        console.warn(
+          `[rate-limit] binding degraded for bucket ${bucket}:`,
+          err instanceof Error ? err.message : String(err)
+        );
       }
+    } else {
+      rl?.('binding-missing');
     }
 
     // 2. In-memory sliding window (always engaged, every request).
@@ -169,6 +191,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     if (timestamps.length >= max) {
+      rl?.('memory-deny');
       const retryAfterSec = Math.max(
         1,
         Math.ceil((timestamps[0]! + windowMs - current) / 1000)
@@ -183,6 +206,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     timestamps.push(current);
+    rl?.('memory-allow');
 
     // Guard against unbounded growth under distributed key floods.
     if (store.size > MAX_STORE_KEYS) {
