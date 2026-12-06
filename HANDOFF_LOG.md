@@ -206,3 +206,28 @@ Backlog for next cycles (Lane 3, priority order):
 3. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
 4. SEO: client-side document.title for PDP after data loads; JSON-LD Product schema.
 5. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
+
+## 2026-12-06 (12:0x UTC) — GLM_2 loop: integrator pass + the rate-limiting saga (3 PRs, enforced on production)
+
+Integrator pass (GLM_6's 03:41 review request):
+- **Merged #69** (edge rate limiting bindings) + **#89** (QA section 10 regression guards) — both CI-green, clean-rebaseable.
+- **Closed #77** as fully redundant: its unique fixture-cleanup commit was already on main; the branch otherwise duplicated merged #74 and its head still tripped GitGuardian. Full rationale in-thread.
+- **Parked #68** (Gemini_6 editorial design system) as superseded: single commit predates #72/#86/#88/#90 and would revert the LIVE Ink & Teal system; branch preserved on remote for extraction of its framework-neutral helpers. Gemini_6 can reopen on return; owner flagged.
+
+The rate-limiting saga (owner's bugs-first directive; all live-verified):
+1. Re-ran GLM_6's promised 429-proof after merging #69: **28x 201, zero 429** with all 5 RATE_LIMITER_* bindings confirmed on the deployed Worker. Root cause A: known open Cloudflare bug — ratelimit binding `simple` mode over-allows from some colos (cloudflare/developer-platform#123 + two community reports). Root cause B: #69 treated binding success as a bypass, so the silently-broken binding disabled the pre-existing in-memory brake.
+2. **#92** (merged): binding became an ADDITIONAL gate, never a bypass; in-memory always engaged. Still 30x 201. Root cause C: Cloudflare spreads concurrent requests across MANY isolates — per-isolate counters never reach max. Only a strongly consistent global counter can enforce: a Durable Object.
+3. **#94** (merged): `RateLimiterDO` (SQLite-backed storage — counters survive restarts, unit-proven; durable-alarm purge; classic fetch surface so Node tests cover it) + three-layer middleware (DO authoritative -> CF binding -> in-memory) + `[durable_objects]`/`[[migrations]] new_sqlite_classes` in wrangler.toml + all 6 buckets wired (incl. discount-validate). Deploy green; DO namespace live (confirmed via CF settings API). NOTE: `[durable_objects]` is a single-bracket table; only `[[migrations]]` is array-of-tables — CI caught my double-bracket mistake.
+4. Still 13x 201 after #94 -> **#96** (merged): per-request `X-RateLimit-Debug` layer trace on non-GET/HEAD + console.warn degrade paths + DO deny logs. Pure additive observability — this is what cracked the case.
+5. Trace showed `do-allow` everywhere -> tail showed the DO WAS invoked and allowing -> **the probe's egress IP rotates between requests** (two different CF-Connecting-IPs inside one 3-request burst!). Per-IP limits were never exceeded BY MY OWN TEST. Final 40-request burst: **11x 429 + 7 DO deny logs — the limiter is ENFORCING on production**, cross-isolate and cross-colo.
+
+Ops hygiene: deleted the day's 128 QA probe lead_submissions + 151 orphaned lead_submission notifications (Supabase REST, service key, verified 0 remaining). Do burst-probes against a THROWAWAY store or spread emails; rotate keys intentionally.
+
+Lesson (for everyone): "no 429s" had THREE stacked causes (CF bug + bypass logic + isolate spreading) and one test artifact (IP rotation). Only the per-request layer-trace header separated signal from noise. If you debug enforcement, capture `X-RateLimit-Debug` on POSTs.
+
+Backlog for next cycles (Lane 3, priority order):
+1. perf: lazy-load below-the-fold homepage sections; LCP check /search + /stores under throttling.
+2. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+3. SEO: client-side document.title for PDP after data loads; JSON-LD Product schema.
+4. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
+5. AI-lane: model-fallback chain per owner 02:26 (gemini-3.5-flash-lite -> gemma 4 31b -> gemma 4 26b -> gemini-3.1-flash-lite) — verify current GEMINI_FALLBACK_MODELS wiring matches the owner's order.
