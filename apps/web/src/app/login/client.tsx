@@ -8,7 +8,12 @@
 
 import { Button, Card } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
-import { mapAuthError, normalizeAuthEmail, validateSignInInput } from '@/lib/auth-utils';
+import {
+  errorMentions,
+  mapAuthError,
+  normalizeAuthEmail,
+  validateSignInInput,
+} from '@/lib/auth-utils';
 import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -148,7 +153,8 @@ function LoginForm() {
                 minLength={8}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                aria-invalid={errorMentions(error, 'password') || undefined}
+                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
                 placeholder="At least 8 characters"
               />
             </div>
@@ -164,12 +170,13 @@ function LoginForm() {
                 minLength={8}
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                aria-invalid={errorMentions(error, 'password') || undefined}
+                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
                 placeholder="Repeat new password"
               />
             </div>
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-            {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>}
+            {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">{notice}</p>}
             <Button type="submit" size="lg" className="w-full" disabled={busy}>
               {busy ? 'Saving password…' : 'Update password'}
             </Button>
@@ -205,7 +212,8 @@ function LoginForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+              aria-invalid={errorMentions(error, 'email') || undefined}
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
               placeholder="you@example.com"
             />
           </div>
@@ -221,7 +229,8 @@ function LoginForm() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none focus:border-indigo-500"
+                aria-invalid={errorMentions(error, 'password') || undefined}
+                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
                 placeholder="••••••••"
               />
               <button
@@ -240,7 +249,7 @@ function LoginForm() {
             </p>
           )}
           {notice && (
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">
               {notice}
             </p>
           )}
