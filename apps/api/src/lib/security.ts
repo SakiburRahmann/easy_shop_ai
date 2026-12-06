@@ -31,11 +31,52 @@ export function isAllowedMediaMimeType(mimeType: string | undefined | null): boo
 }
 
 /**
- * CORS allowlist for browser clients (`easyshopai.pages.dev`, preview subdomains,
- * and local dev). Native mobile/curl callers omit `Origin` and are unaffected.
+ * CORS allowlist for browser clients.
+ *
+ * Defaults: the configured web origin (`easyshopai.pages.dev` and its preview
+ * subdomains) plus local dev. Additional exact origins (e.g. a custom domain)
+ * are configured at deploy time via the `CORS_ORIGIN` / `CORS_ALLOWED_ORIGINS`
+ * (comma-separated) Worker vars — the code never hardcodes per-deployment hosts.
+ *
+ * Native mobile/curl callers omit `Origin` and are unaffected.
  */
-export function isAllowedCorsOrigin(origin: string | undefined | null): boolean {
+
+/**
+ * Parses a comma-separated origin allowlist from env config.
+ * Entries are trimmed, de-duplicated, and must be CANONICAL absolute origins
+ * (`scheme://host[:port]` — no path, no query, no bare hostnames). Anything
+ * else is dropped, so a misconfigured entry can never silently widen CORS.
+ * Entries are matched exactly against the full request origin; an entry never
+ * opens its subdomains.
+ */
+export function parseCorsAllowlist(csv: string | string[] | undefined | null): string[] {
+  const parts = Array.isArray(csv) ? csv : (csv ?? '').split(',');
+  const seen = new Set<string>();
+  for (const part of parts) {
+    const clean = (part ?? '').trim();
+    if (!clean) continue;
+    try {
+      const parsed = new URL(clean);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.origin === clean) {
+        seen.add(clean);
+      }
+    } catch {
+      // not a canonical absolute origin — ignore (fail closed)
+    }
+  }
+  return [...seen];
+}
+
+export function isAllowedCorsOrigin(
+  origin: string | undefined | null,
+  extraAllowedOrigins?: string | string[] | null
+): boolean {
   if (!origin) return false;
+
+  // Deploy-time allowlist (CORS_ORIGIN / CORS_ALLOWED_ORIGINS): exact match.
+  const extras = parseCorsAllowlist(extraAllowedOrigins);
+  if (extras.includes(origin)) return true;
+
   try {
     const url = new URL(origin);
     if (url.protocol === 'https:') {

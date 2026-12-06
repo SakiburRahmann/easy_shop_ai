@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { registerErrorHandlers } from './lib/errors.js';
 import { isAllowedCorsOrigin } from './lib/security.js';
-import type { AppEnv } from './lib/types.js';
+import type { AppEnv, Env } from './lib/types.js';
 import { requestContext } from './middleware/auth.js';
 import { securityHeaders } from './middleware/security-headers.js';
 import { adminReadRoutes } from './routes/admin-read.js';
@@ -33,9 +33,14 @@ app.use('*', securityHeaders);
 app.use(
   '*',
   cors({
-    origin: (origin) => {
+    origin: (origin, c) => {
       if (!origin) return '*';
-      return isAllowedCorsOrigin(origin) ? origin : null;
+      // Deploy-time allowlist: CORS_ORIGIN (wrangler.toml) / CORS_ALLOWED_ORIGINS
+      // (comma-separated extra origins, e.g. a custom domain). Defaults still
+      // cover the pages.dev web app + preview subdomains + local dev.
+      const env = (c as { env?: { Bindings?: Env } } | undefined)?.env?.Bindings;
+      const extraOrigins = env?.CORS_ORIGIN ?? env?.CORS_ALLOWED_ORIGINS;
+      return isAllowedCorsOrigin(origin, extraOrigins) ? origin : null;
     },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token', 'X-Idempotency-Key', 'X-Request-Id'],

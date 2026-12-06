@@ -8,7 +8,14 @@ export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   GEMINI_FALLBACK_MODELS?: string;
+  /**
+   * Deploy-time CORS origin allowlist, consumed by isAllowedCorsOrigin().
+   * - CORS_ORIGIN: the web app origin (set in wrangler.toml [vars]).
+   * - CORS_ALLOWED_ORIGINS: comma-separated EXTRA exact origins (e.g. a
+   *   custom domain) without a code change. Defaults always remain active.
+   */
   CORS_ORIGIN?: string;
+  CORS_ALLOWED_ORIGINS?: string;
   // Workers AI REST fallback for embeddings (semantic search) when the `AI`
   // binding is not bound on this deployment. Account ID is public; the token
   // must live in a Worker secret, never in [vars].
