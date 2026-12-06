@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { UserRole } from '@easyshop/shared';
+import { getAuthCache } from '../lib/auth-cache.js';
 import { ApiError } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv, AuthUser } from '../lib/types.js';
@@ -16,10 +17,19 @@ export const requestContext: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     if (token && token !== 'null' && token !== 'undefined') {
-      try {
-        const admin = createAdminClient(c.env);
-        const { data, error } = await admin.auth.getUser(token);
-        if (!error && data.user) {
+      // Short-TTL cache: skip the two Supabase round-trips (getUser + profile)
+      // for tokens seen in the last 30s. Auth changes propagate within TTL.
+      const cache = getAuthCache();
+      const cached = await cache.get(token);
+      if (cached) {
+        c.set('user', cached);
+        c.set('userId', cached.id);
+        c.set('jwt', token);
+      } else {
+        try {
+          const admin = createAdminClient(c.env);
+          const { data, error } = await admin.auth.getUser(token);
+          if (!error && data.user) {
           const { data: profile } = await admin
             .from('profiles')
             .select('id, email, role, full_name, avatar_url')
@@ -58,9 +68,11 @@ export const requestContext: MiddlewareHandler<AppEnv> = async (c, next) => {
           c.set('user', authUser);
           c.set('userId', authUser.id);
           c.set('jwt', token);
+          await cache.set(token, authUser);
+          }
+        } catch (err) {
+          console.warn('[AUTH_CONTEXT]', requestId, err instanceof Error ? err.message : err);
         }
-      } catch (err) {
-        console.warn('[AUTH_CONTEXT]', requestId, err instanceof Error ? err.message : err);
       }
     }
   }
