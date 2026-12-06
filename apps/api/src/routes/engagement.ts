@@ -181,7 +181,7 @@ engagementRoutes.get('/me/wishlist', requireAuth, async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('wishlists')
-    .select('product_id, created_at, products(*, stores(name, slug))')
+    .select('product_id, created_at, products(*, stores(name, slug, currency))')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -256,7 +256,7 @@ engagementRoutes.get('/me/recently-viewed', requireAuth, async (c) => {
 
   const { data: rows, error: prodError } = await admin
     .from('products')
-    .select('*, stores(name, slug)')
+    .select('*, stores(name, slug, currency)')
     .in('id', recentIds)
     .eq('status', 'active');
   if (prodError) throw new ApiError(500, 'DB_ERROR', prodError.message);

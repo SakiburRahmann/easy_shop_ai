@@ -28,6 +28,12 @@ import type { AppEnv, Env } from '../lib/types.js';
 
 export const cartRoutes = new Hono<AppEnv>();
 
+const GUEST_TOKEN_FORMAT_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+export function isValidCartGuestToken(token: string | null | undefined): token is string {
+  return typeof token === 'string' && GUEST_TOKEN_FORMAT_RE.test(token.trim());
+}
+
 export async function findActiveCart(
   env: Env,
   userId: string | null,
@@ -45,11 +51,11 @@ export async function findActiveCart(
       .maybeSingle();
     if (data) return data;
   }
-  if (guestToken) {
+  if (isValidCartGuestToken(guestToken)) {
     const { data } = await admin
       .from('carts')
       .select('id')
-      .eq('guest_token', guestToken)
+      .eq('guest_token', guestToken.trim())
       .eq('status', 'active')
       .order('updated_at', { ascending: false })
       .limit(1)
@@ -298,20 +304,29 @@ cartRoutes.post('/cart/items', async (c) => {
   };
   const qty = body.quantity ?? 1;
   const userId = c.get('userId');
-  const guestToken = body.guestToken ?? c.get('guestToken');
+  const rawGuestToken = body.guestToken ?? c.get('guestToken');
+  const guestToken = isValidCartGuestToken(rawGuestToken) ? rawGuestToken.trim() : null;
   if (!userId && !guestToken) {
-    throw new ApiError(400, 'CART_IDENTITY_REQUIRED', 'Sign in or provide X-Guest-Token');
+    throw new ApiError(400, 'CART_IDENTITY_REQUIRED', 'Sign in or provide a valid X-Guest-Token');
   }
 
   const admin = createAdminClient(c.env);
   const { data: product } = await admin
     .from('products')
-    .select('id, store_id, stock_qty, track_inventory')
+    .select('id, store_id, stock_qty, track_inventory, fulfillment_type, stores(status)')
     .eq('id', body.productId)
     .eq('status', 'active')
     .maybeSingle();
 
   if (!product) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found or inactive');
+  const storeRel = unwrapJoinedRecord(product.stores);
+  if (storeRel && storeRel.status !== 'active') {
+    throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
+  }
+  const targetSlotKey = serviceSlotKey(body.serviceSlot);
+  if (product.fulfillment_type === 'service' && !targetSlotKey) {
+    throw new ApiError(400, 'SERVICE_SLOT_REQUIRED', 'Please choose a service booking date and time slot');
+  }
 
   let availableStock = Number(product.stock_qty ?? 0);
   if (body.variantId) {
@@ -338,16 +353,19 @@ cartRoutes.post('/cart/items', async (c) => {
     .eq('product_id', body.productId);
   existingQ = body.variantId ? existingQ.eq('variant_id', body.variantId) : existingQ.is('variant_id', null);
   const { data: existingCandidates } = await existingQ;
+  const totalExistingForSku = (existingCandidates ?? []).reduce(
+    (sum, row) => sum + Number(row.quantity ?? 0),
+    0
+  );
+  if (Boolean(product.track_inventory) && availableStock < totalExistingForSku + qty) {
+    throw new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${availableStock} units available`);
+  }
   // A booked time is part of the line: match by canonical slot key so two
   // different times stay on separate lines regardless of JSON key ordering.
-  const targetSlotKey = serviceSlotKey(body.serviceSlot);
   const existing = (existingCandidates ?? []).find((row) => serviceSlotKey(row.service_slot) === targetSlotKey) ?? null;
 
   if (existing) {
     const nextQty = Number(existing.quantity ?? 0) + qty;
-    if (Boolean(product.track_inventory) && availableStock < nextQty) {
-      throw new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${availableStock} units available`);
-    }
     await admin.from('cart_items').update({ quantity: nextQty }).eq('id', existing.id);
   } else {
     await admin.from('cart_items').insert({
@@ -375,7 +393,7 @@ cartRoutes.patch('/cart/items/:itemId', async (c) => {
   const admin = createAdminClient(c.env);
   const { data: existingItem, error: itemErr } = await admin
     .from('cart_items')
-    .select('id, variant_id, products(status, stock_qty, track_inventory), product_variants(stock_qty)')
+    .select('id, product_id, variant_id, products(status, stock_qty, track_inventory), product_variants(stock_qty), stores(status)')
     .eq('id', itemId)
     .eq('cart_id', cart.id)
     .maybeSingle();
@@ -388,18 +406,33 @@ cartRoutes.patch('/cart/items/:itemId', async (c) => {
   } else {
     const product = unwrapJoinedRecord(existingItem.products);
     const variant = unwrapJoinedRecord(existingItem.product_variants);
+    const store = unwrapJoinedRecord(existingItem.stores);
     if (!product || product.status !== 'active') {
       throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Product is no longer available');
+    }
+    if (store && store.status !== 'active') {
+      throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
     }
     const availableStock = resolveAvailableStock(
       product.stock_qty,
       variant?.stock_qty,
       Boolean(existingItem.variant_id)
     );
+    let siblingQ = admin
+      .from('cart_items')
+      .select('id, quantity')
+      .eq('cart_id', cart.id)
+      .eq('product_id', existingItem.product_id)
+      .neq('id', itemId);
+    siblingQ = existingItem.variant_id
+      ? siblingQ.eq('variant_id', existingItem.variant_id)
+      : siblingQ.is('variant_id', null);
+    const { data: siblingRows } = await siblingQ;
+    const siblingQty = (siblingRows ?? []).reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
     const stockCheck = checkInventoryLimit({
       trackInventory: Boolean(product.track_inventory),
       availableStock,
-      requestedQty: body.quantity,
+      requestedQty: siblingQty + body.quantity,
     });
     if (!stockCheck.ok) {
       throw new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${stockCheck.availableStock} units available`);
