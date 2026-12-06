@@ -53,7 +53,7 @@ leadsRoutes.post('/stores/:slug/leads', leadsLimiter.middleware, async (c) => {
 
 const TrackEventSchema = z.object({
   storeId: z.string().uuid(),
-  sessionId: z.string().min(4).max(120),
+  sessionId: z.string().trim().min(4).max(120),
   eventType: z.enum(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']).default('page_view'),
   path: z.string().max(240).default('/'),
   productId: z.string().uuid().optional(),

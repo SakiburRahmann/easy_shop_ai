@@ -21,8 +21,15 @@ engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => 
   };
   const admin = createAdminClient(c.env);
 
-  const { data: prod } = await admin.from('products').select('id, store_id').eq('id', productId).maybeSingle();
-  if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  const { data: prod } = await admin
+    .from('products')
+    .select('id, store_id, status, stores(status)')
+    .eq('id', productId)
+    .maybeSingle();
+  const prodStore = (Array.isArray(prod?.stores) ? prod.stores[0] : prod?.stores) as Record<string, unknown> | null | undefined;
+  if (!prod || (prod.status && prod.status !== 'active') || (prodStore?.status && prodStore.status !== 'active')) {
+    throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  }
 
   const { data: review, error } = await admin
     .from('product_reviews')
@@ -66,11 +73,13 @@ engagementRoutes.post('/products/:productId/reviews/:reviewId/votes', requireAut
 
   const { data: review } = await admin
     .from('product_reviews')
-    .select('id')
+    .select('id, status')
     .eq('id', reviewId)
     .eq('product_id', productId)
     .maybeSingle();
-  if (!review) throw new ApiError(404, 'REVIEW_NOT_FOUND', 'Review not found for this product');
+  if (!review || (review.status && review.status !== 'published')) {
+    throw new ApiError(404, 'REVIEW_NOT_FOUND', 'Review not found for this product');
+  }
 
   const { error } = await admin
     .from('product_review_votes')
@@ -87,11 +96,12 @@ engagementRoutes.delete('/products/:productId/reviews/:reviewId/votes', requireA
   }
   const userId = c.get('userId')!;
   const admin = createAdminClient(c.env);
-  await admin
+  const { error: delVoteErr } = await admin
     .from('product_review_votes')
     .delete()
     .eq('review_id', reviewId)
     .eq('user_id', userId);
+  if (delVoteErr) throw new ApiError(500, 'DB_ERROR', delVoteErr.message);
   return jsonOk(c, { saved: false });
 });
 
@@ -106,8 +116,14 @@ engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
   };
   const admin = createAdminClient(c.env);
 
-  const { data: store } = await admin.from('stores').select('id').eq('id', storeId).maybeSingle();
-  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  const { data: store } = await admin
+    .from('stores')
+    .select('id, status')
+    .eq('id', storeId)
+    .maybeSingle();
+  if (!store || (store.status && store.status !== 'active')) {
+    throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  }
 
   const { data: review, error } = await admin
     .from('store_reviews')
@@ -137,10 +153,14 @@ engagementRoutes.post('/products/:productId/qna', requireAuth, async (c) => {
 
   const { data: prod } = await admin
     .from('products')
-    .select('id, store_id, stores(owner_id)')
+    .select('id, store_id, status, stores(owner_id, status)')
     .eq('id', productId)
     .maybeSingle();
-  if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  const qnaStoreRaw = Array.isArray(prod?.stores) ? prod?.stores[0] : prod?.stores;
+  const qnaStore = (qnaStoreRaw ?? null) as Record<string, unknown> | null;
+  if (!prod || (prod.status && prod.status !== 'active') || (qnaStore?.status && qnaStore.status !== 'active')) {
+    throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  }
 
   const { data: question, error } = await admin
     .from('product_qna')
@@ -181,15 +201,22 @@ engagementRoutes.get('/me/wishlist', requireAuth, async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('wishlists')
-    .select('product_id, created_at, products(*, stores(name, slug, currency))')
+    .select('product_id, created_at, products(*, product_variants(*), stores(name, slug, currency, status))')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(limit);
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   const products = (data ?? [])
-    .filter((r) => Boolean(r.products))
-    .map((r) => mapProductRow((Array.isArray(r.products) ? r.products[0] : r.products) as Record<string, unknown>));
+    .map((r) => (Array.isArray(r.products) ? r.products[0] : r.products) as Record<string, unknown> | null)
+    .filter((prod): prod is Record<string, unknown> => {
+      if (!prod) return false;
+      if (prod.status && prod.status !== 'active') return false;
+      const st = (Array.isArray(prod.stores) ? prod.stores[0] : prod.stores) as Record<string, unknown> | null | undefined;
+      if (st?.status && st.status !== 'active') return false;
+      return true;
+    })
+    .map((prod) => mapProductRow(prod));
   return jsonOk(c, { products });
 });
 
@@ -198,8 +225,15 @@ engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const admin = createAdminClient(c.env);
-  const { data: prod } = await admin.from('products').select('id').eq('id', productId).maybeSingle();
-  if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  const { data: prod } = await admin
+    .from('products')
+    .select('id, status, stores(status)')
+    .eq('id', productId)
+    .maybeSingle();
+  const wishStore = (Array.isArray(prod?.stores) ? prod.stores[0] : prod?.stores) as Record<string, unknown> | null | undefined;
+  if (!prod || (prod.status && prod.status !== 'active') || (wishStore?.status && wishStore.status !== 'active')) {
+    throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  }
   const { error } = await admin
     .from('wishlists')
     .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id' });
@@ -212,7 +246,12 @@ engagementRoutes.delete('/me/wishlist/:productId', requireAuth, async (c) => {
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const admin = createAdminClient(c.env);
-  await admin.from('wishlists').delete().eq('user_id', userId).eq('product_id', productId);
+  const { error: delWishErr } = await admin
+    .from('wishlists')
+    .delete()
+    .eq('user_id', userId)
+    .eq('product_id', productId);
+  if (delWishErr) throw new ApiError(500, 'DB_ERROR', delWishErr.message);
   return jsonOk(c, { saved: false });
 });
 
@@ -295,8 +334,14 @@ engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const admin = createAdminClient(c.env);
-  const { data: store } = await admin.from('stores').select('id').eq('id', storeId).maybeSingle();
-  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  const { data: store } = await admin
+    .from('stores')
+    .select('id, status')
+    .eq('id', storeId)
+    .maybeSingle();
+  if (!store || (store.status && store.status !== 'active')) {
+    throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  }
   const { error } = await admin
     .from('store_follows')
     .upsert({ user_id: userId, store_id: storeId }, { onConflict: 'user_id,store_id' });
@@ -309,6 +354,11 @@ engagementRoutes.delete('/stores/:storeId/follow', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const admin = createAdminClient(c.env);
-  await admin.from('store_follows').delete().eq('user_id', userId).eq('store_id', storeId);
+  const { error: delFollowErr } = await admin
+    .from('store_follows')
+    .delete()
+    .eq('user_id', userId)
+    .eq('store_id', storeId);
+  if (delFollowErr) throw new ApiError(500, 'DB_ERROR', delFollowErr.message);
   return jsonOk(c, { following: false });
 });

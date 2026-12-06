@@ -151,7 +151,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
             {formatCents(product.priceCents, currency)}
           </span>
           {onSale && (
-            <span className="text-sm text-zinc-400 line-through tabular-nums">
+            <span className="text-sm text-zinc-500 line-through tabular-nums">
               {formatCents(product.compareAtPriceCents ?? 0, currency)}
             </span>
           )}

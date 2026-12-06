@@ -205,11 +205,11 @@ export const ResolveReturnRequestSchema = z.object({
 export const CreateQuoteRequestSchema = z.object({
   storeId: z.string().uuid(),
   productId: z.string().uuid().optional(),
-  customerName: z.string().min(1).max(120),
-  customerEmail: z.string().email(),
+  customerName: z.string().trim().min(1).max(120),
+  customerEmail: z.string().trim().email(),
   quantity: z.number().int().min(1),
   targetPriceCents: z.number().int().nonnegative().optional(),
-  notes: z.string().max(2000).default(''),
+  notes: z.string().trim().max(2000).default(''),
 });
 
 export const RespondQuoteRequestSchema = z.object({
@@ -223,20 +223,20 @@ export const RespondQuoteRequestSchema = z.object({
 // ============================================================================
 export const CreateReviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
-  title: z.string().max(120).default(''),
-  body: z.string().min(2).max(2000),
+  title: z.string().trim().max(120).default(''),
+  body: z.string().trim().min(2).max(2000),
 });
 
 export const CreateQnaQuestionSchema = z.object({
-  question: z.string().min(4).max(1000),
+  question: z.string().trim().min(4).max(1000),
 });
 
 export const AnswerQnaSchema = z.object({
-  answer: z.string().min(1).max(2000),
+  answer: z.string().trim().min(1).max(2000),
 });
 
 export const SendChatMessageSchema = z.object({
-  content: z.string().min(1).max(4000),
+  content: z.string().trim().min(1).max(4000),
   requestHuman: z.boolean().default(false),
 });
 
@@ -258,17 +258,17 @@ export const UpdateStoreAIConfigSchema = z.object({
 });
 
 export const SubmitLeadFormSchema = z.object({
-  name: z.string().min(1).max(120),
-  email: z.string().email(),
-  phone: z.string().max(40).optional(),
-  subject: z.string().max(160).default('Storefront Inquiry'),
-  message: z.string().min(2).max(4000),
-  sourcePage: z.string().max(60).default('home'),
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email(),
+  phone: z.string().trim().max(40).optional(),
+  subject: z.string().trim().max(160).default('Storefront Inquiry'),
+  message: z.string().trim().min(2).max(4000),
+  sourcePage: z.string().trim().max(60).default('home'),
 });
 
 export const CreateDiscountSchema = z.object({
-  code: z.string().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
-  description: z.string().max(240).default(''),
+  code: z.string().trim().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
+  description: z.string().trim().max(240).default(''),
   type: z.enum(['percentage', 'fixed']),
   value: z.number().int().positive(),
   minOrderCents: z.number().int().nonnegative().default(0),
