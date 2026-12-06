@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Check, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
 import { getTemplatesForCategory, instantiateTemplateAst } from '@/lib/templates';
@@ -140,14 +140,19 @@ export function CreateStoreWizard({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-store-wizard-title"
+    >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
               Step {step} of 3
             </p>
-            <h2 className="text-lg font-semibold text-stone-900">
+            <h2 id="create-store-wizard-title" className="text-lg font-semibold text-stone-900">
               {step === 1
                 ? 'Launch New Storefront'
                 : step === 2
@@ -158,6 +163,7 @@ export function CreateStoreWizard({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close store wizard"
             className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -184,7 +190,7 @@ export function CreateStoreWizard({
               <label className="space-y-1 text-xs font-medium">
                 <span className="text-stone-700">Storefront URL Slug *</span>
                 <div className="flex items-center rounded-xl border border-stone-300 px-3 py-2.5 text-sm">
-                  <span className="text-stone-400 mr-1">/store/</span>
+                  <span className="text-stone-500 mr-1">/store/</span>
                   <input
                     required
                     value={slug}
@@ -381,7 +387,7 @@ export function CreateStoreWizard({
               onClick={() => void handleFinish()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-stone-950 px-5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? <Sparkles className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               <span>{submitting ? 'Creating Storefront...' : 'Create Store & Publish'}</span>
             </button>
           )}

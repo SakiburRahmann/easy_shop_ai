@@ -65,7 +65,7 @@ function StoresView() {
         className="mb-6 flex flex-wrap items-center gap-3"
       >
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search stores by name" className="pl-9" aria-label="Search stores" />
         </div>
         <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44" aria-label="Filter by status">

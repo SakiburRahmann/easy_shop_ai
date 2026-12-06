@@ -2,19 +2,20 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Download, ExternalLink, RotateCcw, ShoppingBag, XCircle } from 'lucide-react';
+import { Check, Download, ExternalLink, RotateCcw, ShoppingBag, Star, XCircle } from 'lucide-react';
 import type { OrderDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
-import { cancelOrder, errorMessage, getOrderDetail, requestOrderReturn } from '../api';
+import { cancelOrder, errorMessage, getOrderDetail, requestOrderReturn, submitStoreReview } from '../api';
 import { safeHref } from '../cart-actions';
 import { formatAddressLines, type Address } from '../checkout-rules';
 import { formatDate, formatDateTime, formatMoney, pluralize } from '../format';
 import { useRealtime, useResource } from '../hooks';
 import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, returnStatusMeta } from '../order-status';
 import { summarizeRebuyOutcome, toRebuyServiceSlot } from '../rebuy-helpers';
+import { validateStoreReviewDraft } from '../store-review-helpers';
 import { OrderStatusBadge, OrderTimeline, OrderTotals, ServiceSlotLine } from './order-parts';
 import { ProductThumb } from './cart-parts';
-import { Badge, Button, ErrorState, LoadingBlock, Textarea } from './primitives';
+import { Badge, Button, ErrorState, Input, LoadingBlock, Textarea } from './primitives';
 
 export function storeHref(order: OrderDTO): string | null {
   return order.storeSlug ? `/store/${order.storeSlug}` : null;
@@ -72,6 +73,12 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
   const [working, setWorking] = useState(false);
   const [buyingAgain, setBuyingAgain] = useState(false);
   const [rebuyBanner, setRebuyBanner] = useState<{ tone: 'success' | 'warning' | 'error'; message: string } | null>(null);
+  const [storeRating, setStoreRating] = useState(5);
+  const [storeReviewTitle, setStoreReviewTitle] = useState('');
+  const [storeReviewBody, setStoreReviewBody] = useState('');
+  const [storeReviewBusy, setStoreReviewBusy] = useState(false);
+  const [storeReviewSent, setStoreReviewSent] = useState(false);
+  const [storeReviewError, setStoreReviewError] = useState<string | null>(null);
 
   // Sellers update order status from their dashboard; the customer's view follows live.
   useRealtime(order ? { table: 'orders', event: 'UPDATE', filter: `id=eq.${order.id}` } : null, () => void reload());
@@ -101,6 +108,34 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       setActionError(errorMessage(err, 'The request could not be completed.'));
     } finally {
       setWorking(false);
+    }
+  }
+
+  async function handleStoreReview(event: React.FormEvent) {
+    event.preventDefault();
+    if (!order || storeReviewBusy) return;
+    const validation = validateStoreReviewDraft({
+      rating: storeRating,
+      title: storeReviewTitle,
+      body: storeReviewBody,
+    });
+    if (!validation.ok) {
+      setStoreReviewError(validation.error);
+      return;
+    }
+    setStoreReviewBusy(true);
+    setStoreReviewError(null);
+    try {
+      await submitStoreReview(order.storeId, {
+        rating: validation.rating,
+        title: validation.title,
+        body: validation.body,
+      });
+      setStoreReviewSent(true);
+    } catch (err) {
+      setStoreReviewError(errorMessage(err, 'Could not publish your store review.'));
+    } finally {
+      setStoreReviewBusy(false);
     }
   }
 
@@ -150,7 +185,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           {href ? (
             <Link
               href={href}
-              className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500"
             >
               <ExternalLink className="h-3.5 w-3.5" /> Visit {order.storeName ?? 'store'}
             </Link>
@@ -271,7 +306,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                               href={downloadUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-full bg-stone-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
                             >
                               <Download className="h-3.5 w-3.5" /> Download
                             </a>
@@ -296,6 +331,97 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               </p>
             ) : null}
           </section>
+          {order.status === 'delivered' ? (
+            <section className="rounded-2xl border border-stone-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-lg text-stone-950">Rate {order.storeName ?? 'this store'}</h2>
+                  <p className="mt-0.5 text-xs text-stone-500">
+                    Share feedback on communication, packaging, and fulfillment with other shoppers.
+                  </p>
+                </div>
+                {storeReviewSent ? (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                    <Check className="h-3.5 w-3.5" aria-hidden /> Review saved
+                  </span>
+                ) : null}
+              </div>
+              {storeReviewSent ? (
+                <div className="mt-4 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm text-emerald-950">
+                  <p>Thank you — your {storeRating}-star review for {order.storeName ?? 'this store'} is live.</p>
+                  <button
+                    type="button"
+                    onClick={() => setStoreReviewSent(false)}
+                    className="text-xs font-medium text-emerald-900 underline underline-offset-4 hover:opacity-80"
+                  >
+                    Update review
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={(e) => void handleStoreReview(e)} className="mt-4 space-y-3">
+                  <div>
+                    <span className="mb-1.5 block text-xs font-medium text-stone-700">Rating</span>
+                    <div className="flex items-center gap-1.5" role="group" aria-label="Store rating">
+                      {[1, 2, 3, 4, 5].map((value) => {
+                        const active = value <= storeRating;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setStoreRating(value)}
+                            aria-label={`Rate ${value} ${value === 1 ? 'star' : 'stars'}`}
+                            aria-pressed={storeRating === value}
+                            className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
+                              storeRating === value
+                                ? 'border-stone-950 bg-stone-950 text-white'
+                                : active
+                                  ? 'border-amber-300 bg-amber-50 text-stone-900'
+                                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-400'
+                            }`}
+                          >
+                            <Star
+                              className={`h-3.5 w-3.5 ${
+                                storeRating === value
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : active
+                                    ? 'fill-amber-400 text-amber-500'
+                                    : 'text-stone-500'
+                              }`}
+                              aria-hidden
+                            />
+                            <span>{value}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <Input
+                    value={storeReviewTitle}
+                    maxLength={100}
+                    placeholder="Headline (optional)"
+                    aria-label="Store review headline"
+                    onChange={(e) => setStoreReviewTitle(e.target.value)}
+                  />
+                  <Textarea
+                    value={storeReviewBody}
+                    maxLength={1000}
+                    rows={3}
+                    placeholder="How was shipping speed, item condition, or seller communication?"
+                    aria-label="Store review details"
+                    onChange={(e) => setStoreReviewBody(e.target.value)}
+                  />
+                  {storeReviewError ? (
+                    <p className="text-xs text-red-700" role="alert">
+                      {storeReviewError}
+                    </p>
+                  ) : null}
+                  <Button type="submit" size="sm" loading={storeReviewBusy}>
+                    Publish store review
+                  </Button>
+                </form>
+              )}
+            </section>
+          ) : null}
           {returns.length > 0 ? (
             <section className="rounded-2xl border border-stone-200 bg-white p-5">
               <h2 className="mb-4 font-serif text-lg text-stone-950">Returns and refunds</h2>
