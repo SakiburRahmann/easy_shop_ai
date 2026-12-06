@@ -106,7 +106,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
     try {
       await apiPost(`/stores/${order.storeId}/reviews`, {
         rating: storeRating,
-        title: `${storeRating}★ Store Review`,
+        title: `Store Review (${storeRating}/5)`,
         body: storeReviewBody.trim(),
       });
       setStoreReviewBody('');
@@ -278,7 +278,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
                 onPress={() => setStoreRating(star)}
               >
                 <Text style={{ color: storeRating === star ? '#FFFFFF' : COLORS.ink, fontWeight: '700', fontSize: 12 }}>
-                  {star}★
+                  {star}
                 </Text>
               </TouchableOpacity>
             ))}

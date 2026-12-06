@@ -23,8 +23,8 @@ type Props = NativeStackScreenProps<StoresStackParamList, 'StoresDirectory'>;
 
 const MIN_RATINGS = [
   { label: 'Any Rating', value: undefined },
-  { label: '4.0★+', value: 4 },
-  { label: '4.5★+', value: 4.5 },
+  { label: '4.0 & up', value: 4 },
+  { label: '4.5 & up', value: 4.5 },
 ] as const;
 
 export function StoresDirectoryScreen({ navigation, route }: Props) {

@@ -127,7 +127,7 @@ export function CompareScreen({ route, navigation }: Props) {
                 <View style={styles.row}>
                   <Text style={styles.lbl}>Rating</Text>
                   <Text style={styles.val}>
-                    {p.ratingAvg.toFixed(1)} ★ ({p.ratingCount})
+                    {p.ratingAvg.toFixed(1)} / 5 ({p.ratingCount})
                   </Text>
                 </View>
                 <View style={styles.row}>

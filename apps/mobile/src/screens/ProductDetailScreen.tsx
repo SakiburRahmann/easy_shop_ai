@@ -451,7 +451,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             {reviews.map((r) => (
               <View key={r.id} style={styles.cardRow}>
                 <Text style={styles.bold}>
-                  {'★'.repeat(r.rating)} {r.title}
+                  {r.rating}/5 {r.title}
                 </Text>
                 <Text style={styles.muted}>{r.body}</Text>
               </View>
@@ -465,7 +465,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
                     onPress={() => setReviewRating(star)}
                   >
                     <Text style={{ color: reviewRating === star ? '#FFFFFF' : COLORS.ink }}>
-                      {star}★
+                      {star}
                     </Text>
                   </TouchableOpacity>
                 ))}

@@ -221,7 +221,7 @@ export function CheckoutScreen({ navigation }: Props) {
                     }}
                   >
                     <Text style={[styles.addrChipTxt, isSelected ? styles.addrChipTxtActive : null]}>
-                      {addr.isDefault ? '★ ' : ''}
+                      {addr.isDefault ? 'Default · ' : ''}
                       {addr.label}: {addr.line1}
                     </Text>
                   </TouchableOpacity>
