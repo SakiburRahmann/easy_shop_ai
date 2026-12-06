@@ -1,3 +1,5 @@
+import { normalizeSegments, resolveStoreAssetCandidates } from '../../src/lib/pages-routing';
+
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
 }
@@ -12,22 +14,31 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
   return env.ASSETS.fetch(new Request(new URL('/index.html', origin)));
 }
 
-export const onRequestGet = async (context: {
-  request: Request;
-  params: { slug: string };
-  env: Env;
-}): Promise<Response> => {
-  const { request, params, env } = context;
-  const slug = Array.isArray(params.slug) ? params.slug[0] : params.slug;
-  const url = new URL(request.url);
+function escapeHtmlAttr(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
-  const assetRes = await fetchFirstAsset(env, url.origin, [
-    `/store/${slug}/index.html`,
-    `/store/${slug}.html`,
-    '/store/index.html',
-    '/store.html',
-    '/store',
-  ]);
+export const onRequest = async (context: {
+  request: Request;
+  params: { slug?: string | string[] };
+  env: Env;
+  next: () => Promise<Response>;
+}): Promise<Response> => {
+  const { request, params, env, next } = context;
+  const method = request.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    return next();
+  }
+  const segments = normalizeSegments(params.slug);
+  const slug = segments[0] || 'atelier-kuro';
+  const url = new URL(request.url);
+  const assetRes = await fetchFirstAsset(env, url.origin, resolveStoreAssetCandidates(slug));
+  const headers = new Headers(assetRes.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+
+  if (method === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
 
   let title = `${slug} | EasyShop AI Storefront`;
   let description = 'Explore products, live Store AI chat, and curated collections.';
@@ -48,11 +59,8 @@ export const onRequestGet = async (context: {
       }
     }
   } catch {
-    // Graceful fallback to default OG tags
+    // Graceful fallback
   }
-
-  const headers = new Headers(assetRes.headers);
-  headers.set('content-type', 'text/html; charset=utf-8');
 
   return new HTMLRewriter()
     .on('title', {
@@ -70,7 +78,3 @@ export const onRequestGet = async (context: {
     })
     .transform(new Response(assetRes.body, { status: 200, headers }));
 };
-
-function escapeHtmlAttr(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
