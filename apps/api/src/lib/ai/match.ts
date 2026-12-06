@@ -95,3 +95,36 @@ export function enrichPlatformAiMatches(
     matchedStoreIds: storeIds.slice(0, 4),
   };
 }
+
+/**
+ * Words that carry no catalog-search signal. Used to clean natural-language
+ * requests before they are passed as marketplace search queries.
+ */
+const QUERY_STOP_WORDS = new Set([
+  'i', 'we', 'you', 'me', 'my', 'our', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at',
+  'to', 'for', 'with', 'about', 'is', 'are', 'am', 'be', 'was', 'were', 'do', 'does', 'did',
+  'want', 'wanted', 'need', 'needs', 'looking', 'look', 'find', 'found', 'show', 'give', 'get',
+  'please', 'can', 'could', 'would', 'should', 'will', 'just', 'some', 'any', 'that', 'this',
+  'these', 'those', 'have', 'has', 'had', 'buy', 'bought', 'purchase', 'order', 'wanting',
+  'under', 'over', 'below', 'above', 'around', 'than', 'less', 'more', 'most', 'much', 'many',
+  'best', 'good', 'great', 'nice', 'recommend', 'suggest', 'idea', 'ideas', 'help',
+]);
+
+/**
+ * Turn a natural-language request ("I want to buy a red t-shirt under $50")
+ * into a compact catalog-search query ("red t-shirt $50") by dropping
+ * stop words and punctuation noise. Falls back to the original message
+ * (truncated) when nothing usable remains.
+ */
+export function cleanSearchQuery(message: string, maxLen = 80): string {
+  const words = (message ?? '').toLowerCase().split(/\s+/);
+  const kept = words
+    .map((w) => w.replace(/^[^\w$-]+|[^\w$-]+$/g, ''))
+    .filter((w) => {
+      if (!w) return false;
+      const letters = w.replace(/[^a-z0-9]/g, '');
+      return letters.length >= 2 && !QUERY_STOP_WORDS.has(w);
+    });
+  const cleaned = kept.join(' ').trim();
+  return (cleaned || message).slice(0, maxLen).trim();
+}
