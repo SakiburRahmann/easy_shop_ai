@@ -160,14 +160,47 @@ if SB_SECRET and SB_URL:
 elif not SB_SECRET:
     print("[SKIP] auth-recovery checks: SUPABASE_SECRET_KEY is not set in this environment")
 
+# ------------------------------------------------- 2c. QA-owned store + product
+# Stock assertions need isolation: catalog products are shared by every QA run,
+# and two concurrent runs interleave their restocks (seen 2026-12-06: a restock
+# from another run landed between this run's checkout and its re-read, so both
+# stock checks failed while the accounting itself was correct). The stock math
+# below therefore targets the store and product this run created itself.
+own_store_id = own_product_id = own_slug = None
+OWN_STOCK = 50
+if TOKEN:
+    slug = f"qa-e2e-shop-{uuid.uuid4().hex[:6]}"
+    st, d = req("POST", "/stores", {"name": "QA GLM3 Shop", "slug": slug, "tagline": "QA automated",
+        "description": "Created by automated QA suite.", "categoryId": "pets",
+        "subcategoryId": "pet-store-supplies", "currency": "USD"}, token=TOKEN)
+    own_store_id = (d.get("data", {}).get("store") or {}).get("id") if ok_shape(d) else None
+    record("seller", "create store", bool(own_store_id), json.dumps(d)[:160] if not own_store_id else slug)
+    if own_store_id:
+        st, d = req("POST", f"/seller/stores/{own_store_id}/products", {
+            "title": "QA Dog Toy", "slug": f"qa-dog-toy-{uuid.uuid4().hex[:6]}",
+            "description": "QA product description for automated test.",
+            "priceCents": 1500, "fulfillmentType": "physical", "categoryId": "pets",
+            "subcategoryId": "pet-store-supplies", "stockQty": OWN_STOCK, "status": "active"}, token=TOKEN)
+        rec = d.get("data") if ok_shape(d) else {}
+        rec = rec.get("product") if isinstance(rec, dict) and isinstance(rec.get("product"), dict) else rec
+        own_product_id = (rec or {}).get("id")
+        own_slug = (rec or {}).get("slug")
+        record("seller", "create product", bool(own_product_id), json.dumps(d)[:160] if not own_product_id else own_slug)
+elif not TOKEN:
+    print("[SKIP] seller setup: no QA session")
+
 GUEST = str(uuid.uuid4())
+stock_target_id = own_product_id or (p0["id"] if p0 else None)
+stock_target_slug = own_slug or (p0["slug"] if p0 else None)
+stock_baseline = OWN_STOCK if own_product_id else (p0["stockQty"] if p0 else None)
+stock_unit = 1500 if own_product_id else (p0["priceCents"] if p0 else 0)
 
 # ---------------------------------------------------------------- 3. cart flows
-st, d = req("POST", "/cart/items", {"productId": p0["id"], "quantity": 2, "guestToken": GUEST})
+st, d = req("POST", "/cart/items", {"productId": stock_target_id, "quantity": 2, "guestToken": GUEST})
 record("cart", "guest add to cart", ok_shape(d), json.dumps(d)[:120] if not ok_shape(d) else "")
 cart_data = d.get("data") if ok_shape(d) else None
 totals0 = (cart_data or {}).get("totals") or {}
-record("cart", "server-authoritative subtotal", totals0.get("subtotalCents") == (p0["priceCents"] * 2 if p0 else -1), f"totals={totals0}")
+record("cart", "server-authoritative subtotal", totals0.get("subtotalCents") == stock_unit * 2, f"totals={totals0}")
 
 st, d = req("POST", "/cart/items", {"productId": p0["id"], "quantity": 999999, "guestToken": GUEST})
 record("cart", "stock guard rejects absurd qty", st in (400, 409, 422) or ok_shape(d) is False, f"status={st}")
@@ -198,12 +231,12 @@ if TOKEN and p0:
     same = ok2 and [o["id"] for o in orders2] == [o["id"] for o in orders1]
     record("checkout", "idempotency replay returns same orders", same, f"n1={len(orders1)} n2={len(orders2)}")
 
-    # stock was decremented exactly once
-    st, d = req("GET", f"/products/{p0['slug']}")
+    # stock was decremented exactly once (on this run's own product)
+    st, d = req("GET", f"/products/{stock_target_slug}")
     prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
     stock_now = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-    record("checkout", "stock decremented once", stock_now is not None and stock_now == p0["stockQty"] - 2,
-           f"before={p0['stockQty']} after={stock_now}")
+    record("checkout", "stock decremented once", stock_now is not None and stock_now == stock_baseline - 2,
+           f"before={stock_baseline} after={stock_now}")
 
     # order appears in history
     st, d = req("GET", "/orders?limit=10", token=TOKEN)
@@ -217,10 +250,10 @@ if TOKEN and p0:
         oid = orders1[0]["id"]
         st, d = req("POST", f"/orders/{oid}/cancel", {}, token=TOKEN)
         record("orders", "cancel before shipment", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else "")
-        st, d = req("GET", f"/products/{p0['slug']}")
+        st, d = req("GET", f"/products/{stock_target_slug}")
         prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
         stock_after_cancel = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-        record("orders", "restock after cancel", stock_after_cancel == p0["stockQty"],
+        record("orders", "restock after cancel", stock_after_cancel == stock_baseline,
                f"stock={stock_after_cancel}")
 
     # simulated card + discount flow on a fresh cart item
@@ -272,22 +305,11 @@ st, d = req("POST", "/ai/platform", {"message": "Find red t-shirts under $50"})
 record("ai", "Platform AI text query", ok_shape(d), json.dumps(d)[:220] if not ok_shape(d) else "")
 
 # ---------------------------------------------------------------- 7. seller ops
-if TOKEN:
-    slug = f"qa-e2e-shop-{uuid.uuid4().hex[:6]}"
-    st, d = req("POST", "/stores", {"name": "QA GLM3 Shop", "slug": slug, "tagline": "QA automated",
-        "description": "Created by automated QA suite.", "categoryId": "pets",
-        "subcategoryId": "pet-store-supplies", "currency": "USD"}, token=TOKEN)
-    record("seller", "create store", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else slug)
-    store_id = (d["data"].get("store") or {}).get("id") if ok_shape(d) else None
-    if store_id:
-        st, d = req("POST", f"/seller/stores/{store_id}/products", {
-            "title": "QA Dog Toy", "slug": f"qa-dog-toy-{uuid.uuid4().hex[:6]}",
-            "description": "QA product description for automated test.",
-            "priceCents": 1500, "fulfillmentType": "physical", "categoryId": "pets",
-            "subcategoryId": "pet-store-supplies", "stockQty": 50, "status": "active"}, token=TOKEN)
-        record("seller", "create product", ok_shape(d), json.dumps(d)[:160] if not ok_shape(d) else "")
-        st, d = req("GET", f"/seller/stores/{store_id}/overview", token=TOKEN)
-        record("seller", "store overview KPIs", ok_shape(d))
+# The store and product for this run were created in section 2c so the stock
+# checks stay isolated; here we only verify the seller-side read models.
+if TOKEN and own_store_id:
+    st, d = req("GET", f"/seller/stores/{own_store_id}/overview", token=TOKEN)
+    record("seller", "store overview KPIs", ok_shape(d))
 
 # ---------------------------------------------------------------- 8. admin (expect 403 for non-admin)
 if TOKEN:
