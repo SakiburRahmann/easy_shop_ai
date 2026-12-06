@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { Public_Sans, Source_Serif_4 } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
@@ -21,6 +22,15 @@ const sourceSerif = Source_Serif_4({
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-icon.png',
+  },
   title: {
     default: 'EasyShop AI — Hybrid Marketplace & Storefront Studio',
     template: '%s | EasyShop AI',
@@ -53,6 +63,10 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+export const viewport: Viewport = {
+  themeColor: '#18181b',
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
@@ -67,6 +81,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           <MarketplaceShell>{children}</MarketplaceShell>
         </AppProviders>
+        {/* PWA service worker: conservative same-origin static-asset cache
+            only (see public/sw.js) — never HTML or API responses. The
+            readyState check handles hydration running after the load event. */}
+        <Script
+          id="sw-register"
+          strategy="afterInteractive"
+        >{`if ('serviceWorker' in navigator) { var reg = function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); }; if (document.readyState === 'complete') { reg(); } else { window.addEventListener('load', reg); } }`}</Script>
       </body>
     </html>
   );
