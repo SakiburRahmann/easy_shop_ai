@@ -131,11 +131,17 @@ export default function HomePage() {
           </div>
           <div className="lg:col-span-5">
             <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950/40 shadow-2xl">
+              {/* LCP element: prioritize it over the below-fold rail images and
+                  pin the intrinsic size so the hero paints without layout shift. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/marketplace-hero.jpg"
                 alt="Curated independent marketplace goods from electronics to ceramics and textiles"
                 referrerPolicy="no-referrer"
+                width={1376}
+                height={768}
+                fetchPriority="high"
+                decoding="async"
                 className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
               />
               <div className="flex items-center justify-between bg-slate-950/75 px-4 py-2.5 text-xs text-indigo-100 backdrop-blur-sm">

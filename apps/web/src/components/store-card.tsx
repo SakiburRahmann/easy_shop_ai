@@ -7,6 +7,7 @@ import { Badge, Card, StarRating } from '@/components/ui';
 import { apiDelete, apiPost } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel } from '@/lib/marketplace-helpers';
+import { thumbnailUrl } from '@/lib/img-variants';
 import { cx, formatCents, gradientFor, initialsFor } from '@/lib/utils';
 import type { StoreDTO } from '@easyshop/shared';
 
@@ -43,12 +44,13 @@ export function StoreCard({
         {store.coverUrl && !coverFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={store.coverUrl}
+            src={thumbnailUrl(store.coverUrl, 640)}
             alt={`${store.name} cover`}
             referrerPolicy="no-referrer"
             onError={() => setCoverFailed(true)}
             className="h-full w-full object-cover"
             loading="lazy"
+            decoding="async"
           />
         ) : (
           <div className={cx('h-full w-full bg-gradient-to-br', gradientFor(store.id))} />
@@ -57,12 +59,13 @@ export function StoreCard({
           {store.logoUrl && !logoFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={store.logoUrl}
+              src={thumbnailUrl(store.logoUrl, 160)}
               alt={`${store.name} logo`}
               referrerPolicy="no-referrer"
               onError={() => setLogoFailed(true)}
               className="h-full w-full object-cover"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div
@@ -106,11 +109,12 @@ export function StoreCard({
                 {item.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={item.image}
+                    src={thumbnailUrl(item.image, 320)}
                     alt={item.title}
                     referrerPolicy="no-referrer"
                     className="aspect-square w-full object-cover transition group-hover/prev:scale-105"
                     loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <div className="flex aspect-square items-center justify-center text-[10px] font-medium text-zinc-400">
