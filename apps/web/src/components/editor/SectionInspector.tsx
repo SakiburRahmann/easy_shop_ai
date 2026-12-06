@@ -195,18 +195,37 @@ export function SectionInspector({ storeId, section, demoMode = false, onChange 
             {renderTextField('successMessage', 'Confirmation Message', true)}
           </>
         ) : null}
+        {section.type === 'newsletter_banner' ? renderTextField('ctaLabel', 'Subscribe Button Label') : null}
         {section.type === 'featured_products' ? (
-          <label className="block space-y-1">
-            <span className="text-[11px] font-medium text-stone-600">Products Limit</span>
-            <input
-              type="number"
-              min={1}
-              max={24}
-              value={Number(props.limit ?? 8)}
-              onChange={(e) => updateProp('limit', Math.max(1, Number(e.target.value) || 8))}
-              className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-            />
-          </label>
+          <div className="space-y-2">
+            <label className="block space-y-1">
+              <span className="text-[11px] font-medium text-stone-600">Products Limit</span>
+              <input
+                type="number"
+                min={1}
+                max={24}
+                value={Number(props.limit ?? 8)}
+                onChange={(e) => updateProp('limit', Math.max(1, Number(e.target.value) || 8))}
+                className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </label>
+            <label className="flex items-center justify-between text-[11px] font-medium text-stone-600">
+              <span>Show Prices</span>
+              <input
+                type="checkbox"
+                checked={props.showPrice !== false}
+                onChange={(e) => updateProp('showPrice', e.target.checked)}
+              />
+            </label>
+            <label className="flex items-center justify-between text-[11px] font-medium text-stone-600">
+              <span>Show Quick Add Button</span>
+              <input
+                type="checkbox"
+                checked={props.showQuickAdd !== false}
+                onChange={(e) => updateProp('showQuickAdd', e.target.checked)}
+              />
+            </label>
+          </div>
         ) : null}
       </div>
 
@@ -295,6 +314,174 @@ export function SectionInspector({ storeId, section, demoMode = false, onChange 
               </div>
             )
           )}
+        </div>
+      ) : null}
+
+      {/* Testimonials Editor */}
+      {section.type === 'testimonials' ? (
+        <div className="space-y-2 border-t border-stone-200 pt-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-stone-700">Customer Quotes</span>
+            <button
+              type="button"
+              onClick={() => {
+                const items = Array.isArray(props.items)
+                  ? [...(props.items as Array<{ quote: string; author: string; role?: string }>)]
+                  : [];
+                items.push({ quote: 'Loved the craftsmanship and fast delivery.', author: 'Alex M.', role: 'Verified Buyer' });
+                updateProp('items', items);
+              }}
+              className="inline-flex items-center gap-1 rounded bg-stone-900 px-2 py-1 text-[11px] font-medium text-white cursor-pointer"
+            >
+              <Plus className="h-3 w-3" /> Add
+            </button>
+          </div>
+          {(Array.isArray(props.items)
+            ? (props.items as Array<{ quote: string; author: string; role?: string }>)
+            : []
+          ).map((item, idx, arr) => (
+            <div key={idx} className="space-y-1.5 rounded-lg border border-stone-200 bg-stone-50 p-2.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold text-stone-500">Quote {idx + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => updateProp('items', arr.filter((_, i) => i !== idx))}
+                  className="text-rose-600 hover:opacity-75 cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                value={item.quote}
+                onChange={(e) => {
+                  const next = [...arr];
+                  next[idx] = { ...item, quote: e.target.value };
+                  updateProp('items', next);
+                }}
+                placeholder="Quote text"
+                className="w-full rounded border border-stone-200 bg-white px-2 py-1 text-xs"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  value={item.author}
+                  onChange={(e) => {
+                    const next = [...arr];
+                    next[idx] = { ...item, author: e.target.value };
+                    updateProp('items', next);
+                  }}
+                  placeholder="Author"
+                  className="rounded border border-stone-200 bg-white px-2 py-1 text-xs"
+                />
+                <input
+                  value={item.role ?? ''}
+                  onChange={(e) => {
+                    const next = [...arr];
+                    next[idx] = { ...item, role: e.target.value };
+                    updateProp('items', next);
+                  }}
+                  placeholder="Role"
+                  className="rounded border border-stone-200 bg-white px-2 py-1 text-xs"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Stats & Metrics Editor */}
+      {section.type === 'stats_proof' ? (
+        <div className="space-y-2 border-t border-stone-200 pt-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-stone-700">Proof Metrics</span>
+            <button
+              type="button"
+              onClick={() => {
+                const items = Array.isArray(props.items)
+                  ? [...(props.items as Array<{ value: string; label: string }>)]
+                  : [];
+                items.push({ value: '99%', label: 'Satisfaction' });
+                updateProp('items', items);
+              }}
+              className="inline-flex items-center gap-1 rounded bg-stone-900 px-2 py-1 text-[11px] font-medium text-white cursor-pointer"
+            >
+              <Plus className="h-3 w-3" /> Add
+            </button>
+          </div>
+          {(Array.isArray(props.items)
+            ? (props.items as Array<{ value: string; label: string }>)
+            : []
+          ).map((item, idx, arr) => (
+            <div key={idx} className="flex items-center gap-1.5">
+              <input
+                value={item.value}
+                onChange={(e) => {
+                  const next = [...arr];
+                  next[idx] = { ...item, value: e.target.value };
+                  updateProp('items', next);
+                }}
+                placeholder="4.9/5"
+                className="w-20 rounded border border-stone-200 bg-white px-2 py-1 text-xs font-semibold"
+              />
+              <input
+                value={item.label}
+                onChange={(e) => {
+                  const next = [...arr];
+                  next[idx] = { ...item, label: e.target.value };
+                  updateProp('items', next);
+                }}
+                placeholder="Metric label"
+                className="flex-1 rounded border border-stone-200 bg-white px-2 py-1 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => updateProp('items', arr.filter((_, i) => i !== idx))}
+                className="text-rose-600 hover:opacity-75 cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Lookbook Gallery Images Editor */}
+      {section.type === 'image_gallery' ? (
+        <div className="space-y-2 border-t border-stone-200 pt-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-stone-700">Gallery Images</span>
+            <button
+              type="button"
+              onClick={() => {
+                const imgs = Array.isArray(props.images) ? [...(props.images as string[])] : [];
+                imgs.push(QUICK_UNSPLASH_IMAGES[imgs.length % QUICK_UNSPLASH_IMAGES.length]!.url);
+                updateProp('images', imgs);
+              }}
+              className="inline-flex items-center gap-1 rounded bg-stone-900 px-2 py-1 text-[11px] font-medium text-white cursor-pointer"
+            >
+              <Plus className="h-3 w-3" /> Add
+            </button>
+          </div>
+          {(Array.isArray(props.images) ? (props.images as string[]) : []).map((url, idx, arr) => (
+            <div key={idx} className="flex items-center gap-1.5">
+              <input
+                value={url}
+                onChange={(e) => {
+                  const next = [...arr];
+                  next[idx] = e.target.value;
+                  updateProp('images', next);
+                }}
+                className="flex-1 rounded border border-stone-200 bg-white px-2 py-1 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => updateProp('images', arr.filter((_, i) => i !== idx))}
+                className="text-rose-600 hover:opacity-75 cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -403,6 +590,79 @@ export function SectionInspector({ storeId, section, demoMode = false, onChange 
               className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs tabular-nums"
             />
           </label>
+        </div>
+
+        <label className="block space-y-1">
+          <span className="text-[10px] text-stone-500">Card Hover Micro-Animation</span>
+          <select
+            value={section.animation.hoverEffect}
+            onChange={(e) =>
+              onChange({
+                ...section,
+                animation: {
+                  ...section.animation,
+                  hoverEffect: e.target.value as PageSection['animation']['hoverEffect'],
+                },
+              })
+            }
+            className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs"
+          >
+            <option value="lift">Card Lift</option>
+            <option value="scale">Subtle Scale</option>
+            <option value="glow">Soft Glow</option>
+              <option value="underline">Underline</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-stone-500">Section Color Overrides</span>
+            {section.style.backgroundColor || section.style.textColor ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...section,
+                    style: { ...section.style, backgroundColor: undefined, textColor: undefined },
+                  })
+                }
+                className="text-[10px] font-medium text-stone-600 underline cursor-pointer"
+              >
+                Reset to Theme
+              </button>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex items-center justify-between rounded-lg border border-stone-200 px-2 py-1">
+              <span className="text-[10px] text-stone-600">Background</span>
+              <input
+                type="color"
+                value={section.style.backgroundColor || '#ffffff'}
+                onChange={(e) =>
+                  onChange({
+                    ...section,
+                    style: { ...section.style, backgroundColor: e.target.value },
+                  })
+                }
+                className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+              />
+            </label>
+            <label className="flex items-center justify-between rounded-lg border border-stone-200 px-2 py-1">
+              <span className="text-[10px] text-stone-600">Text Color</span>
+              <input
+                type="color"
+                value={section.style.textColor || '#111827'}
+                onChange={(e) =>
+                  onChange({
+                    ...section,
+                    style: { ...section.style, textColor: e.target.value },
+                  })
+                }
+                className="h-5 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+              />
+            </label>
+          </div>
         </div>
       </div>
     </div>

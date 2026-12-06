@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { MessageSquare, Store as StoreIcon } from 'lucide-react';
+import { Check, MessageSquare, Store as StoreIcon, X } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
 import { createDefaultAst } from '@easyshop/shared';
 import { parseStorePath } from '@/lib/pages-routing';
@@ -13,6 +13,7 @@ import {
   trackStorefrontEvent,
   type StorefrontPayload,
 } from '@/lib/studio-api';
+import { resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 import { StoreChatWidget } from '@/components/storefront/StoreChatWidget';
 
@@ -31,6 +32,7 @@ function StorefrontViewInner() {
   const [activePageSlug, setActivePageSlug] = useState('home');
   const [chatOpen, setChatOpen] = useState(false);
   const [demoCartCount, setDemoCartCount] = useState(0);
+  const [cartNotice, setCartNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(!demoMode);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +44,6 @@ function StorefrontViewInner() {
       setError(null);
       return;
     }
-
     setLoading(true);
     setError(null);
     fetchStorefront(slug)
@@ -62,11 +63,16 @@ function StorefrontViewInner() {
       .finally(() => {
         if (active) setLoading(false);
       });
-
     return () => {
       active = false;
     };
   }, [slug, demoMode]);
+
+  useEffect(() => {
+    if (!cartNotice) return;
+    const timer = setTimeout(() => setCartNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [cartNotice]);
 
   if (loading) {
     return (
@@ -115,9 +121,12 @@ function StorefrontViewInner() {
       heroImageUrl: data.store.coverUrl ?? undefined,
     });
 
+  const aiMeta = resolveStoreAiMeta(data);
+
   const handleAddToCart = async (product: ProductDTO) => {
     if (demoMode) {
       setDemoCartCount((c) => c + 1);
+      setCartNotice({ kind: 'ok', text: `Added ${product.title} to demo cart.` });
       return;
     }
     try {
@@ -126,35 +135,66 @@ function StorefrontViewInner() {
         quantity: 1,
         serviceSlot: product.serviceSlots?.[0] ?? null,
       });
+      setCartNotice({ kind: 'ok', text: `Added ${product.title} to your cart.` });
       void trackStorefrontEvent({
         storeId: data.store.id,
         productId: product.id,
         eventType: 'add_to_cart',
         path: `/store/${data.store.slug}`,
       });
-    } catch {
-      // Fallback gracefully if API offline
-      setDemoCartCount((c) => c + 1);
+    } catch (err) {
+      setCartNotice({
+        kind: 'err',
+        text: err instanceof Error ? err.message : `Could not add ${product.title} to cart.`,
+      });
     }
   };
 
   return (
     <>
+      {cartNotice ? (
+        <div
+          role="status"
+          className={`fixed top-4 right-4 z-50 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg ${
+            cartNotice.kind === 'err'
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          {cartNotice.kind === 'ok' ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : null}
+          <span>{cartNotice.text}</span>
+          {cartNotice.kind === 'ok' && !demoMode ? (
+            <a href="/cart" className="ml-1 font-semibold underline underline-offset-2">
+              View Cart
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => setCartNotice(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 opacity-60 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
       <StorefrontRenderer
         store={data.store}
         ast={ast}
         products={data.products}
         collections={data.collections}
         reviews={data.reviews}
+        contents={data.contents}
         activePageSlug={activePageSlug}
         onChangePage={setActivePageSlug}
-        onOpenChat={() => setChatOpen(true)}
+        onOpenChat={aiMeta.enabled ? () => setChatOpen(true) : undefined}
         onAddToCart={handleAddToCart}
         cartCount={demoMode ? demoCartCount : totalItems + demoCartCount}
         demoMode={demoMode}
       />
 
-      {!chatOpen ? (
+      {aiMeta.enabled && !chatOpen ? (
         <button
           type="button"
           onClick={() => setChatOpen(true)}
@@ -162,20 +202,22 @@ function StorefrontViewInner() {
           style={{ backgroundColor: ast.theme.palette.accent }}
         >
           <MessageSquare className="h-4 w-4" />
-          <span>Chat with {data.ai?.personaName || `${data.store.name} AI`}</span>
+          <span>Chat with {aiMeta.personaName}</span>
         </button>
       ) : null}
 
-      <StoreChatWidget
-        store={data.store}
-        products={data.products}
-        personaName={data.ai?.personaName || `${data.store.name} Concierge`}
-        accentColor={ast.theme.palette.accent}
-        isOpen={chatOpen}
-        onClose={() => setChatOpen(false)}
-        onAddToCart={handleAddToCart}
-        demoMode={demoMode}
-      />
+      {aiMeta.enabled ? (
+        <StoreChatWidget
+          store={data.store}
+          products={data.products}
+          personaName={aiMeta.personaName}
+          accentColor={ast.theme.palette.accent}
+          isOpen={chatOpen}
+          onClose={() => setChatOpen(false)}
+          onAddToCart={handleAddToCart}
+          demoMode={demoMode}
+        />
+      ) : null}
     </>
   );
 }

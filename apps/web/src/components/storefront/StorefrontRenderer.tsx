@@ -29,8 +29,10 @@ import {
   formatMoneyCents,
   submitStoreLead,
   type CollectionDTO,
+  type StoreContentDTO,
   type StoreReviewDTO,
 } from '@/lib/studio-api';
+import { buildNewsletterLeadPayload, getCardHoverClass } from '@/lib/storefront-helpers';
 
 export interface StorefrontRendererProps {
   store: StoreDTO;
@@ -38,6 +40,7 @@ export interface StorefrontRendererProps {
   products: ProductDTO[];
   collections: CollectionDTO[];
   reviews?: StoreReviewDTO[];
+  contents?: StoreContentDTO[];
   activePageSlug: string;
   onChangePage: (slug: string) => void;
   onOpenChat?: () => void;
@@ -147,6 +150,7 @@ export function StorefrontRenderer({
   products,
   collections,
   reviews = [],
+  contents = [],
   activePageSlug,
   onChangePage,
   onOpenChat,
@@ -466,6 +470,7 @@ export function StorefrontRenderer({
                 section={section}
                 ast={ast}
                 store={store}
+                activePageSlug={page.slug}
                 products={filteredProducts}
                 collections={collections}
                 reviews={reviews}
@@ -485,6 +490,32 @@ export function StorefrontRenderer({
           );
         })}
       </main>
+
+      {contents.length > 0 ? (
+        <section
+          className="border-t py-8"
+          style={{ borderColor: `${palette.text}12`, backgroundColor: `${palette.surface}90` }}
+        >
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 grid gap-4 md:grid-cols-3">
+            {contents.slice(0, 6).map((c) => (
+              <div
+                key={c.id}
+                className={`border p-4 ${radius}`}
+                style={{ borderColor: `${palette.text}14`, backgroundColor: palette.background }}
+              >
+                <span
+                  className="inline-block rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider mb-1.5"
+                  style={{ backgroundColor: `${palette.primary}15`, color: palette.primary }}
+                >
+                  {c.kind}
+                </span>
+                <h3 className="text-sm font-semibold">{c.title}</h3>
+                {c.body ? <p className="mt-1 text-xs opacity-75 leading-relaxed">{c.body}</p> : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Footer */}
       <footer
@@ -557,6 +588,7 @@ function SectionBlock({
   section,
   ast,
   store,
+  activePageSlug,
   products,
   collections,
   reviews,
@@ -573,6 +605,7 @@ function SectionBlock({
   section: PageSection;
   ast: PageBuilderAST;
   store: StoreDTO;
+  activePageSlug: string;
   products: ProductDTO[];
   collections: CollectionDTO[];
   reviews: StoreReviewDTO[];
@@ -602,6 +635,7 @@ function SectionBlock({
   };
 
   const motionProps = getMotionProps(section, ast.theme.animationPreset, reducedMotion);
+  const hoverCardClass = getCardHoverClass(section.animation.hoverEffect, reducedMotion, ast.theme.animationPreset);
   const displayFont = `"${ast.theme.typography.displayFont}", Georgia, serif`;
 
   switch (section.type) {
@@ -806,6 +840,13 @@ function SectionBlock({
       const limit = Number(props.limit ?? 8);
       const visibleProducts = products.slice(0, limit);
       const showQuickAdd = props.showQuickAdd !== false;
+      const showPrice = props.showPrice !== false;
+      const gridColsClass =
+        section.variant === 'editorial_row'
+          ? 'grid gap-6 md:grid-cols-2 lg:grid-cols-3'
+          : section.variant === 'compact'
+            ? 'grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+            : 'grid gap-6 sm:grid-cols-2 lg:grid-cols-4';
       return (
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -841,14 +882,14 @@ function SectionBlock({
                 No matching products yet. Clear filters or add products in Seller Dashboard.
               </div>
             ) : (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className={gridColsClass}>
                 {visibleProducts.map((product) => {
                   const isAdded = addedProductId === product.id;
                   const outOfStock = product.trackInventory && product.stockQty <= 0;
                   return (
                     <article
                       key={product.id}
-                      className={`group flex flex-col overflow-hidden border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${radius}`}
+                      className={`group flex flex-col overflow-hidden border ${hoverCardClass} ${radius}`}
                       style={{
                         backgroundColor: palette.surface,
                         borderColor: `${palette.text}14`,
@@ -892,16 +933,18 @@ function SectionBlock({
                         </div>
 
                         <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: `${palette.text}10` }}>
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-base font-semibold tabular-nums">
-                              {formatMoneyCents(product.priceCents, store.currency)}
-                            </span>
-                            {product.compareAtPriceCents && product.compareAtPriceCents > product.priceCents ? (
-                              <span className="text-xs line-through opacity-45 tabular-nums">
-                                {formatMoneyCents(product.compareAtPriceCents, store.currency)}
+                          {showPrice ? (
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-base font-semibold tabular-nums">
+                                {formatMoneyCents(product.priceCents, store.currency)}
                               </span>
-                            ) : null}
-                          </div>
+                              {product.compareAtPriceCents && product.compareAtPriceCents > product.priceCents ? (
+                                <span className="text-xs line-through opacity-45 tabular-nums">
+                                  {formatMoneyCents(product.compareAtPriceCents, store.currency)}
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : <span />}
 
                           {showQuickAdd ? (
                             <button
@@ -1136,7 +1179,7 @@ function SectionBlock({
       return (
         <LeadContactSection
           storeSlug={store.slug}
-          sourcePage={ast.pages[0]?.slug ?? 'home'}
+          sourcePage={activePageSlug}
           props={props}
           palette={palette}
           displayFont={displayFont}
@@ -1200,7 +1243,18 @@ function SectionBlock({
     }
 
     case 'newsletter_banner': {
-      return <NewsletterBannerSection props={props} palette={palette} displayFont={displayFont} radius={radius} pyClass={pyClass} />;
+      return (
+        <NewsletterBannerSection
+          storeSlug={store.slug}
+          sourcePage={activePageSlug}
+          demoMode={demoMode}
+          props={props}
+          palette={palette}
+          displayFont={displayFont}
+          radius={radius}
+          pyClass={pyClass}
+        />
+      );
     }
 
     case 'rich_text':
@@ -1439,12 +1493,18 @@ function LeadContactSection({
 }
 
 function NewsletterBannerSection({
+  storeSlug,
+  sourcePage,
+  demoMode,
   props,
   palette,
   displayFont,
   radius,
   pyClass,
 }: {
+  storeSlug: string;
+  sourcePage: string;
+  demoMode: boolean;
   props: Record<string, unknown>;
   palette: PageBuilderAST['theme']['palette'];
   displayFont: string;
@@ -1452,7 +1512,28 @@ function NewsletterBannerSection({
   pyClass: string;
 }) {
   const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
+
+  const handleJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = email.trim();
+    if (!clean) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (!demoMode) {
+        await submitStoreLead(storeSlug, buildNewsletterLeadPayload(clean, sourcePage));
+      }
+      setJoined(true);
+      setEmail('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to subscribe right now.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section className={pyClass}>
@@ -1468,29 +1549,27 @@ function NewsletterBannerSection({
           {joined ? (
             <p className="text-sm font-medium text-emerald-700">Subscribed! Watch your inbox for our next release.</p>
           ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (email.trim()) setJoined(true);
-              }}
-              className="mx-auto flex max-w-md gap-2"
-            >
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className={`flex-1 border px-3.5 py-2.5 text-sm outline-none ${radius}`}
-                style={{ borderColor: `${palette.text}20`, backgroundColor: palette.background }}
-              />
-              <button
-                type="submit"
-                className={`px-5 py-2.5 text-sm font-semibold text-white ${radius} cursor-pointer`}
-                style={{ backgroundColor: palette.primary }}
-              >
-                {String(props.ctaLabel ?? 'Join')}
-              </button>
+            <form onSubmit={handleJoin} className="mx-auto flex max-w-md flex-col gap-2">
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className={`flex-1 border px-3.5 py-2.5 text-sm outline-none ${radius}`}
+                  style={{ borderColor: `${palette.text}20`, backgroundColor: palette.background }}
+                />
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className={`px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${radius} cursor-pointer`}
+                  style={{ backgroundColor: palette.primary }}
+                >
+                  {submitting ? 'Joining...' : String(props.ctaLabel ?? 'Join')}
+                </button>
+              </div>
+              {error ? <p className="text-xs text-rose-600">{error}</p> : null}
             </form>
           )}
         </div>

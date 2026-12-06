@@ -37,7 +37,11 @@ function OrdersRouter() {
       </RequireSignedIn>
     );
   }
-  return <OrdersList />;
+  return (
+    <RequireSignedIn title="Sign in to view your orders" description="Track order status, digital downloads, and return requests across stores.">
+      <OrdersList />
+    </RequireSignedIn>
+  );
 }
 
 function OrdersList() {

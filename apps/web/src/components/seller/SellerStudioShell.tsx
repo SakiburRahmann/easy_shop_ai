@@ -681,51 +681,56 @@ export function SellerStudioShell({
 
               {activeTab === 'orders' ? (
                 <OrdersModule
+                  key={activeStore.id}
                   store={activeStore}
                   orders={bundle.orders}
                   returns={bundle.returns}
                   quotes={bundle.quotes}
                   abandonedCarts={bundle.abandonedCarts}
                   demoMode={demoMode && !user}
-                  onOrdersChange={(orders) => setBundle({ ...bundle, orders })}
-                  onReturnsChange={(returns) => setBundle({ ...bundle, returns })}
-                  onQuotesChange={(quotes) => setBundle({ ...bundle, quotes })}
-                  onAbandonedChange={(abandonedCarts) => setBundle({ ...bundle, abandonedCarts })}
+                  onOrdersChange={(orders) => setBundle((prev) => (prev ? { ...prev, orders } : prev))}
+                  onReturnsChange={(returns) => setBundle((prev) => (prev ? { ...prev, returns } : prev))}
+                  onQuotesChange={(quotes) => setBundle((prev) => (prev ? { ...prev, quotes } : prev))}
+                  onAbandonedChange={(abandonedCarts) => setBundle((prev) => (prev ? { ...prev, abandonedCarts } : prev))}
                 />
               ) : null}
 
               {activeTab === 'products' ? (
                 <ProductsModule
+                  key={activeStore.id}
                   store={activeStore}
                   products={bundle.products}
                   collections={bundle.collections}
                   demoMode={demoMode && !user}
-                  onProductsChange={(products) => setBundle({ ...bundle, products })}
-                  onCollectionsChange={(collections) => setBundle({ ...bundle, collections })}
+                  onProductsChange={(products) => setBundle((prev) => (prev ? { ...prev, products } : prev))}
+                  onCollectionsChange={(collections) => setBundle((prev) => (prev ? { ...prev, collections } : prev))}
                 />
               ) : null}
 
               {activeTab === 'customers' ? (
                 <CustomersLeadsModule
+                  key={activeStore.id}
                   store={activeStore}
                   customers={bundle.customers}
                   leads={bundle.leads}
                   demoMode={demoMode && !user}
-                  onLeadsChange={(leads) => setBundle({ ...bundle, leads })}
+                  onLeadsChange={(leads) => setBundle((prev) => (prev ? { ...prev, leads } : prev))}
                 />
               ) : null}
 
               {activeTab === 'chats' ? (
                 <ChatsModule
+                  key={activeStore.id}
                   store={activeStore}
                   chats={bundle.chats}
                   demoMode={demoMode && !user}
-                  onChatsChange={(chats) => setBundle({ ...bundle, chats })}
+                  onChatsChange={(chats) => setBundle((prev) => (prev ? { ...prev, chats } : prev))}
                 />
               ) : null}
 
               {activeTab === 'growth' ? (
                 <GrowthSeoModule
+                  key={activeStore.id}
                   store={activeStore}
                   demoMode={demoMode && !user}
                   onStoreUpdate={(updated) =>
@@ -736,61 +741,67 @@ export function SellerStudioShell({
 
               {activeTab === 'discounts' ? (
                 <DiscountsModule
+                  key={activeStore.id}
                   store={activeStore}
                   discounts={bundle.discounts}
                   demoMode={demoMode && !user}
-                  onDiscountsChange={(discounts) => setBundle({ ...bundle, discounts })}
+                  onDiscountsChange={(discounts) => setBundle((prev) => (prev ? { ...prev, discounts } : prev))}
                 />
               ) : null}
 
               {activeTab === 'contents' ? (
                 <ContentsModule
+                  key={activeStore.id}
                   store={activeStore}
                   contents={bundle.contents}
                   demoMode={demoMode && !user}
-                  onContentsChange={(contents) => setBundle({ ...bundle, contents })}
+                  onContentsChange={(contents) => setBundle((prev) => (prev ? { ...prev, contents } : prev))}
                 />
               ) : null}
 
               {activeTab === 'analytics' ? (
-                <AnalyticsModule store={activeStore} analytics={bundle.analytics} />
+                <AnalyticsModule key={activeStore.id} store={activeStore} analytics={bundle.analytics} />
               ) : null}
 
               {activeTab === 'notifications' ? (
                 <NotificationsModule
+                  key={activeStore.id}
                   notifications={bundle.notifications}
                   demoMode={demoMode && !user}
-                  onNotificationsChange={(notifications) => setBundle({ ...bundle, notifications })}
+                  onNotificationsChange={(notifications) => setBundle((prev) => (prev ? { ...prev, notifications } : prev))}
                 />
               ) : null}
 
               {activeTab === 'markets' ? (
                 <MarketsShippingModule
+                  key={activeStore.id}
                   store={activeStore}
                   shipping={bundle.shipping}
                   demoMode={demoMode && !user}
-                  onShippingChange={(shipping) => setBundle({ ...bundle, shipping })}
+                  onShippingChange={(shipping) => setBundle((prev) => (prev ? { ...prev, shipping } : prev))}
                 />
               ) : null}
 
               {activeTab === 'agentic' ? (
                 <AgenticAiModule
+                  key={activeStore.id}
                   store={activeStore}
                   aiConfig={bundle.aiConfig}
                   demoMode={demoMode && !user}
-                  onAiConfigChange={(aiConfig) => setBundle({ ...bundle, aiConfig })}
+                  onAiConfigChange={(aiConfig) => setBundle((prev) => (prev ? { ...prev, aiConfig } : prev))}
                   onAstUpdatedFromAi={(draftAst) =>
-                    setBundle({ ...bundle, website: { ...bundle.website, draftAst } })
+                    setBundle((prev) => (prev ? { ...prev, website: { ...prev.website, draftAst } } : prev))
                   }
                 />
               ) : null}
 
               {activeTab === 'online-store' ? (
                 <OnlineStoreModule
+                  key={activeStore.id}
                   store={activeStore}
                   website={bundle.website}
                   demoMode={demoMode && !user}
-                  onWebsiteUpdated={(website) => setBundle({ ...bundle, website })}
+                  onWebsiteUpdated={(website) => setBundle((prev) => (prev ? { ...prev, website } : prev))}
                 />
               ) : null}
             </>

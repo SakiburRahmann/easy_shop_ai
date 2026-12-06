@@ -75,7 +75,11 @@ export interface StorefrontPayload {
   collections: CollectionDTO[];
   products: ProductDTO[];
   reviews: StoreReviewDTO[];
-  ai: {
+  ai?: {
+    enabled: boolean;
+    personaName: string;
+  } | null;
+  aiChat?: {
     enabled: boolean;
     personaName: string;
   } | null;
@@ -387,9 +391,18 @@ export async function sendCustomerStoreChatMessage(
   payload: { content: string; requestHuman?: boolean }
 ): Promise<{
   conversation: ChatConversationDTO;
-  messages: ChatMessageDTO[];
+  messages?: ChatMessageDTO[];
+  userMessage?: ChatMessageDTO | null;
+  assistantMessage?: ChatMessageDTO | null;
+  escalated?: boolean;
 }> {
-  const { data } = await apiPost<{ conversation: ChatConversationDTO; messages: ChatMessageDTO[] }>(
+  const { data } = await apiPost<{
+    conversation: ChatConversationDTO;
+    messages?: ChatMessageDTO[];
+    userMessage?: ChatMessageDTO | null;
+    assistantMessage?: ChatMessageDTO | null;
+    escalated?: boolean;
+  }>(
     `/stores/${encodeURIComponent(storeId)}/chat/messages`,
     { content: payload.content, requestHuman: Boolean(payload.requestHuman) }
   );

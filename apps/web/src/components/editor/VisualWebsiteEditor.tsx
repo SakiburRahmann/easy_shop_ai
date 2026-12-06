@@ -738,6 +738,26 @@ export function VisualWebsiteEditor({
                   />
                 </label>
 
+                <label className="block space-y-1">
+                  <span className="text-stone-600 font-medium">Header Layout</span>
+                  <select
+                    value={ast.header.variant}
+                    onChange={(e) =>
+                      commitAst(
+                        updateHeaderOnAst(ast, {
+                          variant: e.target.value as PageBuilderAST['header']['variant'],
+                        })
+                      )
+                    }
+                    className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5"
+                  >
+                    <option value="minimal">Minimal</option>
+                    <option value="centered">Centered</option>
+                    <option value="split">Split</option>
+                    <option value="editorial">Editorial</option>
+                  </select>
+                </label>
+
                 <div className="space-y-2">
                   <span className="text-stone-600 font-medium">Header Features</span>
                   {(
@@ -761,16 +781,233 @@ export function VisualWebsiteEditor({
                   ))}
                 </div>
 
-                <label className="block space-y-1 border-t border-stone-200 pt-3">
-                  <span className="text-stone-600 font-medium">Footer Copyright</span>
-                  <input
-                    value={ast.footer.copyrightText}
-                    onChange={(e) =>
-                      commitAst(updateFooterOnAst(ast, { copyrightText: e.target.value }))
-                    }
-                    className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
-                  />
-                </label>
+                {/* Header Navigation Links */}
+                <div className="space-y-2 border-t border-stone-200 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-stone-600 font-medium">Navigation Links</span>
+                    {ast.header.navItems.length < 10 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextItems = [
+                            ...ast.header.navItems,
+                            {
+                              id: `nav-${Date.now().toString(36)}`,
+                              label: 'Shop',
+                              href: '#featured-products',
+                            },
+                          ];
+                          commitAst(updateHeaderOnAst(ast, { navItems: nextItems }));
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" /> Add
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="space-y-2">
+                    {ast.header.navItems.map((nav, idx) => (
+                      <div key={nav.id} className="rounded-lg border border-stone-200 bg-stone-50/70 p-2 space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            aria-label={`Nav link ${idx + 1} label`}
+                            value={nav.label}
+                            onChange={(e) => {
+                              const next = ast.header.navItems.map((item, i) =>
+                                i === idx ? { ...item, label: e.target.value } : item
+                              );
+                              commitAst(updateHeaderOnAst(ast, { navItems: next }));
+                            }}
+                            placeholder="Label"
+                            className="flex-1 min-w-0 rounded border border-stone-200 bg-white px-2 py-1 text-[11px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = ast.header.navItems.filter((_, i) => i !== idx);
+                              commitAst(updateHeaderOnAst(ast, { navItems: next }));
+                            }}
+                            title="Remove navigation link"
+                            className="p-1 text-stone-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <input
+                          aria-label={`Nav link ${idx + 1} URL`}
+                          value={nav.href}
+                          onChange={(e) => {
+                            const next = ast.header.navItems.map((item, i) =>
+                              i === idx ? { ...item, href: e.target.value } : item
+                            );
+                            commitAst(updateHeaderOnAst(ast, { navItems: next }));
+                          }}
+                          placeholder="#page-slug or /path"
+                          className="w-full rounded border border-stone-200 bg-white px-2 py-1 text-[11px] font-mono text-stone-600"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Footer Configuration */}
+                <div className="space-y-3 border-t border-stone-200 pt-3">
+                  <label className="block space-y-1">
+                    <span className="text-stone-600 font-medium">Footer Copyright</span>
+                    <input
+                      value={ast.footer.copyrightText}
+                      onChange={(e) =>
+                        commitAst(updateFooterOnAst(ast, { copyrightText: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between">
+                    <span className="text-stone-700">Show Footer Newsletter</span>
+                    <input
+                      type="checkbox"
+                      checked={ast.footer.newsletterEnabled}
+                      onChange={(e) =>
+                        commitAst(
+                          updateFooterOnAst(ast, { newsletterEnabled: e.target.checked })
+                        )
+                      }
+                    />
+                  </label>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-stone-600 font-medium">Footer Columns</span>
+                      {ast.footer.columns.length < 5 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextCols = [
+                              ...ast.footer.columns,
+                              {
+                                id: `col-${Date.now().toString(36)}`,
+                                title: 'Explore',
+                                links: [{ label: 'Catalog', href: '#featured-products' }],
+                              },
+                            ];
+                            commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" /> Column
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {ast.footer.columns.map((col, colIdx) => (
+                      <div key={col.id} className="rounded-lg border border-stone-200 bg-stone-50/70 p-2 space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            aria-label={`Footer column ${colIdx + 1} title`}
+                            value={col.title}
+                            onChange={(e) => {
+                              const nextCols = ast.footer.columns.map((c, i) =>
+                                i === colIdx ? { ...c, title: e.target.value } : c
+                              );
+                              commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                            }}
+                            placeholder="Column Title"
+                            className="flex-1 min-w-0 rounded border border-stone-200 bg-white px-2 py-1 text-[11px] font-semibold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextCols = ast.footer.columns.filter((_, i) => i !== colIdx);
+                              commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                            }}
+                            title="Remove column"
+                            className="p-1 text-stone-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5 pl-1.5 border-l border-stone-200">
+                          {col.links.map((lnk, lnkIdx) => (
+                            <div key={`${col.id}-${lnkIdx}`} className="flex items-center gap-1">
+                              <input
+                                value={lnk.label}
+                                onChange={(e) => {
+                                  const nextCols = ast.footer.columns.map((c, i) =>
+                                    i === colIdx
+                                      ? {
+                                          ...c,
+                                          links: c.links.map((l, j) =>
+                                            j === lnkIdx ? { ...l, label: e.target.value } : l
+                                          ),
+                                        }
+                                      : c
+                                  );
+                                  commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                                }}
+                                placeholder="Label"
+                                className="w-1/2 rounded border border-stone-200 bg-white px-1.5 py-1 text-[11px]"
+                              />
+                              <input
+                                value={lnk.href}
+                                onChange={(e) => {
+                                  const nextCols = ast.footer.columns.map((c, i) =>
+                                    i === colIdx
+                                      ? {
+                                          ...c,
+                                          links: c.links.map((l, j) =>
+                                            j === lnkIdx ? { ...l, href: e.target.value } : l
+                                          ),
+                                        }
+                                      : c
+                                  );
+                                  commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                                }}
+                                placeholder="#href"
+                                className="w-1/2 rounded border border-stone-200 bg-white px-1.5 py-1 text-[11px] font-mono text-stone-600"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextCols = ast.footer.columns.map((c, i) =>
+                                    i === colIdx
+                                      ? { ...c, links: c.links.filter((_, j) => j !== lnkIdx) }
+                                      : c
+                                  );
+                                  commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                                }}
+                                title="Remove link"
+                                className="p-0.5 text-stone-400 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ))}
+                          {col.links.length < 10 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextCols = ast.footer.columns.map((c, i) =>
+                                  i === colIdx
+                                    ? {
+                                        ...c,
+                                        links: [...c.links, { label: 'Link', href: '#home' }],
+                                      }
+                                    : c
+                                );
+                                commitAst(updateFooterOnAst(ast, { columns: nextCols }));
+                              }}
+                              className="text-[10px] font-medium text-stone-600 hover:text-stone-900 cursor-pointer"
+                            >
+                              + Add link
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             ) : null}
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Bot,
@@ -53,6 +53,12 @@ export function ChatsModule({
   const [selectedId, setSelectedId] = useState<string | null>(chats[0]?.conversation.id ?? null);
   const [replyText, setReplyText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chatsRef = useRef(chats);
+  chatsRef.current = chats;
+  const onChatsChangeRef = useRef(onChatsChange);
+  onChatsChangeRef.current = onChatsChange;
 
   const activeThread = chats.find((c) => c.conversation.id === selectedId) ?? chats[0] ?? null;
 
@@ -63,19 +69,20 @@ export function ChatsModule({
       void sellerApi
         .getChatMessages(store.id, convId)
         .then((res) => {
-          onChatsChange(
-            chats.map((c) => (c.conversation.id === convId ? res : c))
+          onChatsChangeRef.current(
+            chatsRef.current.map((c) => (c.conversation.id === convId ? res : c))
           );
         })
         .catch(() => {});
     }, 5000);
     return () => clearInterval(timer);
-  }, [demoMode, activeThread?.conversation.id, store.id, chats, onChatsChange]);
+  }, [demoMode, activeThread?.conversation.id, store.id]);
 
   const handleModeChange = async (mode: 'takeover' | 'resume') => {
     if (!activeThread) return;
     const convId = activeThread.conversation.id;
     setBusy(true);
+    setError(null);
     try {
       if (demoMode) {
         onChatsChange(
@@ -96,6 +103,8 @@ export function ChatsModule({
           )
         );
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to switch conversation mode.');
     } finally {
       setBusy(false);
     }
@@ -108,6 +117,7 @@ export function ChatsModule({
     const content = replyText.trim();
     setReplyText('');
     setBusy(true);
+    setError(null);
     try {
       if (demoMode) {
         const msg: ChatMessageDTO = {
@@ -142,6 +152,9 @@ export function ChatsModule({
           )
         );
       }
+    } catch (err) {
+      setReplyText(content);
+      setError(err instanceof Error ? err.message : 'Unable to send reply.');
     } finally {
       setBusy(false);
     }
@@ -155,6 +168,11 @@ export function ChatsModule({
           Inspect Store AI transcripts, jump into live human mode for escalations, or hand threads back to AI.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-4 space-y-2 rounded-2xl border border-stone-200 bg-white p-3">
@@ -310,6 +328,7 @@ export function GrowthSeoModule({
   const [ogImageUrl, setOgImageUrl] = useState(store.ogImageUrl || store.coverUrl || '');
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const shareUrl =
     typeof window !== 'undefined'
@@ -318,18 +337,23 @@ export function GrowthSeoModule({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!demoMode) {
-      const updated = await sellerApi.updateStore(store.id, {
-        seoTitle,
-        seoDescription,
-        ogImageUrl: ogImageUrl || undefined,
-      });
-      onStoreUpdate(updated);
-    } else {
-      onStoreUpdate({ ...store, seoTitle, seoDescription, ogImageUrl });
+    setError(null);
+    try {
+      if (!demoMode) {
+        const updated = await sellerApi.updateStore(store.id, {
+          seoTitle,
+          seoDescription,
+          ogImageUrl: ogImageUrl || undefined,
+        });
+        onStoreUpdate(updated);
+      } else {
+        onStoreUpdate({ ...store, seoTitle, seoDescription, ogImageUrl });
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save SEO metadata.');
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
   };
 
   return (
@@ -340,6 +364,11 @@ export function GrowthSeoModule({
           Customize OpenGraph metadata dynamically injected on live `/store/{store.slug}` links.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-12">
         <form
@@ -448,49 +477,64 @@ export function ContentsModule({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const handleUpload = async (file: File | undefined) => {
     if (!file) return;
+    setError(null);
     if (demoMode) {
       setMediaUrl('https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1200&q=80');
       return;
     }
-    const url = await uploadMediaAsset('store-assets', store.id, file);
-    setMediaUrl(url);
+    try {
+      const url = await uploadMediaAsset('store-assets', store.id, file);
+      setMediaUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload asset.');
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    if (demoMode) {
-      onContentsChange([
-        {
-          id: `cnt-${Date.now()}`,
-          storeId: store.id,
+    setError(null);
+    setBusy(true);
+    try {
+      if (demoMode) {
+        onContentsChange([
+          {
+            id: `cnt-${Date.now()}`,
+            storeId: store.id,
+            kind,
+            slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            title: title.trim(),
+            body: body.trim(),
+            mediaUrl: mediaUrl.trim() || null,
+            mimeType: null,
+            isPublished: true,
+            createdAt: new Date().toISOString(),
+          },
+          ...contents,
+        ]);
+      } else {
+        const created = await sellerApi.createContent(store.id, {
           kind,
-          slug: title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
           title: title.trim(),
           body: body.trim(),
-          mediaUrl: mediaUrl.trim() || null,
-          mimeType: null,
+          mediaUrl: mediaUrl.trim() || undefined,
           isPublished: true,
-          createdAt: new Date().toISOString(),
-        },
-        ...contents,
-      ]);
-    } else {
-      const created = await sellerApi.createContent(store.id, {
-        kind,
-        title: title.trim(),
-        body: body.trim(),
-        mediaUrl: mediaUrl.trim() || undefined,
-        isPublished: true,
-      });
-      onContentsChange([created, ...contents]);
+        });
+        onContentsChange([created, ...contents]);
+      }
+      setTitle('');
+      setBody('');
+      setMediaUrl('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create content entry.');
+    } finally {
+      setBusy(false);
     }
-    setTitle('');
-    setBody('');
-    setMediaUrl('');
   };
 
   return (
@@ -501,6 +545,11 @@ export function ContentsModule({
           Manage storefront announcements, shipping/return policy blocks, and uploaded brand assets.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <form onSubmit={handleCreate} className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -566,11 +615,20 @@ export function ContentsModule({
             </div>
             <button
               type="button"
+              disabled={busy}
               onClick={async () => {
-                if (!demoMode) await sellerApi.deleteContent(store.id, item.id);
-                onContentsChange(contents.filter((c) => c.id !== item.id));
+                setError(null);
+                setBusy(true);
+                try {
+                  if (!demoMode) await sellerApi.deleteContent(store.id, item.id);
+                  onContentsChange(contents.filter((c) => c.id !== item.id));
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Unable to delete content entry.');
+                } finally {
+                  setBusy(false);
+                }
               }}
-              className="text-stone-400 hover:text-rose-600 cursor-pointer"
+              className="text-stone-400 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -719,11 +777,18 @@ export function NotificationsModule({
   demoMode: boolean;
   onNotificationsChange: (next: SellerNotificationDTO[]) => void;
 }) {
+  const [error, setError] = useState<string | null>(null);
+
   const handleMarkRead = async (id: string) => {
-    if (!demoMode) await sellerApi.markNotificationRead(id);
-    onNotificationsChange(
-      notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-    );
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.markNotificationRead(id);
+      onNotificationsChange(
+        notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to mark notification as read.');
+    }
   };
 
   return (
@@ -734,6 +799,11 @@ export function NotificationsModule({
           Escalation alerts, new orders, return requests, and storefront contact leads.
         </p>
       </div>
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
 
       <div className="space-y-2.5">
         {notifications.length === 0 ? (
@@ -1088,6 +1158,7 @@ export function OnlineStoreModule({
   onWebsiteUpdated: (next: StoreWebsiteDTO) => void;
 }) {
   const [applyingId, setApplyingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleApplyTemplate = async (templateId: string) => {
     const tpl = AGENCY_TEMPLATES.find((t) => t.id === templateId);
@@ -1097,6 +1168,7 @@ export function OnlineStoreModule({
       tagline: store.tagline,
     });
     setApplyingId(templateId);
+    setError(null);
     try {
       if (demoMode) {
         onWebsiteUpdated({
@@ -1114,6 +1186,8 @@ export function OnlineStoreModule({
         });
         onWebsiteUpdated(saved);
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to apply template.');
     } finally {
       setApplyingId(null);
     }
@@ -1121,6 +1195,11 @@ export function OnlineStoreModule({
 
   return (
     <div className="space-y-6">
+      {error ? (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6">
         <div className="space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wider text-stone-400">
