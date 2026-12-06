@@ -46,7 +46,7 @@ export function CompareTray() {
       className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
     >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 sm:text-sm">
-        <ArrowLeftRight className="h-4 w-4 text-indigo-600" aria-hidden />
+        <ArrowLeftRight className="h-4 w-4 text-accent" aria-hidden />
         {/*
           Compact on <sm: at 390px the full label pushes the pill's right edge
           to ~281px, underneath the Platform AI widget FAB (left edge 222px,
@@ -60,7 +60,7 @@ export function CompareTray() {
       </span>
       <Link
         href="/compare"
-        className="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 sm:text-sm"
+        className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-strong sm:text-sm"
       >
         Compare
       </Link>

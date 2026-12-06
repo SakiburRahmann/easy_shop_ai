@@ -101,7 +101,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           )}
           <div className="absolute top-2 left-2 flex gap-1.5">
             {product.fulfillmentType !== 'physical' && (
-              <Badge tone="indigo" className="bg-white/90">
+              <Badge tone="slate" className="bg-white/90">
                 {fulfillmentLabel(product.fulfillmentType)}
               </Badge>
             )}

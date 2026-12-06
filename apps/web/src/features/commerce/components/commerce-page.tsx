@@ -59,7 +59,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
               <link.icon className="h-3.5 w-3.5" aria-hidden />
               {link.label}
               {link.badge ? (
-                <span className="rounded-full bg-indigo-600 px-1.5 text-[11px] font-semibold leading-4 text-white">
+                <span className="rounded-full bg-ink px-1.5 text-[11px] font-semibold leading-4 text-white">
                   {link.badge}
                 </span>
               ) : null}

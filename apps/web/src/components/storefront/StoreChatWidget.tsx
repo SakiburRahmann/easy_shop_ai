@@ -352,7 +352,7 @@ export function StoreChatWidget({
                                     <span className="truncate">{confirmed ? 'Confirmed' : act.label}</span>
                                   </span>
                                   {!confirmed ? (
-                                    <span className="text-[10px] font-semibold uppercase text-indigo-600 shrink-0">
+                                    <span className="text-[10px] font-semibold uppercase text-accent shrink-0">
                                       Confirm
                                     </span>
                                   ) : null}
