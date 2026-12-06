@@ -11,11 +11,103 @@ import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
-import type { AppEnv } from '../lib/types.js';
-import { requireAuth } from '../middleware/auth.js';
+import type { AppEnv, AuthUser } from '../lib/types.js';
 import { storeChatLimiter } from '../middleware/limiters.js';
 
 export const chatRoutes = new Hono<AppEnv>();
+
+/**
+ * A chat participant is either a signed-in user or a guest carrying the
+ * X-Guest-Token header that web/mobile clients already send on every request
+ * (same mechanism as guest carts). Owner directive 2026-12-06: the public
+ * storefront chat must not require sign-up, so neither chat route uses
+ * requireAuth — they resolve an identity instead.
+ */
+interface ChatIdentity {
+  user: AuthUser | null;
+  guestToken: string | null;
+}
+
+export function resolveChatIdentity(c: { get: (key: 'user' | 'guestToken') => AuthUser | string | null }): ChatIdentity {
+  const identity: ChatIdentity = { user: c.get('user') as AuthUser | null, guestToken: c.get('guestToken') as string | null };
+  if (!identity.user && !identity.guestToken) {
+    throw new ApiError(401, 'CHAT_IDENTITY_REQUIRED', 'Sign in or provide X-Guest-Token to chat');
+  }
+  return identity;
+}
+
+async function insertWelcomeMessage(admin: ReturnType<typeof createAdminClient>, conversationId: string) {
+  await admin.from('chat_messages').insert({
+    conversation_id: conversationId,
+    sender_role: 'store_ai',
+    content: 'Hi! Welcome to our store. Ask me about products, sizing, stock, discounts, or your orders—or request a human owner anytime.',
+  });
+}
+
+async function getOrCreateConversation(
+  admin: ReturnType<typeof createAdminClient>,
+  storeId: string,
+  identity: ChatIdentity
+) {
+  // Signed-in shoppers keep the (store, customer) conversation. A leftover
+  // guest conversation for the still-sent guest token is claimed and upgraded
+  // so the shopper keeps their history — same idea as guest-cart merge.
+  if (identity.user) {
+    if (identity.guestToken) {
+      const { data: guestConv } = await admin
+        .from('chat_conversations')
+        .select('*, stores(id, name, slug)')
+        .eq('store_id', storeId)
+        .eq('guest_token', identity.guestToken)
+        .is('customer_id', null)
+        .maybeSingle();
+      if (guestConv) {
+        const { data: adopted, error } = await admin
+          .from('chat_conversations')
+          .update({ customer_id: identity.user.id, guest_token: null })
+          .eq('id', guestConv.id)
+          .select('*, stores(id, name, slug)')
+          .single();
+        if (!error && adopted) return adopted;
+        // Adoption race lost to a concurrent request: fall through to lookup.
+      }
+    }
+    const { data: existing } = await admin
+      .from('chat_conversations')
+      .select('*, stores(id, name, slug)')
+      .eq('store_id', storeId)
+      .eq('customer_id', identity.user.id)
+      .maybeSingle();
+    if (existing) return existing;
+    const { data: created, error } = await admin
+      .from('chat_conversations')
+      .insert({ store_id: storeId, customer_id: identity.user.id, mode: 'ai' })
+      .select('*, stores(id, name, slug)')
+      .single();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    await insertWelcomeMessage(admin, created.id);
+    return created;
+  }
+
+  // Guests: one conversation per (store, guest token).
+  const guestToken = identity.guestToken!;
+  const { data: existingGuest } = await admin
+    .from('chat_conversations')
+    .select('*, stores(id, name, slug)')
+    .eq('store_id', storeId)
+    .eq('guest_token', guestToken)
+    .is('customer_id', null)
+    .maybeSingle();
+  if (existingGuest) return existingGuest;
+  const { data: createdGuest, error: guestError } = await admin
+    .from('chat_conversations')
+    .insert({ store_id: storeId, guest_token: guestToken, mode: 'ai' })
+    .select('*, stores(id, name, slug)')
+    .single();
+  if (guestError) throw new ApiError(500, 'DB_ERROR', guestError.message);
+  await insertWelcomeMessage(admin, createdGuest.id);
+  return createdGuest;
+}
 
 const StoreAiStructuredSchema = {
   type: Type.OBJECT,
@@ -30,41 +122,10 @@ const StoreAiStructuredSchema = {
   required: ['reply', 'escalated'],
 };
 
-async function getOrCreateConversation(admin: ReturnType<typeof createAdminClient>, storeId: string, customerId: string) {
-  const { data: existing } = await admin
-    .from('chat_conversations')
-    .select('*, stores(id, name, slug)')
-    .eq('store_id', storeId)
-    .eq('customer_id', customerId)
-    .maybeSingle();
-
-  if (existing) return existing;
-
-  const { data: created, error } = await admin
-    .from('chat_conversations')
-    .insert({
-      store_id: storeId,
-      customer_id: customerId,
-      mode: 'ai',
-    })
-    .select('*, stores(id, name, slug)')
-    .single();
-  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-
-  // Welcome message from Store AI
-  await admin.from('chat_messages').insert({
-    conversation_id: created.id,
-    sender_role: 'store_ai',
-    content: 'Hi! Welcome to our store. Ask me about products, sizing, stock, discounts, or your orders—or request a human owner anytime.',
-  });
-
-  return created;
-}
-
-chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
+chatRoutes.get('/stores/:storeId/chat', async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
-  const userId = c.get('userId')!;
+  const identity = resolveChatIdentity(c);
   const admin = createAdminClient(c.env);
 
   const { data: store } = await admin
@@ -75,7 +136,7 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
   if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
-  const conv = await getOrCreateConversation(admin, storeId, userId);
+  const conv = await getOrCreateConversation(admin, storeId, identity);
 
   await admin
     .from('chat_conversations')
@@ -105,10 +166,11 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   });
 });
 
-chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.middleware, async (c) => {
+chatRoutes.post('/stores/:storeId/chat/messages', storeChatLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
-  const userId = c.get('userId')!;
+  const identity = resolveChatIdentity(c);
+  const userId = identity.user?.id ?? null;
   const body = await parseJsonBody(c, SendChatMessageSchema);
   const admin = createAdminClient(c.env);
 
@@ -120,7 +182,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
   if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
-  const conv = await getOrCreateConversation(admin, storeId, userId);
+  const conv = await getOrCreateConversation(admin, storeId, identity);
   const nowIso = new Date().toISOString();
 
   // Save customer message
@@ -132,6 +194,9 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
       sender_role: 'customer',
       content: body.content,
     })
+    // sender_id is nullable: guest shoppers chat without an account, so their
+    // messages carry no profile reference — the conversation still threads by
+    // guest token.
     .select('*')
     .single();
   if (msgErr) throw new ApiError(500, 'DB_ERROR', msgErr.message);
@@ -229,11 +294,13 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
         .select('code, description, type, value, min_order_cents, expires_at')
         .eq('store_id', storeId)
         .eq('is_active', true),
+      // Guests have no order history to ground the AI on; the query is
+      // skipped rather than filtered by a null customer_id.
       admin
         .from('orders')
         .select('order_number, status, total_cents, tracking_number, created_at')
         .eq('store_id', storeId)
-        .eq('customer_id', userId)
+        .eq('customer_id', userId ?? '00000000-0000-0000-0000-000000000000')
         .order('created_at', { ascending: false })
         .limit(10),
       admin

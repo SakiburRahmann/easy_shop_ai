@@ -69,7 +69,10 @@ export function StoreChatWidget({
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
-  const canChat = Boolean(user || demoMode);
+  // Owner directive 2026-12-06: the public store chat must not require
+  // sign-up. Guests chat with the guest token the API client already sends;
+  // signing in upgrades (adopts) the same conversation instead of gating it.
+  const canChat = true;
 
   const loadChat = useCallback(async () => {
     if (!canChat) return;

@@ -20,7 +20,6 @@ import type {
 } from '@easyshop/shared';
 import { apiGet, apiPost } from '../lib/api';
 import { getSupabaseClient } from '../lib/supabase';
-import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
 import { Badge, PrimaryButton } from './UIKit';
@@ -42,7 +41,6 @@ export function StoreChatModal({
   onRequireSignIn,
   onNavigateProduct,
 }: Props) {
-  const { user } = useAuth();
   const { addItem } = useCart();
   const [conversation, setConversation] = useState<ChatConversationDTO | null>(null);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
@@ -55,7 +53,9 @@ export function StoreChatModal({
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
 
   const loadChat = useCallback(async () => {
-    if (!user || !visible) return;
+    // Guests chat too: the API keys the conversation by the guest token the
+    // client already sends; signing in adopts it into the account.
+    if (!visible) return;
     setLoading(true);
     setError(null);
     try {
@@ -70,7 +70,7 @@ export function StoreChatModal({
     } finally {
       setLoading(false);
     }
-  }, [user, visible, storeId]);
+  }, [visible, storeId]);
 
   useEffect(() => {
     void loadChat();
@@ -194,23 +194,7 @@ export function StoreChatModal({
           </TouchableOpacity>
         </View>
 
-        {!user ? (
-          <View style={styles.authGate}>
-            <Bot size={40} color={COLORS.primary} />
-            <Text style={styles.gateTitle}>Sign in to chat with {storeName}</Text>
-            <Text style={styles.gateSub}>
-              Signed-in shoppers can ask Store AI about stock, sizing, orders, or request the human store owner anytime.
-            </Text>
-            <PrimaryButton
-              label="Sign In / Create Account"
-              onPress={() => {
-                onClose();
-                onRequireSignIn();
-              }}
-              style={{ marginTop: 12, width: '100%' }}
-            />
-          </View>
-        ) : loading && messages.length === 0 ? (
+        {loading && messages.length === 0 ? (
           <View style={styles.authGate}>
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>

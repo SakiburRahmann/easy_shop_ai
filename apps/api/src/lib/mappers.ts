@@ -106,8 +106,14 @@ export function mapChatConversationRow(row: Record<string, any>): ChatConversati
   return {
     id: String(row.id),
     storeId: String(row.store_id),
-    customerId: String(row.customer_id),
-    ...(row.profiles?.full_name ? { customerName: String(row.profiles.full_name) } : {}),
+    customerId: row.customer_id ? String(row.customer_id) : '',
+    // Guest conversations have no profile row; the seller dashboard still
+    // needs a display name for the thread list.
+    customerName: row.profiles?.full_name
+      ? String(row.profiles.full_name)
+      : row.customer_id
+        ? undefined
+        : 'Guest shopper',
     ...(row.stores?.name ? { storeName: String(row.stores.name), storeSlug: String(row.stores.slug) } : {}),
     mode: row.mode ?? 'ai',
     escalatedReason: row.escalated_reason ?? null,
