@@ -3,6 +3,7 @@
 import { Button, Card } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import {
+  errorMentions,
   isEmailExistsError,
   mapAuthError,
   normalizeAuthEmail,
@@ -73,7 +74,8 @@ export default function RegisterPage() {
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+              aria-invalid={errorMentions(error, 'name') || undefined}
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
               placeholder="Alex Chen"
             />
           </div>
@@ -88,7 +90,8 @@ export default function RegisterPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+              aria-invalid={errorMentions(error, 'email') || undefined}
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
               placeholder="you@example.com"
             />
           </div>
@@ -105,7 +108,9 @@ export default function RegisterPage() {
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none focus:border-indigo-500"
+                aria-invalid={errorMentions(error, 'password') || undefined}
+                aria-describedby="password-hint"
+                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
                 placeholder="At least 8 characters"
               />
               <button
@@ -117,7 +122,7 @@ export default function RegisterPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            <p className="mt-1 text-xs text-zinc-500">Use at least 8 characters.</p>
+            <p id="password-hint" className="mt-1 text-xs text-zinc-500">Use at least 8 characters.</p>
           </div>
           {error && (
             <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">

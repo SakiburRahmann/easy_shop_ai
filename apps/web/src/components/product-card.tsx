@@ -167,6 +167,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
             )}
           >
             {added ? <Check className="h-4 w-4" aria-hidden /> : <ShoppingBag className="h-4 w-4" aria-hidden />}
+            <span className="sr-only">{product.title} — </span>
             {busy ? 'Adding…' : added ? 'Added' : 'Add to cart'}
           </button>
         )}

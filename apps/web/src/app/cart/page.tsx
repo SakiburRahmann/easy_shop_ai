@@ -304,23 +304,25 @@ function CartView() {
                   </div>
 
                   <footer className="grid grid-cols-2 gap-x-6 gap-y-1 border-t border-stone-100 bg-stone-50/60 px-5 py-4 text-sm sm:grid-cols-4">
-                    <SummaryLine label="Subtotal" value={formatMoney(group.subtotalCents, currency)} />
-                    <SummaryLine label="Shipping" value={formatMoney(group.shippingCents, currency)} hint={group.shippingProfile?.estimatedDays} />
-                    <SummaryLine
-                      label={storeDiscountCents > 0 ? 'Discount' : 'Tax'}
-                      value={
-                        storeDiscountCents > 0
-                          ? formatSignedMoney(-storeDiscountCents, currency)
-                          : formatMoney(group.taxCents, currency)
-                      }
-                      valueClass={storeDiscountCents > 0 ? 'text-emerald-700' : 'text-stone-900'}
-                    />
-                    <p className="col-span-2 text-right sm:col-span-1">
-                      <span className="block text-xs text-stone-500">Store total</span>
-                      <span className="font-semibold text-stone-950 tabular-nums">
-                        {formatMoney(storeNetTotal, currency)}
-                      </span>
-                    </p>
+                    <dl className="contents">
+                      <SummaryLine label="Subtotal" value={formatMoney(group.subtotalCents, currency)} />
+                      <SummaryLine label="Shipping" value={formatMoney(group.shippingCents, currency)} hint={group.shippingProfile?.estimatedDays} />
+                      <SummaryLine
+                        label={storeDiscountCents > 0 ? 'Discount' : 'Tax'}
+                        value={
+                          storeDiscountCents > 0
+                            ? formatSignedMoney(-storeDiscountCents, currency)
+                            : formatMoney(group.taxCents, currency)
+                        }
+                        valueClass={storeDiscountCents > 0 ? 'text-emerald-700' : 'text-stone-900'}
+                      />
+                      <div className="col-span-2 text-right sm:col-span-1">
+                        <dt className="text-xs text-stone-500">Store total</dt>
+                        <dd className="font-semibold text-stone-950 tabular-nums">
+                          {formatMoney(storeNetTotal, currency)}
+                        </dd>
+                      </div>
+                    </dl>
                   </footer>
                 </section>
               );

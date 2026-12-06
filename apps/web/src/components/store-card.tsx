@@ -192,6 +192,7 @@ function FollowButton({
       type="button"
       disabled={busy}
       onClick={() => void toggle()}
+      aria-pressed={following}
       className={cx(
         'rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap',
         following

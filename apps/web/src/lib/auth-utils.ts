@@ -78,3 +78,23 @@ export function isEmailExistsError(msg: string | null | undefined): boolean {
   if (!msg) return false;
   return /already exists|already (been )?registered|email_exists/i.test(msg);
 }
+
+/**
+ * Whether an auth error message is about a specific field. Used to set
+ * `aria-invalid` on the offending input so screen readers announce which
+ * field needs attention instead of only reading a generic alert.
+ */
+export function errorMentions(
+  msg: string | null | undefined,
+  field: 'email' | 'password' | 'name',
+): boolean {
+  if (!msg) return false;
+  switch (field) {
+    case 'email':
+      return /email/i.test(msg) && !/password/i.test(msg);
+    case 'password':
+      return /password/i.test(msg);
+    case 'name':
+      return /full name|your name/i.test(msg);
+  }
+}
