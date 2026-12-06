@@ -40,13 +40,13 @@ export function OrderCard({ order, onOpen }: { order: OrderDTO; onOpen: (orderId
         </div>
         <div className="text-right">
           <OrderStatusBadge status={order.status} />
-          <p className="mt-1.5 text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(order.totalCents)}</p>
+          <p className="mt-1.5 text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(order.totalCents, order.storeCurrency)}</p>
         </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
         <div className="flex -space-x-2">
           {order.items.slice(0, 4).map((item) => (
-            <ProductThumb key={item.id} images={[]} title={item.title} className="h-10 w-10 ring-2 ring-white" />
+            <ProductThumb key={item.id} images={item.imageUrl ? [item.imageUrl] : []} title={item.title} className="h-10 w-10 ring-2 ring-white" />
           ))}
         </div>
         <p className="min-w-0 flex-1 truncate text-sm text-stone-600">
@@ -249,7 +249,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                 const downloadUrl = item.digitalDownloadUrl ? safeHref(item.digitalDownloadUrl) : null;
                 return (
                   <li key={item.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                    <ProductThumb images={[]} title={item.title} />
+                    <ProductThumb images={item.imageUrl ? [item.imageUrl] : []} title={item.title} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -259,11 +259,11 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                           {item.variantTitle ? <p className="text-xs text-stone-500">{item.variantTitle}</p> : null}
                           <ServiceSlotLine slot={item.serviceSlot} />
                         </div>
-                        <p className="shrink-0 text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(item.lineTotalCents)}</p>
+                        <p className="shrink-0 text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(item.lineTotalCents, order.storeCurrency)}</p>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
                         <span>
-                          {formatMoney(item.unitPriceCents)} × {item.quantity}
+                          {formatMoney(item.unitPriceCents, order.storeCurrency)} × {item.quantity}
                         </span>
                         {item.fulfillmentType === 'digital' ? (
                           downloadUrl ? (
@@ -306,7 +306,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                     <li key={entry.id} className="rounded-xl bg-stone-50 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Badge tone={meta.tone}>{meta.label}</Badge>
-                        <span className="text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(entry.refundCents)}</span>
+                        <span className="text-sm font-semibold text-stone-950 tabular-nums">{formatMoney(entry.refundCents, order.storeCurrency)}</span>
                       </div>
                       <p className="mt-2 text-sm text-stone-700">{entry.reason}</p>
                       {meta.description ? <p className="mt-1 text-xs text-stone-500">{meta.description}</p> : null}

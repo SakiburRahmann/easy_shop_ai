@@ -21,6 +21,7 @@ import {
   Redo2,
   Rocket,
   Save,
+  Search,
   Smartphone,
   Tablet,
   Trash2,
@@ -68,6 +69,12 @@ import {
 } from '@/lib/editor-history';
 import { instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 import { formatMoneyCents, sellerApi, type CollectionDTO } from '@/lib/studio-api';
+import {
+  filterStudioCatalogProducts,
+  filterStudioCollections,
+  formatCatalogCounter,
+  pageHasSectionType,
+} from '@/lib/studio-catalog-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 import { AddElementModal } from './AddElementModal';
 import { AddSectionModal } from './AddSectionModal';
@@ -135,6 +142,7 @@ export function VisualWebsiteEditor({
   // Page creation & drag state
   const [newPageTitle, setNewPageTitle] = useState('');
   const [addingPage, setAddingPage] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState('');
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
 
   // Persistence status
@@ -607,9 +615,12 @@ export function VisualWebsiteEditor({
             mobilePane === 'layers' ? 'flex w-full' : 'hidden'
           } md:flex md:w-76 shrink-0 flex-col border-r border-[#E5E4DF] bg-white`}
         >
-          <div className="grid grid-cols-4 border-b border-[#E5E4DF] text-[11px] font-medium">
+          <div className="grid grid-cols-4 border-b border-[#E5E4DF] text-[11px] font-medium" role="tablist" aria-label="Studio sidebar panels">
             <button
               type="button"
+              role="tab"
+              aria-selected={leftTab === 'sections'}
+              aria-label="Sections panel"
               onClick={() => setLeftTab('sections')}
               className={`flex flex-col items-center gap-1 py-2.5 cursor-pointer ${
                 leftTab === 'sections'
@@ -622,6 +633,9 @@ export function VisualWebsiteEditor({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={leftTab === 'design'}
+              aria-label="Design panel"
               onClick={() => setLeftTab('design')}
               className={`flex flex-col items-center gap-1 py-2.5 cursor-pointer ${
                 leftTab === 'design'
@@ -634,6 +648,9 @@ export function VisualWebsiteEditor({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={leftTab === 'chrome'}
+              aria-label="Header and footer panel"
               onClick={() => setLeftTab('chrome')}
               className={`flex flex-col items-center gap-1 py-2.5 cursor-pointer ${
                 leftTab === 'chrome'
@@ -646,6 +663,9 @@ export function VisualWebsiteEditor({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={leftTab === 'catalog'}
+              aria-label="Catalog and collections panel"
               onClick={() => setLeftTab('catalog')}
               className={`flex flex-col items-center gap-1 py-2.5 cursor-pointer ${
                 leftTab === 'catalog'
@@ -1311,52 +1331,128 @@ export function VisualWebsiteEditor({
               </div>
             ) : null}
 
-            {leftTab === 'catalog' ? (
-              <div className="space-y-4 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#5C5B57]">
-                    Live Store Catalog ({products.length})
-                  </span>
-                  <a
-                    href={demoMode ? '/seller?demo=1' : '/seller'}
-                    className="text-[11px] font-medium underline underline-offset-4 text-[#141413]"
-                  >
-                    Manage SKUs
-                  </a>
-                </div>
-                {products.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#E5E4DF] p-5 text-center text-[#5C5B57]">
-                    No products published yet. Add products in Seller Studio to sync them directly into your storefront sections.
+            {leftTab === 'catalog' ? (() => {
+              const filteredProducts = filterStudioCatalogProducts(products, catalogQuery);
+              const filteredCollections = filterStudioCollections(collections, catalogQuery);
+              const hasFeatured = pageHasSectionType(activePage, 'featured_products');
+              const hasCollections = pageHasSectionType(activePage, 'collections_grid');
+              return (
+                <div className="space-y-4 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#5C5B57]">
+                      Catalog · {formatCatalogCounter(filteredProducts.length, products.length, catalogQuery)}
+                    </span>
+                    <a
+                      href={demoMode ? '/seller?demo=1' : '/seller'}
+                      className="text-[11px] font-medium underline underline-offset-4 text-[#141413] shrink-0"
+                    >
+                      Manage SKUs
+                    </a>
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    {products.slice(0, 12).map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex items-center gap-2.5 rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] p-2"
-                      >
-                        {p.images[0] ? (
-                          <img
-                            src={p.images[0]}
-                            alt={p.title}
-                            referrerPolicy="no-referrer"
-                            className="h-10 w-10 rounded object-cover border border-[#E5E4DF] shrink-0"
-                          />
-                        ) : (
-                          <div className="h-10 w-10 rounded bg-stone-200 shrink-0" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold text-[#141413]">{p.title}</div>
-                          <div className="text-[11px] text-[#5C5B57] tabular-nums">
-                            {formatMoneyCents(p.priceCents, store.currency)} · {p.stockQty} in stock
+
+                  <div className="relative">
+                    <Search className="h-3.5 w-3.5 text-[#5C5B57] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={catalogQuery}
+                      onChange={(e) => setCatalogQuery(e.target.value)}
+                      placeholder="Filter SKUs or collections..."
+                      aria-label="Filter store catalog and collections"
+                      className="w-full rounded-lg border border-[#E5E4DF] bg-white pl-8 pr-2.5 py-1.5 text-xs outline-none focus:border-[#141413]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleAddSection('featured_products')}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] px-2 py-1.5 text-[11px] font-medium text-[#141413] hover:border-[#141413] cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{hasFeatured ? 'Add Products' : 'Insert Products'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddSection('collections_grid')}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] px-2 py-1.5 text-[11px] font-medium text-[#141413] hover:border-[#141413] cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{hasCollections ? 'Add Collections' : 'Insert Collections'}</span>
+                    </button>
+                  </div>
+
+                  {products.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#E5E4DF] p-5 text-center text-[#5C5B57]">
+                      No products published yet. Add products in Seller Studio to sync them directly into your storefront sections.
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#E5E4DF] p-4 text-center text-[#5C5B57]">
+                      No products match &ldquo;{catalogQuery.trim()}&rdquo;.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {filteredProducts.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center gap-2.5 rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] p-2"
+                        >
+                          {p.images[0] ? (
+                            <img
+                              src={p.images[0]}
+                              alt={p.title}
+                              referrerPolicy="no-referrer"
+                              className="h-10 w-10 rounded object-cover border border-[#E5E4DF] shrink-0"
+                            />
+                          ) : (
+                            <div className="h-10 w-10 rounded bg-stone-200 shrink-0" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-[#141413]">{p.title}</div>
+                            <div className="text-[11px] text-[#5C5B57] tabular-nums">
+                              {formatMoneyCents(p.priceCents, store.currency)} · {p.stockQty} in stock
+                            </div>
                           </div>
                         </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="border-t border-[#E5E4DF] pt-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#5C5B57]">
+                        Collections ({filteredCollections.length})
+                      </span>
+                    </div>
+                    {filteredCollections.length === 0 ? (
+                      <p className="text-[11px] text-[#5C5B57]">
+                        {collections.length === 0
+                          ? 'No collections created yet. Group products into collections in Seller Studio.'
+                          : 'No collections match your filter.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {filteredCollections.map((col) => (
+                          <div
+                            key={col.id}
+                            className="rounded-lg border border-[#E5E4DF] bg-[#FAF9F6] px-2.5 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#141413] truncate">{col.title}</span>
+                              <span className="text-[10px] font-mono text-[#5C5B57] shrink-0">
+                                {col.productIds?.length ?? 0} SKUs
+                              </span>
+                            </div>
+                            {col.description ? (
+                              <p className="mt-0.5 text-[11px] text-[#5C5B57] line-clamp-1">{col.description}</p>
+                            ) : null}
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    )}
                   </div>
-                )}
-              </div>
-            ) : null}
+                </div>
+              );
+            })() : null}
           </div>
         </aside>
 

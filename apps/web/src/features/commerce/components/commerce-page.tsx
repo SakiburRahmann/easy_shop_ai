@@ -87,7 +87,7 @@ export function RequireSignedIn({
   if (!user) {
     return (
       <div className="mx-auto max-w-md py-6">
-        <SignInPanel title={title} description={description} />
+        <SignInPanel title={title} description={description} headingAs="h1" />
       </div>
     );
   }
@@ -103,6 +103,7 @@ export function RequireSuperAdmin({ children }: { children: ReactNode }) {
         <SignInPanel
           title="Super-admin access required"
           description="Sign in with a platform administrator account to open the console."
+          headingAs="h1"
         />
         {user ? (
           <p className="mt-3 text-center text-sm text-stone-600">
