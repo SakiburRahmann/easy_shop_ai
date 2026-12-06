@@ -65,7 +65,7 @@ simple = { limit = 120, period = 60 }
 # binding + in-memory layers stay as defense in depth. DOs are free-plan
 # capable with SQLite storage (new_sqlite_classes).
 # ============================================================================
-[[durable_objects]]
+[durable_objects]
 bindings = [
   { name = "RATE_LIMIT_DO", class_name = "RateLimiterDO" }
 ]
