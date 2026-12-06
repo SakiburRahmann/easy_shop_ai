@@ -91,6 +91,11 @@ function StorefrontViewInner() {
     return () => clearTimeout(timer);
   }, [cartNotice]);
 
+  useEffect(() => {
+    if (!data?.store?.name) return;
+    document.title = `${data.store.name} — Storefront | EasyShop AI`;
+  }, [data?.store?.name]);
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm text-stone-500">
