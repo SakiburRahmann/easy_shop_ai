@@ -3,33 +3,45 @@ import { jsonError } from './errors.js';
 import type { AppEnv } from './types.js';
 
 /**
- * Rate limiting: two layers, ALWAYS both engaged.
+ * Rate limiting: three layers, ALWAYS all engaged (until one denies).
  *
- * Layer 1 — Cloudflare Rate Limiting binding (production): the `ratelimit`
- * bindings declared in wrangler.toml are backed by Cloudflare's edge-wide
- * counters, so limits hold ACROSS isolates WHERE THE BINDING WORKS.
+ * Layer 0 — Durable Object limiter (production): the AUTHORITATIVE,
+ * strongly consistent counter that holds across isolates AND colos
+ * (lib/rate-limit-do.ts). Denies over-limit requests; allows everything
+ * under the limit through to the layers below.
+ *
+ * Layer 1 — Cloudflare Rate Limiting binding (production): edge-wide
+ * counters WHERE THE BINDING WORKS (see wrangler.toml [[unsafe.bindings]]).
  *
  * Layer 2 — in-memory sliding window (per-isolate): runs on EVERY request,
- * including ones the binding just passed. This is deliberate.
+ * including ones the layers above just passed. This is deliberate.
  *
- * Why layer 2 cannot be skipped (live evidence, 2026-12-06): after deploying
- * the bindings, a 28-request burst to one store-lead route from a single
- * vantage saw 28x 201 and ZERO 429s against a 10/min limit — the binding's
+ * Why layers 0/2 both exist (live evidence, 2026-12-06): after deploying
+ * the bindings, a 30-request burst to one store-lead route from a single
+ * vantage saw 30x 201 and ZERO 429s against a 10/min limit — the binding's
  * `simple` mode can return success:true indefinitely from some colos on
- * workers.dev (known, still-open Cloudflare bug: cloudflare/developer-platform
- * issue #123; two matching community reports). Treating binding success as a
- * bypass therefore DISABLED the per-isolate brake in affected colos. Verdict:
- * binding false -> 429 immediately; binding true/errored/missing -> the
- * in-memory window still runs. A broken binding can only ever make limits
- * STRICTER here, never looser. (A Durable Object authoritative limiter is the
- * proposed global fix; tracked in HANDOFF_LOG.md.)
+ * workers.dev (known, still-open Cloudflare bug:
+ * cloudflare/developer-platform issue #123; two matching community
+ * reports), and Cloudflare's isolate spreading means per-isolate counters
+ * rarely accumulate 10 hits on ONE isolate. The Durable Object closes the
+ * real hole; the binding and in-memory layers stay as cheap defense in
+ * depth. A misbehaving lower layer can only make limits STRICTER here,
+ * never looser.
  *
- * In-memory is also the only layer in `wrangler dev` and tests (no binding).
+ * In dev/test (no DO, no binding) the in-memory window is the limiter.
  *
  * `now` is injectable so unit tests can drive the clock deterministically.
  */
 export interface RateLimitBinding {
   limit(input: { key: string }): Promise<{ success: boolean }>;
+}
+
+/** Minimal shape of a DurableObjectNamespace so tests can mock it. */
+export interface RateLimitDoNamespace {
+  idFromName(name: string): { toString(): string };
+  get(id: { toString(): string }): {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  };
 }
 
 export interface RateLimitOptions {
@@ -39,6 +51,8 @@ export interface RateLimitOptions {
   max: number;
   /** Window length in milliseconds. */
   windowMs: number;
+  /** Env key of the AUTHORITATIVE Durable Object limiter (optional). */
+  doEnvKey?: string;
   /** Env key of the ratelimit binding consulted as an extra edge-wide gate (optional). */
   bindingEnvKey?: string;
   /** Injectable clock (ms). Defaults to Date.now. */
@@ -63,7 +77,7 @@ function clientIp(c: { req: { header(name: string): string | undefined } }): str
 }
 
 export function createRateLimiter(options: RateLimitOptions): RateLimiter {
-  const { windowMs, max, bucket, bindingEnvKey, now = Date.now } = options;
+  const { windowMs, max, bucket, bindingEnvKey, doEnvKey, now = Date.now } = options;
   const store = new Map<string, number[]>();
 
   const middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -75,10 +89,46 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
 
     const key = `${bucket}:${clientIp(c)}`;
 
+    // 0. Durable Object limiter (production): AUTHORITATIVE cross-isolate and
+    //    cross-colo counter — the ONLY layer that actually holds a global
+    //    limit (see lib/rate-limit-do.ts for the live evidence). DO deny ->
+    //    429 now; DO allow/unavailable -> the remaining layers still run.
+    const envRecord = c.env as unknown as Record<string, unknown> | undefined;
+    const doNamespace = doEnvKey
+      ? (envRecord?.[doEnvKey] as RateLimitDoNamespace | undefined)
+      : undefined;
+    if (doNamespace && typeof doNamespace.idFromName === 'function' && typeof doNamespace.get === 'function') {
+      try {
+        const id = doNamespace.idFromName(bucket);
+        const stub = doNamespace.get(id);
+        const doUrl =
+          `https://rate-limit.do/limit?key=${encodeURIComponent(key)}` +
+          `&max=${max}&windowMs=${windowMs}`;
+        const doRes = await stub.fetch(doUrl);
+        if (doRes.ok) {
+          const doVerdict = (await doRes.json()) as { success?: boolean };
+          if (doVerdict.success === false) {
+            const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
+            c.header('Retry-After', String(retryAfterSec));
+            return jsonError(
+              c,
+              429,
+              'RATE_LIMITED',
+              `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
+            );
+          }
+          // success:true -> the remaining layers still run (defense in depth).
+        }
+        // Non-ok transport: degrade to the layers below rather than fail.
+      } catch {
+        // DO unavailable (wrangler dev, transient) — degrade gracefully.
+      }
+    }
+
     // 1. Edge-wide binding (production): an ADDITIONAL gate, never a bypass.
     //    binding deny -> 429 now; binding allow/errored -> in-memory still runs.
     const binding = bindingEnvKey
-      ? ((c.env as unknown as Record<string, RateLimitBinding | undefined>)[bindingEnvKey])
+      ? (envRecord?.[bindingEnvKey] as RateLimitBinding | undefined)
       : undefined;
     if (binding && typeof binding.limit === 'function') {
       try {
