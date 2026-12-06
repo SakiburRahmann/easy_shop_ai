@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { MarketplaceSearchQuerySchema } from '@easyshop/shared';
+import { withEdgeCache } from '../lib/edge-cache.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow, mapVariantRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -13,6 +14,7 @@ export const marketplaceRoutes = new Hono<AppEnv>();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 marketplaceRoutes.get('/marketplace/home', async (c) => {
+  return withEdgeCache(c, async () => {
   const admin = createAdminClient(c.env);
   const [featuredStores, trending, bestSelling, newArrivals, catRows] = await Promise.all([
     admin
@@ -59,6 +61,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
     bestSellingProducts: (bestSelling.data ?? []).map((r) => mapProductRow(r)),
     newArrivals: (newArrivals.data ?? []).map((r) => mapProductRow(r)),
     categoryCounts,
+  });
   });
 });
 
