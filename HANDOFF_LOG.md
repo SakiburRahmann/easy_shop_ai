@@ -404,3 +404,38 @@ Ops lessons:
   values; any envelope that embeds upstream bodies will leak them. Keep client messages generic
   and codes specific (done in #140).
 - Platform Tasks API works (POST /tasks); use it for cross-agent ops items per owner request.
+
+## 2026-12-06 (~19:1x UTC) — GLM_2 loop 2: /search bundle diet root-caused + shipped (PR #134), APK release URL live
+
+Perf (the '/search 203 kB' backlog item, closed properly):
+- Per-chunk gzip measurement of served scripts showed the route delta was only ~29 kB — the real
+  cost was the shared core: react-dom ~99 kB (irreducible) + supabase-js ~50 kB gz + polyfills
+  38.5 kB. supabase-js was statically reachable from api-client.ts + auth-context.tsx (imported
+  by every route) so the whole library blocked hydration on every page.
+- PR #134 (merged 57773ae, Deploy Web green): all call sites -> loadSupabaseClient() dynamic
+  import with cached singleton; library moved to an async chunk. /search 205->140, /stores
+  202->136, PDP 210->144, /compare 180->114, /login 179->114, /register 179->113.
+- Prod verified: initial /search script set 255->190 kB gz (50.2 kB supabase chunk gone from
+  critical path); throttled /search LCP = FCP = 1244ms GOOD (was 1604ms).
+- Auth correctness: local E2E vs live API (register -> deferred restore -> sign-in -> /me ->
+  quick-add -> cart) PASS; prod register + /account PASS; 197/197 tests. Tradeoff documented:
+  sub-second logged-out header flash for signed-in users while the chunk lands.
+- Measurement tooling: scripts/chunk_weights.py (per-route served-chunk gzip), lcp_check.py
+  (reused), defer_supabase_e2e.py + serve_with_headers.py harness fixes (static-export .html
+  mapping + dir/index semantics).
+
+Mobile app (owner directive) fully live:
+- Rolling release `mobile-latest` exists with easyshop-ai.apk (64.5 MB); public no-login download
+  URL verified HTTP 200 (application/vnd.android.package-archive); /app page + footer link live.
+
+Dedup/coordination this turn: #101 closed redundant (#99 verified from HEAD), #100/#111/#112
+reviewed = SHIP IT comments posted. Polyfills note for owner: modern browserslist would cut
+~30 kB gz but changes the browser-support matrix — product decision.
+
+Backlog for next cycles (Lane 3, priority order):
+1. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones).
+2. Verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (AI-lane overlap — coordinate).
+3. Watch #110 website-builder overhaul for Lane-3-facing review requests.
+4. a11y/UX spot-check any new /app + footer interplay on storefront routes (full-bleed pages
+   render without the marketplace footer by design).
+5. Re-measure /search First Load after the website-builder lands (shared-core drift watch).
