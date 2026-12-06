@@ -13,9 +13,10 @@ import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
+import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
 import type { ProductDTO } from '@easyshop/shared';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 
 /** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A + crossSell. */
 interface ApiPdpQuestion {
@@ -66,12 +67,35 @@ function ProductPageInner() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const slug = useMemo(
+    () =>
+      resolveProductSlug(
+        params?.slug,
+        typeof window !== 'undefined' ? window.location.pathname : pathname,
+        searchSlug,
+      ),
+    [params?.slug, pathname, searchSlug],
+  );
+
+  const product = data?.product ?? null;
+  // Store currency rides on the PDP store payload when present; the seed
+  // default is USD, so keep the JSON-LD Offer safe if it is missing.
+  const currency = (data?.payload.store as { currency?: string } | undefined)?.currency;
+  const isRealProduct = Boolean(product && slug && slug !== 'index');
+  useSeoHead({
+    title: isRealProduct
+      ? `${product!.title}${product!.storeName ? ` — ${product!.storeName}` : ''} | EasyShop AI`
+      : undefined,
+    description: isRealProduct
+      ? (product!.subtitle || product!.description || '').slice(0, 155)
+      : undefined,
+    canonicalPath: isRealProduct ? `/product/${slug}` : undefined,
+    jsonLd: isRealProduct
+      ? buildProductJsonLd(product!, { urlPath: `/product/${slug}`, currency })
+      : null,
+  });
+
   useEffect(() => {
-    const slug = resolveProductSlug(
-      params?.slug,
-      typeof window !== 'undefined' ? window.location.pathname : pathname,
-      searchSlug,
-    );
     if (slug === 'index' || !slug) return;
     let cancelled = false;
     setError(null);
@@ -105,7 +129,7 @@ function ProductPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [params?.slug, pathname, searchSlug]);
+  }, [slug]);
 
   if (notFound) {
     return (
