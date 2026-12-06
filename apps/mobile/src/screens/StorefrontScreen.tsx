@@ -18,6 +18,7 @@ import {
 } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
+import { pickMobileStoreContents, type MobileStoreContentCard } from '../lib/commerce-helpers';
 import { trackStoreEvent } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -35,6 +36,7 @@ interface StorePayload {
   products: ProductDTO[];
   reviews: Array<{ id: string; rating: number; title: string; body: string; authorName?: string; createdAt?: string }>;
   aiChat?: { enabled: boolean; personaName: string } | null;
+  contents?: Array<Record<string, unknown>>;
 }
 
 export function StorefrontScreen({ route, navigation }: Props) {
@@ -89,6 +91,9 @@ export function StorefrontScreen({ route, navigation }: Props) {
   }
 
   const { store, website, collections, products, reviews } = data;
+  const contentCards: MobileStoreContentCard[] = pickMobileStoreContents(
+    data.contents as Parameters<typeof pickMobileStoreContents>[0]
+  );
   const ast =
     website?.ast ||
     website?.publishedAst ||
@@ -211,6 +216,23 @@ export function StorefrontScreen({ route, navigation }: Props) {
             onPress={() => void submitStoreReview()}
           />
         </View>
+
+        {contentCards.length > 0 ? (
+          <View style={styles.reviewBox}>
+            <Text style={styles.reviewTitle}>Store Info</Text>
+            {contentCards.map((card) => (
+              <View key={card.id} style={styles.reviewCard}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: COLORS.primary, letterSpacing: 0.5 }}>
+                  {card.kind.toUpperCase()}
+                </Text>
+                <Text style={{ fontWeight: '700', fontSize: 13, marginTop: 2 }}>{card.title}</Text>
+                {card.body ? (
+                  <Text style={{ fontSize: 12, color: COLORS.inkSoft, marginTop: 2 }}>{card.body}</Text>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       <TouchableOpacity
