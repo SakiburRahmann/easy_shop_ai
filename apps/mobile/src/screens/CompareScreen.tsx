@@ -15,6 +15,7 @@ import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { canQuickAddProduct, computePercentOff } from '../lib/mobile-ux-helpers';
+import { resolveProductImageUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, ErrorView, LoadingView } from '../components/UIKit';
 
@@ -96,11 +97,7 @@ export function CompareScreen({ route, navigation }: Props) {
             return (
               <View key={p.id} style={styles.col}>
                 <Image
-                  source={{
-                    uri:
-                      p.images[0] ||
-                      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
-                  }}
+                  source={{ uri: resolveProductImageUri(p.images) }}
                   style={styles.img}
                 />
                 {p.storeSlug ? (

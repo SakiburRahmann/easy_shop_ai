@@ -24,6 +24,7 @@ import { trackStoreEvent } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { buildCustomServiceSlot, formatServiceSlot, todayIsoDate } from '../lib/commerce-helpers';
+import { resolveProductGalleryUris } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import {
   Badge,
@@ -268,10 +269,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-          {(product.images.length
-            ? product.images
-            : ['https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80']
-          ).map((uri, i) => (
+          {resolveProductGalleryUris(product.images).map((uri, i) => (
             <Image key={i} source={{ uri }} style={styles.heroImg} resizeMode="cover" />
           ))}
         </ScrollView>

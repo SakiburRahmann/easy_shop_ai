@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
 import type { ProductDTO, StoreDTO } from '@easyshop/shared';
+import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
@@ -176,9 +177,7 @@ export function ProductCard({
   isCompared?: boolean;
   compact?: boolean;
 }) {
-  const imageUri =
-    product.images[0] ||
-    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80';
+  const imageUri = resolveProductImageUri(product.images);
 
   return (
     <TouchableOpacity
@@ -259,9 +258,7 @@ export function StoreCard({
   onToggleFollow?: () => void;
   isFollowing?: boolean;
 }) {
-  const coverUri =
-    store.coverUrl ||
-    'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1000&q=80';
+  const coverUri = resolveStoreCoverUri(store.coverUrl);
 
   return (
     <View style={styles.storeCard}>
