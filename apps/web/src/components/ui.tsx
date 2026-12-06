@@ -8,11 +8,12 @@ type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:pointer-events-none disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-indigo-600 text-white hover:bg-indigo-700',
-  secondary: 'bg-zinc-900 text-white hover:bg-zinc-800',
+  // "Ink" primary (DESIGN.md): near-black commerce action, no gradient/purple.
+  primary: 'bg-ink text-white hover:bg-ink-strong active:bg-ink',
+  secondary: 'bg-accent text-white hover:bg-accent-strong',
   outline: 'border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50',
   ghost: 'text-zinc-700 hover:bg-zinc-100',
   danger: 'bg-red-600 text-white hover:bg-red-700',
@@ -59,7 +60,7 @@ export function Badge({
 }) {
   const tones = {
     neutral: 'bg-zinc-100 text-zinc-700',
-    indigo: 'bg-indigo-50 text-indigo-700',
+    indigo: 'bg-slate-100 text-slate-700',
     green: 'bg-emerald-50 text-emerald-700',
     amber: 'bg-amber-50 text-amber-700',
     red: 'bg-red-50 text-red-700',
@@ -81,7 +82,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return (
     <div
       className={cx(
-        'rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
+        'rounded-lg border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
         className,
       )}
     >

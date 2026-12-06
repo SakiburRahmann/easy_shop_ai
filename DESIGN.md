@@ -1,0 +1,80 @@
+# EasyShop AI — Design System ("Ink & Teal")
+
+**Status:** Active standard for all web UI work.
+**Origin:** Owner directive 2026-12-06 — "our platform needs heavy UI/UX improvement. The entire
+platform is basically AI slop looking at the moment… remove them from our platform and replace them
+with professional human made design."
+
+This file is the team's design memory: it defines what "AI slop" means concretely, what we replace
+it with, and the tokens every UI change must use.
+
+## 1. What "AI slop" looks like (traits we explicitly remove)
+
+Researched from design-community write-ups on AI-generated UI (purple-gradient heroes, glassy
+panels, repeated card grids) and NN/g e-commerce guidelines:
+
+| Trait (forbidden)                                        | Why it reads as slop |
+| -------------------------------------------------------- | -------------------- |
+| Purple/indigo gradients on heroes, buttons, badges        | The #1 tell of generated UI; also fails contrast in many pairings |
+| Gradient buttons (`bg-gradient-to-r from-X to-violet`)    | Decorative, not semantic; every AI template does it |
+| One accent color (default Tailwind indigo) on everything  | No hierarchy; buttons, links, badges, focus all identical |
+| Emoji/pastel-circle icon tiles for every category         | Filler decoration instead of information |
+| Uniform `rounded-2xl` + big shadows on all surfaces       | Consistency without intention |
+| Large empty hero with generic copy ("Launch in minutes")  | Filler prose, weak product connection |
+| Random bright gradient placeholders for missing images    | Reads as unfinished generation |
+
+## 2. Our replacement system
+
+### 2.1 Color tokens (defined in `apps/web/src/app/globals.css` `@theme`)
+
+- `ink` `#18181b` — primary commerce actions (Add to cart, Sign up, Apply filters, AI Assistant).
+  Flat, never a gradient. Hover: `ink-strong` `#2e2e33`.
+- `accent` `#0f766e` (deep teal) — links, active tabs/chips, selected variants, focus rings.
+  Hover: `accent-strong` `#115e59`; tint: `accent-soft` `#f0fdfa`.
+- Neutrals — zinc scale for surfaces/borders; white cards on `#fafafa` canvas.
+- Semantic: red-600 (sale/errors), amber (ratings/warnings), emerald (wholesale/success).
+- **Rule: purple/indigo/violet/fuchsia may not appear on any new UI surface.**
+
+### 2.2 Typography (via `next/font` in `app/layout.tsx`)
+
+- Body/UI: **Public Sans** (`--font-sans`), 15px base, zinc-700 body text.
+- Display headings: **Source Serif 4** (`font-display`), semibold, tracking-tight — page titles
+  (h1) on marketplace pages, auth pages, dark bands. A serif display face is the fastest way to
+  look hand-made (Etsy-style editorial) instead of template-made.
+- Scale: h1 26–30px display · h2 18–20px sans semibold · body 14–15px · captions 12px.
+
+### 2.3 Surfaces & controls
+
+- Cards: `rounded-lg` (8px), `border-zinc-200`, one subtle shadow. Lift on hover: -2px + border
+  darkens (`.card-lift`).
+- Buttons (components/ui.tsx): primary = ink; secondary = teal; outline/ghost = neutral; focus
+  ring = teal 2px offset. No gradients, no glow.
+- Inputs/selects: `rounded-lg border-zinc-300`, focus `border-ink` + soft ink ring; teal ring on
+  header search.
+- Dark bands (e.g. stores directory header): flat `bg-ink` + serif heading, no gradient.
+- Badges: neutral slate/amber/emerald/red only.
+
+### 2.4 Motion & states
+
+- 150–300ms ease transitions only; entrance animations ≤ 0.5s, 10–24px travel.
+- Every interactive element: hover, focus-visible (teal outline), disabled, loading states.
+- Empty states get a concrete illustration (see `EmptyStateIllustration`) or concrete next-step
+  copy — never "No data".
+
+## 3. Reference points we design against
+
+- **Amazon** — information-dense cards, price-first hierarchy, restrained color.
+- **Etsy** — serif display accents, human/tactile tone, single warm accent.
+- **ASOS** — flat near-black chrome, typography carries the brand.
+- **NN/g e-commerce guidelines** — welcoming homepage, clear product organization, expose
+  listings + subcategories, readable line lengths (45–90 chars).
+
+## 4. Rules for agents changing UI
+
+1. Never reintroduce gradients, purple-family colors, glassmorphism, or new accent hues.
+2. Use the tokens above (`bg-ink`, `text-accent`, `font-display`, `card-lift`) instead of raw
+   hexes or ad-hoc Tailwind one-offs.
+3. Colors may be adjusted only here (globals.css `@theme`) so the whole platform stays coherent.
+4. Test both light rendering and keyboard focus after any control change.
+5. Marketplace storefronts (seller-authored AST) may use their own palette — this system governs
+   the platform chrome.
