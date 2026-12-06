@@ -59,8 +59,33 @@ export async function findAuthUserByEmail(
   email: string
 ): Promise<AuthUserSnapshot | null> {
   const target = email.trim().toLowerCase();
-  for (let page = 1; page <= 5; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+  try {
+    const { data: profileMatches } = await admin
+      .from('profiles')
+      .select('id')
+      .ilike('email', target)
+      .limit(5);
+    if (profileMatches && profileMatches.length > 0) {
+      for (const row of profileMatches) {
+        if (!row?.id) continue;
+        const { data: byId } = await admin.auth.admin.getUserById(row.id);
+        if (byId?.user && (byId.user.email ?? '').trim().toLowerCase() === target) {
+          return {
+            id: byId.user.id,
+            email: byId.user.email,
+            email_confirmed_at: byId.user.email_confirmed_at,
+            last_sign_in_at: byId.user.last_sign_in_at,
+            user_metadata: byId.user.user_metadata,
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall back cleanly to paginated Admin user listing if profiles lookup fails.
+  }
+
+  for (let page = 1; page <= 20; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
     if (error || !data?.users?.length) break;
     const match = data.users.find((u) => (u.email ?? '').trim().toLowerCase() === target);
     if (match) {
@@ -72,7 +97,7 @@ export async function findAuthUserByEmail(
         user_metadata: match.user_metadata,
       };
     }
-    if (data.users.length < 200) break;
+    if (data.users.length < 1000) break;
   }
   return null;
 }

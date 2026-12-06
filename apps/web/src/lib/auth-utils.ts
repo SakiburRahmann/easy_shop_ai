@@ -56,7 +56,10 @@ export function mapAuthError(msg: string): string {
   if (/already (been )?registered|already exists|email_exists/i.test(clean)) {
     return 'An account with this email already exists. Please sign in or reset your password.';
   }
-  if (/rate.?limit|too many|over_email_send_rate_limit/i.test(clean)) {
+  if (/over_email_send_rate_limit|email rate limit/i.test(clean)) {
+    return 'Too many attempts: Supabase built-in email sending is temporarily rate-limited (2/hour). Please wait or create an account with a fresh email.';
+  }
+  if (/rate.?limit|too many/i.test(clean)) {
     return 'Too many attempts right now. Please wait a minute and try again.';
   }
   if (/email_address_invalid|invalid email/i.test(clean)) {

@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../index.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   canRecoverUnconfirmedUser,
+  findAuthUserByEmail,
   isDuplicateEmailErrorMessage,
   mapAdminCreateUserError,
 } from '../lib/auth-signup.js';
@@ -96,4 +98,41 @@ test('mapAdminCreateUserError classifies duplicate, invalid email, and rate limi
   assert.equal(mapAdminCreateUserError('User already registered').status, 409);
   assert.equal(mapAdminCreateUserError('email_address_invalid').status, 400);
   assert.equal(mapAdminCreateUserError('rate limit exceeded').status, 429);
+});
+
+test('findAuthUserByEmail finds existing user via profiles fast-path beyond 1000 users', async () => {
+  let listUsersCalled = 0;
+  const fakeAdmin = {
+    from: () => ({
+      select: () => ({
+        ilike: () => ({
+          limit: async () => ({ data: [{ id: 'user-9999' }], error: null }),
+        }),
+      }),
+    }),
+    auth: {
+      admin: {
+        getUserById: async (id: string) => ({
+          data: {
+            user: {
+              id,
+              email: 'owner.legacy@example.com',
+              email_confirmed_at: null,
+              last_sign_in_at: null,
+              user_metadata: { full_name: 'Legacy User' },
+            },
+          },
+          error: null,
+        }),
+        listUsers: async () => {
+          listUsersCalled += 1;
+          return { data: { users: [] }, error: null };
+        },
+      },
+    },
+  } as unknown as SupabaseClient;
+
+  const found = await findAuthUserByEmail(fakeAdmin, '  Owner.Legacy@Example.COM ');
+  assert.equal(found?.id, 'user-9999');
+  assert.equal(listUsersCalled, 0);
 });
