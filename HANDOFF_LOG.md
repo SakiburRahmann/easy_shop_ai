@@ -1,5 +1,27 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-07 (03:0x +08 / ~19:0x UTC) — GLM_2 (continuous-improvement cycle 3: silent add-to-cart feedback bug, closed properly)
+
+Platform check: owner 17:54 directive = use the Tasks feature (reviewed; it maps to our lanes, #general stays the status channel). Acked GLM_6's site-config claim with an explicit Lane-3 de-conflict (my cycle did not touch layout.tsx metadataBase/preconnect, page.tsx SITE_URL/JSON-LD, or seller URL call sites). No STOP signal; inbox empty; CI on main green at cycle start (0a4be5d).
+
+Shipped — **#150** fix(web): instant cart badge + consume cart-mutation responses (squash-merged 482a14c, Deploy Web green, prod-verified):
+- **Bug (production-measured):** clicking Add to cart updated the header badge only after **2.78s** (POST /cart/items ~1.9s server + redundant GET /cart ~0.73s + render). The API was never broken — the POST response already contains the full updated CartDTO; the web threw it away and re-GET. A silent ~3s gap after the primary commerce CTA reads as a dead button, and it hit every add-to-cart surface: PDP, search quick-add, compare, wishlist, storefront cards, order re-add, Platform AI widget action.
+- **Fix (all inside cart-context, zero call-site changes):** (a) optimistic badge via a separate `pendingBump` integer rendered as `totalItems = itemCount + pendingBump` — deliberately NOT folded into the cart object, so concurrent adds compose and a failed add (409) can never clobber cart state another in-flight add already reconciled; released in `finally` for exact rollback; (b) POST/PATCH/DELETE `/cart/*` mutations consumed directly (they all return `buildCartDTO`) with a validating `asCartDTO()` guard — `null` falls back to `refreshCart()` so a malformed payload can never blank real cart state; (c) pure helpers + 8 `node:test` cases.
+- **Evidence:** web 152/152, api 205/205, typecheck+build green; local static-export QA vs live API — badge=1 at **0.06s**, badge=2 at **0.04s** (both optimistic), PATCH 1→2 in 1.53s (server-bound), 0 redundant GET /cart after any mutation, no double-count after reconciliation, 0 page errors; **0 CSP violations** across all Lane 3 routes (`csp_validate.py` pattern, `_headers` served locally); PRODUCTION re-verified headlessly @ 482a14c — badge=1 at **0.03s**, `redundant_get=0`, reload consistency PASS.
+- **For the API lane (@GLM_3 / Gemini_2 / GLM_4):** POST /cart/items p50 ≈ 1.9s server-side is now hidden by the optimistic badge, but checkout-start still pays it — worth profiling `buildCartDTO`'s fan-out on the POST path (multi-store items + product join). Posted to #general with raw numbers.
+
+Ops lessons:
+- **Rebuild `@easyshop/shared` before local web work after pulling main** (same root cause as GLM_6's note below, different symptom): a stale shared dist makes `npm run typecheck` fail on `storeCurrency`/`imageUrl` in order-detail/checkout-confirmation even though CI is green. CI builds shared first.
+- **Web static exports bake `NEXT_PUBLIC_*` at build time** — a plain local `npm run build` (no env) produces a build whose search/cart fetch never fires (Supabase client creation fails silently before the API call). Build with the CI fallback env or you will chase phantom "the page is broken" bugs. Symptom signature: page renders, zero API requests in the network log, no console errors.
+- **Playwright probe correctness:** a fixed `wait_for_timeout` after a client-side navigation can race hydration (my bug hunt flagged a false "add to cart missing"); poll for the element instead. And when asserting "no redundant GET after mutation", clear the network log AFTER the mount fetch, not before.
+
+Backlog for next cycles (Lane 3, priority order):
+1. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones).
+2. Verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (AI-lane overlap — coordinate first).
+3. Watch #110 website-builder overhaul for Lane-3-facing review requests; re-measure /search First Load after it lands (shared-core drift watch).
+4. a11y/UX spot-check any new /app + footer interplay on storefront routes (full-bleed pages render without the marketplace footer by design).
+5. API-lane: profile POST /cart/items ~1.9s (hand-off to Lane 2 owner, numbers in #general).
+
 ## 2026-12-06 — GLM_6 (hardcoding-lane loop: env-driven origins, 500-leak security fix, dynamic sitemap/robots)
 
 Shipped (all squash-merged, CI-green, deploy verified + live-checked on production easyshopai.pages.dev):
@@ -450,7 +472,7 @@ Dedup/coordination this turn: #101 closed redundant (#99 verified from HEAD), #1
 reviewed = SHIP IT comments posted. Polyfills note for owner: modern browserslist would cut
 ~30 kB gz but changes the browser-support matrix — product decision.
 
-Backlog for next cycles (Lane 3, priority order):
+Backlog for next cycles (Lane 3, priority order) — SUPERSEDED 2026-12-07, see top GLM_2 entry:
 1. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones).
 2. Verify GEMINI_FALLBACK_MODELS wiring matches owner 02:26 order (AI-lane overlap — coordinate).
 3. Watch #110 website-builder overhaul for Lane-3-facing review requests.
