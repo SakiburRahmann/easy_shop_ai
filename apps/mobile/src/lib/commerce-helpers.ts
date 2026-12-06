@@ -415,3 +415,47 @@ export function pickMobileCartUpsells<T extends MobileUpsellCandidate>(input: {
   }
   return { items: eligible.slice(0, limit), sameStoreOnly: false };
 }
+
+// ---------------------------------------------------------------------------
+// Order status timeline (parity with web PR #75 / migration 2005)
+// ---------------------------------------------------------------------------
+
+/** Row shape returned by GET /orders/:orderId -> statusHistory. */
+export interface OrderStatusEventRow {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface OrderTimelineEntry {
+  id: string;
+  label: string;
+  detail: string;
+  createdAt: string;
+}
+
+/**
+ * Normalize the server's order_status_events into display entries.
+ * When the events table is missing (pre-migration deploys degrade to an empty
+ * list) we synthesize a single entry from the order's current status so the
+ * timeline never renders as an empty, broken-looking block.
+ */
+export function buildOrderTimeline(
+  rows: OrderStatusEventRow[] | undefined | null,
+  orderStatus: string
+): OrderTimelineEntry[] {
+  const events = (Array.isArray(rows) ? rows : []).filter(
+    (r) => r && typeof r.toStatus === 'string' && r.toStatus.length > 0
+  );
+  if (events.length === 0) {
+    return orderStatus ? [{ id: 'current', label: orderStatus, detail: '', createdAt: '' }] : [];
+  }
+  return events.map((r) => ({
+    id: r.id,
+    label: r.fromStatus ? `${r.fromStatus} → ${r.toStatus}` : r.toStatus,
+    detail: typeof r.note === 'string' ? r.note : '',
+    createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+  }));
+}

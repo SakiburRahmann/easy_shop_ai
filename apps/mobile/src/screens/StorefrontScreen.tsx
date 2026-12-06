@@ -18,6 +18,7 @@ import {
 } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
+import { trackStoreEvent } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
@@ -32,7 +33,8 @@ interface StorePayload {
   website?: { ast?: PageBuilderAST | null; publishedAst?: PageBuilderAST | null; draftAst?: PageBuilderAST | null } | null;
   collections: Array<{ id: string; title: string; description?: string; imageUrl?: string | null }>;
   products: ProductDTO[];
-  reviews: Array<{ id: string; rating: number; title: string; body: string }>;
+  reviews: Array<{ id: string; rating: number; title: string; body: string; authorName?: string; createdAt?: string }>;
+  aiChat?: { enabled: boolean; personaName: string } | null;
 }
 
 export function StorefrontScreen({ route, navigation }: Props) {
@@ -70,12 +72,14 @@ export function StorefrontScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!loadedStoreId || trackedStoreRef.current === loadedStoreId) return;
     trackedStoreRef.current = loadedStoreId;
-    void apiPost('/analytics/track', {
+    // sessionId comes from the guest token inside trackStoreEvent — the
+    // server rejects /analytics/track without it (400), which used to make
+    // mobile storefront traffic invisible in the seller's Live View.
+    void trackStoreEvent({
       storeId: loadedStoreId,
       eventType: 'page_view',
+      path: `/store/${slug}`,
       metadata: { source: 'mobile_storefront', slug },
-    }).catch(() => {
-      // Non-blocking analytics telemetry
     });
   }, [loadedStoreId, slug]);
 
@@ -175,6 +179,12 @@ export function StorefrontScreen({ route, navigation }: Props) {
                 {r.rating}/5 {r.title}
               </Text>
               <Text style={{ fontSize: 13, color: COLORS.inkSoft, marginTop: 2 }}>{r.body}</Text>
+              {r.authorName ? (
+                <Text style={{ fontSize: 11, color: COLORS.inkMuted, marginTop: 4 }}>
+                  {r.authorName}
+                  {r.createdAt ? ` · ${r.createdAt.slice(0, 10)}` : ''}
+                </Text>
+              ) : null}
             </View>
           ))}
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
