@@ -108,7 +108,7 @@ function UsersView() {
       {!loading && users.length === 0 ? (
         <EmptyState icon={<Users className="h-5 w-5" />} title="No users found" description="Try another search or role filter." />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
           <ul className="divide-y divide-stone-100">
             {users.map((entry) => {
               const isSelf = currentUser?.id === entry.id;
