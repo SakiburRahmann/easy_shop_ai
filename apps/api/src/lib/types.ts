@@ -15,6 +15,8 @@ export interface Env {
   CLOUDFLARE_API_TOKEN?: string;
   /** Workers AI model used as the in-region fallback AI provider. */
   WORKERS_AI_MODEL?: string;
+  /** Workers AI vision model used as the in-region fallback for image queries. */
+  WORKERS_AI_VISION_MODEL?: string;
   /** Cloudflare Workers AI binding (see [ai] in wrangler.toml). */
   AI?: {
     run: (model: string, input: Record<string, unknown>) => Promise<unknown>;

@@ -4,6 +4,7 @@ import {
   AIUnavailableError,
   ResilientAIProvider,
   WorkersAIProvider,
+  WorkersAIVisionProvider,
   extractJsonText,
   extractResponseText,
 } from './provider.js';
@@ -137,6 +138,89 @@ test('ResilientAIProvider passes non-availability errors through unchanged', asy
   const fallback = fakeProvider(async () => ({ text: '{}', functionCalls: [], model: 'fb' }), 'fallback');
   const resilient = new ResilientAIProvider(primary, fallback);
   await assert.rejects(() => resilient.generateStructured(makeInput()), /bad state/);
+});
+
+test('ResilientAIProvider routes image queries to the vision fallback', async () => {
+  const calls: string[] = [];
+  const primary: AIProvider = {
+    name: 'primary',
+    generateStructured: async () => {
+      calls.push('primary-structured');
+      return { text: '{}', functionCalls: [], model: 'p' };
+    },
+    generateMultimodal: async () => {
+      calls.push('primary-multimodal');
+      throw new AIUnavailableError('region blocked');
+    },
+  };
+  const textFallback: AIProvider = {
+    name: 'text-fb',
+    generateStructured: async () => {
+      calls.push('text-fb-structured');
+      return { text: '{}', functionCalls: [], model: 't' };
+    },
+    generateMultimodal: async () => {
+      calls.push('text-fb-multimodal-should-not-run');
+      throw new AIUnavailableError('no images here');
+    },
+  };
+  const visionFallback: AIProvider = {
+    name: 'vision-fb',
+    generateStructured: async () => {
+      throw new Error('should not be called');
+    },
+    generateMultimodal: async () => {
+      calls.push('vision-fb-multimodal');
+      return { text: '{"matchedProductIds":[]}', functionCalls: [], model: 'v' };
+    },
+  };
+  const resilient = new ResilientAIProvider(primary, textFallback, visionFallback);
+
+  const imgInput = makeInput({ imageBase64: 'aGVsbG8=', imageMimeType: 'image/jpeg' });
+  const res = await resilient.generateMultimodal(imgInput);
+  assert.equal(res.text, '{"matchedProductIds":[]}');
+  assert.deepEqual(calls, ['primary-multimodal', 'vision-fb-multimodal']);
+
+  const textRes = await resilient.generateMultimodal(makeInput());
+  assert.equal(textRes.text, '{}');
+  assert.deepEqual(calls, ['primary-multimodal', 'vision-fb-multimodal', 'primary-structured']);
+  assert.equal(resilient.name, 'primary+text-fb+vision-fb');
+});
+
+test('WorkersAIVisionProvider builds data-URI image messages and parses JSON', async () => {
+  const seen: Array<{ model: string; messages: Array<Record<string, unknown>> }> = [];
+  const env = {
+    AI: {
+      run: async (model: string, input: Record<string, unknown>) => {
+        seen.push({ model, messages: input.messages as Array<Record<string, unknown>> });
+        return { response: '{"reply":"Red sneaker spotted"}' };
+      },
+    },
+  } as unknown as Env;
+
+  const provider = new WorkersAIVisionProvider(env);
+  const res = await provider.generateMultimodal(
+    makeInput({
+      systemInstruction: 'You are the visual matcher.',
+      prompt: 'what is this?',
+      imageBase64: 'aGVsbG8=',
+      imageMimeType: 'image/png',
+    })
+  );
+  assert.equal(res.text, '{"reply":"Red sneaker spotted"}');
+  const firstCall = seen[0];
+  assert.ok(firstCall, 'expected one vision binding call');
+  assert.match(firstCall.model, /llama-3\.2-11b-vision/);
+  const last = firstCall.messages[firstCall.messages.length - 1];
+  assert.ok(last, 'expected a final user message');
+  const content = last.content as Array<Record<string, unknown>>;
+  const textPart = content[0] as { type: string; text: string } | undefined;
+  const imgPart = content[1] as { type: string; image_url: { url: string } } | undefined;
+  assert.ok(textPart && imgPart, 'expected text + image parts');
+  assert.equal(textPart.type, 'text');
+  assert.ok(textPart.text.includes('visual matcher'));
+  assert.equal(imgPart.type, 'image_url');
+  assert.ok(imgPart.image_url.url.startsWith('data:image/png;base64,'));
 });
 
 test('cleanSearchQuery strips natural-language noise from requests', () => {

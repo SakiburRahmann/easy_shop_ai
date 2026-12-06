@@ -174,9 +174,13 @@ export function createAIProvider(env: Env): AIProvider {
   const gemini = new GeminiProvider(env);
   // Workers AI runs inside Cloudflare's network, so it is immune to the
   // Google "User location is not supported" region block that hits Gemini
-  // from many edge colos. When the binding exists, use it as fallback.
-  const workers = env.AI ? new WorkersAIProvider(env) : null;
-  return workers ? new ResilientAIProvider(gemini, workers) : gemini;
+  // from many edge colos. When the binding exists, use it as fallback: the
+  // text model handles structured generation, the vision model (llama-3.2
+  // 11B) handles image queries (Platform AI visual search).
+  if (!env.AI) return gemini;
+  const workers = new WorkersAIProvider(env);
+  const vision = new WorkersAIVisionProvider(env);
+  return new ResilientAIProvider(gemini, workers, vision);
 }
 
 const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -278,6 +282,100 @@ export class WorkersAIProvider implements AIProvider {
   }
 }
 
+const DEFAULT_WORKERS_AI_VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+
+/**
+ * Vision-capable Workers AI provider used as the in-region fallback for
+ * image queries (Platform AI visual search). Gemini stays primary: when it
+ * is reachable it handles images with higher quality. This provider keeps
+ * the feature usable when Gemini is region-blocked, which is our production
+ * reality today. Verified live on the account: the model correctly
+ * described a generated test image via the binding input shape below.
+ */
+export class WorkersAIVisionProvider implements AIProvider {
+  readonly name = 'workers-ai-vision';
+  private readonly env: Env;
+
+  constructor(env: Env) {
+    this.env = env;
+  }
+
+  private get model(): string {
+    return this.env.WORKERS_AI_VISION_MODEL || DEFAULT_WORKERS_AI_VISION_MODEL;
+  }
+
+  private binding(): NonNullable<Env['AI']> {
+    if (!this.env.AI) {
+      throw new AIUnavailableError('Workers AI binding is not configured');
+    }
+    return this.env.AI;
+  }
+
+  async generateMultimodal(input: AIGenerateInput): Promise<AIGenerateResult> {
+    if (!input.imageBase64) {
+      // No image in the request: the text provider is the right tool.
+      return new WorkersAIProvider(this.env).generateStructured(input);
+    }
+
+    const binding = this.binding();
+    const mimeType = input.imageMimeType || 'image/jpeg';
+    const dataUri = `data:${mimeType};base64,${input.imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '')}`;
+
+    const schemaNote = input.responseSchema
+      ? `\n\nYou MUST reply with a single valid JSON object that matches this JSON schema exactly and nothing else (no markdown fences, no commentary):\n${JSON.stringify(input.responseSchema)}`
+      : '\n\nYou MUST reply with a single valid JSON object and nothing else (no markdown fences, no commentary).';
+
+    const content: Array<Record<string, unknown>> = [
+      { type: 'text', text: `${input.systemInstruction}${schemaNote}\n\nUser request: ${input.prompt}` },
+      { type: 'image_url', image_url: { url: dataUri } },
+    ];
+    const messages: Array<Record<string, unknown>> = [];
+    for (const turn of (input.history ?? []).slice(-6)) {
+      messages.push({ role: turn.role === 'assistant' ? 'assistant' : 'user', content: turn.content });
+    }
+    messages.push({ role: 'user', content });
+
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = (await binding.run(this.model, {
+          messages,
+          max_tokens: 1024,
+          temperature: 0.2,
+        })) as WorkersAiChatResponse;
+
+        const rawText = extractResponseText(result);
+        if (!rawText) {
+          throw new AIUnavailableError('Workers AI vision returned an empty response');
+        }
+        const text = extractJsonText(rawText) ?? rawText.trim();
+        if (!text) {
+          throw new AIUnavailableError('Workers AI vision returned no usable JSON payload');
+        }
+        return { text, functionCalls: [], model: this.model };
+      } catch (err) {
+        lastErr = err;
+        if (err instanceof AIUnavailableError && attempt < 1) continue;
+        break;
+      }
+    }
+
+    throw new AIUnavailableError(
+      lastErr instanceof Error ? lastErr.message : 'Workers AI vision request failed'
+    );
+  }
+
+  generateStructured(input: AIGenerateInput): Promise<AIGenerateResult> {
+    // Vision model can answer text-only prompts too, but the text provider
+    // is stronger at structured planning — delegate.
+    return new WorkersAIProvider(this.env).generateStructured(input);
+  }
+
+  async generateEmbedding(text: string): Promise<number[] | null> {
+    return new WorkersAIProvider(this.env).generateEmbedding(text);
+  }
+}
+
 /**
  * Response shapes seen from Workers AI chat models via the binding: some
  * models return `{ response: "<text>" }`, while llama-3.3-70b returns the
@@ -330,20 +428,25 @@ export class ResilientAIProvider implements AIProvider {
   readonly name: string;
   private readonly primary: AIProvider;
   private readonly fallback: AIProvider;
+  private readonly visionFallback: AIProvider;
 
-  constructor(primary: AIProvider, fallback: AIProvider) {
+  constructor(primary: AIProvider, fallback: AIProvider, visionFallback?: AIProvider) {
     this.primary = primary;
     this.fallback = fallback;
-    this.name = `${primary.name}+${fallback.name}`;
+    this.visionFallback = visionFallback ?? fallback;
+    this.name = `${primary.name}+${this.visionFallback === fallback ? fallback.name : `${fallback.name}+${visionFallback?.name}`}`;
   }
 
-  private async withFallback<T>(op: (provider: AIProvider) => Promise<T>): Promise<T> {
+  private async withFallback<T>(
+    op: (provider: AIProvider) => Promise<T>,
+    fallback: AIProvider = this.fallback
+  ): Promise<T> {
     try {
       return await op(this.primary);
     } catch (err) {
       if (err instanceof AIUnavailableError) {
         try {
-          return await op(this.fallback);
+          return await op(fallback);
         } catch {
           // Both providers failed: surface the primary error (it is the
           // one callers' copy/telemetry is written against).
@@ -359,14 +462,12 @@ export class ResilientAIProvider implements AIProvider {
   }
 
   generateMultimodal(input: AIGenerateInput): Promise<AIGenerateResult> {
-    // The Workers AI fallback cannot read images, and the Platform AI route
-    // calls generateMultimodal for every request — including text-only ones.
-    // Routing image-less calls through the structured path is what makes the
-    // region-block fallback actually engage for the common case; with an
-    // image attached we keep the real multimodal contract (fail fast into
-    // the caller's keyword fallback).
+    // Image-less calls route through the structured path (the Platform AI
+    // route calls generateMultimodal for every request). With an image
+    // attached, fall back to the vision-capable Workers AI model so visual
+    // search keeps working while Gemini is region-blocked.
     if (!input.imageBase64) return this.generateStructured(input);
-    return this.withFallback((p) => p.generateMultimodal(input));
+    return this.withFallback((p) => p.generateMultimodal(input), this.visionFallback);
   }
 
   generateEmbedding(text: string): Promise<number[] | null> {
