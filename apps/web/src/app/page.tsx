@@ -37,18 +37,18 @@ interface HomePayload {
 }
 
 const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
-  'fashion-apparel': { icon: Shirt, tone: 'bg-rose-50 text-rose-600' },
-  'beauty-personal-care': { icon: Sparkles, tone: 'bg-fuchsia-50 text-fuchsia-600' },
-  'home-living': { icon: Home, tone: 'bg-amber-50 text-amber-700' },
-  'food-drink': { icon: Coffee, tone: 'bg-orange-50 text-orange-600' },
-  'electronics-tech': { icon: Cpu, tone: 'bg-indigo-50 text-indigo-600' },
-  'health-fitness': { icon: HeartPulse, tone: 'bg-emerald-50 text-emerald-600' },
-  'baby-kids-toys': { icon: Baby, tone: 'bg-sky-50 text-sky-600' },
-  pets: { icon: PawPrint, tone: 'bg-teal-50 text-teal-600' },
-  'art-crafts-media': { icon: Palette, tone: 'bg-purple-50 text-purple-600' },
-  'automotive-transport': { icon: Car, tone: 'bg-slate-100 text-slate-700' },
-  'services-bookings-events': { icon: CalendarCheck, tone: 'bg-cyan-50 text-cyan-700' },
-  'digital-products-b2b': { icon: Briefcase, tone: 'bg-violet-50 text-violet-600' },
+  'fashion-apparel': { icon: Shirt, tone: 'bg-zinc-100 text-zinc-700' },
+  'beauty-personal-care': { icon: Sparkles, tone: 'bg-zinc-100 text-zinc-700' },
+  'home-living': { icon: Home, tone: 'bg-zinc-100 text-zinc-700' },
+  'food-drink': { icon: Coffee, tone: 'bg-zinc-100 text-zinc-700' },
+  'electronics-tech': { icon: Cpu, tone: 'bg-zinc-100 text-zinc-700' },
+  'health-fitness': { icon: HeartPulse, tone: 'bg-zinc-100 text-zinc-700' },
+  'baby-kids-toys': { icon: Baby, tone: 'bg-zinc-100 text-zinc-700' },
+  pets: { icon: PawPrint, tone: 'bg-zinc-100 text-zinc-700' },
+  'art-crafts-media': { icon: Palette, tone: 'bg-zinc-100 text-zinc-700' },
+  'automotive-transport': { icon: Car, tone: 'bg-zinc-100 text-zinc-700' },
+  'services-bookings-events': { icon: CalendarCheck, tone: 'bg-zinc-100 text-zinc-700' },
+  'digital-products-b2b': { icon: Briefcase, tone: 'bg-zinc-100 text-zinc-700' },
   'other-general': { icon: Store, tone: 'bg-zinc-100 text-zinc-700' },
 };
 
@@ -95,23 +95,23 @@ export default function HomePage() {
 
   return (
     <div className="space-y-14 py-6">
-      <section className="rise-in overflow-hidden rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-800 text-white shadow-sm">
+      <section className="rise-in overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
         <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-white/10 px-3 py-1 text-xs font-medium text-indigo-100">
+            <p className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-zinc-200">
               Multi-store marketplace &amp; storefront studio
             </p>
-            <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.1]">
+            <h1 className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
               Shop everything. Launch your own store in minutes.
             </h1>
-            <p className="mt-4 max-w-xl text-base text-indigo-100/90 sm:text-lg">
+            <p className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg">
               Discover independent brands, book services, buy wholesale, or build your own storefront
               with AI-guided merchandising and visual editing.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/search"
-                className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-indigo-900 shadow-sm transition hover:bg-indigo-50"
+                className="rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
               >
                 Start shopping
               </Link>
@@ -123,7 +123,7 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/seller"
-                className="rounded-full border border-indigo-300/30 bg-indigo-500/25 px-6 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500/40"
+                className="rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
               >
                 Seller Studio
               </Link>
@@ -144,7 +144,7 @@ export default function HomePage() {
                 decoding="async"
                 className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
               />
-              <div className="flex items-center justify-between bg-slate-950/75 px-4 py-2.5 text-xs text-indigo-100 backdrop-blur-sm">
+              <div className="flex items-center justify-between bg-black/60 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
                 <span>Physical · Digital · Bookable Services</span>
                 <span className="font-semibold text-white">13 Categories</span>
               </div>
@@ -158,7 +158,7 @@ export default function HomePage() {
           <h2 id="categories-heading" className="text-lg font-bold text-zinc-900">
             Shop by category
           </h2>
-          <Link href="/search" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+          <Link href="/search" className="text-sm font-medium text-accent hover:text-accent-strong">
             All categories →
           </Link>
         </div>
@@ -166,7 +166,7 @@ export default function HomePage() {
           {BUSINESS_TAXONOMY.map((cat) => {
             const meta = CATEGORY_META[cat.id];
             const Icon = meta?.icon ?? ShoppingBag;
-            const tone = meta?.tone ?? 'bg-indigo-50 text-indigo-600';
+            const tone = meta?.tone ?? 'bg-zinc-100 text-zinc-700';
             const count = home?.categoryCounts?.[cat.id] ?? 0;
             return (
               <Link
@@ -174,10 +174,10 @@ export default function HomePage() {
                 href={`/search?categoryId=${cat.id}`}
                 className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
               >
-                <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${tone}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
-                <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-indigo-700">
+                <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-accent">
                   {cat.name}
                 </span>
                 {count > 0 && (
@@ -205,7 +205,7 @@ export default function HomePage() {
               <h2 id="stores-heading" className="text-lg font-bold text-zinc-900">
                 Featured stores
               </h2>
-              <Link href="/stores" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+              <Link href="/stores" className="text-sm font-medium text-accent hover:text-accent-strong">
                 Browse all stores →
               </Link>
             </div>
@@ -238,15 +238,15 @@ export default function HomePage() {
         </>
       )}
 
-      <section className="rounded-2xl border border-indigo-100 bg-indigo-50 px-6 py-10 text-center sm:px-12">
-        <h2 className="text-2xl font-bold text-zinc-900">Ready to sell?</h2>
+      <section className="rounded-2xl border border-zinc-200 bg-white px-6 py-10 text-center sm:px-12">
+        <h2 className="font-display text-2xl font-semibold text-zinc-900">Ready to sell?</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600">
           Create multiple stores, pick a beautiful template, customize everything visually, and let
           your own AI assistant handle customer chat — all free to start.
         </p>
         <Link
           href="/sell"
-          className="mt-6 inline-block rounded-full bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="mt-6 inline-block rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
         >
           Become a seller
         </Link>
@@ -274,7 +274,7 @@ function ProductRail({
         </h2>
         <Link
           href={`/search?sort=${id === 'trending' ? 'relevance' : id === 'new' ? 'newest' : 'best_selling'}`}
-          className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+          className="text-sm font-medium text-accent hover:text-accent-strong"
         >
           See all →
         </Link>

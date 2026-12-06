@@ -101,7 +101,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           )}
           <div className="absolute top-2 left-2 flex gap-1.5">
             {product.fulfillmentType !== 'physical' && (
-              <Badge tone="indigo" className="bg-white/90">
+              <Badge tone="slate" className="bg-white/90">
                 {fulfillmentLabel(product.fulfillmentType)}
               </Badge>
             )}
@@ -119,7 +119,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
             className={cx(
               'absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition',
               inCompare
-                ? 'border-indigo-600 bg-indigo-600 text-white'
+                ? 'border-ink bg-ink text-white'
                 : 'border-zinc-200 bg-white/90 text-zinc-600 hover:bg-white hover:text-zinc-900',
             )}
           >
@@ -130,7 +130,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
       <div className="p-4">
         <Link
           href={`/product/${product.slug}`}
-          className="line-clamp-2 text-sm font-semibold text-zinc-900 hover:text-indigo-700"
+          className="line-clamp-2 text-sm font-semibold text-zinc-900 hover:text-accent"
         >
           {product.title}
         </Link>
@@ -165,7 +165,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
               'mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors disabled:opacity-60',
               added
                 ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800',
+                : 'bg-ink hover:bg-ink-strong active:bg-ink',
             )}
           >
             {added ? <Check className="h-4 w-4" aria-hidden /> : <ShoppingBag className="h-4 w-4" aria-hidden />}

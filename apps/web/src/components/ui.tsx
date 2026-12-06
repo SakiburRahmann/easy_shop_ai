@@ -55,12 +55,12 @@ export function Badge({
   className,
 }: {
   children: ReactNode;
-  tone?: 'neutral' | 'indigo' | 'green' | 'amber' | 'red';
+  tone?: 'neutral' | 'slate' | 'green' | 'amber' | 'red';
   className?: string;
 }) {
   const tones = {
     neutral: 'bg-zinc-100 text-zinc-700',
-    indigo: 'bg-slate-100 text-slate-700',
+    slate: 'bg-slate-100 text-slate-700',
     green: 'bg-emerald-50 text-emerald-700',
     amber: 'bg-amber-50 text-amber-700',
     red: 'bg-red-50 text-red-700',

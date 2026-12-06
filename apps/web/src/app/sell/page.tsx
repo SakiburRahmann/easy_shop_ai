@@ -9,17 +9,17 @@ export const metadata: Metadata = { title: 'Become a seller' };
 export default function SellPage() {
   return (
     <div className="py-6">
-      <section className="rounded-2xl bg-gradient-to-br from-zinc-900 via-indigo-950 to-indigo-900 px-6 py-14 text-center text-white sm:px-12">
+      <section className="rounded-2xl bg-ink px-6 py-14 text-center text-white sm:px-12">
         <h1 className="mx-auto max-w-2xl text-3xl font-bold sm:text-4xl">
           Open your store. Keep it yours.
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-indigo-200">
+        <p className="mx-auto mt-4 max-w-xl text-zinc-300">
           Create multiple stores under one account, pick from agency-grade templates, customize
           every pixel in the visual editor, and let your own AI assistant handle customers.
         </p>
         <a
           href="/seller"
-          className="mt-8 inline-block rounded-full bg-indigo-500 px-8 py-3.5 text-sm font-semibold text-white hover:bg-indigo-400"
+          className="mt-8 inline-block rounded-full bg-accent px-8 py-3.5 text-sm font-semibold text-white hover:bg-accent-strong"
         >
           Go to seller dashboard
         </a>
