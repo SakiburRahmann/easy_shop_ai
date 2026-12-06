@@ -158,6 +158,60 @@ engagementRoutes.delete('/me/wishlist/:productId', requireAuth, async (c) => {
   return jsonOk(c, { saved: false });
 });
 
+/**
+ * GET /me/recently-viewed — Etsy-style personalized recency feed.
+ *
+ * Established marketplaces keep a signed-in shopper's recently-viewed rail on
+ * the homepage and PDP (Etsy keeps it cross-device for 45 days). Both of our
+ * analytics ingestion paths (`POST /stores/:slug/analytics/events` and
+ * `POST /analytics/track`) already attach `user_id` to `product_view` events,
+ * so this reads existing rows — zero new write paths, no migration.
+ *
+ * Behavior: fetch the user's latest product_view events, dedup by product
+ * keeping the most recent occurrence, then hydrate only still-active products
+ * while preserving recency order. Unavailable (archived/suspended/deleted)
+ * products silently drop out instead of breaking the rail.
+ */
+engagementRoutes.get('/me/recently-viewed', requireAuth, async (c) => {
+  const userId = c.get('userId')!;
+  const rawLimit = Number(c.req.query('limit'));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 24) : 12;
+
+  const admin = createAdminClient(c.env);
+  const { data: events, error } = await admin
+    .from('store_analytics_events')
+    .select('product_id, created_at')
+    .eq('user_id', userId)
+    .eq('event_type', 'product_view')
+    .not('product_id', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(120);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const recentIds: string[] = [];
+  for (const event of events ?? []) {
+    const pid = String(event.product_id);
+    if (!recentIds.includes(pid)) recentIds.push(pid);
+    if (recentIds.length >= limit) break;
+  }
+  if (recentIds.length === 0) return jsonOk(c, { products: [] });
+
+  const { data: rows, error: prodError } = await admin
+    .from('products')
+    .select('*, stores(name, slug)')
+    .in('id', recentIds)
+    .eq('status', 'active');
+  if (prodError) throw new ApiError(500, 'DB_ERROR', prodError.message);
+
+  const byId = new Map((rows ?? []).map((row) => [String(row.id), row]));
+  const products = recentIds
+    .map((id) => byId.get(id))
+    .filter((row): row is Record<string, unknown> => Boolean(row))
+    .map((row) => mapProductRow(row));
+  return jsonOk(c, { products });
+});
+
+
 engagementRoutes.get('/me/following', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const admin = createAdminClient(c.env);

@@ -264,6 +264,117 @@ marketplaceRoutes.get('/products/compare', async (c) => {
   return jsonOk(c, { products: (data ?? []).map((r) => mapProductRow(r)) });
 });
 
+/**
+ * GET /products/:idOrSlug/related — scored "related products" recommender.
+ *
+ * The PDP payload ships `crossSellProducts` (same store OR category, sales-
+ * ranked). This standalone endpoint goes further and mimics what established
+ * marketplaces surface under the product detail page (Amazon's related
+ * widgets, Etsy's "You may also like"):
+ *
+ *   - same subcategory (+2) and category (+3) signal topical similarity
+ *   - shared tags (+1 each, capped at 3) catch editorial niche overlaps
+ *   - same store (+2) keeps shoppers inside the seller's catalog
+ *   - is_featured (+1), rating_avg (0..1) and sales_count (0..1) break ties
+ *
+ * When the scored pool is thinner than the requested limit, trending
+ * (featured first, then sales) active products fill the remainder so carousels
+ * never render half-empty. Public + edge-cacheable: recommendations are
+ * per-product, not per-user (personal recency lives at /me/recently-viewed).
+ */
+marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
+  return withEdgeCache(c, async () => {
+    const idOrSlug = c.req.param('idOrSlug');
+    const admin = createAdminClient(c.env);
+
+    const rawLimit = Number(c.req.query('limit'));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 12) : 8;
+
+    const srcBase = admin
+      .from('products')
+      .select('id, slug, store_id, category_id, subcategory_id, tags, rating_avg, sales_count')
+      .eq('status', 'active')
+      .limit(1);
+    const srcQuery = UUID_RE.test(idOrSlug) ? srcBase.eq('id', idOrSlug) : srcBase.eq('slug', idOrSlug);
+    const { data: srcRows, error: srcError } = await srcQuery;
+    if (srcError) throw new ApiError(500, 'DB_ERROR', srcError.message);
+    const src = (srcRows ?? [])[0];
+    if (!src) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+
+    const sourceId = String(src.id);
+    const categoryId = String(src.category_id);
+    const subcategoryId = String(src.subcategory_id);
+    const storeId = String(src.store_id);
+    const srcTags: string[] = Array.isArray(src.tags) ? src.tags.map(String) : [];
+
+    const { data: candidates, error } = await admin
+      .from('products')
+      .select('*, stores(name, slug)')
+      .eq('status', 'active')
+      .neq('id', sourceId)
+      .or(`store_id.eq.${storeId},category_id.eq.${categoryId}`)
+      .limit(48);
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+    // Defense in depth: "never recommend the source product itself" is the
+    // core invariant of this rail — enforce it in JS, not only via the DB's
+    // neq('id') filter above.
+    const scored = (candidates ?? [])
+      .filter((row) => String(row.id) !== sourceId)
+      .map((row) => {
+        let score = 0;
+        if (String(row.category_id) === categoryId) score += 3;
+        if (String(row.subcategory_id) === subcategoryId) score += 2;
+        if (String(row.store_id) === storeId) score += 2;
+        const rowTags: string[] = Array.isArray(row.tags) ? row.tags.map(String) : [];
+        score += Math.min(rowTags.filter((t) => srcTags.includes(t)).length, 3);
+        if (row.is_featured) score += 1;
+        score += Math.min(Math.max(Number(row.rating_avg) || 0, 0), 5) / 5;
+        score += Math.min(Number(row.sales_count) || 0, 100) / 100;
+        return { row, score };
+      });
+    scored.sort(
+      (a, b) =>
+        b.score - a.score ||
+        (Number(b.row.sales_count) || 0) - (Number(a.row.sales_count) || 0) ||
+        (Number(b.row.rating_avg) || 0) - (Number(a.row.rating_avg) || 0)
+    );
+    const picked = scored.slice(0, limit);
+
+    // Fill with trending when the scored pool is thinner than requested.
+    let filledWithTrending = false;
+    if (picked.length < limit) {
+      const excluded = new Set([sourceId, ...picked.map((p) => String(p.row.id))]);
+      const { data: filler, error: fillerError } = await admin
+        .from('products')
+        .select('*, stores(name, slug)')
+        .eq('status', 'active')
+        .order('is_featured', { ascending: false })
+        .order('sales_count', { ascending: false })
+        .limit(24);
+      if (fillerError) throw new ApiError(500, 'DB_ERROR', fillerError.message);
+      for (const row of filler ?? []) {
+        if (picked.length >= limit) break;
+        if (excluded.has(String(row.id))) continue;
+        excluded.add(String(row.id));
+        picked.push({ row, score: 0 });
+        filledWithTrending = true;
+      }
+    }
+
+    c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+    return jsonOk(c, {
+      products: picked.map((p) => mapProductRow(p.row)),
+      meta: {
+        sourceId,
+        count: picked.length,
+        limit,
+        filledWithTrending,
+      },
+    });
+  });
+});
+
 marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   const idOrSlug = c.req.param('idOrSlug');
   const admin = createAdminClient(c.env);
