@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CartStoreBreakdownDTO, ProductDTO } from '@easyshop/shared';
 import {
+  hasSelectableVariants,
   isDirectUpsellAddEligible,
   isUpsellProductAvailable,
   pickStoreCartUpsells,
@@ -95,4 +96,34 @@ test('isUpsellProductAvailable and isDirectUpsellAddEligible handle digital and 
   assert.equal(isDirectUpsellAddEligible(digitalUnlimited), true);
   assert.equal(isUpsellProductAvailable(serviceSlotItem), true);
   assert.equal(isDirectUpsellAddEligible(serviceSlotItem), false);
+});
+
+test('isDirectUpsellAddEligible excludes multi-variant items so shoppers pick options on the PDP', () => {
+  const variantItem = makeProduct({
+    id: 'v-1',
+    title: 'Runner Sneaker',
+    variants: [
+      {
+        id: 'var-1',
+        productId: 'v-1',
+        title: 'Crimson / US 9',
+        sku: 'RUN-9',
+        priceCents: 16500,
+        stockQty: 12,
+        options: { Color: 'Crimson', Size: 'US 9' },
+        imageUrl: null,
+        isDefault: true,
+      },
+    ],
+  });
+  assert.equal(hasSelectableVariants(variantItem), true);
+  assert.equal(isUpsellProductAvailable(variantItem), true);
+  assert.equal(isDirectUpsellAddEligible(variantItem), false);
+
+  const picked = pickStoreCartUpsells({
+    storeId: 's-1',
+    cartProductIds: new Set(['other']),
+    candidates: [variantItem],
+  });
+  assert.equal(picked.items.length, 1);
 });
