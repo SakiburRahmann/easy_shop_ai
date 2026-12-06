@@ -459,3 +459,51 @@ export function buildOrderTimeline(
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
   }));
 }
+
+// ---------------------------------------------------------------------------
+// Storefront contents (announcements / policies / custom pages) — parity with
+// the web StorefrontRenderer, which renders up to 6 of these as cards.
+// ---------------------------------------------------------------------------
+
+export interface StoreContentRow {
+  id?: string;
+  kind?: string;
+  title?: string;
+  body?: string;
+}
+
+export interface MobileStoreContentCard {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+}
+
+const CONTENT_KINDS = new Set(['media', 'announcement', 'policy', 'page']);
+
+/**
+ * Normalize the raw store_contents rows returned by GET /stores/:slug into
+ * display cards. The server already filters to published rows and caps at 30;
+ * we mirror the web renderer's cap of 6 and drop malformed rows so the
+ * storefront never crashes on seller input.
+ */
+export function pickMobileStoreContents(
+  rows: StoreContentRow[] | undefined | null,
+  limit = 6
+): MobileStoreContentCard[] {
+  const out: MobileStoreContentCard[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || typeof row !== 'object') continue;
+    const kind = typeof row.kind === 'string' && CONTENT_KINDS.has(row.kind) ? row.kind : '';
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    if (!kind || !title) continue;
+    out.push({
+      id: typeof row.id === 'string' && row.id ? row.id : `${kind}:${title}`,
+      kind,
+      title,
+      body: typeof row.body === 'string' ? row.body : '',
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
