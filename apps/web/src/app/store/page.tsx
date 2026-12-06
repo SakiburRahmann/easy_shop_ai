@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, MessageSquare, Store as StoreIcon, X } from 'lucide-react';
@@ -16,7 +17,16 @@ import {
 } from '@/lib/studio-api';
 import { buildStorefrontAddToCartPlan, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
-import { StoreChatWidget } from '@/components/storefront/StoreChatWidget';
+
+/**
+ * Interactive-only chat panel: opened by the floating chat button, so its code
+ * (and the motion-runtime it pulls in) loads after hydration instead of
+ * blocking the storefront's First Load bundle.
+ */
+const StoreChatWidget = dynamic(
+  () => import('@/components/storefront/StoreChatWidget').then((m) => ({ default: m.StoreChatWidget })),
+  { ssr: false },
+);
 
 function StorefrontViewInner() {
   const router = useRouter();
