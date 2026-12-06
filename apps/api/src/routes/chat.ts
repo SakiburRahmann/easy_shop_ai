@@ -123,7 +123,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
 
   const { data: store } = await admin
     .from('stores')
-    .select('id, owner_id, name, slug, description, status')
+    .select('id, owner_id, name, slug, description, currency, status')
     .eq('id', storeId)
     .maybeSingle();
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
@@ -229,7 +229,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       admin.from('store_ai_configs').select('*').eq('store_id', storeId).maybeSingle(),
       admin
         .from('products')
-        .select('id, slug, title, price_cents, stock_qty, track_inventory, fulfillment_type, wholesale_tiers, description, product_variants(id, title, price_cents, stock_qty)')
+        .select('id, slug, title, brand, price_cents, stock_qty, track_inventory, fulfillment_type, service_slots, wholesale_tiers, description, product_variants(id, title, price_cents, stock_qty)')
         .eq('store_id', storeId)
         .eq('status', 'active')
         .limit(40),
@@ -287,6 +287,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
 
   const liveContext = [
     systemPrompt,
+    `STORE CURRENCY: ${store.currency ?? 'USD'}`,
     `STORE CATALOG:\n${JSON.stringify(products ?? [])}`,
     `ACTIVE DISCOUNTS:\n${JSON.stringify(discounts ?? [])}`,
     `CUSTOMER ORDERS IN THIS STORE:\n${JSON.stringify(orders ?? [])}`,
@@ -347,7 +348,16 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       err instanceof AIUnavailableError ? 'Store AI temporarily unavailable' : 'Store AI escalation fallback';
   }
 
-  const nextMode = aiParsed.escalated ? 'escalated' : 'ai';
+  const wasEscalated = conv.mode === 'escalated';
+  const prevEscalatedReason =
+    typeof conv.escalated_reason === 'string' && conv.escalated_reason ? conv.escalated_reason : null;
+  const nextMode = aiParsed.escalated || wasEscalated ? 'escalated' : 'ai';
+  const nextEscalatedReason =
+    nextMode === 'escalated'
+      ? aiParsed.escalated
+        ? aiParsed.escalationReason ?? prevEscalatedReason ?? 'AI escalated to seller'
+        : prevEscalatedReason ?? 'AI escalated to seller'
+      : null;
 
   const { data: assistantMsg } = await admin
     .from('chat_messages')
@@ -368,8 +378,8 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     .from('chat_conversations')
     .update({
       mode: nextMode,
-      escalated_reason: aiParsed.escalated ? aiParsed.escalationReason ?? 'AI escalated to seller' : null,
-      unread_by_seller: Number(conv.unread_by_seller ?? 0) + (aiParsed.escalated ? 1 : 0),
+      escalated_reason: nextEscalatedReason,
+      unread_by_seller: Number(conv.unread_by_seller ?? 0) + (nextMode === 'escalated' ? 1 : 0),
       last_message_at: new Date().toISOString(),
     })
     .eq('id', conv.id)
@@ -383,6 +393,16 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       type: 'ai_escalation',
       title: `Store AI escalated a chat in ${store.name}`,
       body: aiParsed.escalationReason || body.content.slice(0, 140),
+      link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
+      metadata: { conversationId: conv.id },
+    });
+  } else if (wasEscalated) {
+    await admin.from('notifications').insert({
+      user_id: store.owner_id,
+      store_id: store.id,
+      type: 'customer_chat_message',
+      title: `New message in ${store.name}`,
+      body: body.content.slice(0, 140),
       link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
       metadata: { conversationId: conv.id },
     });
