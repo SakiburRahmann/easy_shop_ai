@@ -114,6 +114,34 @@ export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm
   );
 }
 
+/**
+ * Default decorative illustration for empty states: a storefront shelving
+ * motif drawn with currentColor strokes so it inherits the surrounding zinc
+ * tone. Purely decorative (aria-hidden) — the title/description carry the
+ * meaning; this just gives the eye an anchor instead of a bare wall of text.
+ */
+function EmptyStateIllustration() {
+  return (
+    <svg
+      viewBox="0 0 120 72"
+      className="mx-auto mb-4 h-20 w-32 text-zinc-300"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="18" y="10" width="34" height="24" rx="3" />
+      <rect x="22" y="40" width="34" height="24" rx="3" />
+      <rect x="64" y="24" width="36" height="40" rx="3" />
+      <path d="M70 34h24M70 42h24M70 50h16" />
+      <circle cx="35" cy="22" r="6" />
+      <path d="M27 34c0-6 4-10 8-10s8 4 8 10" />
+    </svg>
+  );
+}
+
 export function EmptyState({
   icon,
   title,
@@ -127,7 +155,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
-      {icon && <div className="mb-3 text-zinc-400">{icon}</div>}
+      {icon ? <div className="mb-3 text-zinc-400">{icon}</div> : <EmptyStateIllustration />}
       <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
       <p className="mt-1 max-w-md text-sm text-zinc-500">{description}</p>
       {action && <div className="mt-5">{action}</div>}
