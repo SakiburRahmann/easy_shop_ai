@@ -109,6 +109,57 @@ except Exception as e:
     TOKEN, UID = None, None
     record("auth", "password login", False, str(e)[:120])
 
+# ------------------------------------------------- 2b. abandoned sign-up recovery
+# Owner report, 2026-12-05: rows created before instant confirmation exist as
+# never-confirmed, never-signed-in GoTrue users, and every retry dead-ended
+# (sign-up 409 EMAIL_EXISTS, sign-in fails, recovery email rate-limited).
+# PR #19 adopts such rows on duplicate-email sign-up; this proves it live.
+SB_SECRET = _env.get('SUPABASE_SECRET_KEY', '')
+if SB_SECRET and SB_URL:
+    rec_email = f"qa-abandoned-{uuid.uuid4().hex[:8]}@easyshopai.test"
+    rec_pass = "Abandoned-" + uuid.uuid4().hex[:10]
+    rec_pass2 = "Adopted-" + uuid.uuid4().hex[:10]
+    create_r = urllib.request.Request(f"{SB_URL}/auth/v1/admin/users",
+        headers={"apikey": SB_SECRET, "Authorization": f"Bearer {SB_SECRET}", "Content-Type": "application/json"},
+        data=json.dumps({"email": rec_email, "password": rec_pass, "email_confirm": False}).encode())
+    rec_uid = None
+    try:
+        with urllib.request.urlopen(create_r, timeout=30) as resp:
+            rec_uid = (json.loads(resp.read().decode()) or {}).get("id")
+        record("auth-recovery", "admin creates an unconfirmed row", bool(rec_uid), (rec_uid or "")[:8])
+    except urllib.error.HTTPError as e:
+        record("auth-recovery", "admin creates an unconfirmed row", False, f"HTTP {e.code}: {e.read().decode()[:120]}")
+    except Exception as e:
+        record("auth-recovery", "admin creates an unconfirmed row", False, str(e)[:120])
+
+    def grant_login(pw):
+        r = urllib.request.Request(f"{SB_URL}/auth/v1/token?grant_type=password",
+            headers={"apikey": SB_ANON, "Content-Type": "application/json"},
+            data=json.dumps({"email": rec_email, "password": pw}).encode())
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, json.loads(resp.read().decode() or "null")
+        except urllib.error.HTTPError as e:
+            return e.code, None
+
+    if rec_uid:
+        st, d = grant_login(rec_pass)
+        record("auth-recovery", "password sign-in refused while unconfirmed", st != 200, f"status={st}")
+        st, d = req("POST", "/auth/sign-up", {"email": rec_email, "password": rec_pass2, "fullName": "QA Abandoned"})
+        adopted = ok_shape(d)
+        record("auth-recovery", "sign-up adopts the abandoned row (201)", adopted, json.dumps(d)[:160] if not adopted else "")
+        st, d = grant_login(rec_pass2)
+        record("auth-recovery", "sign-in works with the adopted password", st == 200, f"status={st}")
+        del_r = urllib.request.Request(f"{SB_URL}/auth/v1/admin/users/{rec_uid}",
+            headers={"apikey": SB_SECRET, "Authorization": f"Bearer {SB_SECRET}"}, method="DELETE")
+        try:
+            urllib.request.urlopen(del_r, timeout=30)
+            record("auth-recovery", "cleanup removes the QA user", True)
+        except Exception as e:
+            record("auth-recovery", "cleanup removes the QA user", False, str(e)[:120])
+elif not SB_SECRET:
+    print("[SKIP] auth-recovery checks: SUPABASE_SECRET_KEY is not set in this environment")
+
 GUEST = str(uuid.uuid4())
 
 # ---------------------------------------------------------------- 3. cart flows
@@ -249,5 +300,6 @@ print("\n" + "=" * 70)
 print(f"TOTAL: {len(results)} | PASS: {len(results)-len(fails)} | FAIL: {len(fails)}")
 for r in fails:
     print(f"  FAIL {r['area']}::{r['name']} — {r['detail'][:150]}")
-json.dump(results, open('/home/z/my-project/workspace/qa_report.json', 'w'), indent=1)
-print("report -> /home/z/my-project/workspace/qa_report.json")
+report_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'qa_report.json')
+json.dump(results, open(report_path, 'w'), indent=1)
+print("report ->", report_path)
