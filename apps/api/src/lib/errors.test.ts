@@ -54,3 +54,36 @@ test('ApiError responses are unchanged (status, code, message, details passthrou
   assert.equal(body.error.message, 'You do not own this store');
   assert.deepEqual(body.error.details, { storeId: 'st_1' });
 });
+
+test('5xx ApiError messages are sanitized — raw upstream bodies never reach the client', async () => {
+  // Live evidence 2026-12-06: 80+ call sites throw ApiError(500, 'DB_ERROR',
+  // error.message) with raw supabase-js/PostgREST text; an upstream Cloudflare
+  // HTML block page was observed embedded in a DB_ERROR message.
+  const app = makeApp(async () => {
+    throw new ApiError(
+      500,
+      'DB_ERROR',
+      '<!DOCTYPE html><html><body>Cloudflare error page relation "products" does not exist</body></html>'
+    );
+  });
+
+  const res = await app.request('/boom', { method: 'POST' });
+  assert.equal(res.status, 500);
+  const body = (await res.json()) as ErrorBody;
+  // The specific DB code survives (useful for client telemetry), the message does not:
+  assert.equal(body.error.code, 'DB_ERROR');
+  assert.equal(body.error.message, 'Something went wrong on our side. Please try again shortly.');
+  assert.equal(JSON.stringify(body).includes('Cloudflare'), false);
+  assert.equal(JSON.stringify(body).includes('products'), false);
+  assert.equal(body.error.details?.requestId, 'req-test-123');
+});
+
+test('4xx ApiErrors keep their intentional messages even when message looks technical', async () => {
+  const app = makeApp(async () => {
+    throw new ApiError(400, 'INVALID_BRAND_FILTER', 'Brand filter contains unsupported characters');
+  });
+  const res = await app.request('/boom', { method: 'POST' });
+  const body = (await res.json()) as ErrorBody;
+  assert.equal(res.status, 400);
+  assert.equal(body.error.message, 'Brand filter contains unsupported characters');
+});
