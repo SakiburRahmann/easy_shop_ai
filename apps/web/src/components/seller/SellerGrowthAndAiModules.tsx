@@ -20,6 +20,7 @@ import type {
   ChatConversationDTO,
   ChatMessageDTO,
   PageBuilderAST,
+  ProductDTO,
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
@@ -36,6 +37,7 @@ import {
   sellerApi,
   uploadMediaAsset,
   type AnalyticsPayload,
+  type DiscountDTO,
   type SellerNotificationDTO,
   type StoreAIConfigDTO,
   type StoreContentDTO,
@@ -724,41 +726,54 @@ export function AnalyticsModule({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7 rounded-2xl border border-stone-200 bg-white p-5 space-y-4">
           <h3 className="text-sm font-semibold text-stone-900">Daily Revenue Trend</h3>
-          <div className="flex h-44 items-end gap-2 pt-4">
-            {analytics.timeseries.map((pt) => {
-              const pct = Math.max(8, Math.round((pt.revenueCents / maxDayRev) * 100));
-              return (
-                <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
-                  <div className="text-[10px] font-medium text-stone-500 tabular-nums">
-                    {formatMoneyCents(pt.revenueCents, store.currency).replace('.00', '')}
+          {analytics.timeseries.length === 0 ? (
+            <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50 text-xs text-stone-500">
+              No daily order activity recorded in this window yet.
+            </div>
+          ) : (
+            <div className="flex h-44 items-end gap-2 pt-4">
+              {analytics.timeseries.map((pt) => {
+                const pct =
+                  pt.revenueCents <= 0
+                    ? 6
+                    : Math.min(100, Math.max(8, Math.round((pt.revenueCents / maxDayRev) * 100)));
+                return (
+                  <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
+                    <div className="text-[10px] font-medium text-stone-500 tabular-nums">
+                      {formatMoneyCents(pt.revenueCents, store.currency).replace('.00', '')}
+                    </div>
+                    <div
+                      className="w-full rounded-t-md bg-stone-900 transition-all"
+                      style={{ height: `${pct}%` }}
+                      title={`${pt.date}: ${pt.orders} orders`}
+                    />
+                    <div className="text-[10px] text-stone-500">{pt.date}</div>
                   </div>
-                  <div
-                    className="w-full rounded-t-md bg-stone-900 transition-all"
-                    style={{ height: `${pct}%` }}
-                    title={`${pt.date}: ${pt.orders} orders`}
-                  />
-                  <div className="text-[10px] text-stone-500">{pt.date}</div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-5 rounded-2xl border border-stone-200 bg-white p-5 space-y-3">
           <h3 className="text-sm font-semibold text-stone-900">Conversion Funnel</h3>
           {(
             [
-              ['Storefront Views', analytics.funnel.pageViews],
-              ['Product Views', analytics.funnel.productViews],
-              ['Add to Cart', analytics.funnel.addToCarts],
-              ['Checkout Starts', analytics.funnel.checkoutStarts],
-              ['Orders Completed', analytics.funnel.ordersCompleted],
+              ['Storefront Views', Number(analytics.funnel.pageViews ?? 0)],
+              ['Product Views', Number(analytics.funnel.productViews ?? 0)],
+              ['Add to Cart', Number(analytics.funnel.addToCarts ?? 0)],
+              ['Checkout Starts', Number(analytics.funnel.checkoutStarts ?? 0)],
+              ['Orders Completed', Number(analytics.funnel.ordersCompleted ?? 0)],
             ] as const
           ).map(([label, val]) => {
-            const width = Math.max(
-              6,
-              Math.round((val / Math.max(1, analytics.funnel.pageViews)) * 100)
+            const funnelMax = Math.max(
+              1,
+              Number(analytics.funnel.pageViews ?? 0),
+              Number(analytics.funnel.productViews ?? 0),
+              Number(analytics.funnel.ordersCompleted ?? 0)
             );
+            const width =
+              val <= 0 ? 0 : Math.min(100, Math.max(6, Math.round((val / funnelMax) * 100)));
             return (
               <div key={label} className="space-y-1">
                 <div className="flex justify-between text-xs">
@@ -785,15 +800,23 @@ export function AnalyticsModule({
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
-            {analytics.topProducts.map((tp) => (
-              <tr key={tp.productId}>
-                <td className="px-5 py-3 font-medium text-stone-900">{tp.title}</td>
-                <td className="px-5 py-3 tabular-nums">{tp.unitsSold}</td>
-                <td className="px-5 py-3 font-semibold tabular-nums">
-                  {formatMoneyCents(tp.revenueCents, store.currency)}
+            {analytics.topProducts.length === 0 ? (
+              <tr>
+                <td colSpan={3} className="px-5 py-6 text-center text-stone-500">
+                  No completed product sales in this window yet.
                 </td>
               </tr>
-            ))}
+            ) : (
+              analytics.topProducts.map((tp) => (
+                <tr key={tp.productId}>
+                  <td className="px-5 py-3 font-medium text-stone-900">{tp.title}</td>
+                  <td className="px-5 py-3 tabular-nums">{tp.unitsSold}</td>
+                  <td className="px-5 py-3 font-semibold tabular-nums">
+                    {formatMoneyCents(tp.revenueCents, store.currency)}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
@@ -924,12 +947,16 @@ export function AgenticAiModule({
   demoMode,
   onAiConfigChange,
   onAstUpdatedFromAi,
+  onProductCreatedFromAi,
+  onDiscountCreatedFromAi,
 }: {
   store: StoreDTO;
   aiConfig: StoreAIConfigDTO;
   demoMode: boolean;
   onAiConfigChange: (next: StoreAIConfigDTO) => void;
   onAstUpdatedFromAi?: (nextAst: PageBuilderAST) => void;
+  onProductCreatedFromAi?: (prod: ProductDTO) => void;
+  onDiscountCreatedFromAi?: (disc: DiscountDTO) => void;
 }) {
   const [config, setConfig] = useState<StoreAIConfigDTO>(aiConfig);
   const [savedConfig, setSavedConfig] = useState(false);
@@ -1008,6 +1035,13 @@ export function AgenticAiModule({
         });
         if (res.updatedDraftAst) {
           onAstUpdatedFromAi?.(res.updatedDraftAst as PageBuilderAST);
+        }
+        for (const change of res.appliedChanges ?? []) {
+          if (change.kind === 'product_created' && change.data) {
+            onProductCreatedFromAi?.(change.data as unknown as ProductDTO);
+          } else if (change.kind === 'discount_created' && change.data) {
+            onDiscountCreatedFromAi?.(change.data as unknown as DiscountDTO);
+          }
         }
         setAiMessages((prev) => [
           ...prev,
@@ -1196,28 +1230,53 @@ export function AgenticAiModule({
                 <Plus className="h-3 w-3" /> Add FAQ
               </button>
             </div>
-            {config.faqs.slice(0, 4).map((f, idx) => (
-              <div key={idx} className="grid gap-1.5 sm:grid-cols-2">
-                <input
-                  value={f.question}
-                  onChange={(e) => {
-                    const next = [...config.faqs];
-                    next[idx] = { ...f, question: e.target.value };
-                    setConfig({ ...config, faqs: next });
-                  }}
-                  className="rounded border border-stone-200 px-2 py-1 text-xs"
-                />
-                <input
-                  value={f.answer}
-                  onChange={(e) => {
-                    const next = [...config.faqs];
-                    next[idx] = { ...f, answer: e.target.value };
-                    setConfig({ ...config, faqs: next });
-                  }}
-                  className="rounded border border-stone-200 px-2 py-1 text-xs"
-                />
+            {config.faqs.length === 0 ? (
+              <p className="text-[11px] text-stone-400">
+                No training FAQs yet. Click Add FAQ to teach Store AI common customer answers.
+              </p>
+            ) : (
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                {config.faqs.map((f, idx) => (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <div className="grid flex-1 gap-1.5 sm:grid-cols-2">
+                      <input
+                        value={f.question}
+                        placeholder="Question"
+                        onChange={(e) => {
+                          const next = [...config.faqs];
+                          next[idx] = { ...f, question: e.target.value };
+                          setConfig({ ...config, faqs: next });
+                        }}
+                        className="rounded border border-stone-200 px-2 py-1 text-xs"
+                      />
+                      <input
+                        value={f.answer}
+                        placeholder="Answer"
+                        onChange={(e) => {
+                          const next = [...config.faqs];
+                          next[idx] = { ...f, answer: e.target.value };
+                          setConfig({ ...config, faqs: next });
+                        }}
+                        className="rounded border border-stone-200 px-2 py-1 text-xs"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove FAQ ${idx + 1}`}
+                      onClick={() =>
+                        setConfig({
+                          ...config,
+                          faqs: config.faqs.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
 
           {configError ? (

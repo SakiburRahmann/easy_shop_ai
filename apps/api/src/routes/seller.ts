@@ -852,7 +852,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats', requireAuth, async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('chat_conversations')
-    .select('*, profiles(full_name, email), stores(name, slug)')
+    .select('*, profiles!chat_conversations_customer_id_fkey(full_name, email), stores(name, slug)')
     .eq('store_id', storeId)
     .order('last_message_at', { ascending: false });
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
@@ -867,7 +867,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats/:conversationId', requireAuth, a
 
   const { data: conv } = await admin
     .from('chat_conversations')
-    .select('*, profiles(full_name, email), stores(name, slug)')
+    .select('*, profiles!chat_conversations_customer_id_fkey(full_name, email), stores(name, slug)')
     .eq('id', conversationId)
     .eq('store_id', storeId)
     .maybeSingle();
@@ -1305,6 +1305,7 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
   const pageViews = allEvents.filter((e) => e.event_type === 'page_view').length;
   const productViews = allEvents.filter((e) => e.event_type === 'product_view').length;
   const addToCarts = allEvents.filter((e) => e.event_type === 'add_to_cart').length;
+  const checkoutStarts = allEvents.filter((e) => e.event_type === 'checkout_start').length;
   const completedOrders = (orders ?? []).filter((o) => o.status !== 'cancelled' && o.status !== 'refunded').length;
   const liveSessions = new Set(
     allEvents.filter((e) => e.created_at >= fifteenMinsAgo).map((e) => e.session_id)
@@ -1326,6 +1327,7 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
       pageViews,
       productViews,
       addToCarts,
+      checkoutStarts,
       completedOrders,
     },
     chatMetrics: {

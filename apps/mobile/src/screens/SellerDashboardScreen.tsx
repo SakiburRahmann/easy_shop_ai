@@ -5,6 +5,7 @@ import {
   ScrollView,
   Share,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -19,7 +20,7 @@ import {
   type SellerAIResponse,
   type StoreDTO,
 } from '@easyshop/shared';
-import { WEB_APP_URL, apiGet, apiPatch, apiPost, apiPut } from '../lib/api';
+import { WEB_APP_URL, apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../lib/api';
 import {
   buildMobileTemplateAst,
   getMobileTemplatesForCategory,
@@ -90,19 +91,27 @@ export function SellerDashboardScreen() {
   const [newCatIdx, setNewCatIdx] = useState(0);
   const [newSubIdx, setNewSubIdx] = useState(0);
 
-  // Add Product Form
+  // Product Create / Edit Form
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [prodTitle, setProdTitle] = useState('');
   const [prodPrice, setProdPrice] = useState('49.00');
+  const [prodStock, setProdStock] = useState('25');
+  const [prodImageUrl, setProdImageUrl] = useState('');
+  const [prodStatus, setProdStatus] = useState<'active' | 'draft' | 'archived'>('active');
   const [prodType, setProdType] = useState<'physical' | 'digital' | 'service'>('physical');
 
   // Discount Form
   const [discCode, setDiscCode] = useState('');
   const [discPct, setDiscPct] = useState('15');
 
-  // Seller AI
+  // Seller AI & Customer Store AI Config
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLog, setAiLog] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
+  const [storeAiEnabled, setStoreAiEnabled] = useState(true);
+  const [storeAiPersona, setStoreAiPersona] = useState('');
+  const [storeAiTone, setStoreAiTone] = useState('warm, helpful, concise');
+  const [aiConfigSaving, setAiConfigSaving] = useState(false);
 
   // Storefront Template Selection
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('minimal-editorial');
@@ -125,7 +134,7 @@ export function SellerDashboardScreen() {
     if (!activeStoreId) return;
     setLoading(true);
     try {
-      const [ov, pr, or, ret, qu, ab, ch, di, cu] = await Promise.allSettled([
+      const [ov, pr, or, ret, qu, ab, ch, di, cu, cfg] = await Promise.allSettled([
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/overview`),
         apiGet<ProductDTO[]>(`/seller/stores/${activeStoreId}/products`),
         apiGet<OrderDTO[]>(`/seller/stores/${activeStoreId}/orders`),
@@ -135,6 +144,7 @@ export function SellerDashboardScreen() {
         apiGet<ChatConversationDTO[]>(`/seller/stores/${activeStoreId}/chats`),
         apiGet<any[]>(`/seller/stores/${activeStoreId}/discounts`),
         apiGet<{ leads?: any[] }>(`/seller/stores/${activeStoreId}/customers`),
+        apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/ai-config`),
       ]);
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
       if (pr.status === 'fulfilled') setProducts(pr.value.data ?? []);
@@ -145,6 +155,12 @@ export function SellerDashboardScreen() {
       if (ch.status === 'fulfilled') setChats(ch.value.data ?? []);
       if (di.status === 'fulfilled') setDiscounts(di.value.data ?? []);
       if (cu.status === 'fulfilled') setLeads(cu.value.data?.leads ?? []);
+      if (cfg.status === 'fulfilled' && cfg.value.data) {
+        const d = cfg.value.data;
+        setStoreAiEnabled(Boolean(d.enabled ?? true));
+        setStoreAiPersona(String(d.personaName ?? d.persona_name ?? 'Store Concierge'));
+        setStoreAiTone(String(d.tone ?? 'warm, helpful, concise'));
+      }
     } finally {
       setLoading(false);
     }
@@ -202,32 +218,88 @@ export function SellerDashboardScreen() {
     }
   }
 
-  async function handleCreateProduct() {
+  function resetProductForm() {
+    setEditingProdId(null);
+    setProdTitle('');
+    setProdPrice('49.00');
+    setProdStock('25');
+    setProdImageUrl('');
+    setProdStatus('active');
+    setProdType('physical');
+  }
+
+  function startEditProduct(product: ProductDTO) {
+    setEditingProdId(product.id);
+    setProdTitle(product.title);
+    setProdPrice((product.priceCents / 100).toFixed(2));
+    setProdStock(String(product.stockQty ?? 0));
+    setProdImageUrl(product.images?.[0] ?? '');
+    setProdStatus((product.status as 'active' | 'draft' | 'archived') || 'active');
+    setProdType(product.fulfillmentType || 'physical');
+  }
+
+  async function handleSaveProduct() {
     if (!activeStoreId || !prodTitle.trim()) return;
     const priceCents = Math.max(100, Math.round((parseFloat(prodPrice) || 29) * 100));
-    const slug = `${prodTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+    const stockQty = Math.max(0, parseInt(prodStock, 10) || 0);
+    const trimmedImage = prodImageUrl.trim();
     try {
-      await apiPost(`/seller/stores/${activeStoreId}/products`, {
-        title: prodTitle.trim(),
-        slug,
-        subtitle: `${prodType} listing`,
-        description: `${prodTitle.trim()} available at ${activeStore?.name ?? 'our store'}.`,
-        fulfillmentType: prodType,
-        categoryId: activeStore?.categoryId || 'other-general',
-        subcategoryId: activeStore?.subcategoryId || 'general-store',
-        priceCents,
-        stockQty: 50,
-        status: 'active',
-        images: [
-          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
-        ],
-      });
-      setProdTitle('');
-      await loadStoreData();
-      Alert.alert('Created', 'Product published to store & marketplace.');
+      if (editingProdId) {
+        await apiPatch(`/seller/stores/${activeStoreId}/products/${editingProdId}`, {
+          title: prodTitle.trim(),
+          fulfillmentType: prodType,
+          priceCents,
+          stockQty,
+          status: prodStatus,
+          ...(trimmedImage ? { images: [trimmedImage] } : { images: [] }),
+        });
+        resetProductForm();
+        await loadStoreData();
+        Alert.alert('Updated', 'Product changes saved.');
+      } else {
+        const slug = `${prodTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+        await apiPost(`/seller/stores/${activeStoreId}/products`, {
+          title: prodTitle.trim(),
+          slug,
+          subtitle: `${prodType} listing`,
+          description: `${prodTitle.trim()} available at ${activeStore?.name ?? 'our store'}.`,
+          fulfillmentType: prodType,
+          categoryId: activeStore?.categoryId || 'other-general',
+          subcategoryId: activeStore?.subcategoryId || 'general-store',
+          priceCents,
+          stockQty,
+          status: prodStatus,
+          images: trimmedImage ? [trimmedImage] : [],
+        });
+        resetProductForm();
+        await loadStoreData();
+        Alert.alert('Created', 'Product published to store & marketplace.');
+      }
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to add product');
+      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to save product');
     }
+  }
+
+  function confirmDeleteProduct(product: ProductDTO) {
+    if (!activeStoreId) return;
+    Alert.alert('Delete Product', `Remove "${product.title}" from your catalog?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            try {
+              await apiDelete(`/seller/stores/${activeStoreId}/products/${product.id}`);
+              if (editingProdId === product.id) resetProductForm();
+              await loadStoreData();
+            } catch (err) {
+              Alert.alert('Delete Failed', err instanceof Error ? err.message : 'Unable to delete product');
+            }
+          })();
+        },
+      },
+    ]);
   }
 
   async function handleUpdateOrderStatus(
@@ -360,6 +432,23 @@ export function SellerDashboardScreen() {
     }
   }
 
+  async function handleSaveStoreAiConfig() {
+    if (!activeStoreId) return;
+    setAiConfigSaving(true);
+    try {
+      await apiPut(`/seller/stores/${activeStoreId}/ai-config`, {
+        enabled: storeAiEnabled,
+        personaName: storeAiPersona.trim() || `${activeStore?.name ?? 'Store'} Concierge`,
+        tone: storeAiTone.trim() || 'warm, helpful, concise',
+      });
+      Alert.alert('Saved', 'Customer Store AI settings updated.');
+    } catch (err) {
+      Alert.alert('Save Failed', err instanceof Error ? err.message : 'Unable to save Store AI settings');
+    } finally {
+      setAiConfigSaving(false);
+    }
+  }
+
   async function runSellerAI() {
     if (!activeStoreId || !aiPrompt.trim()) return;
     const prompt = aiPrompt.trim();
@@ -481,19 +570,42 @@ export function SellerDashboardScreen() {
           {tab === 'products' && (
             <View style={{ gap: 12 }}>
               <View style={styles.card}>
-                <Text style={styles.title}>Quick Add Listing</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={styles.title}>{editingProdId ? 'Edit Listing' : 'Add Listing'}</Text>
+                  {editingProdId ? (
+                    <TouchableOpacity onPress={resetProductForm}>
+                      <Text style={{ color: COLORS.primary, fontWeight: '700', fontSize: 12 }}>Cancel Edit</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
                 <TextInput
                   style={styles.input}
                   placeholder="Product / Service Title"
                   value={prodTitle}
                   onChangeText={setProdTitle}
                 />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    placeholder="Price (USD)"
+                    keyboardType="decimal-pad"
+                    value={prodPrice}
+                    onChangeText={setProdPrice}
+                  />
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    placeholder="Stock Qty"
+                    keyboardType="numeric"
+                    value={prodStock}
+                    onChangeText={setProdStock}
+                  />
+                </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="Price (USD)"
-                  keyboardType="decimal-pad"
-                  value={prodPrice}
-                  onChangeText={setProdPrice}
+                  placeholder="Optional Image URL (https://...)"
+                  autoCapitalize="none"
+                  value={prodImageUrl}
+                  onChangeText={setProdImageUrl}
                 />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {(['physical', 'digital', 'service'] as const).map((ft) => (
@@ -508,14 +620,44 @@ export function SellerDashboardScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
-                <PrimaryButton label="Publish Listing" onPress={() => void handleCreateProduct()} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['active', 'draft', 'archived'] as const).map((st) => (
+                    <TouchableOpacity
+                      key={st}
+                      style={[styles.tabPill, prodStatus === st ? styles.pillActive : null]}
+                      onPress={() => setProdStatus(st)}
+                    >
+                      <Text style={[styles.tabTxt, prodStatus === st ? { color: '#FFFFFF' } : null]}>
+                        {st}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <PrimaryButton
+                  label={editingProdId ? 'Save Changes' : 'Publish Listing'}
+                  onPress={() => void handleSaveProduct()}
+                />
               </View>
               {products.map((p) => (
                 <View key={p.id} style={styles.card}>
-                  <Text style={{ fontWeight: '700', fontSize: 14 }}>{p.title}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontWeight: '700', fontSize: 14, flex: 1 }}>{p.title}</Text>
+                    <Badge label={p.status || 'active'} tone={p.status === 'active' ? 'success' : 'primary'} />
+                  </View>
                   <Text style={styles.muted}>
                     {formatMoney(p.priceCents)} · {p.fulfillmentType} · Stock {p.stockQty}
                   </Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                    <TouchableOpacity style={styles.actionChip} onPress={() => startEditProduct(p)}>
+                      <Text style={styles.actionChipTxt}>Edit</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.actionChip, styles.dangerChip]}
+                      onPress={() => confirmDeleteProduct(p)}
+                    >
+                      <Text style={[styles.actionChipTxt, { color: COLORS.danger }]}>Delete</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))}
             </View>
@@ -822,28 +964,54 @@ export function SellerDashboardScreen() {
           )}
 
           {tab === 'ai' && (
-            <View style={styles.card}>
-              <Text style={styles.title}>Seller Assistant AI</Text>
-              <Text style={styles.muted}>
-                Edit your website design, create discounts, or query analytics via natural language.
-              </Text>
-              <TextInput
-                style={styles.input}
-                placeholder='e.g. "Create a 15% discount code WELCOME15 and update announcement bar"'
-                value={aiPrompt}
-                onChangeText={setAiPrompt}
-              />
-              <PrimaryButton
-                label="Execute Seller AI"
-                variant="secondary"
-                loading={aiBusy}
-                onPress={() => void runSellerAI()}
-              />
-              {aiLog.map((line, i) => (
-                <Text key={i} style={styles.muted}>
-                  {line}
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.title}>Seller Assistant AI</Text>
+                <Text style={styles.muted}>
+                  Edit your website design, create discounts, or query analytics via natural language.
                 </Text>
-              ))}
+                <TextInput
+                  style={styles.input}
+                  placeholder='e.g. "Create a 15% discount code WELCOME15 and update announcement bar"'
+                  value={aiPrompt}
+                  onChangeText={setAiPrompt}
+                />
+                <PrimaryButton
+                  label="Execute Seller AI"
+                  variant="secondary"
+                  loading={aiBusy}
+                  onPress={() => void runSellerAI()}
+                />
+                {aiLog.map((line, i) => (
+                  <Text key={i} style={styles.muted}>
+                    {line}
+                  </Text>
+                ))}
+              </View>
+
+              <View style={styles.card}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={styles.title}>Customer Store AI</Text>
+                  <Switch value={storeAiEnabled} onValueChange={setStoreAiEnabled} />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="AI Persona Name"
+                  value={storeAiPersona}
+                  onChangeText={setStoreAiPersona}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Tone (e.g. warm, helpful, concise)"
+                  value={storeAiTone}
+                  onChangeText={setStoreAiTone}
+                />
+                <PrimaryButton
+                  label="Save Store AI Config"
+                  loading={aiConfigSaving}
+                  onPress={() => void handleSaveStoreAiConfig()}
+                />
+              </View>
             </View>
           )}
 
