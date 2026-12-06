@@ -180,13 +180,15 @@ export function createAIProvider(env: Env): AIProvider {
 }
 
 const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 /**
- * Cloudflare Workers AI provider (text-only). Used as the in-region
- * fallback when Gemini is unavailable (region-blocked, rate-limited, ...).
- * Workers AI chat models cannot call tools natively and cannot read
- * images, so `generateMultimodal` deliberately fails fast and callers
- * keep their existing keyword fallbacks for that case.
+ * Cloudflare Workers AI provider. Used as the in-region fallback when Gemini
+ * is unavailable (region-blocked, rate-limited, ...). Workers AI chat models
+ * cannot call tools natively, so tool calls flow through prompt instructions
+ * and `generateMultimodal` fails fast — but `captionImage` lets the resilient
+ * wrapper serve image search by describing the photo first (see
+ * ResilientAIProvider.generateMultimodal).
  */
 export class WorkersAIProvider implements AIProvider {
   readonly name = 'workers-ai';
@@ -263,6 +265,44 @@ export class WorkersAIProvider implements AIProvider {
 
   async generateMultimodal(): Promise<AIGenerateResult> {
     throw new AIUnavailableError('Workers AI fallback does not support image input');
+  }
+
+  /**
+   * Describe a shopper-uploaded product photo with the Workers AI vision
+   * model, so a Gemini region block does not kill multimodal image search:
+   * the caption flows through the structured text path instead. Best-effort —
+   * null keeps the caller's keyword fallback; never throws.
+   *
+   * NOTE: llama-3.2-11b-vision-instruct requires a one-time account-level
+   * Community License acceptance ("agree") before the first call; it is
+   * already accepted on this account.
+   */
+  async captionImage(
+    imageBase64: string,
+    mimeType: AIGenerateInput['imageMimeType'] = 'image/jpeg'
+  ): Promise<string | null> {
+    try {
+      const cleaned = imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
+      const result = (await this.binding().run(VISION_MODEL, {
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: 'Describe the product in this photo in one sentence: its item type, colors, materials and notable features. Be concrete and searchable.',
+              },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${cleaned}` } },
+            ],
+          },
+        ],
+        max_tokens: 120,
+      })) as WorkersAiChatResponse;
+      const text = extractResponseText(result);
+      return text ? text.trim().slice(0, 400) : null;
+    } catch {
+      return null;
+    }
   }
 
   async generateEmbedding(text: string): Promise<number[] | null> {
@@ -358,15 +398,35 @@ export class ResilientAIProvider implements AIProvider {
     return this.withFallback((p) => p.generateStructured(input));
   }
 
-  generateMultimodal(input: AIGenerateInput): Promise<AIGenerateResult> {
-    // The Workers AI fallback cannot read images, and the Platform AI route
-    // calls generateMultimodal for every request — including text-only ones.
-    // Routing image-less calls through the structured path is what makes the
-    // region-block fallback actually engage for the common case; with an
-    // image attached we keep the real multimodal contract (fail fast into
-    // the caller's keyword fallback).
+  async generateMultimodal(input: AIGenerateInput): Promise<AIGenerateResult> {
+    // The Workers AI fallback cannot read images directly, and the Platform AI
+    // route calls generateMultimodal for every request — including text-only
+    // ones. Routing image-less calls through the structured path is what makes
+    // the region-block fallback actually engage for the common case.
     if (!input.imageBase64) return this.generateStructured(input);
-    return this.withFallback((p) => p.generateMultimodal(input));
+
+    // With a photo attached, Gemini (region-blocked from several edge colos)
+    // failing used to mean the keyword fallback. The vision model on the
+    // Workers AI binding describes the photo instead, and the caption flows
+    // through the structured text path — same catalog-match actions, no new
+    // route or client code.
+    const captionProvider = this.fallback instanceof WorkersAIProvider ? this.fallback : null;
+    try {
+      return await this.primary.generateMultimodal(input);
+    } catch (err) {
+      if (err instanceof AIUnavailableError && captionProvider) {
+        const caption = await captionProvider.captionImage(input.imageBase64, input.imageMimeType);
+        if (caption) {
+          return this.generateStructured({
+            ...input,
+            imageBase64: undefined,
+            imageMimeType: undefined,
+            prompt: `${input.prompt}\n\n[The shopper uploaded a product photo. Vision description of the photo: "${caption}". Find and navigate to products matching the pictured item.]`,
+          });
+        }
+      }
+      throw err;
+    }
   }
 
   generateEmbedding(text: string): Promise<number[] | null> {
