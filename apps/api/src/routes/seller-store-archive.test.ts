@@ -99,7 +99,7 @@ test('DELETE /seller/stores/:storeId archives store and its products for owner',
           category_id: 'fashion',
           subcategory_id: 'outerwear',
           currency: 'USD',
-          status: 'archived',
+          status: 'draft',
           is_featured: false,
           rating_avg: 0,
           rating_count: 0,
@@ -120,7 +120,7 @@ test('DELETE /seller/stores/:storeId archives store and its products for owner',
   const body = (await res.json()) as { ok: boolean; data: { archived: boolean; store: { status: string } } };
   assert.equal(body.ok, true);
   assert.equal(body.data.archived, true);
-  assert.equal(body.data.store.status, 'archived');
+  assert.equal(body.data.store.status, 'draft');
   assert.equal(productsPatched, true);
   assert.equal(storePatched, true);
 });

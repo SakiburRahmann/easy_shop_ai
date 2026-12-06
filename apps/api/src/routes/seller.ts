@@ -195,7 +195,7 @@ sellerRoutes.delete('/seller/stores/:storeId', requireAuth, async (c) => {
   if (productsError) throw new ApiError(500, 'DB_ERROR', productsError.message);
   const { data, error } = await admin
     .from('stores')
-    .update({ status: 'archived', is_featured: false })
+    .update({ status: 'draft', is_featured: false })
     .eq('id', storeId)
     .select('*')
     .single();
