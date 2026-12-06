@@ -5,6 +5,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from './supabase';
 import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from './api-client';
+import { mapAuthError } from './auth-errors';
 
 export interface UserProfile {
   id: string;
@@ -83,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
     const supabase = getSupabaseClient();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    return { error: error ? mapAuthError(error.message) : null };
   }, []);
 
   /**
@@ -98,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiPost('/auth/sign-up', { email, password, fullName });
       const { error } = await supabase.auth.signInWithPassword({ email, password });
-      return { error: error?.message ?? null };
+      return { error: error ? mapAuthError(error.message) : null };
     } catch (err) {
       if (err instanceof ApiClientError && err.status > 0) {
         // Definitive answer from the API (duplicate email, validation, ...) —
@@ -111,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
         options: { data: { full_name: fullName } },
       });
-      if (error) return { error: error.message ?? null };
+      if (error) return { error: mapAuthError(error.message ?? '') || null };
       if (!data.session) {
         return {
           error:

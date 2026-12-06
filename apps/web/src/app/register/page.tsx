@@ -79,7 +79,25 @@ export default function RegisterPage() {
               placeholder="At least 8 characters"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p>{error}</p>
+              <div className="mt-3 flex items-center gap-4">
+                <Link
+                  href={`/login?email=${encodeURIComponent(email)}`}
+                  className="font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Sign in instead
+                </Link>
+                <Link
+                  href={`/login?email=${encodeURIComponent(email)}&mode=forgot`}
+                  className="font-medium text-indigo-600 hover:text-indigo-700"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+            </div>
+          )}
           <Button type="submit" size="lg" className="w-full" disabled={busy}>
             {busy ? 'Creating account…' : 'Create account'}
           </Button>

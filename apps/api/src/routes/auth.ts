@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AddressSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
+import { activateStuckUnconfirmedAccount } from '../lib/auth-recovery.js';
 import type { AppEnv } from '../lib/types.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -40,10 +41,31 @@ authRoutes.post('/auth/sign-up', async (c) => {
   if (error) {
     const msg = error.message ?? 'Sign-up failed';
     if (/already (been )?registered|already exists|duplicate/i.test(msg)) {
+      // The email belongs to an existing auth user. If that user is a stuck
+      // account from the pre-#18 era (created client-side, never confirmed —
+      // the "email already exists even if it's a new email" report), activate
+      // it so the password sign-in below can succeed. Confirmed accounts keep
+      // the 409.
+      const recovery = await activateStuckUnconfirmedAccount(admin, body.email);
+      if (recovery.activated) {
+        return jsonOk(
+          c,
+          {
+            user: {
+              id: null,
+              email: body.email,
+              fullName: body.fullName,
+            },
+            confirmed: true,
+            activated: true,
+          },
+          200
+        );
+      }
       throw new ApiError(
         409,
         'EMAIL_EXISTS',
-        'An account with this email already exists. Please sign in or reset your password.'
+        'An account with this email already exists. Please sign in — or use "Forgot password?" on the sign-in page if you have forgotten your password.'
       );
     }
     if (/email_address_invalid|invalid email/i.test(msg)) {

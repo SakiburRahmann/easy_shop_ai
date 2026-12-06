@@ -7,22 +7,10 @@
 
 import { Button, Card } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
+import { mapAuthError } from '@/lib/auth-errors';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-
-function mapAuthError(msg: string): string {
-  if (/email not confirmed/i.test(msg)) {
-    return 'Your email is not confirmed yet. Please confirm via the link we emailed you, then try again — or use "Forgot password?" below.';
-  }
-  if (/invalid login credentials/i.test(msg)) {
-    return 'Wrong email or password. Double-check them, or use "Forgot password?" below.';
-  }
-  if (/rate limit|too many/i.test(msg)) {
-    return 'Too many attempts. Please wait a minute and try again.';
-  }
-  return msg;
-}
 
 export default function LoginPage() {
   return (
@@ -36,11 +24,15 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn, resetPassword } = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    searchParams.get('mode') === 'forgot'
+      ? 'Enter your email below (already filled in) and click "Forgot password?" to receive a reset link.'
+      : null
+  );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
