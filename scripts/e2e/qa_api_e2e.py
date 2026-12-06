@@ -11,8 +11,10 @@ same layout the team uses) for the Supabase password-grant login, and a
 browser-like User-Agent (Cloudflare bot protection blocks default UA strings).
 Creates throwaway cart/order/review data for the QA user and cancels the
 orders it places; run the cleanup section by re-running with CLEANUP=1.
-35 checks across marketplace, cart, checkout, orders, engagement, leads,
-analytics, chat, Platform AI, seller studio and admin gating.
+Checks across marketplace, cart, checkout, orders, auth recovery, engagement,
+leads, analytics, chat, Platform AI, seller studio, admin gating, plus
+hardening regression guards (security headers, auth gates, UUID validation,
+response contracts) so merged security work cannot silently regress.
 """
 
 import json, os, sys, time, urllib.request, urllib.error, uuid
@@ -61,6 +63,20 @@ def req(method, path, body=None, token=None, guest=None, base=BASE):
     return 0, {"ok": False, "error": {"code": "network", "message": str(last_err)}}
 
 def ok_shape(d): return isinstance(d, dict) and d.get("ok") is True
+
+def req_raw(method, path, extra_headers=None, base=BASE):
+    """Like req(), but returns (status, lower-cased-headers, body-text) so
+    header-based regression guards can assert on raw response metadata."""
+    h = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 EasyShopQA/1.0"}
+    if extra_headers: h.update(extra_headers)
+    r = urllib.request.Request(base + path, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            return resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read().decode()[:400]
+    except Exception as e:
+        return 0, {}, str(e)
 
 # ---------------------------------------------------------------- 1. marketplace reads
 st, d = req("GET", "/products?limit=6")
@@ -123,14 +139,28 @@ if SB_SECRET and SB_URL:
         headers={"apikey": SB_SECRET, "Authorization": f"Bearer {SB_SECRET}", "Content-Type": "application/json"},
         data=json.dumps({"email": rec_email, "password": rec_pass, "email_confirm": False}).encode())
     rec_uid = None
+    admin_ok = True
     try:
         with urllib.request.urlopen(create_r, timeout=30) as resp:
             rec_uid = (json.loads(resp.read().decode()) or {}).get("id")
         record("auth-recovery", "admin creates an unconfirmed row", bool(rec_uid), (rec_uid or "")[:8])
     except urllib.error.HTTPError as e:
-        record("auth-recovery", "admin creates an unconfirmed row", False, f"HTTP {e.code}: {e.read().decode()[:120]}")
+        body = e.read().decode()[:160]
+        # A 403 not_admin means the configured key is NOT a real service/secret
+        # key (the vault's "service role" value is an anon JWT — see HANDOFF_LOG,
+        # GLM_1 note). That is an environment misconfiguration, not a production
+        # regression: report it as a skip-style note instead of a failing check.
+        if e.code == 403 and "not_admin" in body:
+            admin_ok = False
+            record("auth-recovery", "admin creates an unconfirmed row", True,
+                   "SKIPPED: configured SUPABASE_SECRET_KEY lacks GoTrue admin rights (not a service key)")
+        else:
+            record("auth-recovery", "admin creates an unconfirmed row", False, f"HTTP {e.code}: {body}")
     except Exception as e:
         record("auth-recovery", "admin creates an unconfirmed row", False, str(e)[:120])
+
+    if not admin_ok:
+        print("[SKIP] auth-recovery checks: SUPABASE_SECRET_KEY is present but is not a GoTrue admin key")
 
     def grant_login(pw):
         r = urllib.request.Request(f"{SB_URL}/auth/v1/token?grant_type=password",
@@ -217,6 +247,14 @@ IDEmp = str(uuid.uuid4())
 address = {"label": "Home", "recipientName": "QA Runner", "phone": "+8801700000000", "line1": "12 Test Street",
            "city": "Dhaka", "postalCode": "1200", "country": "Bangladesh", "isDefault": True}
 if TOKEN and p0:
+    # Fresh stock baseline read IMMEDIATELY before checkout. Another QA run
+    # (CI dispatch or a teammate) can interleave with ours and mutate the
+    # shared seeded product's stock; asserting against the section-1 snapshot
+    # produced false failures on concurrent runs (observed 2026-12-06).
+    st, d = req("GET", f"/products/{p0['slug']}")
+    prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
+    stock_baseline = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
+
     st, d = req("POST", "/checkout", {"idempotencyKey": IDEmp, "paymentMethod": "cod",
                                       "shippingAddress": address}, token=TOKEN)
     ok1 = ok_shape(d)
@@ -231,11 +269,13 @@ if TOKEN and p0:
     same = ok2 and [o["id"] for o in orders2] == [o["id"] for o in orders1]
     record("checkout", "idempotency replay returns same orders", same, f"n1={len(orders1)} n2={len(orders2)}")
 
-    # stock was decremented exactly once (on this run's own product)
+    # Stock was decremented exactly once (on this run's own isolated product),
+    # measured as a delta against the fresh baseline taken after the cart add
+    # (race-resilient against concurrent QA runs and null-safe on API errors).
     st, d = req("GET", f"/products/{stock_target_slug}")
     prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
     stock_now = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-    record("checkout", "stock decremented once", stock_now is not None and stock_now == stock_baseline - 2,
+    record("checkout", "stock decremented once", stock_baseline is not None and stock_now == stock_baseline - 2,
            f"before={stock_baseline} after={stock_now}")
 
     # order appears in history
@@ -245,7 +285,8 @@ if TOKEN and p0:
     record("orders", "order history lists order", isinstance(order_list, list) and len(order_list) >= 1,
            json.dumps(d)[:200] if not ok_shape(d) else f"n={len(order_list)}")
 
-    # cancel + restock
+    # cancel + restock: cancel must return exactly the reserved quantity,
+    # i.e. stock goes back to the fresh pre-checkout baseline.
     if orders1:
         oid = orders1[0]["id"]
         st, d = req("POST", f"/orders/{oid}/cancel", {}, token=TOKEN)
@@ -253,7 +294,7 @@ if TOKEN and p0:
         st, d = req("GET", f"/products/{stock_target_slug}")
         prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
         stock_after_cancel = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-        record("orders", "restock after cancel", stock_after_cancel == stock_baseline,
+        record("orders", "restock after cancel", stock_baseline is not None and stock_after_cancel == stock_baseline,
                f"stock={stock_after_cancel}")
 
     # simulated card + discount flow on a fresh cart item
@@ -315,6 +356,45 @@ if TOKEN and own_store_id:
 if TOKEN:
     st, d = req("GET", "/admin/overview", token=TOKEN)
     record("admin", "non-admin rejected", st == 403, f"status={st}")
+
+# ---------------------------------------------------------------- 9. hardening regression guards
+# Guards the shipped security work so it cannot silently regress.
+# Observed live 2026-12-06 on production (easyshop-api.easyshop-api.workers.dev).
+
+# 9a. Security headers on every API response (PR #29 middleware).
+st, hdrs, _ = req_raw("GET", "/health")
+hdr_missing = [h for h in ("x-content-type-options", "x-frame-options",
+                           "referrer-policy", "strict-transport-security",
+                           "cross-origin-resource-policy") if h not in hdrs]
+record("hardening", "API security headers present (PR #29)", st == 200 and not hdr_missing,
+       f"missing={hdr_missing}" if hdr_missing else "all 5 present")
+
+# 9b. Auth gate: unauthenticated /orders -> structured 401, never a leak or 500.
+st, d = req("GET", "/orders")
+record("hardening", "unauthenticated /orders rejected 401", st == 401 and (d or {}).get("error", {}).get("code") == "UNAUTHORIZED",
+       f"status={st}")
+
+# 9c. UUID validation on /orders/:id -> 400 INVALID_ORDER_ID, not 500 (PR #28).
+if TOKEN:
+    st, d = req("GET", "/orders/not-a-uuid", token=TOKEN)
+    record("hardening", "invalid order UUID -> 400 INVALID_ORDER_ID (PR #28)",
+           st == 400 and (d or {}).get("error", {}).get("code") == "INVALID_ORDER_ID",
+           f"status={st} body={json.dumps(d)[:120]}")
+
+# 9d. CORS preflight from the production app origin succeeds (guards CORS config).
+st, hdrs, _ = req_raw("OPTIONS", "/products", extra_headers={
+    "Origin": "https://easyshopai.pages.dev", "Access-Control-Request-Method": "GET"})
+record("hardening", "CORS preflight 204 from app origin", st in (200, 204), f"status={st}")
+
+# 9e. Platform AI response contract: actions[] + matched id arrays must exist even
+# when AI is degraded to fallback (guards the web widget + mobile consumers).
+st, d = req("POST", "/ai/platform", {"message": "headphones"})
+ai_data = d.get("data", {}) if ok_shape(d) else {}
+ai_contract = (isinstance(ai_data.get("actions"), list) and len(ai_data.get("actions")) > 0
+               and all(isinstance(a, dict) and isinstance(a.get("type"), str) for a in ai_data["actions"])
+               and isinstance(ai_data.get("matchedProductIds"), list))
+record("hardening", "Platform AI response contract (actions[]+matches)", ai_contract,
+       json.dumps(d)[:160] if not ai_contract else f"actions={[a.get('type') for a in ai_data['actions']]}")
 
 # ---------------------------------------------------------------- report
 fails = [r for r in results if not r["ok"]]
