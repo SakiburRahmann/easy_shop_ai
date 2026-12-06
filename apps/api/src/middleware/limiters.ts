@@ -4,10 +4,12 @@ import { createRateLimiter, type RateLimiter } from '../lib/rate-limit.js';
  * Shared per-process limiter instances. Routes import these so every mount
  * of a path enforces the SAME counters (module singleton per isolate).
  *
- * Each bucket consults its Cloudflare Rate Limiting binding first
- * (edge-wide counters — limits hold across isolates; see rate-limit.ts for
- * the production evidence behind this), then falls back to the in-memory
- * sliding window in wrangler dev / tests.
+ * Each bucket consults its Cloudflare Rate Limiting binding as an ADDITIONAL
+ * edge-wide gate (limits hold across isolates where the binding works), and
+ * the in-memory sliding window ALWAYS runs on top of it — see rate-limit.ts
+ * for the production evidence (Cloudflare developer-platform#123: the
+ * binding's simple mode can over-allow from some colos, so it must never
+ * bypass the per-isolate brake).
  *
  * Buckets (binding declared in apps/api/wrangler.toml):
  * - auth-signup: GoTrue admin API writes; brute-force / enumeration brake.
