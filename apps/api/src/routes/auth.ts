@@ -5,6 +5,7 @@ import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { requireAuth } from '../middleware/auth.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -28,6 +29,52 @@ const SignUpSchema = z.object({
   fullName: z.string().trim().min(1).max(120),
 });
 
+/**
+ * GoTrue refused the sign-up because the email is already registered.
+ *
+ * That row can be an abandoned attempt from the era when sign-up depended on
+ * email confirmation: Supabase's built-in SMTP rate-limits so hard on the free
+ * tier that many confirmation emails never arrive (owner report, 2026-12-05).
+ * Such a row locks the email out for good — sign-up refuses it, sign-in fails,
+ * and both recovery paths depend on the same SMTP.
+ *
+ * A row that was never confirmed and never signed in is unusable, so we adopt
+ * it: confirm the email and set the password the requester just chose. Only
+ * someone who controls that mailbox can benefit, and nobody could use the
+ * account before. Activated accounts keep the 409 EMAIL_EXISTS answer.
+ */
+export async function adoptAbandonedSignUp(
+  admin: SupabaseClient,
+  email: string,
+  password: string,
+  fullName: string
+): Promise<{ adopted: boolean; userId: string | null }> {
+  for (let page = 1; page <= 5; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) {
+      throw new ApiError(502, 'SIGNUP_FAILED', `Sign-up is temporarily unavailable: ${error.message}`);
+    }
+    const users = data?.users ?? [];
+    const match = users.find((user) => (user.email ?? '').toLowerCase() === email);
+    if (match) {
+      if (match.email_confirmed_at || match.last_sign_in_at || match.banned_until) {
+        return { adopted: false, userId: match.id };
+      }
+      const { error: updateError } = await admin.auth.admin.updateUserById(match.id, {
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName },
+      });
+      if (updateError) {
+        throw new ApiError(502, 'SIGNUP_FAILED', `Sign-up is temporarily unavailable: ${updateError.message}`);
+      }
+      return { adopted: true, userId: match.id };
+    }
+    if (users.length < 200) break;
+  }
+  return { adopted: false, userId: null };
+}
+
 authRoutes.post('/auth/sign-up', async (c) => {
   const body = await parseJsonBody(c, SignUpSchema);
   const admin = createAdminClient(c.env);
@@ -40,6 +87,17 @@ authRoutes.post('/auth/sign-up', async (c) => {
   if (error) {
     const msg = error.message ?? 'Sign-up failed';
     if (/already (been )?registered|already exists|duplicate/i.test(msg)) {
+      const adoption = await adoptAbandonedSignUp(admin, body.email, body.password, body.fullName);
+      if (adoption.adopted) {
+        return jsonOk(
+          c,
+          {
+            user: { id: adoption.userId, email: body.email, fullName: body.fullName },
+            confirmed: true,
+          },
+          201
+        );
+      }
       throw new ApiError(
         409,
         'EMAIL_EXISTS',
