@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
-import { getSupabaseClient } from './supabase';
+import { loadSupabaseClient } from './supabase';
 import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from './api-client';
 import { mapAuthError, normalizeAuthEmail } from './auth-utils';
 
@@ -58,33 +58,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const gt = getOrCreateGuestToken();
     setGuestToken(gt);
-    const supabase = getSupabaseClient();
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) {
-        void refreshProfile();
-      }
-      setLoading(false);
-    });
+    // PERF: supabase-js is dynamically imported (see lib/supabase.ts) so the
+    // ~50 kB gz library never blocks hydration; session restore runs as soon
+    // as the async chunk lands (fetch starts immediately after mount, in
+    // parallel with paint). Signed-in users may see the logged-out header for
+    // a sub-second window on first visit — same tradeoff Next makes for any
+    // client-side session store.
+    let cancelled = false;
+    let subscription: { unsubscribe: () => void } | null = null;
+    void loadSupabaseClient()
+      .then((supabase) => {
+        if (cancelled) return;
+        supabase.auth.getSession().then(({ data }) => {
+          if (cancelled) return;
+          setSession(data.session);
+          setUser(data.session?.user ?? null);
+          if (data.session?.user) {
+            void refreshProfile();
+          }
+          setLoading(false);
+        });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-      if (event === 'PASSWORD_RECOVERY') {
-        setPasswordRecovery(true);
-      }
-      if (nextSession?.user) {
-        void refreshProfile();
-      } else {
-        setProfile(null);
-        setOwnedStores([]);
-      }
-    });
+        const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+          setSession(nextSession);
+          setUser(nextSession?.user ?? null);
+          if (event === 'PASSWORD_RECOVERY') {
+            setPasswordRecovery(true);
+          }
+          if (nextSession?.user) {
+            void refreshProfile();
+          } else {
+            setProfile(null);
+            setOwnedStores([]);
+          }
+        });
+        subscription = listener.subscription;
+      })
+      .catch(() => {
+        // Never leave the UI stuck in loading if the chunk fails to load
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
-      listener.subscription.unsubscribe();
+      cancelled = true;
+      subscription?.unsubscribe();
     };
   }, [refreshProfile]);
 
@@ -93,7 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const supabase = getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     const cleanEmail = normalizeAuthEmail(email);
     const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     return { error: error ? mapAuthError(error.message) : null };
@@ -105,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * using the same trimmed/lowercased email so autofill trailing spaces never break login.
    */
   const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-    const supabase = getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     const cleanEmail = normalizeAuthEmail(email);
     const cleanName = fullName.trim();
     let createdViaApi = false;
@@ -140,7 +158,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
-    const supabase = getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     const cleanEmail = normalizeAuthEmail(email);
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
@@ -149,7 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updatePassword = useCallback(async (newPassword: string) => {
-    const supabase = getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (!error) {
       setPasswordRecovery(false);
@@ -158,7 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    const supabase = getSupabaseClient();
+    const supabase = await loadSupabaseClient();
     setPasswordRecovery(false);
     await supabase.auth.signOut();
   }, []);

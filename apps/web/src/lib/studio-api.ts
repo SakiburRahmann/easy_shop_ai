@@ -9,7 +9,7 @@ import type {
   StoreWebsiteDTO,
 } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from './api-client';
-import { getSupabaseClient } from './supabase';
+import { loadSupabaseClient } from './supabase';
 
 export function formatMoneyCents(cents: number, currency = 'USD'): string {
   const value = Number.isFinite(cents) ? cents / 100 : 0;
@@ -437,7 +437,7 @@ export async function uploadMediaAsset(
   storeId: string,
   file: File
 ): Promise<string> {
-  const supabase = getSupabaseClient();
+  const supabase = await loadSupabaseClient();
   const ext = file.name.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'png';
   const safePath = `${storeId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from(bucket).upload(safePath, file, {

@@ -1,5 +1,5 @@
 import type { ApiResponse, PaginatedMeta } from '@easyshop/shared';
-import { getSupabaseClient } from './supabase';
+import { loadSupabaseClient } from './supabase';
 import { API_ORIGIN } from './site-config';
 
 /** Backend API origin — resolved centrally in lib/site-config from
@@ -51,7 +51,7 @@ export async function apiRequest<T, M = PaginatedMeta>(
   path: string,
   init: RequestInit = {}
 ): Promise<{ data: T; meta?: M }> {
-  const supabase = getSupabaseClient();
+  const supabase = await loadSupabaseClient();
   const {
     data: { session },
   } = await supabase.auth.getSession();
