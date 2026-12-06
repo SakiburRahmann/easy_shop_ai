@@ -64,6 +64,66 @@ export function resolvePagesApiOrigin(env?: {
   );
 }
 
+/**
+ * Request-time SEO fallbacks for the Pages Functions, resolved from the Pages
+ * project env so a custom-domain deployment changes env vars, never code
+ * (owner no-hardcoding directive — extends #118's API_ORIGIN sweep to the
+ * remaining display fallbacks).
+ */
+export interface PagesSeoFallbackEnv {
+  /** Storefront slug served when a /store URL carries none. */
+  STORE_PREVIEW_SLUG?: string;
+  /** OG image for stores when the store has no usable image. */
+  OG_IMAGE_FALLBACK_STORE?: string;
+  /** OG image for products when the product has no usable image. */
+  OG_IMAGE_FALLBACK_PRODUCT?: string;
+}
+
+/** Production fallbacks — the exact values previously hardcoded, so behavior
+ * stays byte-identical when env is absent (local dev, tests, CI). */
+export const DEFAULT_STORE_PREVIEW_SLUG = 'atelier-kuro';
+export const DEFAULT_OG_IMAGE_STORE =
+  'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80';
+export const DEFAULT_OG_IMAGE_PRODUCT =
+  'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1200&q=80';
+
+/** URL-path-safe lowercase slug; null when unusable (fail closed). */
+export function normalizeSeoSlug(raw: string | undefined | null): string | null {
+  const trimmed = (raw ?? '').trim().toLowerCase();
+  if (!trimmed || trimmed.length > 96) return null;
+  return /^[a-z0-9][a-z0-9-]*$/.test(trimmed) ? trimmed : null;
+}
+
+/** Absolute http(s) URL with path preserved (OG images need the full URL). */
+export function normalizeSeoImageUrl(raw: string | undefined | null): string | null {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export interface StorefrontSeoFallbacks {
+  storePreviewSlug: string;
+  ogImageStore: string;
+  ogImageProduct: string;
+}
+
+/** Pure resolver (DI-friendly) for the Pages Functions' SEO fallback config. */
+export function resolveStorefrontSeoFallbacks(
+  env: PagesSeoFallbackEnv = {},
+): StorefrontSeoFallbacks {
+  return {
+    storePreviewSlug: normalizeSeoSlug(env.STORE_PREVIEW_SLUG) ?? DEFAULT_STORE_PREVIEW_SLUG,
+    ogImageStore: normalizeSeoImageUrl(env.OG_IMAGE_FALLBACK_STORE) ?? DEFAULT_OG_IMAGE_STORE,
+    ogImageProduct: normalizeSeoImageUrl(env.OG_IMAGE_FALLBACK_PRODUCT) ?? DEFAULT_OG_IMAGE_PRODUCT,
+  };
+}
+
 function formatSubpageLabel(pageSlug: string): string {
   const clean = pageSlug.trim().toLowerCase();
   if (!clean || clean === 'home') return '';
@@ -87,6 +147,9 @@ export function buildStoreSeoMetadata(input: {
   slug: string;
   pageSlug?: string;
   siteOrigin: string;
+  /** Env-derived overrides (Pages env) — defaults keep behavior identical. */
+  fallbackSlug?: string;
+  fallbackOgImage?: string;
   store?: {
     name?: string | null;
     tagline?: string | null;
@@ -96,7 +159,7 @@ export function buildStoreSeoMetadata(input: {
     coverUrl?: string | null;
   } | null;
 }): StoreSeoMetadata {
-  const slug = input.slug || 'atelier-kuro';
+  const slug = input.slug || input.fallbackSlug || DEFAULT_STORE_PREVIEW_SLUG;
   const pageSlug = (input.pageSlug || 'home').trim() || 'home';
   const subLabel = formatSubpageLabel(pageSlug);
   const storeName = input.store?.name?.trim() || slug;
@@ -115,7 +178,8 @@ export function buildStoreSeoMetadata(input: {
   const ogImage =
     input.store?.ogImageUrl?.trim() ||
     input.store?.coverUrl?.trim() ||
-    'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80';
+    input.fallbackOgImage ||
+    DEFAULT_OG_IMAGE_STORE;
 
   return { title, description, ogImage, ogUrl, ogType: 'website' };
 }
@@ -132,6 +196,8 @@ export interface ProductSeoMetadata {
 export function buildProductSeoMetadata(input: {
   slug: string;
   siteOrigin: string;
+  /** Env-derived OG fallback (Pages env) — default keeps behavior identical. */
+  fallbackOgImage?: string;
   product?: {
     title?: string | null;
     subtitle?: string | null;
@@ -160,7 +226,8 @@ export function buildProductSeoMetadata(input: {
     'Discover verified products on EasyShop AI Marketplace.';
   const ogImage =
     (Array.isArray(prod?.images) && prod.images[0]) ||
-    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1200&q=80';
+    input.fallbackOgImage ||
+    DEFAULT_OG_IMAGE_PRODUCT;
 
   let jsonLd = '';
   if (prod?.title) {
