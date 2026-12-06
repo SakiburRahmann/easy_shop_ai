@@ -60,7 +60,10 @@ export class RateLimiterDO {
     const windowStart = Math.floor(current / windowMs) * windowMs;
     const storageKey = `${key}:${windowStart}`;
     const count = (await this.state.storage.get<number>(storageKey)) ?? 0;
-    if (count >= max) return false;
+    if (count >= max) {
+      console.log(`[rate-limit-do] deny ${storageKey} count=${count} max=${max}`);
+      return false;
+    }
     await this.state.storage.put(storageKey, count + 1);
     await this.rememberWindowMs(windowMs);
     await this.ensurePurgeAlarm(windowMs);
