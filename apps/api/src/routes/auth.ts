@@ -13,6 +13,7 @@ import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { requireAuth } from '../middleware/auth.js';
+import { authSignupLimiter } from '../middleware/limiters.js';
 
 export const authRoutes = new Hono<AppEnv>();
 
@@ -30,7 +31,7 @@ export const authRoutes = new Hono<AppEnv>();
  * client signs in immediately afterwards. The `handle_new_user` DB trigger
  * still fires, so the profile row is created as usual.
  */
-authRoutes.post('/auth/sign-up', async (c) => {
+authRoutes.post('/auth/sign-up', authSignupLimiter.middleware, async (c) => {
   let raw: unknown;
   try {
     raw = await c.req.json();

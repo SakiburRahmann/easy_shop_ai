@@ -14,6 +14,7 @@ import { mapWebsiteRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
+import { aiLimiter } from '../middleware/limiters.js';
 
 export const sellerAiRoutes = new Hono<AppEnv>();
 
@@ -181,7 +182,7 @@ const SellerPlannerSchema = {
   required: ['reply'],
 };
 
-sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, async (c) => {
+sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
   const store = await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, SellerAIRequestSchema);

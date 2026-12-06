@@ -11,6 +11,7 @@ import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
+import { aiLimiter } from '../middleware/limiters.js';
 
 export const aiRoutes = new Hono<AppEnv>();
 
@@ -48,7 +49,7 @@ const PlatformPlannerSchema = {
   required: ['reply', 'actionType'],
 };
 
-aiRoutes.post('/ai/platform', async (c) => {
+aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
   const body = await parseJsonBody(c, PlatformAIRequestSchema);
   const admin = createAdminClient(c.env);
 

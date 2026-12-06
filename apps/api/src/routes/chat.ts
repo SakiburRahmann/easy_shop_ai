@@ -11,6 +11,7 @@ import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { requireAuth } from '../middleware/auth.js';
+import { storeChatLimiter } from '../middleware/limiters.js';
 
 export const chatRoutes = new Hono<AppEnv>();
 
@@ -100,7 +101,7 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   });
 });
 
-chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, async (c) => {
+chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
   const userId = c.get('userId')!;
   const body = await parseJsonBody(c, SendChatMessageSchema);

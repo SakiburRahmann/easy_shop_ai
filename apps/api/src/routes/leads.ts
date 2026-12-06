@@ -4,10 +4,11 @@ import { SubmitLeadFormSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
+import { analyticsTrackLimiter, leadsLimiter } from '../middleware/limiters.js';
 
 export const leadsRoutes = new Hono<AppEnv>();
 
-leadsRoutes.post('/stores/:slug/leads', async (c) => {
+leadsRoutes.post('/stores/:slug/leads', leadsLimiter.middleware, async (c) => {
   const slug = c.req.param('slug');
   const body = await parseJsonBody(c, SubmitLeadFormSchema);
   const admin = createAdminClient(c.env);
@@ -58,7 +59,7 @@ const TrackEventSchema = z.object({
   metadata: z.record(z.unknown()).default({}),
 });
 
-leadsRoutes.post('/analytics/track', async (c) => {
+leadsRoutes.post('/analytics/track', analyticsTrackLimiter.middleware, async (c) => {
   const body = await parseJsonBody(c, TrackEventSchema);
   const admin = createAdminClient(c.env);
   await admin.from('store_analytics_events').insert({

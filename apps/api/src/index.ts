@@ -4,6 +4,7 @@ import { registerErrorHandlers } from './lib/errors.js';
 import { isAllowedCorsOrigin } from './lib/security.js';
 import type { AppEnv } from './lib/types.js';
 import { requestContext } from './middleware/auth.js';
+import { securityHeaders } from './middleware/security-headers.js';
 import { adminReadRoutes } from './routes/admin-read.js';
 import { adminRoutes } from './routes/admin.js';
 import { aiRoutes } from './routes/ai.js';
@@ -23,6 +24,8 @@ import { storesRoutes } from './routes/stores.js';
 export type { Env, AppEnv, AuthUser } from './lib/types.js';
 
 const app = new Hono<AppEnv>();
+
+app.use('*', securityHeaders);
 
 app.use(
   '*',
