@@ -12,7 +12,7 @@ import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
-import { requireAuth } from '../middleware/auth.js';
+import { chatIdentity } from '../lib/chat-identity.js';
 import { storeChatLimiter } from '../middleware/limiters.js';
 
 export const chatRoutes = new Hono<AppEnv>();
@@ -30,13 +30,20 @@ const StoreAiStructuredSchema = {
   required: ['reply', 'escalated'],
 };
 
-async function getOrCreateConversation(admin: ReturnType<typeof createAdminClient>, storeId: string, customerId: string) {
-  const { data: existing } = await admin
+interface ChatIdentity {
+  userId: string | null;
+  guestToken: string | null;
+}
+
+async function getOrCreateConversation(admin: ReturnType<typeof createAdminClient>, storeId: string, identity: ChatIdentity) {
+  const base = admin
     .from('chat_conversations')
     .select('*, stores(id, name, slug)')
-    .eq('store_id', storeId)
-    .eq('customer_id', customerId)
-    .maybeSingle();
+    .eq('store_id', storeId);
+  const { data: existing } = await (identity.userId
+    ? base.eq('customer_id', identity.userId)
+    : base.eq('guest_token', identity.guestToken ?? '')
+  ).maybeSingle();
 
   if (existing) return existing;
 
@@ -44,7 +51,9 @@ async function getOrCreateConversation(admin: ReturnType<typeof createAdminClien
     .from('chat_conversations')
     .insert({
       store_id: storeId,
-      customer_id: customerId,
+      ...(identity.userId
+        ? { customer_id: identity.userId }
+        : { guest_token: identity.guestToken }),
       mode: 'ai',
     })
     .select('*, stores(id, name, slug)')
@@ -61,10 +70,10 @@ async function getOrCreateConversation(admin: ReturnType<typeof createAdminClien
   return created;
 }
 
-chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
+chatRoutes.get('/stores/:storeId/chat', chatIdentity, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
-  const userId = c.get('userId')!;
+  const identity: ChatIdentity = { userId: c.get('userId') ?? null, guestToken: c.get('guestToken') ?? null };
   const admin = createAdminClient(c.env);
 
   const { data: store } = await admin
@@ -75,7 +84,7 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
   if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
-  const conv = await getOrCreateConversation(admin, storeId, userId);
+  const conv = await getOrCreateConversation(admin, storeId, identity);
 
   await admin
     .from('chat_conversations')
@@ -105,10 +114,10 @@ chatRoutes.get('/stores/:storeId/chat', requireAuth, async (c) => {
   });
 });
 
-chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.middleware, async (c) => {
+chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
-  const userId = c.get('userId')!;
+  const identity: ChatIdentity = { userId: c.get('userId') ?? null, guestToken: c.get('guestToken') ?? null };
   const body = await parseJsonBody(c, SendChatMessageSchema);
   const admin = createAdminClient(c.env);
 
@@ -120,7 +129,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
   if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
 
-  const conv = await getOrCreateConversation(admin, storeId, userId);
+  const conv = await getOrCreateConversation(admin, storeId, identity);
   const nowIso = new Date().toISOString();
 
   // Save customer message
@@ -128,7 +137,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
     .from('chat_messages')
     .insert({
       conversation_id: conv.id,
-      sender_id: userId,
+      sender_id: identity.userId,
       sender_role: 'customer',
       content: body.content,
     })
@@ -229,13 +238,16 @@ chatRoutes.post('/stores/:storeId/chat/messages', requireAuth, storeChatLimiter.
         .select('code, description, type, value, min_order_cents, expires_at')
         .eq('store_id', storeId)
         .eq('is_active', true),
-      admin
-        .from('orders')
-        .select('order_number, status, total_cents, tracking_number, created_at')
-        .eq('store_id', storeId)
-        .eq('customer_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(10),
+      // Guests have no order history to ground the AI in — pass an empty list.
+      identity.userId
+        ? admin
+            .from('orders')
+            .select('order_number, status, total_cents, tracking_number, created_at')
+            .eq('store_id', storeId)
+            .eq('customer_id', identity.userId)
+            .order('created_at', { ascending: false })
+            .limit(10)
+        : Promise.resolve({ data: [] }),
       admin
         .from('chat_messages')
         .select('sender_role, content')
