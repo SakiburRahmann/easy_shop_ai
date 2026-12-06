@@ -102,7 +102,7 @@ function SearchInner() {
 
   return (
     <div className="py-6">
-      <h1 className="text-2xl font-bold text-zinc-900">
+      <h1 className="font-display text-[26px] font-semibold leading-tight text-zinc-900">
         {params.get('q') ? `Results for “${params.get('q')}”` : 'Search the marketplace'}
       </h1>
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
@@ -121,7 +121,7 @@ function SearchInner() {
                   setSelectedCategory(e.target.value);
                   setSelectedSubcategory('');
                 }}
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
               >
                 <option value="">All categories</option>
                 {BUSINESS_TAXONOMY.map((c) => (
@@ -141,7 +141,7 @@ function SearchInner() {
                 value={selectedSubcategory}
                 onChange={(e) => setSelectedSubcategory(e.target.value)}
                 disabled={subcategories.length === 0}
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500 disabled:bg-zinc-50 disabled:text-zinc-400"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-400"
               >
                 <option value="">
                   {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
@@ -161,7 +161,7 @@ function SearchInner() {
                 id="fulfillmentType"
                 name="fulfillmentType"
                 defaultValue={params.get('fulfillmentType') ?? ''}
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
               >
                 <option value="">All types</option>
                 <option value="physical">Physical products</option>
@@ -179,7 +179,7 @@ function SearchInner() {
                   step="0.01"
                   placeholder="$ Min"
                   defaultValue={centsToDollarsInput(params.get('minPriceCents'))}
-                  className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                  className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink"
                   aria-label="Minimum price in USD"
                 />
                 <input
@@ -189,7 +189,7 @@ function SearchInner() {
                   step="0.01"
                   placeholder="$ Max"
                   defaultValue={centsToDollarsInput(params.get('maxPriceCents'))}
-                  className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+                  className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink"
                   aria-label="Maximum price in USD"
                 />
               </div>
@@ -202,7 +202,7 @@ function SearchInner() {
                 id="minRating"
                 name="minRating"
                 defaultValue={params.get('minRating') ?? ''}
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
               >
                 <option value="">Any rating</option>
                 <option value="4.5">4.5 &amp; up</option>
@@ -218,7 +218,7 @@ function SearchInner() {
                 id="sort"
                 name="sort"
                 defaultValue={params.get('sort') ?? 'relevance'}
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
               >
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -229,11 +229,11 @@ function SearchInner() {
             </div>
             <button
               type="submit"
-              className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+              className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
             >
               Apply filters
             </button>
-            <Link href="/search" className="block text-center text-sm text-zinc-500 hover:text-zinc-700">
+            <Link href="/search" className="block text-center text-sm text-zinc-500 hover:text-accent">
               Clear all
             </Link>
           </form>

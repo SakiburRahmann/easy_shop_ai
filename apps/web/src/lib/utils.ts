@@ -22,19 +22,22 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** Deterministic gradient per store/product id for placeholder art before uploads exist. */
+/** Deterministic muted placeholder art per store/product id while no upload exists (DESIGN.md). */
 export function gradientFor(seed: string): string {
+  // "Ink & Teal" system: quiet studio-neutral tones with white overlay text kept
+  // readable — replaces the loud random purple/orange/cyan gradients that read
+  // as AI slop. Still deterministic per seed so lists stay visually varied.
   const palettes = [
-    'from-indigo-500 to-purple-500',
-    'from-rose-500 to-orange-400',
-    'from-sky-500 to-emerald-400',
-    'from-amber-500 to-pink-500',
-    'from-cyan-500 to-blue-600',
-    'from-violet-500 to-fuchsia-500',
+    'from-zinc-700 to-zinc-800',
+    'from-stone-600 to-stone-700',
+    'from-slate-600 to-slate-700',
+    'from-teal-800 to-teal-900',
+    'from-zinc-600 to-zinc-700',
+    'from-stone-700 to-stone-800',
   ];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  return palettes[hash % palettes.length] ?? 'from-indigo-500 to-purple-500';
+  return palettes[hash % palettes.length] ?? 'from-zinc-700 to-zinc-800';
 }
 
 export function initialsFor(name: string): string {

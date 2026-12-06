@@ -136,7 +136,7 @@ function LoginForm() {
     return (
       <div className="mx-auto max-w-md py-14">
         <Card className="p-8">
-          <h1 className="text-2xl font-bold text-zinc-900">Set a new password</h1>
+          <h1 className="font-display text-[28px] font-semibold leading-tight text-zinc-900">Set a new password</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Choose a strong new password for your EasyShop AI account.
           </p>
@@ -154,7 +154,7 @@ function LoginForm() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
                 placeholder="At least 8 characters"
               />
             </div>
@@ -171,7 +171,7 @@ function LoginForm() {
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
                 placeholder="Repeat new password"
               />
             </div>
@@ -194,10 +194,11 @@ function LoginForm() {
   }
 
   return (
-    <div className="mx-auto max-w-md py-14">
+    <div className="mx-auto max-w-md py-16">
       <Card className="p-8">
-        <h1 className="text-2xl font-bold text-zinc-900">Welcome back</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
+        <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Welcome back</h1>
+        <p className="mt-1.5 text-sm text-zinc-500">
           Sign in to check out, chat with stores, and manage your orders.
         </p>
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
@@ -213,7 +214,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={errorMentions(error, 'email') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
               placeholder="you@example.com"
             />
           </div>
@@ -230,7 +231,7 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
                 placeholder="••••••••"
               />
               <button
@@ -261,7 +262,7 @@ function LoginForm() {
               type="button"
               disabled={busy}
               onClick={() => void forgot()}
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+              className="text-sm font-medium text-accent hover:text-accent-strong disabled:opacity-50"
             >
               Forgot password?
             </button>
@@ -269,7 +270,7 @@ function LoginForm() {
         </form>
         <p className="mt-4 text-center text-sm text-zinc-500">
           New here?{' '}
-          <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-700">
+          <Link href="/register" className="font-medium text-accent hover:text-accent-strong">
             Create an account
           </Link>
         </p>

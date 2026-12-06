@@ -104,8 +104,8 @@ function DirectoryInner() {
 
   return (
     <div className="py-6">
-      <header className="rounded-2xl bg-gradient-to-r from-zinc-900 to-zinc-700 px-6 py-10 text-white sm:px-10">
-        <h1 className="text-2xl font-bold sm:text-3xl">Browse All Stores</h1>
+      <header className="rounded-2xl bg-ink px-6 py-10 text-white sm:px-10">
+        <h1 className="font-display text-[28px] font-semibold tracking-tight sm:text-3xl">Browse All Stores</h1>
         <p className="mt-2 max-w-xl text-sm text-zinc-300">
           Every store on the marketplace, independently owned. Search by name, category, or the
           products they sell, then follow your favorites.
@@ -124,12 +124,12 @@ function DirectoryInner() {
             name="q"
             defaultValue={params.get('q') ?? ''}
             placeholder="Search stores, brands, or products they sell…"
-            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
+            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm outline-none focus:ring-2 focus:ring-accent/40"
             aria-label="Search stores"
           />
           <button
             type="submit"
-            className="h-11 shrink-0 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Search
           </button>
@@ -147,7 +147,7 @@ function DirectoryInner() {
                 href={buildHref({ sort: s.value, page: '' })}
                 className={
                   active
-                    ? 'rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white'
+                    ? 'rounded-full bg-ink px-4 py-2 text-sm font-medium text-white'
                     : 'rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
                 }
               >
@@ -163,7 +163,7 @@ function DirectoryInner() {
               aria-label="Filter by subcategory"
               value={activeSubcategoryId}
               onChange={(e) => router.push(buildHref({ subcategoryId: e.target.value, page: '' }))}
-              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
+              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-ink"
             >
               <option value="">All subcategories</option>
               {activeCategory.subcategories.map((sub) => (
@@ -177,7 +177,7 @@ function DirectoryInner() {
             aria-label="Filter by minimum rating"
             value={activeMinRating}
             onChange={(e) => router.push(buildHref({ minRating: e.target.value, page: '' }))}
-            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
+            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-ink"
           >
             <option value="">Any rating</option>
             <option value="4.5">4.5★ &amp; up</option>
@@ -187,7 +187,7 @@ function DirectoryInner() {
           {(params.get('q') || activeCategoryId || activeSubcategoryId || activeMinRating) && (
             <Link
               href="/stores"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              className="text-xs font-medium text-accent hover:text-accent-strong"
             >
               Reset filters
             </Link>

@@ -1,7 +1,22 @@
 import type { Metadata } from 'next';
+import { Public_Sans, Source_Serif_4 } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
 import './globals.css';
+
+// "Ink & Teal" type system (DESIGN.md): Public Sans for UI/body, Source Serif 4
+// for display headings — a deliberate human pairing instead of the default
+// Tailwind look.
+const publicSans = Public_Sans({
+  subsets: ['latin'],
+  variable: '--font-public-sans',
+  display: 'swap',
+});
+const sourceSerif = Source_Serif_4({
+  subsets: ['latin'],
+  variable: '--font-source-serif-4',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://easyshopai.pages.dev'),
@@ -39,7 +54,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
       <head>
         {/* Warm up the cross-origin connections the app makes on first paint. */}
         <link rel="preconnect" href="https://svalsqonflrvtmvrnafa.supabase.co" crossOrigin="anonymous" />

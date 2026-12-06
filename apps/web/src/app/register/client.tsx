@@ -57,10 +57,11 @@ export default function RegisterPage() {
     : '/login';
 
   return (
-    <div className="mx-auto max-w-md py-14">
+    <div className="mx-auto max-w-md py-16">
       <Card className="p-8">
-        <h1 className="text-2xl font-bold text-zinc-900">Create your account</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
+        <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Create your account</h1>
+        <p className="mt-1.5 text-sm text-zinc-500">
           Shop the marketplace — and become a seller whenever you like.
         </p>
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
@@ -75,7 +76,7 @@ export default function RegisterPage() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               aria-invalid={errorMentions(error, 'name') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
               placeholder="Alex Chen"
             />
           </div>
@@ -91,7 +92,7 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={errorMentions(error, 'email') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
               placeholder="you@example.com"
             />
           </div>
@@ -110,7 +111,7 @@ export default function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
                 aria-describedby="password-hint"
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25"
+                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
                 placeholder="At least 8 characters"
               />
               <button
@@ -130,7 +131,7 @@ export default function RegisterPage() {
               {isEmailExistsError(error) && (
                 <Link
                   href={loginHref}
-                  className="mt-1 inline-block font-semibold text-indigo-700 underline underline-offset-2"
+                  className="mt-1 inline-block font-semibold text-accent-strong underline underline-offset-2"
                 >
                   Sign in with this email instead →
                 </Link>
@@ -143,7 +144,7 @@ export default function RegisterPage() {
         </form>
         <p className="mt-4 text-center text-sm text-zinc-500">
           Already have an account?{' '}
-          <Link href={loginHref} className="font-medium text-indigo-600 hover:text-indigo-700">
+          <Link href={loginHref} className="font-medium text-accent hover:text-accent-strong">
             Sign in
           </Link>
         </p>

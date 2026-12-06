@@ -144,7 +144,7 @@ export default function ComparePage() {
               <div className="flex flex-wrap justify-center gap-3">
                 <Link
                   href="/search"
-                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+                  className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
                 >
                   Browse products
                 </Link>
@@ -175,7 +175,7 @@ export default function ComparePage() {
           <p className="mt-1 text-sm text-zinc-500">Comparing {products.length} of up to 4 products</p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/search" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+          <Link href="/search" className="text-sm font-medium text-accent hover:text-accent-strong">
             + Add another
           </Link>
           <button
@@ -225,7 +225,7 @@ export default function ComparePage() {
                         </div>
                       )}
                     </div>
-                    <span className="line-clamp-2 min-h-[2.5rem] font-semibold text-zinc-900 hover:text-indigo-700">
+                    <span className="line-clamp-2 min-h-[2.5rem] font-semibold text-zinc-900 hover:text-accent">
                       {p.title}
                     </span>
                   </Link>
@@ -233,7 +233,7 @@ export default function ComparePage() {
                     {p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
                       <Link
                         href={`/product/${p.slug}`}
-                        className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                        className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-ink-strong"
                       >
                         Choose slot
                       </Link>
@@ -242,7 +242,7 @@ export default function ComparePage() {
                         type="button"
                         disabled={isProductUnavailable(p)}
                         onClick={() => void quickAdd(p)}
-                        className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                        className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-ink-strong disabled:opacity-50"
                       >
                         {addedId === p.id ? 'Added ✓' : isProductUnavailable(p) ? 'Out of stock' : 'Add to cart'}
                       </button>
