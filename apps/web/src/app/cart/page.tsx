@@ -116,37 +116,38 @@ function CartView() {
                     {group.items.map((item) => {
                       const busy = busyId === item.id;
                       return (
-                        <div key={item.id}>
-                          <CartLineRow
-                            item={item}
-                            currency={currency}
-                            busy={busy}
-                            onQuantityChange={(quantity) => changeQuantity(item, quantity)}
-                            onRemove={() => void run(item.id, () => removeItem(item.id), 'Could not remove the item.')}
-                          />
-                          {item.fulfillmentType === 'service' ? (
-                            <div className="pb-5">
-                              <button
-                                type="button"
-                                onClick={() => setPickingFor(pickingFor === item.id ? null : item.id)}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 underline-offset-4 hover:underline"
-                              >
-                                <CalendarClock className="h-3.5 w-3.5" />
-                                {item.serviceSlot ? 'Change time' : 'Pick a date and time'}
-                              </button>
-                              {pickingFor === item.id ? (
-                                <div className="mt-3">
-                                  <ServiceSlotPicker
-                                    productId={item.productId}
-                                    selected={(item.serviceSlot as unknown as CartServiceSlot | null) ?? null}
-                                    busy={busy}
-                                    onConfirm={(slot) => changeSlot(item, slot)}
-                                  />
-                                </div>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
+                        <CartLineRow
+                          key={item.id}
+                          item={item}
+                          currency={currency}
+                          busy={busy}
+                          onQuantityChange={(quantity) => changeQuantity(item, quantity)}
+                          onRemove={() => void run(item.id, () => removeItem(item.id), 'Could not remove the item.')}
+                          footer={
+                            item.fulfillmentType === 'service' ? (
+                              <div className="mt-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setPickingFor(pickingFor === item.id ? null : item.id)}
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 underline-offset-4 hover:underline"
+                                >
+                                  <CalendarClock className="h-3.5 w-3.5" />
+                                  {item.serviceSlot ? 'Change time' : 'Pick a date and time'}
+                                </button>
+                                {pickingFor === item.id ? (
+                                  <div className="mt-3">
+                                    <ServiceSlotPicker
+                                      productId={item.productId}
+                                      selected={(item.serviceSlot as unknown as CartServiceSlot | null) ?? null}
+                                      busy={busy}
+                                      onConfirm={(slot) => changeSlot(item, slot)}
+                                    />
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null
+                          }
+                        />
                       );
                     })}
                   </ul>

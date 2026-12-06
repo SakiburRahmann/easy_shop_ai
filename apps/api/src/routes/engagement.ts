@@ -12,6 +12,7 @@ export const engagementRoutes = new Hono<AppEnv>();
 engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
+  if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const body = (await parseJsonBody(c, CreateReviewSchema as never)) as {
     rating: number;
     title?: string;
@@ -45,6 +46,7 @@ engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => 
 engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
+  if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const body = (await parseJsonBody(c, CreateReviewSchema as never)) as {
     rating: number;
     title?: string;
@@ -138,6 +140,8 @@ engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
   const admin = createAdminClient(c.env);
+  const { data: prod } = await admin.from('products').select('id').eq('id', productId).maybeSingle();
+  if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
   const { error } = await admin
     .from('wishlists')
     .upsert({ user_id: userId, product_id: productId }, { onConflict: 'user_id,product_id' });
@@ -175,6 +179,8 @@ engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
   const admin = createAdminClient(c.env);
+  const { data: store } = await admin.from('stores').select('id').eq('id', storeId).maybeSingle();
+  if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
   const { error } = await admin
     .from('store_follows')
     .upsert({ user_id: userId, store_id: storeId }, { onConflict: 'user_id,store_id' });

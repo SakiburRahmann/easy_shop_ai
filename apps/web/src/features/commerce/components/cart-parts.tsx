@@ -28,7 +28,7 @@ export function ProductThumb({ images, title, className = 'h-20 w-20' }: { image
   );
 }
 
-export function CartLineRow({ item, currency, busy = false, onQuantityChange, onRemove }: { item: CartItemDTO; currency?: string | null; busy?: boolean; onQuantityChange?: (quantity: number) => void; onRemove?: () => void }) {
+export function CartLineRow({ item, currency, busy = false, onQuantityChange, onRemove, footer }: { item: CartItemDTO; currency?: string | null; busy?: boolean; onQuantityChange?: (quantity: number) => void; onRemove?: () => void; footer?: React.ReactNode }) {
   const maxQuantity = item.product.trackInventory && item.product.stockQty > 0 ? Math.min(999, item.product.stockQty) : 999;
   const outOfStock = item.product.trackInventory && item.product.stockQty <= 0;
   return (
@@ -63,6 +63,7 @@ export function CartLineRow({ item, currency, busy = false, onQuantityChange, on
             </button>
           ) : null}
         </div>
+        {footer}
       </div>
     </li>
   );
