@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Public_Sans, Source_Serif_4 } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
+import { API_ORIGIN, SITE_ORIGIN, SUPABASE_ORIGIN } from '@/lib/site-config';
 import './globals.css';
 
 // "Ink & Teal" type system (DESIGN.md): Public Sans for UI/body, Source Serif 4
@@ -19,7 +20,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://easyshopai.pages.dev'),
+  metadataBase: new URL(SITE_ORIGIN),
   title: {
     default: 'EasyShop AI — Hybrid Marketplace & Storefront Studio',
     template: '%s | EasyShop AI',
@@ -57,8 +58,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
       <head>
         {/* Warm up the cross-origin connections the app makes on first paint. */}
-        <link rel="preconnect" href="https://svalsqonflrvtmvrnafa.supabase.co" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://easyshop-api.easyshop-api.workers.dev" crossOrigin="anonymous" />
+        <link rel="preconnect" href={SUPABASE_ORIGIN} crossOrigin="anonymous" />
+        <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
       </head>

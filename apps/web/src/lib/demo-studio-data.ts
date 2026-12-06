@@ -6,6 +6,7 @@ import type {
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
+import { absoluteUrl, SITE_ORIGIN } from './site-config';
 import type {
   AbandonedCartDTO,
   AnalyticsPayload,
@@ -240,7 +241,7 @@ export const DEMO_PRODUCTS: ProductDTO[] = [
     compareAtPriceCents: 9900,
     stockQty: 999,
     trackInventory: false,
-    digitalFileUrl: 'https://easyshopai.pages.dev/downloads/apex-ui-kit-v2.zip',
+    digitalFileUrl: absoluteUrl(SITE_ORIGIN, '/downloads/apex-ui-kit-v2.zip'),
     serviceSlots: [],
     wholesaleTiers: [{ minQty: 5, unitPriceCents: 5900 }],
     images: ['https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=1000&q=80'],
