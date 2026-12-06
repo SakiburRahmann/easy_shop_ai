@@ -107,7 +107,7 @@ export default function AccountPage() {
           </p>
           <Link
             href="/seller"
-            className="mt-4 inline-block rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink-strong"
+            className="mt-4 inline-block rounded-lg bg-ink px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink-strong"
           >
             Open Seller Studio
           </Link>

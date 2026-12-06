@@ -230,7 +230,14 @@ export default function ComparePage() {
                     </span>
                   </Link>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
+                    {(p.variants?.length ?? 0) > 0 ? (
+                      <Link
+                        href={`/product/${p.slug}`}
+                        className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-ink-strong"
+                      >
+                        Choose options
+                      </Link>
+                    ) : p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
                       <Link
                         href={`/product/${p.slug}`}
                         className="rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-ink-strong"
