@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Bot, Send, UserCheck, X } from 'lucide-react-native';
+import { Send, UserCheck, X } from 'lucide-react-native';
 import type {
   ChatConversationDTO,
   ChatMessageDTO,
@@ -23,7 +23,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
-import { Badge, PrimaryButton } from './UIKit';
+import { Badge } from './UIKit';
 
 interface Props {
   visible: boolean;
@@ -32,6 +32,39 @@ interface Props {
   onClose: () => void;
   onRequireSignIn: () => void;
   onNavigateProduct: (productId: string) => void;
+}
+
+interface StoreChatPayload {
+  conversation: ChatConversationDTO;
+  messages: ChatMessageDTO[];
+  storeAiConfig?: {
+    enabled: boolean;
+    personaName: string;
+    tone: string;
+  };
+}
+
+interface SendMessagePayload {
+  conversation: ChatConversationDTO;
+  userMessage?: ChatMessageDTO | null;
+  assistantMessage?: ChatMessageDTO | null;
+  messages?: ChatMessageDTO[];
+  aiResult?: { suggestedActions?: StoreAISuggestedAction[] };
+  aiResponse?: { suggestedActions?: StoreAISuggestedAction[] };
+}
+
+function mergeConversationMessages(
+  prev: ChatMessageDTO[],
+  incoming: Array<ChatMessageDTO | null | undefined>
+): ChatMessageDTO[] {
+  const byId = new Map<string, ChatMessageDTO>();
+  for (const m of prev) byId.set(m.id, m);
+  for (const m of incoming) {
+    if (m && m.id) byId.set(m.id, m);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
 }
 
 export function StoreChatModal({
@@ -46,6 +79,7 @@ export function StoreChatModal({
   const { addItem } = useCart();
   const [conversation, setConversation] = useState<ChatConversationDTO | null>(null);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
+  const [personaName, setPersonaName] = useState<string>('Store Concierge');
   const [suggestedActions, setSuggestedActions] = useState<StoreAISuggestedAction[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -54,27 +88,42 @@ export function StoreChatModal({
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
 
-  const loadChat = useCallback(async () => {
-    if (!user || !visible) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await apiGet<{
-        conversation: ChatConversationDTO;
-        messages: ChatMessageDTO[];
-      }>(`/stores/${storeId}/chat`);
-      setConversation(data.conversation);
-      setMessages(data.messages ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load store chat');
-    } finally {
-      setLoading(false);
-    }
-  }, [user, visible, storeId]);
+  const loadChat = useCallback(
+    async (silent = false) => {
+      if (!visible) return;
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+      try {
+        // Guest shoppers use the stable X-Guest-Token automatically attached by apiGet.
+        const { data } = await apiGet<StoreChatPayload>(`/stores/${storeId}/chat`);
+        setConversation(data.conversation);
+        setMessages(data.messages ?? []);
+        if (data.storeAiConfig?.personaName) {
+          setPersonaName(data.storeAiConfig.personaName);
+        }
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : 'Unable to load store chat');
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [visible, storeId]
+  );
 
   useEffect(() => {
-    void loadChat();
-  }, [loadChat]);
+    if (!visible) return;
+    void loadChat(false);
+    const timer = setInterval(() => {
+      void loadChat(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [visible, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
@@ -85,7 +134,7 @@ export function StoreChatModal({
   }, [visible, messages.length]);
 
   useEffect(() => {
-    if (!visible || !conversation?.id) return;
+    if (!visible || !user || !conversation?.id) return;
     const supabase = getSupabaseClient();
     const channel = supabase
       .channel(`mobile-chat-${conversation.id}`)
@@ -98,14 +147,14 @@ export function StoreChatModal({
           filter: `conversation_id=eq.${conversation.id}`,
         },
         () => {
-          void loadChat();
+          void loadChat(true);
         }
       )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [visible, conversation?.id, loadChat]);
+  }, [visible, user, conversation?.id, loadChat]);
 
   async function sendMessage(requestHuman = false) {
     if (sending) return;
@@ -116,21 +165,25 @@ export function StoreChatModal({
     setError(null);
     if (!requestHuman) setInput('');
     try {
-      const { data } = await apiPost<{
-        conversation: ChatConversationDTO;
-        messages?: ChatMessageDTO[];
-        aiResult?: { suggestedActions?: StoreAISuggestedAction[] };
-        aiResponse?: { suggestedActions?: StoreAISuggestedAction[] };
-      }>(`/stores/${storeId}/chat/messages`, {
+      const { data } = await apiPost<SendMessagePayload>(`/stores/${storeId}/chat/messages`, {
         content: text,
         requestHuman,
       });
       setConversation(data.conversation);
+      const returnedMsgs = [
+        ...(data.messages ?? []),
+        data.userMessage,
+        data.assistantMessage,
+      ];
+      if (returnedMsgs.some(Boolean)) {
+        setMessages((prev) => mergeConversationMessages(prev, returnedMsgs));
+      } else {
+        await loadChat(true);
+      }
       const actions = data.aiResult?.suggestedActions ?? data.aiResponse?.suggestedActions;
       if (actions) {
         setSuggestedActions(actions);
       }
-      await loadChat();
     } catch (err) {
       if (!requestHuman && draft.trim()) {
         setInput((current) => (current ? current : draft));
@@ -183,7 +236,7 @@ export function StoreChatModal({
                     ? 'Human Owner Active'
                     : conversation?.mode === 'escalated'
                       ? 'Escalated to Seller'
-                      : 'Store AI Active'
+                      : `${personaName} Active`
                 }
                 tone={conversation?.mode === 'human' ? 'success' : 'primary'}
               />
@@ -194,25 +247,27 @@ export function StoreChatModal({
           </TouchableOpacity>
         </View>
 
-        {!user ? (
-          <View style={styles.authGate}>
-            <Bot size={40} color={COLORS.primary} />
-            <Text style={styles.gateTitle}>Sign in to chat with {storeName}</Text>
-            <Text style={styles.gateSub}>
-              Signed-in shoppers can ask Store AI about stock, sizing, orders, or request the human store owner anytime.
+        {!user && (
+          <View style={styles.guestBar}>
+            <Text style={styles.guestText}>
+              Guest chat session active. No sign-up required.
             </Text>
-            <PrimaryButton
-              label="Sign In / Create Account"
+            <TouchableOpacity
               onPress={() => {
                 onClose();
                 onRequireSignIn();
               }}
-              style={{ marginTop: 12, width: '100%' }}
-            />
+              accessibilityRole="button"
+            >
+              <Text style={styles.guestLink}>Sign in</Text>
+            </TouchableOpacity>
           </View>
-        ) : loading && messages.length === 0 ? (
-          <View style={styles.authGate}>
+        )}
+
+        {loading && messages.length === 0 ? (
+          <View style={styles.loadingState}>
             <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={styles.loadingText}>Connecting to {storeName}...</Text>
           </View>
         ) : (
           <>
@@ -222,14 +277,13 @@ export function StoreChatModal({
                 style={styles.handoffBtn}
                 onPress={() => void sendMessage(true)}
                 disabled={sending}
+                accessibilityRole="button"
               >
                 <UserCheck size={14} color={COLORS.primary} />
                 <Text style={styles.handoffBtnText}>Talk to Human Owner</Text>
               </TouchableOpacity>
             </View>
-
             {error ? <Text style={styles.errBanner}>{error}</Text> : null}
-
             <FlatList
               ref={listRef}
               data={messages}
@@ -238,21 +292,21 @@ export function StoreChatModal({
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
                 <Text style={styles.emptyChat}>
-                  Ask about products, wholesale pricing, shipping, or your orders with {storeName}.
+                  Ask about products, wholesale pricing, shipping, or booking slots with {storeName}.
                 </Text>
               }
               renderItem={({ item }) => {
                 const isCustomer = item.senderRole === 'customer';
                 return (
                   <View style={[styles.bubble, isCustomer ? styles.bubbleUser : styles.bubbleBot]}>
-                    <Text style={styles.senderTag}>
+                    <Text style={[styles.senderTag, isCustomer ? { color: '#CBD5E1' } : null]}>
                       {isCustomer
                         ? 'You'
                         : item.senderRole === 'seller'
                           ? `${storeName} Owner`
                           : item.senderRole === 'system'
                             ? 'System'
-                            : 'Store AI'}
+                            : personaName}
                     </Text>
                     <Text style={[styles.msgText, isCustomer ? { color: '#FFFFFF' } : null]}>
                       {item.content}
@@ -261,7 +315,6 @@ export function StoreChatModal({
                 );
               }}
             />
-
             {suggestedActions.length > 0 && (
               <View style={styles.actionRow}>
                 {suggestedActions.map((act, idx) => (
@@ -278,7 +331,6 @@ export function StoreChatModal({
                 ))}
               </View>
             )}
-
             <View style={styles.composer}>
               <TextInput
                 style={styles.input}
@@ -288,7 +340,7 @@ export function StoreChatModal({
                 onSubmitEditing={() => void sendMessage(false)}
               />
               <TouchableOpacity
-                style={styles.sendBtn}
+                style={[styles.sendBtn, sending ? { opacity: 0.65 } : null]}
                 onPress={() => void sendMessage(false)}
                 disabled={sending}
                 accessibilityLabel="Send message"
@@ -320,9 +372,20 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 18, fontWeight: '700', color: COLORS.ink },
   closeBtn: { padding: 6 },
-  authGate: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
-  gateTitle: { fontSize: 18, fontWeight: '700', color: COLORS.ink, textAlign: 'center' },
-  gateSub: { fontSize: 14, color: COLORS.inkMuted, textAlign: 'center', lineHeight: 20 },
+  guestBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderColor: COLORS.border,
+  },
+  guestText: { fontSize: 12, color: COLORS.inkMuted },
+  guestLink: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
+  loadingState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10 },
+  loadingText: { fontSize: 13, color: COLORS.inkMuted },
   handoffBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -338,7 +401,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.primary,
@@ -356,7 +419,7 @@ const styles = StyleSheet.create({
   bubble: {
     maxWidth: '82%',
     padding: 12,
-    borderRadius: RADII.lg,
+    borderRadius: RADII.md,
     gap: 4,
   },
   bubbleUser: { alignSelf: 'flex-end', backgroundColor: COLORS.ink },
@@ -372,7 +435,7 @@ const styles = StyleSheet.create({
   actionChip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.sm,
     backgroundColor: COLORS.primarySoft,
   },
   actionChipText: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
@@ -391,15 +454,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADII.pill,
-    paddingHorizontal: 16,
+    borderRadius: RADII.md,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
   },
   sendBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: RADII.md,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',

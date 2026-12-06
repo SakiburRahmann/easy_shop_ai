@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Search, Sparkles, Scale } from 'lucide-react-native';
+import { Scale, Search } from 'lucide-react-native';
 import { BUSINESS_TAXONOMY, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
@@ -38,25 +38,35 @@ export function HomeScreen({ navigation }: Props) {
   const { user } = useAuth();
   const { wishlistIds, toggleWishlist, compareIds, toggleCompare, clearCompare } = useCart();
   const [data, setData] = useState<HomePayload | null>(null);
+  const [recentlyViewed, setRecentlyViewed] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const res = await apiGet<HomePayload>('/marketplace/home');
-      setData(res.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load marketplace');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const [homeRes, recentRes] = await Promise.all([
+          apiGet<HomePayload>('/marketplace/home'),
+          user
+            ? apiGet<{ products: ProductDTO[] }>('/me/recently-viewed?limit=10').catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        setData(homeRes.data);
+        setRecentlyViewed(user ? (recentRes?.data?.products ?? []) : []);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to load marketplace');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [user]
+  );
 
   useEffect(() => {
     void load();
@@ -72,11 +82,8 @@ export function HomeScreen({ navigation }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
         <View style={styles.heroBanner}>
-          <View style={styles.heroBadge}>
-            <Sparkles size={13} color={COLORS.primary} />
-            <Text style={styles.heroBadgeText}>Hybrid AI Marketplace</Text>
-          </View>
-          <Text style={styles.heroTitle}>Discover independent stores &amp; AI-curated goods</Text>
+          <Text style={styles.heroEyebrow}>INDEPENDENT STOREFRONTS · VERIFIED SELLERS</Text>
+          <Text style={styles.heroTitle}>Discover independent stores &amp; curated goods</Text>
           <View style={styles.searchBar}>
             <Search size={18} color={COLORS.inkMuted} />
             <TextInput
@@ -97,7 +104,7 @@ export function HomeScreen({ navigation }: Props) {
         </View>
 
         <SectionHeader
-          title="13 Business Verticals"
+          title={`${BUSINESS_TAXONOMY.length} Business Verticals`}
           actionLabel="Explore All"
           onAction={() => navigation.navigate('Search', {})}
         />
@@ -112,6 +119,36 @@ export function HomeScreen({ navigation }: Props) {
             </TouchableOpacity>
           ))}
         </ScrollView>
+
+        {user && recentlyViewed.length > 0 && (
+          <View style={{ marginBottom: 22 }}>
+            <SectionHeader
+              title="Recently Viewed"
+              subtitle="Pick up where you left off"
+              actionLabel="Browse All"
+              onAction={() => navigation.navigate('Search', {})}
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {recentlyViewed.map((prod) => (
+                <ProductCard
+                  key={prod.id}
+                  product={prod}
+                  compact
+                  isWishlisted={wishlistIds.includes(prod.id)}
+                  isCompared={compareIds.includes(prod.id)}
+                  onToggleWishlist={() => void toggleWishlist(prod.id)}
+                  onToggleCompare={() => toggleCompare(prod.id)}
+                  onPress={() =>
+                    navigation.navigate('ProductDetail', {
+                      idOrSlug: prod.slug || prod.id,
+                      storeSlug: prod.storeSlug,
+                    })
+                  }
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         <SectionHeader
           title="Featured Storefronts"
@@ -213,22 +250,17 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 90 },
   heroBanner: {
     backgroundColor: COLORS.ink,
-    borderRadius: RADII.xl,
+    borderRadius: RADII.lg,
     padding: 18,
     marginBottom: 20,
     gap: 10,
   },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADII.pill,
+  heroEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: '#CBD5E1',
   },
-  heroBadgeText: { fontSize: 11, fontWeight: '700', color: COLORS.primary },
   heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', lineHeight: 28 },
   searchBar: {
     flexDirection: 'row',
@@ -254,7 +286,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.sm,
     marginRight: 8,
   },
   catChipText: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
@@ -264,7 +296,7 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     backgroundColor: COLORS.ink,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.md,
     paddingHorizontal: 16,
     paddingVertical: 11,
     flexDirection: 'row',
@@ -276,7 +308,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.sm,
   },
   compareGoText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
 });

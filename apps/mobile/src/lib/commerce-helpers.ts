@@ -355,3 +355,63 @@ export function computeCartSignature(
     .sort()
     .join(';');
 }
+
+export interface MobileUpsellCandidate {
+  id: string;
+  storeId: string;
+  slug: string;
+  title: string;
+  priceCents: number;
+  images: string[];
+  fulfillmentType: 'physical' | 'digital' | 'service';
+  trackInventory: boolean;
+  stockQty: number;
+  status?: string;
+}
+
+export function selectMobileUpsellSeeds(
+  groups: Array<{
+    store: { id: string; name: string };
+    items: Array<{ productId: string; product: { slug?: string } }>;
+  }>
+): Array<{ storeId: string; storeName: string; seedSlugOrId: string }> {
+  const out: Array<{ storeId: string; storeName: string; seedSlugOrId: string }> = [];
+  for (const group of groups) {
+    const first = group.items[0];
+    if (!first) continue;
+    const seed = (first.product.slug || first.productId || '').trim();
+    if (!seed) continue;
+    out.push({ storeId: group.store.id, storeName: group.store.name, seedSlugOrId: seed });
+  }
+  return out;
+}
+
+export function isDirectMobileUpsellAddEligible(prod: MobileUpsellCandidate): boolean {
+  if (prod.status && prod.status !== 'active') return false;
+  if (prod.trackInventory && prod.stockQty <= 0) return false;
+  return prod.fulfillmentType !== 'service';
+}
+
+export function pickMobileCartUpsells<T extends MobileUpsellCandidate>(input: {
+  storeId: string;
+  cartProductIds: ReadonlySet<string>;
+  candidates: T[];
+  limit?: number;
+}): { items: T[]; sameStoreOnly: boolean } {
+  const limit = Math.max(1, Math.min(input.limit ?? 3, 6));
+  const seen = new Set<string>();
+  const eligible: T[] = [];
+  for (const prod of input.candidates) {
+    if (!prod || !prod.id) continue;
+    if (seen.has(prod.id) || input.cartProductIds.has(prod.id)) continue;
+    if (prod.status && prod.status !== 'active') continue;
+    if (prod.trackInventory && prod.stockQty <= 0) continue;
+    seen.add(prod.id);
+    eligible.push(prod);
+  }
+  const sameStore = eligible.filter((p) => p.storeId === input.storeId);
+  if (sameStore.length > 0) {
+    return { items: sameStore.slice(0, limit), sameStoreOnly: true };
+  }
+  return { items: eligible.slice(0, limit), sameStoreOnly: false };
+}
