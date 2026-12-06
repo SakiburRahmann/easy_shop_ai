@@ -37,6 +37,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           set -euo pipefail
           # Strip /rest/v1 suffix if present (supabase-js style URLs).
@@ -50,5 +51,5 @@ jobs:
           name: e2e-qa-report
           path: |
             e2e_output.txt
-            qa_report.json
+            scripts/e2e/qa_report.json
           if-no-files-found: ignore
