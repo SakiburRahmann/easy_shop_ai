@@ -209,6 +209,7 @@ export interface OrderItemDTO {
   lineTotalCents: number;
   digitalDownloadUrl: string | null;
   serviceSlot: Record<string, unknown> | null;
+  imageUrl?: string | null;
 }
 
 export interface OrderDTO {
@@ -218,6 +219,7 @@ export interface OrderDTO {
   storeId: string;
   storeName?: string;
   storeSlug?: string;
+  storeCurrency?: string;
   status: OrderStatus;
   paymentMethod: 'cod' | 'simulated_card';
   paymentStatus: 'pending' | 'paid' | 'refunded';

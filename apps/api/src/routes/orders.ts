@@ -29,7 +29,7 @@ ordersRoutes.get('/orders', requireAuth, async (c) => {
   const admin = createAdminClient(c.env);
   let query = admin
     .from('orders')
-    .select('*, stores(name, slug)', { count: 'exact' })
+    .select('*, stores(name, slug, currency)', { count: 'exact' })
     .eq('customer_id', userId)
     .order('created_at', { ascending: false });
 
@@ -44,7 +44,7 @@ ordersRoutes.get('/orders', requireAuth, async (c) => {
   const itemsByOrder = new Map<string, Record<string, unknown>[]>();
 
   if (orderIds.length > 0) {
-    const { data: itemRows } = await admin.from('order_items').select('*').in('order_id', orderIds);
+    const { data: itemRows } = await admin.from('order_items').select('*, products(images)').in('order_id', orderIds);
     for (const it of itemRows ?? []) {
       const list = itemsByOrder.get(String(it.order_id)) ?? [];
       list.push(it);
@@ -68,7 +68,7 @@ ordersRoutes.get('/orders/:orderId', requireAuth, async (c) => {
 
   const { data: order, error } = await admin
     .from('orders')
-    .select('*, stores(name, slug, owner_id)')
+    .select('*, stores(name, slug, owner_id, currency)')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -81,7 +81,7 @@ ordersRoutes.get('/orders/:orderId', requireAuth, async (c) => {
   }
 
   const [itemsRes, returnsRes, statusRes] = await Promise.all([
-    admin.from('order_items').select('*').eq('order_id', orderId),
+    admin.from('order_items').select('*, products(images)').eq('order_id', orderId),
     admin.from('order_returns').select('*').eq('order_id', orderId).order('created_at', { ascending: false }),
     admin
       .from('order_status_events')
@@ -118,7 +118,7 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
 
   const { data: order } = await admin
     .from('orders')
-    .select('*, stores(name, slug, owner_id)')
+    .select('*, stores(name, slug, owner_id, currency)')
     .eq('id', orderId)
     .eq('customer_id', userId)
     .maybeSingle();
@@ -139,14 +139,14 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
     .eq('id', orderId)
     .eq('customer_id', userId)
     .in('status', [...CANCELLABLE_STATUSES])
-    .select('*, stores(name, slug, owner_id)')
+    .select('*, stores(name, slug, owner_id, currency)')
     .maybeSingle();
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   if (!updated) throw new ApiError(409, 'CANNOT_CANCEL', 'This order can no longer be cancelled');
 
   // Give the reserved stock and the promo-code usage back to the store.
-  const { data: items } = await admin.from('order_items').select('*').eq('order_id', orderId);
+  const { data: items } = await admin.from('order_items').select('*, products(images)').eq('order_id', orderId);
   for (const item of items ?? []) {
     try {
       await admin.rpc('restore_stock_atomic', {

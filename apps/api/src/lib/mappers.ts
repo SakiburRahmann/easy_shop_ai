@@ -139,6 +139,19 @@ export function mapChatMessageRow(row: Record<string, any>): ChatMessageDTO {
   };
 }
 
+export function extractOrderItemImageUrl(row: Record<string, any>): string | null {
+  if (typeof row.image_url === 'string' && row.image_url.trim().length > 0) {
+    return row.image_url.trim();
+  }
+  const prod = row.products;
+  const imgs = Array.isArray(prod) ? prod[0]?.images : prod?.images;
+  if (Array.isArray(imgs)) {
+    const first = imgs.find((u): u is string => typeof u === 'string' && u.trim().length > 0);
+    if (first) return first.trim();
+  }
+  return null;
+}
+
 export function mapOrderItemRow(row: Record<string, any>): OrderItemDTO {
   return {
     id: String(row.id),
@@ -152,6 +165,7 @@ export function mapOrderItemRow(row: Record<string, any>): OrderItemDTO {
     lineTotalCents: Number(row.line_total_cents ?? 0),
     digitalDownloadUrl: row.digital_download_url ?? null,
     serviceSlot: row.service_slot ?? null,
+    imageUrl: extractOrderItemImageUrl(row),
   };
 }
 
@@ -162,6 +176,7 @@ export function mapOrderRow(row: Record<string, any>, items: Record<string, any>
     customerId: String(row.customer_id),
     storeId: String(row.store_id),
     ...(row.stores?.name ? { storeName: String(row.stores.name), storeSlug: String(row.stores.slug) } : {}),
+    ...(row.stores?.currency ? { storeCurrency: String(row.stores.currency) } : {}),
     status: row.status ?? 'pending',
     paymentMethod: row.payment_method ?? 'simulated_card',
     paymentStatus: row.payment_status ?? 'paid',
