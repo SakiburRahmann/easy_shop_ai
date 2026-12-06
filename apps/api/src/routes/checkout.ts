@@ -6,6 +6,7 @@ import {
   type OrderDTO,
   type WholesaleTier,
 } from '@easyshop/shared';
+import { findUnavailableCartItem } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -54,11 +55,20 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
 
   const { data: cartItems, error: ciErr } = await admin
     .from('cart_items')
-    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id)')
+    .select('*, products(*), product_variants(*), stores(id, name, slug, owner_id, status)')
     .eq('cart_id', cart.id);
 
   if (ciErr) throw new ApiError(500, 'DB_ERROR', ciErr.message);
   if (!cartItems || cartItems.length === 0) throw new ApiError(400, 'EMPTY_CART', 'Your cart is empty');
+
+  const unavailable = findUnavailableCartItem(cartItems as Array<{ products?: Record<string, unknown> | null; stores?: Record<string, unknown> | null }>);
+  if (unavailable) {
+    throw new ApiError(
+      409,
+      'PRODUCT_UNAVAILABLE',
+      `"${unavailable.title}" is no longer available for checkout. Please remove it from your cart.`
+    );
+  }
 
   const hasPhysical = cartItems.some((ci) => {
     const p = ci.products as Record<string, unknown> | null;

@@ -46,3 +46,29 @@ test('GET /api/v1/admin/overview requires super_admin authentication', async () 
   const res = await app.request('/api/v1/admin/overview', {}, TEST_ENV);
   assert.equal(res.status, 401);
 });
+
+test('PATCH and DELETE /api/v1/cart/items/:itemId reject malformed UUIDs with 400', async () => {
+  const patchRes = await app.request(
+    '/api/v1/cart/items/not-a-uuid',
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantity: 2 }),
+    },
+    TEST_ENV
+  );
+  assert.equal(patchRes.status, 400);
+  const patchJson = (await patchRes.json()) as { ok: boolean; error: { code: string } };
+  assert.equal(patchJson.ok, false);
+  assert.equal(patchJson.error.code, 'INVALID_CART_ITEM_ID');
+
+  const delRes = await app.request(
+    '/api/v1/cart/items/not-a-uuid',
+    { method: 'DELETE' },
+    TEST_ENV
+  );
+  assert.equal(delRes.status, 400);
+  const delJson = (await delRes.json()) as { ok: boolean; error: { code: string } };
+  assert.equal(delJson.ok, false);
+  assert.equal(delJson.error.code, 'INVALID_CART_ITEM_ID');
+});

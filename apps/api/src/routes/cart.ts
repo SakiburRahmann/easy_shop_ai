@@ -12,6 +12,14 @@ import {
   type WholesaleTier,
 } from '@easyshop/shared';
 import { z } from 'zod';
+import {
+  checkInventoryLimit,
+  computeMergedCartQuantity,
+  isValidUuid,
+  resolveAvailableStock,
+  serviceSlotKey,
+  unwrapJoinedRecord,
+} from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -324,14 +332,15 @@ cartRoutes.post('/cart/items', async (c) => {
 
   let existingQ = admin
     .from('cart_items')
-    .select('id, quantity')
+    .select('id, quantity, service_slot')
     .eq('cart_id', cart.id)
     .eq('product_id', body.productId);
   existingQ = body.variantId ? existingQ.eq('variant_id', body.variantId) : existingQ.is('variant_id', null);
-  // A booked time is part of the line: the same service booked for two
-  // different times stays on two lines instead of overwriting the first slot.
-  existingQ = body.serviceSlot ? existingQ.eq('service_slot', body.serviceSlot) : existingQ.is('service_slot', null);
-  const { data: existing } = await existingQ.maybeSingle();
+  const { data: existingCandidates } = await existingQ;
+  // A booked time is part of the line: match by canonical slot key so two
+  // different times stay on separate lines regardless of JSON key ordering.
+  const targetSlotKey = serviceSlotKey(body.serviceSlot);
+  const existing = (existingCandidates ?? []).find((row) => serviceSlotKey(row.service_slot) === targetSlotKey) ?? null;
 
   if (existing) {
     const nextQty = Number(existing.quantity ?? 0) + qty;
@@ -355,14 +364,45 @@ cartRoutes.post('/cart/items', async (c) => {
 
 cartRoutes.patch('/cart/items/:itemId', async (c) => {
   const itemId = c.req.param('itemId');
+  if (!isValidUuid(itemId)) {
+    throw new ApiError(400, 'INVALID_CART_ITEM_ID', 'Invalid cart item ID');
+  }
   const body = await parseJsonBody(c, UpdateCartItemSchema);
   const cart = await findActiveCart(c.env, c.get('userId'), c.get('guestToken'));
   if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Cart not found');
 
   const admin = createAdminClient(c.env);
+  const { data: existingItem, error: itemErr } = await admin
+    .from('cart_items')
+    .select('id, variant_id, products(status, stock_qty, track_inventory), product_variants(stock_qty)')
+    .eq('id', itemId)
+    .eq('cart_id', cart.id)
+    .maybeSingle();
+
+  if (itemErr) throw new ApiError(500, 'DB_ERROR', itemErr.message);
+  if (!existingItem) throw new ApiError(404, 'CART_ITEM_NOT_FOUND', 'Cart item not found');
+
   if (body.quantity === 0) {
     await admin.from('cart_items').delete().eq('id', itemId).eq('cart_id', cart.id);
   } else {
+    const product = unwrapJoinedRecord(existingItem.products);
+    const variant = unwrapJoinedRecord(existingItem.product_variants);
+    if (!product || product.status !== 'active') {
+      throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'Product is no longer available');
+    }
+    const availableStock = resolveAvailableStock(
+      product.stock_qty,
+      variant?.stock_qty,
+      Boolean(existingItem.variant_id)
+    );
+    const stockCheck = checkInventoryLimit({
+      trackInventory: Boolean(product.track_inventory),
+      availableStock,
+      requestedQty: body.quantity,
+    });
+    if (!stockCheck.ok) {
+      throw new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${stockCheck.availableStock} units available`);
+    }
     await admin.from('cart_items').update({ quantity: body.quantity }).eq('id', itemId).eq('cart_id', cart.id);
   }
 
@@ -371,6 +411,9 @@ cartRoutes.patch('/cart/items/:itemId', async (c) => {
 
 cartRoutes.delete('/cart/items/:itemId', async (c) => {
   const itemId = c.req.param('itemId');
+  if (!isValidUuid(itemId)) {
+    throw new ApiError(400, 'INVALID_CART_ITEM_ID', 'Invalid cart item ID');
+  }
   const cart = await findActiveCart(c.env, c.get('userId'), c.get('guestToken'));
   if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Cart not found');
 
@@ -388,31 +431,66 @@ cartRoutes.post('/cart/merge', requireAuth, async (c) => {
 
   if (guestCart && guestCart.id !== userCart.id) {
     const admin = createAdminClient(c.env);
-    const { data: guestItems } = await admin.from('cart_items').select('*').eq('cart_id', guestCart.id);
-
-    for (const gi of guestItems ?? []) {
-      let q = admin
+    const [{ data: guestItems }, { data: userItems }] = await Promise.all([
+      admin
         .from('cart_items')
-        .select('id, quantity')
-        .eq('cart_id', userCart.id)
-        .eq('product_id', gi.product_id);
-      q = gi.variant_id ? q.eq('variant_id', gi.variant_id) : q.is('variant_id', null);
-      const { data: match } = await q.maybeSingle();
+        .select('*, products(status, stock_qty, track_inventory), product_variants(stock_qty), stores(status)')
+        .eq('cart_id', guestCart.id),
+      admin.from('cart_items').select('id, product_id, variant_id, quantity, service_slot').eq('cart_id', userCart.id),
+    ]);
+
+    const currentUserItems = [...(userItems ?? [])];
+    for (const gi of guestItems ?? []) {
+      const product = unwrapJoinedRecord(gi.products);
+      const variant = unwrapJoinedRecord(gi.product_variants);
+      const store = unwrapJoinedRecord(gi.stores);
+      if (!product || product.status !== 'active' || (store && store.status !== 'active')) {
+        continue;
+      }
+
+      const trackInventory = Boolean(product.track_inventory);
+      const availableStock = resolveAvailableStock(product.stock_qty, variant?.stock_qty, Boolean(gi.variant_id));
+      const giSlotKey = serviceSlotKey(gi.service_slot);
+      const match = currentUserItems.find(
+        (ui) =>
+          String(ui.product_id) === String(gi.product_id) &&
+          (ui.variant_id ? String(ui.variant_id) : null) === (gi.variant_id ? String(gi.variant_id) : null) &&
+          serviceSlotKey(ui.service_slot) === giSlotKey
+      );
 
       if (match) {
-        await admin
-          .from('cart_items')
-          .update({ quantity: Number(match.quantity ?? 0) + Number(gi.quantity ?? 1) })
-          .eq('id', match.id);
-      } else {
-        await admin.from('cart_items').insert({
-          cart_id: userCart.id,
-          store_id: gi.store_id,
-          product_id: gi.product_id,
-          variant_id: gi.variant_id ?? null,
-          quantity: gi.quantity,
-          service_slot: gi.service_slot ?? null,
+        const nextQty = computeMergedCartQuantity({
+          existingQty: Number(match.quantity ?? 0),
+          incomingQty: Number(gi.quantity ?? 1),
+          trackInventory,
+          availableStock,
         });
+        if (nextQty !== Number(match.quantity ?? 0)) {
+          await admin.from('cart_items').update({ quantity: nextQty }).eq('id', match.id);
+          match.quantity = nextQty;
+        }
+      } else {
+        const insertQty = computeMergedCartQuantity({
+          existingQty: 0,
+          incomingQty: Number(gi.quantity ?? 1),
+          trackInventory,
+          availableStock,
+        });
+        if (insertQty > 0) {
+          const { data: inserted } = await admin
+            .from('cart_items')
+            .insert({
+              cart_id: userCart.id,
+              store_id: gi.store_id,
+              product_id: gi.product_id,
+              variant_id: gi.variant_id ?? null,
+              quantity: insertQty,
+              service_slot: gi.service_slot ?? null,
+            })
+            .select('id, product_id, variant_id, quantity, service_slot')
+            .maybeSingle();
+          if (inserted) currentUserItems.push(inserted);
+        }
       }
     }
 
