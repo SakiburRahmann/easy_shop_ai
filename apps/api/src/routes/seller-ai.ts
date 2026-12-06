@@ -9,9 +9,9 @@ import {
 } from '@easyshop/shared';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { applyAstMutations, validateAndSanitizeAst, type AstMutationOp } from '../lib/ai/tools.js';
-import { buildSafeProductSlug, normalizeAiDiscountInput, parseStructuredAiJson } from '../lib/ai-route-helpers.js';
+import { buildSafeProductSlug, normalizeAiDiscountInput, parseAiAstOps, parseStructuredAiJson } from '../lib/ai-route-helpers.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
-import { mapWebsiteRow } from '../lib/mappers.js';
+import { mapProductRow, mapWebsiteRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
@@ -233,11 +233,12 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
     const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
     let updatedDraftAst = currentAst;
 
-    if (body.applyMutations && typeof parsed.astOpsJson === 'string' && parsed.astOpsJson.trim()) {
+    const rawAstOps = parsed.astOpsJson ?? parsed.astOps;
+    if (body.applyMutations && rawAstOps) {
       try {
-        const ops = JSON.parse(parsed.astOpsJson) as AstMutationOp[];
-        if (Array.isArray(ops) && ops.length > 0) {
-          updatedDraftAst = applyAstMutations(currentAst, ops);
+        const ops = parseAiAstOps(rawAstOps) as AstMutationOp[];
+        if (ops.length > 0) {
+          updatedDraftAst = validateAndSanitizeAst(applyAstMutations(currentAst, ops));
           await admin
             .from('store_websites')
             .upsert(
@@ -278,7 +279,20 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
           appliedChanges.push({
             kind: 'discount_created',
             summary: `Created promo code ${normalized.code}`,
-            data: createdDiscount,
+            data: {
+              id: String(createdDiscount.id),
+              storeId: String(createdDiscount.store_id),
+              code: String(createdDiscount.code),
+              description: String(createdDiscount.description ?? ''),
+              type: createdDiscount.type === 'fixed' ? 'fixed' : 'percentage',
+              value: Number(createdDiscount.value ?? 0),
+              minOrderCents: Number(createdDiscount.min_order_cents ?? 0),
+              maxUses: createdDiscount.max_uses != null ? Number(createdDiscount.max_uses) : null,
+              usedCount: Number(createdDiscount.used_count ?? 0),
+              expiresAt: createdDiscount.expires_at ?? null,
+              isActive: Boolean(createdDiscount.is_active ?? true),
+              createdAt: String(createdDiscount.created_at ?? new Date().toISOString()),
+            },
           });
         }
       }
@@ -311,7 +325,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
         appliedChanges.push({
           kind: 'product_created',
           summary: `Created product "${title}"`,
-          data: createdProd,
+          data: mapProductRow(createdProd, { store }) as unknown as Record<string, unknown>,
         });
       }
     }
