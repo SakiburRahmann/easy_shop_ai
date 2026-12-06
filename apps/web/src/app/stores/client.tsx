@@ -180,9 +180,9 @@ function DirectoryInner() {
             className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-ink"
           >
             <option value="">Any rating</option>
-            <option value="4.5">4.5★ &amp; up</option>
-            <option value="4">4.0★ &amp; up</option>
-            <option value="3">3.0★ &amp; up</option>
+            <option value="4.5">4.5 &amp; up</option>
+            <option value="4">4.0 &amp; up</option>
+            <option value="3">3.0 &amp; up</option>
           </select>
           {(params.get('q') || activeCategoryId || activeSubcategoryId || activeMinRating) && (
             <Link
