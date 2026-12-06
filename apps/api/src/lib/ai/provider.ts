@@ -331,6 +331,13 @@ export class ResilientAIProvider implements AIProvider {
   }
 
   generateMultimodal(input: AIGenerateInput): Promise<AIGenerateResult> {
+    // The Workers AI fallback cannot read images, and the Platform AI route
+    // calls generateMultimodal for every request — including text-only ones.
+    // Routing image-less calls through the structured path is what makes the
+    // region-block fallback actually engage for the common case; with an
+    // image attached we keep the real multimodal contract (fail fast into
+    // the caller's keyword fallback).
+    if (!input.imageBase64) return this.generateStructured(input);
     return this.withFallback((p) => p.generateMultimodal(input));
   }
 
