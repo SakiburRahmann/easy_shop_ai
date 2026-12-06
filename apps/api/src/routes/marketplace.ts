@@ -265,6 +265,88 @@ marketplaceRoutes.get('/products/compare', async (c) => {
 });
 
 /**
+ * GET /search/suggest?q=<prefix>&limit=1..10 — lightweight autocomplete for
+ * the storefront search bar, the way Amazon/Etsy suggest as you type.
+ *
+ * Deliberately lean: autocomplete fires on every keystroke, so this returns a
+ * compact projection (no descriptions, variants, or full DTOs) and lets the
+ * edge cache absorb repeat keystrokes. Matching is case-insensitive substring
+ * over product title/brand and store name/tagline, ranked by sales then
+ * rating. Invalid input fails fast with 400 before any DB roundtrip.
+ */
+marketplaceRoutes.get('/search/suggest', async (c) => {
+  return withEdgeCache(c, async () => {
+    const rawQ = (c.req.query('q') ?? '').trim();
+    // strip characters that would break the PostgREST or= syntax or act as
+    // wildcards/escapes in an ilike pattern, collapse whitespace, cap length
+    const q = rawQ
+      .replace(/[,()\\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 60)
+      .trim();
+    if (q.length < 2) {
+      throw new ApiError(400, 'INVALID_QUERY', 'Provide at least 2 characters to get suggestions');
+    }
+
+    const rawLimit = Number(c.req.query('limit'));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 10) : 6;
+
+    const admin = createAdminClient(c.env);
+    const pattern = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+
+    const [prodRes, storeRes] = await Promise.all([
+      admin
+        .from('products')
+        .select('id, slug, title, brand, price_cents, images, sales_count, stores(name, slug)')
+        .eq('status', 'active')
+        .or(`title.ilike.${pattern},brand.ilike.${pattern}`)
+        .order('sales_count', { ascending: false })
+        .order('rating_avg', { ascending: false })
+        .limit(limit),
+      admin
+        .from('stores')
+        .select('id, slug, name, tagline, logo_url, product_count')
+        .eq('status', 'active')
+        .or(`name.ilike.${pattern},tagline.ilike.${pattern}`)
+        .order('sales_count', { ascending: false })
+        .limit(limit),
+    ]);
+
+    if (prodRes.error) throw new ApiError(500, 'DB_ERROR', prodRes.error.message);
+    if (storeRes.error) throw new ApiError(500, 'DB_ERROR', storeRes.error.message);
+
+    const products = (prodRes.data ?? []).map((row) => {
+      const storeRel = (row.stores as unknown as Record<string, unknown> | null) ?? null;
+      const images = Array.isArray(row.images) ? row.images : [];
+      return {
+        id: String(row.id),
+        slug: String(row.slug),
+        title: String(row.title),
+        brand: String(row.brand ?? ''),
+        priceCents: Number(row.price_cents ?? 0),
+        image: typeof images[0] === 'string' ? images[0] : null,
+        ...(storeRel ? { storeName: String(storeRel.name), storeSlug: String(storeRel.slug) } : {}),
+      };
+    });
+    const stores = (storeRes.data ?? []).map((row) => ({
+      id: String(row.id),
+      slug: String(row.slug),
+      name: String(row.name),
+      tagline: String(row.tagline ?? ''),
+      logoUrl: row.logo_url ?? null,
+      productCount: Number(row.product_count ?? 0),
+    }));
+
+    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    return jsonOk(c, {
+      products,
+      stores,
+      meta: { q, productCount: products.length, storeCount: stores.length },
+    });
+  });
+});
+
+/**
  * GET /products/:idOrSlug/related — scored "related products" recommender.
  *
  * The PDP payload ships `crossSellProducts` (same store OR category, sales-
