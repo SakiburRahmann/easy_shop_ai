@@ -117,7 +117,7 @@ export function StoreCard({
                     decoding="async"
                   />
                 ) : (
-                  <div className="flex aspect-square items-center justify-center text-[10px] font-medium text-zinc-400">
+                  <div className="flex aspect-square items-center justify-center text-[10px] font-medium text-zinc-500">
                     {formatCents(item.priceCents)}
                   </div>
                 )}
