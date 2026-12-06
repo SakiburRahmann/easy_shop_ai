@@ -502,8 +502,32 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .limit(6),
   ]);
 
+  // Helpfulness votes for the returned reviews (migration 2006). Skipped when
+  // the product has no reviews; the catch keeps the PDP healthy if the table
+  // is missing pre-migration (degrades to zero counts).
+  const reviewIds = (revRes.data ?? []).map((r) => String(r.id));
+  const voteRes = reviewIds.length
+    ? await admin
+        .from('product_review_votes')
+        .select('review_id, vote')
+        .in('review_id', reviewIds)
+        .then(
+          (r) => r,
+          () => ({ data: null, error: null })
+        )
+    : { data: null, error: null };
+
   const variants = (varRes.data ?? []).map(mapVariantRow);
   const product = mapProductRow(row, { store: storeRow, variants: varRes.data ?? [] });
+
+  // Aggregate helpfulness counts per review (Amazon's "N found this helpful")
+  const voteTally = new Map<string, { helpful: number; notHelpful: number }>();
+  for (const v of voteRes.data ?? []) {
+    const tally = voteTally.get(String(v.review_id)) ?? { helpful: 0, notHelpful: 0 };
+    if (Number(v.vote) >= 1) tally.helpful += 1;
+    else tally.notHelpful += 1;
+    voteTally.set(String(v.review_id), tally);
+  }
 
   c.header('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
   return jsonOk(c, {
@@ -512,6 +536,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
     variants,
     reviews: (revRes.data ?? []).map((r) => {
       const p = r.profiles as Record<string, unknown> | null;
+      const tally = voteTally.get(String(r.id)) ?? { helpful: 0, notHelpful: 0 };
       return {
         id: r.id,
         rating: r.rating,
@@ -520,6 +545,8 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
         authorName: p?.full_name || 'Verified Shopper',
         authorAvatar: p?.avatar_url ?? null,
         createdAt: r.created_at,
+        helpfulCount: tally.helpful,
+        notHelpfulCount: tally.notHelpful,
       };
     }),
     qna: (qnaRes.data ?? []).map((item) => ({
