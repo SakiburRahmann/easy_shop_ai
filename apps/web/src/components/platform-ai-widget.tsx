@@ -22,6 +22,7 @@ interface ChatTurn {
 }
 
 const SUGGESTIONS = [
+  'How can you help?',
   'Show me the highest selling wireless headphones',
   'Find artisanal home decor stores',
   'Show me minimalist desk accessories under $100',
@@ -368,7 +369,7 @@ export function PlatformAiWidget() {
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask me to find anything…"
+          placeholder="Ask me anything — or tell me what to find…"
           className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
           aria-label="Message the AI assistant"
         />
