@@ -10,6 +10,7 @@ import {
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { applyAstMutations, validateAndSanitizeAst, type AstMutationOp } from '../lib/ai/tools.js';
 import { buildSafeProductSlug, normalizeAiDiscountInput, parseAiAstOps, parseStructuredAiJson } from '../lib/ai-route-helpers.js';
+import { appendPersistenceNotices, resolveAiProductDefaults } from '../lib/seller-ai-helpers.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapProductRow, mapWebsiteRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -200,16 +201,17 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
     website?.draft_ast ?? createDefaultAst({ storeName: store.name, tagline: store.tagline ?? '' })
   );
 
+  const storeCurrency = String((store as { currency?: string | null }).currency || 'USD').toUpperCase();
   const systemInstruction = [
-    `You are Seller Assistant AI for "${store.name}" (${store.category_id} / ${store.subcategory_id}).`,
+    `You are Seller Assistant AI for "${store.name}" (${store.category_id} / ${store.subcategory_id}, currency: ${storeCurrency}).`,
     'You can answer store analytics questions, edit the storefront visual website AST, create promo discounts, or add products.',
     'When asked to edit the website (colors, fonts, hero headline/subheadline, sections, animations), populate astOpsJson with a valid JSON array of operations:',
     '- {"op":"update_theme","patch":{"palette":{"primary":"#...","accent":"#..."},"animationPreset":"editorial|playful|bold|subtle"}}',
     '- {"op":"update_section","pageSlug":"home","sectionId":"<id>","patch":{"props":{...},"animation":{"entrance":"slide_up","hoverEffect":"lift"}}}',
-    '- {"op":"add_section","pageSlug":"home","section":{"type":"announcement_bar|countdown_promo|testimonials|faq_accordion|lead_contact_form","variant":"default","visible":true,"props":{...}}}',
+    '- {"op":"add_section","pageSlug":"home","section":{"type":"hero|featured_products|collections_grid|announcement_bar|countdown_promo|testimonials|faq_accordion|lead_contact_form|store_chat_cta|rich_text|element_canvas|contact","variant":"default","visible":true,"props":{...}}}',
     '- {"op":"remove_section","pageSlug":"home","sectionId":"<id>"}',
     '- {"op":"reorder_sections","pageSlug":"home","sectionIds":[...]}',
-    'When asked to create a promo code/discount, populate createDiscount with uppercase alphanumeric code, type (percentage|fixed), and integer value.',
+    `When asked to create a promo code/discount, populate createDiscount with uppercase alphanumeric code, type (percentage|fixed), and integer value (fixed values in smallest currency unit of ${storeCurrency}).`,
     `CURRENT DRAFT AST:\n${JSON.stringify(currentAst)}`,
     `PRODUCTS:\n${JSON.stringify(products ?? [])}`,
     `DISCOUNTS:\n${JSON.stringify(discounts ?? [])}`,
@@ -231,6 +233,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       parsed.reply = aiRes.text.trim();
     }
     const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
+    const persistenceNotices: string[] = [];
     let updatedDraftAst = currentAst;
 
     const rawAstOps = parsed.astOpsJson ?? parsed.astOps;
@@ -238,24 +241,31 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       try {
         const ops = parseAiAstOps(rawAstOps) as AstMutationOp[];
         if (ops.length > 0) {
-          updatedDraftAst = validateAndSanitizeAst(applyAstMutations(currentAst, ops));
-          await admin
+          const candidateAst = validateAndSanitizeAst(applyAstMutations(currentAst, ops));
+          const { error: astWriteErr } = await admin
             .from('store_websites')
             .upsert(
               {
                 store_id: storeId,
-                template_id: updatedDraftAst.templateId,
-                draft_ast: updatedDraftAst,
+                template_id: candidateAst.templateId,
+                draft_ast: candidateAst,
+                updated_at: new Date().toISOString(),
               },
               { onConflict: 'store_id' }
             );
-          appliedChanges.push({
-            kind: 'ast_updated',
-            summary: `Applied ${ops.length} storefront visual edit(s) to draft AST`,
-          });
+          if (astWriteErr) {
+            persistenceNotices.push('Storefront visual edits could not be saved right now.');
+          } else {
+            updatedDraftAst = candidateAst;
+            appliedChanges.push({
+              kind: 'ast_updated',
+              summary: `Applied ${ops.length} storefront visual edit(s) to draft AST`,
+            });
+          }
         }
       } catch (astErr) {
         console.warn('[SELLER_AI_AST]', astErr);
+        persistenceNotices.push('Some storefront visual edits were skipped because the layout patch was invalid.');
       }
     }
 
@@ -294,46 +304,52 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
               createdAt: String(createdDiscount.created_at ?? new Date().toISOString()),
             },
           });
+        } else if (dErr) {
+          persistenceNotices.push(`Promo code ${normalized.code} could not be created (it may already exist).`);
         }
       }
     }
 
     if (body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
       const title = String(parsed.createProduct.title).trim().slice(0, 140);
-      const slug = buildSafeProductSlug(title);
-      const { data: createdProd, error: pErr } = await admin
-        .from('products')
-        .insert({
-          store_id: storeId,
-          title,
-          slug,
-          subtitle: String(parsed.createProduct.subtitle || ''),
-          description: String(parsed.createProduct.description || ''),
-          fulfillment_type:
-            parsed.createProduct.fulfillmentType === 'digital' || parsed.createProduct.fulfillmentType === 'service'
-              ? parsed.createProduct.fulfillmentType
-              : 'physical',
-          category_id: store.category_id,
-          subcategory_id: store.subcategory_id,
-          price_cents: Math.max(100, Math.round(Number(parsed.createProduct.priceCents ?? 1999))),
-          stock_qty: Math.max(0, Math.round(Number(parsed.createProduct.stockQty ?? 25))),
-          status: 'active',
-        })
-        .select('*')
-        .single();
-      if (!pErr && createdProd) {
-        appliedChanges.push({
-          kind: 'product_created',
-          summary: `Created product "${title}"`,
-          data: mapProductRow(createdProd, { store }) as unknown as Record<string, unknown>,
-        });
+      if (title) {
+        const slug = buildSafeProductSlug(title);
+        const defaults = resolveAiProductDefaults(parsed.createProduct);
+        const { data: createdProd, error: pErr } = await admin
+          .from('products')
+          .insert({
+            store_id: storeId,
+            title,
+            slug,
+            subtitle: String(parsed.createProduct.subtitle || ''),
+            description: String(parsed.createProduct.description || ''),
+            fulfillment_type: defaults.fulfillmentType,
+            track_inventory: defaults.trackInventory,
+            category_id: store.category_id,
+            subcategory_id: store.subcategory_id,
+            price_cents: defaults.priceCents,
+            stock_qty: defaults.stockQty,
+            status: 'active',
+          })
+          .select('*')
+          .single();
+        if (!pErr && createdProd) {
+          appliedChanges.push({
+            kind: 'product_created',
+            summary: `Created product "${title}"`,
+            data: mapProductRow(createdProd, { store }) as unknown as Record<string, unknown>,
+          });
+        } else if (pErr) {
+          persistenceNotices.push(`Product "${title}" could not be saved.`);
+        }
       }
     }
 
+    const baseReply = String(parsed.reply || 'Done! Your store has been updated.');
     return jsonOk(
       c,
       SellerAIResponseSchema.parse({
-        reply: String(parsed.reply || 'Done! Your store has been updated.'),
+        reply: appendPersistenceNotices(baseReply, persistenceNotices),
         appliedChanges,
         updatedDraftAst,
       })
