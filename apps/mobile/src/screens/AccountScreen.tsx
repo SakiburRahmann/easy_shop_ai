@@ -55,18 +55,31 @@ export function AccountScreen({ navigation }: Props) {
   if (loading) return <LoadingView label="Checking session..." />;
 
   async function handleAuth() {
-    if (!email.trim() || !password) {
-      Alert.alert('Missing fields', 'Enter email and password.');
+    if (busy) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      Alert.alert('Invalid email', 'Enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      Alert.alert('Missing password', 'Enter your password.');
+      return;
+    }
+    if (authMode === 'signup' && password.length < 8) {
+      Alert.alert('Password too short', 'Use a password with at least 8 characters.');
       return;
     }
     setBusy(true);
-    const res =
-      authMode === 'signin'
-        ? await signIn(email, password)
-        : await signUp(email, password, fullName || email.split('@')[0] || 'Shopper');
-    setBusy(false);
-    if (res.error) {
-      Alert.alert('Authentication Error', res.error);
+    try {
+      const res =
+        authMode === 'signin'
+          ? await signIn(cleanEmail, password)
+          : await signUp(cleanEmail, password, fullName.trim() || cleanEmail.split('@')[0] || 'Shopper');
+      if (res.error) {
+        Alert.alert('Authentication Error', res.error);
+      }
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -129,7 +142,7 @@ export function AccountScreen({ navigation }: Props) {
           />
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder={authMode === 'signup' ? 'Password (at least 8 chars)' : 'Password'}
             secureTextEntry
             value={password}
             onChangeText={setPassword}

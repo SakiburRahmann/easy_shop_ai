@@ -1,9 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
-import { getSupabaseClient } from '@/lib/supabase';
+import { useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import {
+  isEmailExistsError,
+  mapAuthError,
+  normalizeAuthEmail,
+  validateSignInInput,
+  validateSignUpInput,
+} from '@/lib/auth-utils';
 import { Button, Field, Input } from './primitives';
 
 export type SignInMode = 'signin' | 'signup';
@@ -24,83 +30,88 @@ export function SignInPanel({
   defaultMode?: SignInMode;
   onSignedIn?: () => void;
 }) {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, resetPassword } = useAuth();
   const [mode, setMode] = useState<SignInMode>(defaultMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmationNeeded, setConfirmationNeeded] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   function switchMode(next: SignInMode) {
     setMode(next);
     setError(null);
-    setConfirmationNeeded(false);
+    setNotice(null);
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (inFlightRef.current) return;
     setError(null);
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError('Enter a valid email address.');
+    setNotice(null);
+
+    const validationError =
+      mode === 'signin'
+        ? validateSignInInput(email, password)
+        : validateSignUpInput({ email, password, confirmPassword, fullName });
+
+    if (validationError) {
+      setError(validationError);
       return;
     }
-    if (password.length < 6) {
-      setError('Use a password with at least 6 characters.');
-      return;
-    }
-    if (mode === 'signup' && fullName.trim().length < 2) {
-      setError('Enter your full name.');
-      return;
-    }
-    if (mode === 'signup' && password !== confirmPassword) {
-      setError('The two passwords do not match.');
-      return;
-    }
+
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       if (mode === 'signin') {
-        const result = await signIn(email.trim(), password);
+        const result = await signIn(email, password);
         if (result.error) {
-          setError(result.error);
+          setError(mapAuthError(result.error));
           return;
         }
         onSignedIn?.();
         return;
       }
-      const result = await signUp(email.trim(), password, fullName.trim());
+      const result = await signUp(email, password, fullName);
       if (result.error) {
-        setError(result.error);
-        return;
-      }
-      // With email confirmation enabled Supabase creates the account without a
-      // session; say so instead of pretending the shopper is signed in.
-      const { data } = await getSupabaseClient().auth.getSession();
-      if (!data.session) {
-        setConfirmationNeeded(true);
+        setError(mapAuthError(result.error));
         return;
       }
       onSignedIn?.();
     } catch {
       setError('We could not reach the sign-in service. Please try again.');
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }
 
-  if (confirmationNeeded) {
-    return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center">
-        <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600" />
-        <h3 className="mt-3 font-serif text-xl text-stone-950">Check your inbox</h3>
-        <p className="mt-2 text-sm text-stone-600">
-          We sent a confirmation link to {email.trim()}. Open it to activate your account; your cart is saved and will be
-          waiting here.
-        </p>
-      </div>
-    );
+  async function handleForgot() {
+    if (inFlightRef.current) return;
+    const cleanEmail = normalizeAuthEmail(email);
+    if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      setError('Enter your email address first, then click "Forgot password?".');
+      return;
+    }
+    inFlightRef.current = true;
+    setSubmitting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await resetPassword(cleanEmail);
+      if (result.error) {
+        setError(mapAuthError(result.error));
+        return;
+      }
+      setNotice(`If an account exists for ${cleanEmail}, a reset link is on its way.`);
+    } finally {
+      inFlightRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -119,7 +130,12 @@ export function SignInPanel({
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {mode === 'signup' ? (
           <Field label="Full name" htmlFor={`signin-full-name-${mode}`}>
-            <Input id={`signin-full-name-${mode}`} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+            <Input
+              id={`signin-full-name-${mode}`}
+              autoComplete="name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
           </Field>
         ) : null}
         <Field label="Email" htmlFor={`signin-email-${mode}`}>
@@ -131,20 +147,35 @@ export function SignInPanel({
             onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
-        <Field label="Password" htmlFor={`signin-password-${mode}`}>
-          <Input
-            id={`signin-password-${mode}`}
-            type="password"
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+        <Field
+          label="Password"
+          htmlFor={`signin-password-${mode}`}
+          hint={mode === 'signup' ? 'At least 8 characters' : undefined}
+        >
+          <div className="relative">
+            <Input
+              id={`signin-password-${mode}`}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-stone-400 hover:text-stone-700"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </Field>
         {mode === 'signup' ? (
           <Field label="Confirm password" htmlFor={`signin-confirm-${mode}`}>
             <Input
               id={`signin-confirm-${mode}`}
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -152,24 +183,48 @@ export function SignInPanel({
           </Field>
         ) : null}
         {error ? (
-          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-            {error}
-          </p>
+          <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+            <p>{error}</p>
+            {mode === 'signup' && isEmailExistsError(error) ? (
+              <button
+                type="button"
+                onClick={() => switchMode('signin')}
+                className="mt-1 font-semibold underline underline-offset-2"
+              >
+                Switch to Sign in →
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {notice ? (
+          <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>
         ) : null}
         <Button type="submit" size="lg" className="w-full" loading={submitting}>
           {mode === 'signin' ? 'Sign in' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-4 text-xs text-stone-500">
-        {mode === 'signin' ? 'New to EasyShop AI? ' : 'Already have an account? '}
-        <button
-          type="button"
-          className="underline underline-offset-4 hover:text-stone-900"
-          onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-        >
-          {mode === 'signin' ? 'Create an account' : 'Sign in'}
-        </button>
-      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+        <span>
+          {mode === 'signin' ? 'New to EasyShop AI? ' : 'Already have an account? '}
+          <button
+            type="button"
+            className="underline underline-offset-4 hover:text-stone-900"
+            onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
+          >
+            {mode === 'signin' ? 'Create an account' : 'Sign in'}
+          </button>
+        </span>
+        {mode === 'signin' ? (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void handleForgot()}
+            className="underline underline-offset-4 hover:text-stone-900 disabled:opacity-50"
+          >
+            Forgot password?
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
