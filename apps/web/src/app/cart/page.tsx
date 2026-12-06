@@ -1,27 +1,107 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, ShoppingBag } from 'lucide-react';
+import { ArrowRight, CalendarClock, Check, ShoppingBag, Tag, X } from 'lucide-react';
 import type { CartItemDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
-import { errorMessage } from '@/features/commerce/api';
+import { errorMessage, validateDiscount } from '@/features/commerce/api';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
+import {
+  calculateCartNetPayableCents,
+  normalizePromoCode,
+  readStoredPromoCodes,
+  sumValidDiscountCents,
+  writeStoredPromoCodes,
+  type PromoDiscountState,
+} from '@/features/commerce/cart-discounts';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
 import { CartLineRow, FreeShippingNote } from '@/features/commerce/components/cart-parts';
 import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
-import { Button, ErrorState, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
+import { Button, ErrorState, Input, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
 function CartView() {
   const { cart, loading, refreshCart, updateQuantity, removeItem, addItem } = useCart();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  const [codes, setCodes] = useState<Record<string, string>>({});
+  const [discounts, setDiscounts] = useState<Record<string, PromoDiscountState>>({});
+  const [hydratedStorage, setHydratedStorage] = useState(false);
 
   useEffect(() => {
     void refreshCart();
   }, [refreshCart]);
+
+  useEffect(() => {
+    const stored = readStoredPromoCodes();
+    if (Object.keys(stored).length > 0) {
+      setCodes(stored);
+    }
+    setHydratedStorage(true);
+  }, []);
+
+  const applyCode = useCallback(
+    async (storeId: string, rawCode: string, subtotalCents: number) => {
+      const code = normalizePromoCode(rawCode);
+      if (!code) return;
+      setDiscounts((current) => ({ ...current, [storeId]: { status: 'checking', code } }));
+      try {
+        const result = await validateDiscount(storeId, code, subtotalCents);
+        setCodes((current) => {
+          const next = { ...current, [storeId]: result.code };
+          writeStoredPromoCodes(next);
+          return next;
+        });
+        setDiscounts((current) => ({
+          ...current,
+          [storeId]: { status: 'valid', code: result.code, discountCents: result.discountCents },
+        }));
+      } catch (err) {
+        setDiscounts((current) => ({
+          ...current,
+          [storeId]: {
+            status: 'invalid',
+            code,
+            message: errorMessage(err, 'This code cannot be applied to this store.'),
+          },
+        }));
+      }
+    },
+    [],
+  );
+
+  // Re-validate any stored or active promo codes whenever store subtotals change.
+  const storeSubtotalSignature = cart.stores
+    .map((group) => `${group.store.id}:${group.subtotalCents}`)
+    .join('|');
+
+  useEffect(() => {
+    if (!hydratedStorage || cart.stores.length === 0) return;
+    for (const group of cart.stores) {
+      const code = normalizePromoCode(codes[group.store.id] ?? '');
+      if (!code) continue;
+      const current = discounts[group.store.id];
+      if (current?.status === 'invalid' && current.code === code) continue;
+      void applyCode(group.store.id, code, group.subtotalCents);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydratedStorage, storeSubtotalSignature]);
+
+  function removeCode(storeId: string) {
+    setCodes((current) => {
+      const next = { ...current };
+      delete next[storeId];
+      writeStoredPromoCodes(next);
+      return next;
+    });
+    setDiscounts((current) => {
+      const next = { ...current };
+      delete next[storeId];
+      return next;
+    });
+  }
 
   async function run(itemId: string, work: () => Promise<void>, fallbackMessage: string) {
     setBusyId(itemId);
@@ -57,6 +137,9 @@ function CartView() {
 
   const isEmpty = cart.items.length === 0;
   const showSkeleton = loading && isEmpty;
+  const storeIds = cart.stores.map((g) => g.store.id);
+  const promoDiscountCents = sumValidDiscountCents(storeIds, discounts);
+  const estimatedTotalCents = calculateCartNetPayableCents(cart.totals.totalCents, promoDiscountCents);
 
   return (
     <>
@@ -69,6 +152,7 @@ function CartView() {
             : `${pluralize(cart.totals.itemCount, 'item')} from ${pluralize(cart.stores.length, 'store')}. Each store prepares its own order; you check out once.`
         }
       />
+
       {showSkeleton ? (
         <LoadingBlock label="Loading your cart" rows={3} />
       ) : isEmpty ? (
@@ -100,6 +184,9 @@ function CartView() {
             {cart.stores.map((group) => {
               const storeHref = group.store.slug ? `/store/${group.store.slug}` : null;
               const currency = group.store.currency;
+              const discount = discounts[group.store.id];
+              const storeDiscountCents = discount?.status === 'valid' ? (discount.discountCents ?? 0) : 0;
+              const storeNetTotal = Math.max(0, group.totalCents - storeDiscountCents);
               return (
                 <section key={group.store.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-4">
@@ -112,6 +199,7 @@ function CartView() {
                     )}
                     <FreeShippingNote subtotalCents={group.subtotalCents} thresholdCents={group.shippingProfile?.freeShippingThresholdCents ?? null} currency={currency} />
                   </header>
+
                   <ul className="divide-y divide-stone-100 px-5">
                     {group.items.map((item) => {
                       const busy = busyId === item.id;
@@ -150,14 +238,86 @@ function CartView() {
                       );
                     })}
                   </ul>
+
+                  <div className="border-t border-stone-100 px-5 py-3.5">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void applyCode(group.store.id, codes[group.store.id] ?? '', group.subtotalCents);
+                      }}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <label className="sr-only" htmlFor={`promo-${group.store.id}`}>
+                        Promo code for {group.store.name}
+                      </label>
+                      <div className="relative min-w-[11rem] flex-1">
+                        <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                        <Input
+                          id={`promo-${group.store.id}`}
+                          value={codes[group.store.id] ?? ''}
+                          maxLength={32}
+                          placeholder="Store promo code"
+                          invalid={discount?.status === 'invalid'}
+                          onChange={(e) => {
+                            const next = e.target.value.toUpperCase();
+                            setCodes((current) => ({ ...current, [group.store.id]: next }));
+                            if (discount) {
+                              setDiscounts((current) => ({ ...current, [group.store.id]: { status: 'idle' } }));
+                            }
+                          }}
+                          className="pl-8 uppercase"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        variant="secondary"
+                        size="sm"
+                        loading={discount?.status === 'checking'}
+                        disabled={(codes[group.store.id] ?? '').trim().length === 0 || discount?.status === 'valid'}
+                      >
+                        {discount?.status === 'valid' ? 'Applied' : 'Apply'}
+                      </Button>
+                      {(codes[group.store.id] ?? '').trim().length > 0 || discount?.status === 'valid' ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeCode(group.store.id)}
+                          aria-label={`Remove promo code for ${group.store.name}`}
+                        >
+                          <X className="h-3.5 w-3.5" /> Remove
+                        </Button>
+                      ) : null}
+                    </form>
+                    {discount?.status === 'valid' ? (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700" role="status">
+                        <Check className="h-3.5 w-3.5" /> {discount.code} applied — saves{' '}
+                        {formatMoney(storeDiscountCents, currency)}
+                      </p>
+                    ) : null}
+                    {discount?.status === 'invalid' && discount.message ? (
+                      <p className="mt-2 text-xs text-red-600" role="alert">
+                        {discount.message}
+                      </p>
+                    ) : null}
+                  </div>
+
                   <footer className="grid grid-cols-2 gap-x-6 gap-y-1 border-t border-stone-100 bg-stone-50/60 px-5 py-4 text-sm sm:grid-cols-4">
                     <SummaryLine label="Subtotal" value={formatMoney(group.subtotalCents, currency)} />
                     <SummaryLine label="Shipping" value={formatMoney(group.shippingCents, currency)} hint={group.shippingProfile?.estimatedDays} />
-                    <SummaryLine label="Tax" value={formatMoney(group.taxCents, currency)} />
+                    <SummaryLine
+                      label={storeDiscountCents > 0 ? 'Discount' : 'Tax'}
+                      value={
+                        storeDiscountCents > 0
+                          ? formatSignedMoney(-storeDiscountCents, currency)
+                          : formatMoney(group.taxCents, currency)
+                      }
+                      valueClass={storeDiscountCents > 0 ? 'text-emerald-700' : 'text-stone-900'}
+                    />
                     <p className="col-span-2 text-right sm:col-span-1">
                       <span className="block text-xs text-stone-500">Store total</span>
                       <span className="font-semibold text-stone-950 tabular-nums">
-                        {formatMoney(group.totalCents, currency)}
+                        {formatMoney(storeNetTotal, currency)}
                       </span>
                     </p>
                   </footer>
@@ -174,16 +334,22 @@ function CartView() {
                 {cart.totals.discountCents > 0 ? (
                   <SummaryLine label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" />
                 ) : null}
+                {promoDiscountCents > 0 ? (
+                  <SummaryLine
+                    label={cart.totals.discountCents > 0 ? 'Promo codes' : 'Discount'}
+                    value={formatSignedMoney(-promoDiscountCents)}
+                    valueClass="text-emerald-700"
+                  />
+                ) : null}
                 <SummaryLine label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
                 {cart.totals.taxCents > 0 ? <SummaryLine label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
                 <div className="flex items-center justify-between border-t border-stone-200 pt-3 text-base font-semibold text-stone-950">
                   <dt>Total</dt>
-                  <dd className="tabular-nums">{formatMoney(cart.totals.totalCents)}</dd>
+                  <dd className="tabular-nums">{formatMoney(estimatedTotalCents)}</dd>
                 </div>
               </dl>
               <p className="mt-3 text-xs leading-5 text-stone-500">
-                Shipping and tax come from each store&apos;s shipping profile and are recalculated by the server whenever the cart
-                changes. Discount codes are entered at checkout.
+                Shipping, tax, and promo codes are recalculated by each store and carried straight into checkout.
               </p>
               <Link
                 href="/checkout"

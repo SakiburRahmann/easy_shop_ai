@@ -15,6 +15,7 @@ import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
 import { formatCountLabel, getCategoryName } from '@/lib/marketplace-helpers';
+import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
@@ -63,14 +64,17 @@ export function ProductDetail({
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
   const [tab, setTab] = useState<'description' | 'reviews' | 'qa'>('description');
   const [wishlisted, setWishlisted] = useState(false);
+  const [wishlistError, setWishlistError] = useState<string | null>(null);
+  const availableSlots = product.serviceSlots.filter((s) => s.available);
   const [slot, setSlot] = useState<{ date?: string; startTime: string; endTime: string } | null>(
-    product.fulfillmentType === 'service' && product.serviceSlots?.[0]
+    product.fulfillmentType === 'service' && availableSlots[0]
       ? {
-          date: product.serviceSlots[0].date,
-          startTime: product.serviceSlots[0].startTime,
-          endTime: product.serviceSlots[0].endTime,
+          date: availableSlots[0].date,
+          startTime: availableSlots[0].startTime,
+          endTime: availableSlots[0].endTime,
         }
       : null,
   );
@@ -78,6 +82,9 @@ export function ProductDetail({
   // Reviews, Q&A, Quote interactive state
   const [reviews, setReviews] = useState<PdpReview[]>(payload.reviews);
   const [questions, setQuestions] = useState<PdpQuestion[]>(payload.questions);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteTargetDollars, setQuoteTargetDollars] = useState('');
+  const [quoteNotes, setQuoteNotes] = useState('');
   const [quoteStatus, setQuoteStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [quoteBusy, setQuoteBusy] = useState(false);
 
@@ -113,6 +120,8 @@ export function ProductDetail({
 
   const selectedVariant = payload.variants.find((v) => v.id === selectedVariantId) ?? null;
   const effectivePriceCents = selectedVariant ? selectedVariant.priceCents : product.priceCents;
+  const activeStockQty = resolveActiveStockQty(product, selectedVariant);
+  const purchaseCheck = isProductPurchasable(product, selectedVariant, slot);
 
   function effectiveUnitPriceCents(): number {
     const tiers = [...product.wholesaleTiers].sort((a, b) => b.minQty - a.minQty);
@@ -120,7 +129,22 @@ export function ProductDetail({
     return tier ? tier.unitPriceCents : effectivePriceCents;
   }
 
+  function handleSelectVariant(variantId: string) {
+    setSelectedVariantId(variantId);
+    setCartError(null);
+    const nextVariant = payload.variants.find((v) => v.id === variantId) ?? null;
+    const nextStock = resolveActiveStockQty(product, nextVariant);
+    if (product.trackInventory && nextStock > 0 && quantity > nextStock) {
+      setQuantity(nextStock);
+    }
+  }
+
   async function addToCart(buyNow = false) {
+    setCartError(null);
+    if (!purchaseCheck.purchasable) {
+      setCartError(purchaseCheck.reason ?? 'This item is currently unavailable.');
+      return;
+    }
     setCartBusy(true);
     try {
       await addItem({
@@ -132,6 +156,8 @@ export function ProductDetail({
       });
       setAdded(true);
       if (buyNow) router.push('/checkout');
+    } catch (err) {
+      setCartError(err instanceof Error ? err.message : 'Could not add item to cart.');
     } finally {
       setCartBusy(false);
     }
@@ -142,6 +168,7 @@ export function ProductDetail({
       router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
       return;
     }
+    setWishlistError(null);
     const next = !wishlisted;
     setWishlisted(next);
     try {
@@ -150,18 +177,23 @@ export function ProductDetail({
       } else {
         await apiDelete(`/me/wishlist/${product.id}`);
       }
-    } catch {
+    } catch (err) {
       setWishlisted(!next);
+      setWishlistError(err instanceof Error ? err.message : 'Could not update wishlist.');
     }
   }
 
-  async function requestQuote() {
+  async function requestQuote(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!user) {
       router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
       return;
     }
     setQuoteBusy(true);
     setQuoteStatus(null);
+    const targetPriceCents = parseTargetPriceCents(quoteTargetDollars);
+    const noteText =
+      quoteNotes.trim() || `Wholesale quote request for ${product.title} × ${quantity}`;
     try {
       await apiPost('/quotes', {
         storeId: product.storeId,
@@ -169,9 +201,13 @@ export function ProductDetail({
         customerName: profile?.fullName || user.email || 'EasyShop Buyer',
         customerEmail: profile?.email || user.email || '',
         quantity,
-        notes: `Wholesale quote request for ${product.title} × ${quantity}`,
+        targetPriceCents,
+        notes: noteText,
       });
       setQuoteStatus({ kind: 'ok', msg: 'Quote request sent to the store owner.' });
+      setQuoteOpen(false);
+      setQuoteNotes('');
+      setQuoteTargetDollars('');
     } catch (err) {
       setQuoteStatus({
         kind: 'err',
@@ -305,12 +341,24 @@ export function ProductDetail({
                   aria-label={`View image ${i + 1}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={url}
-                    alt={`${product.title} ${i + 1}`}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
+                  {!failedImages.has(i) ? (
+                    <img
+                      src={url}
+                      alt={`${product.title} ${i + 1}`}
+                      referrerPolicy="no-referrer"
+                      onError={() => setFailedImages((prev) => new Set(prev).add(i))}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={cx(
+                        'flex h-full w-full items-center justify-center bg-gradient-to-br text-xs font-bold text-white',
+                        gradientFor(product.id),
+                      )}
+                    >
+                      {i + 1}
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
@@ -322,7 +370,7 @@ export function ProductDetail({
             {product.fulfillmentType !== 'physical' && (
               <Badge tone="indigo">{fulfillmentLabel(product.fulfillmentType)}</Badge>
             )}
-            {product.stockQty === 0 && <Badge tone="red">Out of stock</Badge>}
+            {product.trackInventory && activeStockQty === 0 && <Badge tone="red">Out of stock</Badge>}
           </div>
 
           <h1 className="mt-2 text-2xl font-bold text-zinc-900 sm:text-3xl">{product.title}</h1>
@@ -380,17 +428,27 @@ export function ProductDetail({
             <VariantGroups
               variants={payload.variants}
               selectedId={selectedVariantId}
-              onSelect={setSelectedVariantId}
+              onSelect={handleSelectVariant}
             />
           )}
 
-          {product.fulfillmentType === 'service' && product.serviceSlots.length > 0 && (
+          {product.fulfillmentType === 'service' && (
             <div className="mt-4">
-              <p className="mb-1.5 text-sm font-medium text-zinc-700">Choose a date &amp; time</p>
-              <div className="flex flex-wrap gap-2">
-                {product.serviceSlots
-                  .filter((s) => s.available)
-                  .map((s) => {
+              <p className="mb-1.5 text-sm font-medium text-zinc-700">
+                Choose a date &amp; time
+                {product.serviceDurationMins ? (
+                  <span className="ml-2 text-xs font-normal text-zinc-500">
+                    ({product.serviceDurationMins} min session)
+                  </span>
+                ) : null}
+              </p>
+              {availableSlots.length === 0 ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  All time slots are currently booked. Contact the store via chat or quote request to schedule.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {availableSlots.map((s) => {
                     const value = `${s.date ?? ''} ${s.startTime}`;
                     const selected =
                       slot?.startTime === s.startTime && (slot?.date ?? '') === (s.date ?? '');
@@ -412,7 +470,8 @@ export function ProductDetail({
                       </button>
                     );
                   })}
-              </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -431,7 +490,7 @@ export function ProductDetail({
                 type="button"
                 onClick={() =>
                   setQuantity((q) =>
-                    Math.min(product.trackInventory ? product.stockQty || 99 : 99, q + 1),
+                    Math.min(product.trackInventory ? Math.max(1, activeStockQty) : 99, q + 1),
                   )
                 }
                 className="px-3 py-2 text-lg text-zinc-500 hover:text-zinc-900"
@@ -442,25 +501,33 @@ export function ProductDetail({
             </div>
             {product.fulfillmentType === 'physical' && (
               <span className="text-sm text-zinc-500">
-                {product.stockQty > 0 ? `${product.stockQty} in stock` : 'Currently unavailable'}
+                {!product.trackInventory || activeStockQty > 0
+                  ? `${product.trackInventory ? activeStockQty : 'In'} stock`
+                  : 'Currently unavailable'}
               </span>
             )}
           </div>
+
+          {cartError ? (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
+              {cartError}
+            </p>
+          ) : null}
 
           <div className="mt-4 flex flex-wrap gap-3">
             <Button
               size="lg"
               className="flex-1"
-              disabled={product.stockQty === 0 || cartBusy}
+              disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(false)}
             >
-              {cartBusy ? 'Adding…' : added ? 'Added ✓ — Add again' : 'Add to cart'}
+              {cartBusy ? 'Adding…' : !purchaseCheck.purchasable ? (purchaseCheck.reason ?? 'Unavailable') : added ? 'Added ✓ — Add again' : 'Add to cart'}
             </Button>
             <Button
               size="lg"
               variant="secondary"
               className="flex-1"
-              disabled={product.stockQty === 0 || cartBusy}
+              disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(true)}
             >
               Buy now
@@ -503,14 +570,70 @@ export function ProductDetail({
             {product.wholesaleTiers.length > 0 && (
               <button
                 type="button"
-                onClick={() => void requestQuote()}
+                onClick={() => {
+                  if (!user) {
+                    router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
+                    return;
+                  }
+                  setQuoteOpen((prev) => !prev);
+                }}
                 disabled={quoteBusy}
                 className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
               >
-                {quoteBusy ? 'Sending quote…' : 'Request a quote'}
+                {quoteOpen ? 'Close quote form' : 'Request a quote'}
               </button>
             )}
           </div>
+          {wishlistError && (
+            <p className="mt-2 text-xs font-medium text-red-600" role="alert">
+              {wishlistError}
+            </p>
+          )}
+          {quoteOpen && (
+            <form
+              onSubmit={(e) => void requestQuote(e)}
+              className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
+            >
+              <p className="text-xs font-semibold text-zinc-800">
+                B2B Quote Request · {quantity} unit{quantity === 1 ? '' : 's'}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-zinc-600">
+                  Target unit price (optional, $)
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={quoteTargetDollars}
+                    onChange={(e) => setQuoteTargetDollars(e.target.value)}
+                    placeholder="e.g. 42.00"
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-zinc-600">
+                  Notes for seller
+                  <input
+                    value={quoteNotes}
+                    onChange={(e) => setQuoteNotes(e.target.value)}
+                    placeholder="Delivery timeline, branding, packaging..."
+                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button type="submit" size="sm" disabled={quoteBusy}>
+                  {quoteBusy ? 'Sending quote…' : 'Send quote request'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setQuoteOpen(false)}
+                  className="text-xs text-zinc-500 hover:text-zinc-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
           {quoteStatus && (
             <p
               className={cx(

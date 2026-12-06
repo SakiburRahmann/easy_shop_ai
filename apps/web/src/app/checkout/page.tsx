@@ -9,6 +9,15 @@ import { useCart } from '@/lib/cart-context';
 import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
 import {
+  calculateCartNetPayableCents,
+  clearStoredPromoCodes,
+  normalizePromoCode,
+  readStoredPromoCodes,
+  sumValidDiscountCents,
+  writeStoredPromoCodes,
+  type PromoDiscountState,
+} from '@/features/commerce/cart-discounts';
+import {
   cardBrand,
   createIdempotencyKey,
   digitsOnly,
@@ -34,13 +43,7 @@ import { SignInPanel } from '@/features/commerce/components/sign-in-panel';
 
 type PaymentMethod = 'cod' | 'simulated_card';
 
-/** Per-store promo code state: the server confirms the code before the order is placed. */
-interface DiscountState {
-  status: 'idle' | 'checking' | 'valid' | 'invalid';
-  message?: string;
-  code?: string;
-  discountCents?: number;
-}
+type DiscountState = PromoDiscountState;
 
 function savedAddressesOf(raw: Array<Record<string, unknown>> | undefined): Address[] {
   return (raw ?? []).map((entry) => parseAddress(entry as Partial<Address>)).filter((entry): entry is Address => entry !== null);
@@ -58,6 +61,7 @@ function CheckoutView() {
   const [saveNewAddress, setSaveNewAddress] = useState(true);
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [discounts, setDiscounts] = useState<Record<string, DiscountState>>({});
+  const [hydratedPromoStorage, setHydratedPromoStorage] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [card, setCard] = useState<CardInput>({ number: '', holderName: '', expiry: '', cvc: '' });
   const [notes, setNotes] = useState('');
@@ -76,33 +80,29 @@ function CheckoutView() {
     if (preferred) setSelectedAddressId(preferred.id ?? '');
   }, [addressMode, selectedSaved, savedAddresses]);
 
+  useEffect(() => {
+    const stored = readStoredPromoCodes();
+    if (Object.keys(stored).length > 0) {
+      setCodes(stored);
+    }
+    setHydratedPromoStorage(true);
+  }, []);
+
   const missingSlots = itemsMissingServiceSlot(cart.items);
   const isEmpty = cart.items.length === 0;
 
-  // A confirmed code only holds for the cart it was checked against; when the
-  // cart changes the shopper applies it again.
-  const cartSubtotal = cart.totals.subtotalCents;
-  useEffect(() => {
-    setDiscounts((current) => {
-      const next: Record<string, DiscountState> = {};
-      for (const [storeId, entry] of Object.entries(current)) next[storeId] = entry.status === 'valid' ? { status: 'idle' } : entry;
-      return next;
-    });
-  }, [cartSubtotal]);
-
-  const codeDiscountCents = cart.stores.reduce(
-    (sum, group) => sum + (discounts[group.store.id]?.status === 'valid' ? (discounts[group.store.id]?.discountCents ?? 0) : 0),
-    0,
-  );
-  const payableTotal = Math.max(0, cart.totals.totalCents - codeDiscountCents);
-
-  async function applyCode(storeId: string) {
+  async function applyCode(storeId: string, overrideCode?: string) {
     const group = cart.stores.find((candidate) => candidate.store.id === storeId);
-    const code = (codes[storeId] ?? '').trim().toUpperCase();
+    const code = normalizePromoCode(overrideCode ?? codes[storeId] ?? '');
     if (!group || !code) return;
     setDiscounts((current) => ({ ...current, [storeId]: { status: 'checking', code } }));
     try {
       const result = await validateDiscount(storeId, code, group.subtotalCents);
+      setCodes((current) => {
+        const next = { ...current, [storeId]: result.code };
+        writeStoredPromoCodes(next);
+        return next;
+      });
       setDiscounts((current) => ({ ...current, [storeId]: { status: 'valid', code: result.code, discountCents: result.discountCents } }));
     } catch (err) {
       setDiscounts((current) => ({
@@ -111,6 +111,40 @@ function CheckoutView() {
       }));
     }
   }
+
+  function removeCode(storeId: string) {
+    setCodes((current) => {
+      const next = { ...current };
+      delete next[storeId];
+      writeStoredPromoCodes(next);
+      return next;
+    });
+    setDiscounts((current) => {
+      const next = { ...current };
+      delete next[storeId];
+      return next;
+    });
+  }
+
+  // Re-validate stored or applied promo codes when checkout loads or store subtotals change.
+  const storeSubtotalSignature = cart.stores.map((g) => `${g.store.id}:${g.subtotalCents}`).join('|');
+  useEffect(() => {
+    if (!hydratedPromoStorage || cart.stores.length === 0) return;
+    for (const group of cart.stores) {
+      const code = normalizePromoCode(codes[group.store.id] ?? '');
+      if (!code) continue;
+      const current = discounts[group.store.id];
+      if (current?.status === 'invalid' && current.code === code) continue;
+      void applyCode(group.store.id, code);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydratedPromoStorage, storeSubtotalSignature]);
+
+  const codeDiscountCents = sumValidDiscountCents(
+    cart.stores.map((g) => g.store.id),
+    discounts,
+  );
+  const payableTotal = calculateCartNetPayableCents(cart.totals.totalCents, codeDiscountCents);
 
   async function changeSlot(itemId: string, slot: CartServiceSlot) {
     const item = cart.items.find((candidate) => candidate.id === itemId);
@@ -186,6 +220,7 @@ function CheckoutView() {
         notes: notes.trim() || undefined,
       });
       idempotencyKeyRef.current = null;
+      clearStoredPromoCodes();
       if (shippingAddress && (addressMode === 'new' || savedAddresses.length === 0) && saveNewAddress) {
         await saveAddressToProfile(shippingAddress).catch(() => {
           // The order is placed; only the convenience of saving the address failed.
@@ -498,6 +533,16 @@ function CheckoutView() {
                           >
                             {discount?.status === 'valid' ? 'Applied' : 'Apply'}
                           </Button>
+                          {discount?.status === 'valid' || (codes[group.store.id] ?? '').trim().length > 0 ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => removeCode(group.store.id)}
+                              aria-label={`Remove discount code for ${group.store.name}`}
+                            >
+                              Clear
+                            </Button>
+                          ) : null}
                         </div>
                       </Field>
                       {discount?.status === 'valid' ? (

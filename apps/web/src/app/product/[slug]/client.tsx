@@ -11,6 +11,7 @@ import { ProductCard } from '@/components/product-card';
 import { ProductDetail, type PdpPayload } from '@/components/product-detail';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
+import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import type { ProductDTO } from '@easyshop/shared';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
