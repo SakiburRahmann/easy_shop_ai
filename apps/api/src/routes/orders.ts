@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { CreateQuoteRequestSchema, CreateReturnRequestSchema, PaginationQuerySchema } from '@easyshop/shared';
+import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -51,6 +52,7 @@ ordersRoutes.get('/orders', requireAuth, async (c) => {
 ordersRoutes.get('/orders/:orderId', requireAuth, async (c) => {
   const user = c.get('user')!;
   const orderId = c.req.param('orderId');
+  if (!isValidUuid(orderId)) throw new ApiError(400, 'INVALID_ORDER_ID', 'Invalid order ID');
   const admin = createAdminClient(c.env);
 
   const { data: order, error } = await admin
@@ -81,6 +83,7 @@ ordersRoutes.get('/orders/:orderId', requireAuth, async (c) => {
 ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const orderId = c.req.param('orderId');
+  if (!isValidUuid(orderId)) throw new ApiError(400, 'INVALID_ORDER_ID', 'Invalid order ID');
   const admin = createAdminClient(c.env);
 
   const { data: order } = await admin
@@ -158,6 +161,7 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
 ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const orderId = c.req.param('orderId');
+  if (!isValidUuid(orderId)) throw new ApiError(400, 'INVALID_ORDER_ID', 'Invalid order ID');
   const body = await parseJsonBody(c, CreateReturnRequestSchema);
   const admin = createAdminClient(c.env);
 
@@ -230,8 +234,19 @@ ordersRoutes.post('/quotes', async (c) => {
   };
   const admin = createAdminClient(c.env);
 
-  const { data: store } = await admin.from('stores').select('id, owner_id').eq('id', body.storeId).maybeSingle();
+  const { data: store } = await admin.from('stores').select('id, owner_id, status').eq('id', body.storeId).maybeSingle();
   if (!store) throw new ApiError(404, 'STORE_NOT_FOUND', 'Store not found');
+  if (store.status !== 'active') throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
+
+  if (body.productId) {
+    const { data: prod } = await admin
+      .from('products')
+      .select('id')
+      .eq('id', body.productId)
+      .eq('store_id', body.storeId)
+      .maybeSingle();
+    if (!prod) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found in this store');
+  }
 
   const { data: inserted, error } = await admin
     .from('quote_requests')
