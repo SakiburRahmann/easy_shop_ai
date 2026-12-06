@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availabilityLabel, isProductUnavailable } from './catalog-availability';
+import { availabilityLabel, isProductUnavailable, resolveCartLineStock } from './catalog-availability';
 
 test('isProductUnavailable respects trackInventory flag for digital/service/untracked items', () => {
   assert.equal(
@@ -41,5 +41,29 @@ test('availabilityLabel describes digital, service, tracked, and out-of-stock st
   assert.equal(
     availabilityLabel({ fulfillmentType: 'physical', stockQty: 0, trackInventory: true }),
     'Out of stock'
+  );
+});
+
+test('resolveCartLineStock prefers selected variant stock over parent product stock', () => {
+  assert.deepEqual(
+    resolveCartLineStock({
+      product: { stockQty: 0, trackInventory: true },
+      variant: { stockQty: 7 },
+    }),
+    { trackInventory: true, availableStock: 7, outOfStock: false, maxQuantity: 7 }
+  );
+  assert.deepEqual(
+    resolveCartLineStock({
+      product: { stockQty: 15, trackInventory: true },
+      variant: { stockQty: 0 },
+    }),
+    { trackInventory: true, availableStock: 0, outOfStock: true, maxQuantity: 999 }
+  );
+  assert.deepEqual(
+    resolveCartLineStock({
+      product: { stockQty: 0, trackInventory: false },
+      variant: { stockQty: 0 },
+    }),
+    { trackInventory: false, availableStock: 0, outOfStock: false, maxQuantity: 999 }
   );
 });

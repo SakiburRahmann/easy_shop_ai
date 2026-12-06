@@ -1,7 +1,14 @@
-import { normalizeSegments, resolveStoreAssetCandidates } from '../../src/lib/pages-routing';
+import {
+  buildStoreSeoMetadata,
+  normalizeSegments,
+  resolvePagesApiOrigin,
+  resolveStoreAssetCandidates,
+} from '../../src/lib/pages-routing';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
+  API_URL?: string;
+  NEXT_PUBLIC_API_URL?: string;
 }
 
 async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promise<Response> {
@@ -15,7 +22,11 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
 }
 
 function escapeHtmlAttr(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 export const onRequest = async (context: {
@@ -29,8 +40,10 @@ export const onRequest = async (context: {
   if (method !== 'GET' && method !== 'HEAD') {
     return next();
   }
+
   const segments = normalizeSegments(params.slug);
   const slug = segments[0] || 'atelier-kuro';
+  const pageSlug = segments[1] || 'home';
   const url = new URL(request.url);
   const assetRes = await fetchFirstAsset(env, url.origin, resolveStoreAssetCandidates(slug));
   const headers = new Headers(assetRes.headers);
@@ -40,40 +53,59 @@ export const onRequest = async (context: {
     return new Response(null, { status: 200, headers });
   }
 
-  let title = `${slug} | EasyShop AI Storefront`;
-  let description = 'Explore products, live Store AI chat, and curated collections.';
-  let ogImage = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80';
+  let storePayload: {
+    name?: string | null;
+    tagline?: string | null;
+    seoTitle?: string | null;
+    seoDescription?: string | null;
+    ogImageUrl?: string | null;
+    coverUrl?: string | null;
+  } | null = null;
 
   try {
-    const apiRes = await fetch(`https://easyshop-api.easyshop-api.workers.dev/api/v1/stores/${encodeURIComponent(slug)}`);
+    const apiOrigin = resolvePagesApiOrigin(env);
+    const apiRes = await fetch(`${apiOrigin}/api/v1/stores/${encodeURIComponent(slug)}`);
     if (apiRes.ok) {
       const payload = (await apiRes.json()) as {
         ok?: boolean;
-        data?: { store?: { name?: string; tagline?: string; seoTitle?: string; seoDescription?: string; ogImageUrl?: string; coverUrl?: string } };
+        data?: { store?: typeof storePayload };
       };
-      const store = payload?.data?.store;
-      if (store) {
-        title = store.seoTitle || `${store.name ?? slug} — EasyShop AI`;
-        description = store.seoDescription || store.tagline || description;
-        ogImage = store.ogImageUrl || store.coverUrl || ogImage;
-      }
+      storePayload = payload?.data?.store ?? null;
     }
   } catch {
-    // Graceful fallback
+    // Graceful fallback to default store metadata
   }
+
+  const meta = buildStoreSeoMetadata({
+    slug,
+    pageSlug,
+    siteOrigin: url.origin,
+    store: storePayload,
+  });
 
   return new HTMLRewriter()
     .on('title', {
       element(el) {
-        el.setInnerContent(title);
+        el.setInnerContent(meta.title);
+      },
+    })
+    .on('meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]', {
+      element(el) {
+        el.remove();
       },
     })
     .on('head', {
       element(el) {
-        el.append(`<meta property="og:title" content="${escapeHtmlAttr(title)}" />`, { html: true });
-        el.append(`<meta property="og:description" content="${escapeHtmlAttr(description)}" />`, { html: true });
-        el.append(`<meta property="og:image" content="${escapeHtmlAttr(ogImage)}" />`, { html: true });
-        el.append(`<meta property="og:type" content="website" />`, { html: true });
+        el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
+        el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
+        el.append(`<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
+        el.append(`<meta property="og:image" content="${escapeHtmlAttr(meta.ogImage)}" />`, { html: true });
+        el.append(`<meta property="og:url" content="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        el.append(`<meta property="og:type" content="${meta.ogType}" />`, { html: true });
+        el.append(`<meta name="twitter:card" content="summary_large_image" />`, { html: true });
+        el.append(`<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
+        el.append(`<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
+        el.append(`<meta name="twitter:image" content="${escapeHtmlAttr(meta.ogImage)}" />`, { html: true });
       },
     })
     .transform(new Response(assetRes.body, { status: 200, headers }));

@@ -43,7 +43,7 @@ export function CompareTray() {
     <div
       role="region"
       aria-label={`Product comparison tray, ${count} ${count === 1 ? 'item' : 'items'}`}
-      className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
+      className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
     >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 sm:text-sm">
         <ArrowLeftRight className="h-4 w-4 text-accent" aria-hidden />
@@ -60,7 +60,7 @@ export function CompareTray() {
       </span>
       <Link
         href="/compare"
-        className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-strong sm:text-sm"
+        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-strong sm:text-sm"
       >
         Compare
       </Link>
@@ -69,7 +69,7 @@ export function CompareTray() {
         onClick={() => clearCompare()}
         aria-label="Clear comparison selection"
         title="Clear comparison"
-        className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700"
       >
         <X className="h-4 w-4" aria-hidden />
       </button>

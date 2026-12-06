@@ -94,7 +94,7 @@ function WishlistView() {
           title="Your wishlist is empty"
           description="Tap the heart on a product to keep it here."
           action={
-            <Link href="/" className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/" className="rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
               Discover products
             </Link>
           }
@@ -108,6 +108,7 @@ function WishlistView() {
             const storeHref = product?.storeSlug ? `/store/${product.storeSlug}` : null;
             const unavailable = product ? isProductUnavailable(product) : true;
             const off = product ? percentOff(product.priceCents, product.compareAtPriceCents) : 0;
+            const currency = product ? (product as { storeCurrency?: string | null }).storeCurrency : undefined;
             return (
               <li key={entry.productId} className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4">
                 {product ? (
@@ -125,10 +126,10 @@ function WishlistView() {
                         </Link>
                       ) : null}
                       <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                        <span className="font-semibold text-stone-950 tabular-nums">{formatMoney(product.priceCents)}</span>
+                        <span className="font-semibold text-stone-950 tabular-nums">{formatMoney(product.priceCents, currency)}</span>
                         {product.compareAtPriceCents ? (
                           <>
-                            <span className="text-xs text-stone-400 line-through tabular-nums">{formatMoney(product.compareAtPriceCents)}</span>
+                            <span className="text-xs text-stone-400 line-through tabular-nums">{formatMoney(product.compareAtPriceCents, currency)}</span>
                             {off > 0 ? <Badge tone="danger">{off}% off</Badge> : null}
                           </>
                         ) : null}
@@ -143,7 +144,7 @@ function WishlistView() {
                   {product?.fulfillmentType === 'service' ? (
                     <Link
                       href={productHref}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
                     >
                       Choose time slot
                     </Link>

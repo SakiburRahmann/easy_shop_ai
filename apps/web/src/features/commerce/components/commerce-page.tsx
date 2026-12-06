@@ -50,7 +50,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
             <Link
               key={link.href}
               href={link.href}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 active
                   ? 'bg-stone-900 text-white'
                   : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950'

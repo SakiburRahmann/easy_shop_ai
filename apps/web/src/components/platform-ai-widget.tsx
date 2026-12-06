@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ImagePlus, Send, X } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Check, ImagePlus, MessageSquare, Send, X } from 'lucide-react';
+import { Button } from '@/components/ui';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { cx, formatCents } from '@/lib/utils';
@@ -202,10 +202,11 @@ export function PlatformAiWidget() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-full bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
+        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
         aria-label="Open Platform AI shopping assistant"
       >
-        <span>Ask EasyShop AI</span>
+        <MessageSquare className="h-4 w-4" aria-hidden />
+        <span>Shop Guide</span>
       </button>
     );
   }
@@ -218,8 +219,10 @@ export function PlatformAiWidget() {
     >
       <div className="flex items-center justify-between bg-ink px-4 py-3 text-white">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold">EasyShop AI Assistant</span>
-          <Badge className="bg-white/20 text-white">Multimodal</Badge>
+          <span className="text-sm font-semibold">EasyShop Assistant</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/90">
+            Text &amp; Photo
+          </span>
         </div>
         <button
           type="button"
@@ -244,7 +247,7 @@ export function PlatformAiWidget() {
                   key={s}
                   type="button"
                   onClick={() => void send(s)}
-                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-left text-xs text-zinc-700 hover:bg-accent-soft hover:text-accent-strong"
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-left text-xs text-zinc-700 hover:bg-accent-soft hover:text-accent-strong"
                 >
                   {s}
                 </button>
@@ -307,7 +310,7 @@ export function PlatformAiWidget() {
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-zinc-900">{p.title}</p>
-                      <p className="text-zinc-500">{formatCents(p.priceCents)}</p>
+                      <p className="text-zinc-500">{formatCents(p.priceCents, (p as { storeCurrency?: string | null }).storeCurrency ?? undefined)}</p>
                     </div>
                   </Link>
                 ))}
@@ -318,7 +321,7 @@ export function PlatformAiWidget() {
 
         {busy && (
           <div className="flex justify-start">
-            <div className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-400 shadow-sm">
+            <div className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-sm">
               Thinking…
             </div>
           </div>

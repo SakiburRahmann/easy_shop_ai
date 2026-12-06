@@ -59,3 +59,12 @@ export function conversationalReplyFor(message: string): string | null {
   }
   return "Hi! I'm the EasyShop AI assistant. Tell me what you're shopping for and I'll find it — or ask me anything about the marketplace.";
 }
+
+/**
+ * Pure conversational replies (`actionType === "show_message"`) must not leak
+ * unrelated product or store cards unless the shopper uploaded a photo.
+ */
+export function shouldAttachCatalogMatches(actionType: string, hasImage: boolean): boolean {
+  if (hasImage) return true;
+  return actionType !== 'show_message';
+}

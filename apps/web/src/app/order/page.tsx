@@ -34,7 +34,7 @@ function OrderRouter() {
           title="Order not found"
           description="Open this page from your orders list."
           action={
-            <Link href="/orders" className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/orders" className="rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
               Go to orders
             </Link>
           }
