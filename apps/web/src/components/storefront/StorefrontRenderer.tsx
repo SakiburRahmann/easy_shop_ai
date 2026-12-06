@@ -413,7 +413,9 @@ export function StorefrontRenderer({
             >
               {interactiveEditorMode ? (
                 <div
-                  className={`absolute right-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-stone-200 bg-white/95 px-2 py-1 text-xs text-stone-700 shadow-sm backdrop-blur transition-opacity ${
+                  className={`absolute right-2 z-20 flex items-center gap-1 rounded-lg border border-stone-200 bg-white/95 px-2 py-1 text-xs text-stone-700 shadow-sm backdrop-blur transition-opacity ${
+                    section.type === 'announcement_bar' ? 'top-full mt-1.5' : 'top-2'
+                  } ${
                     isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }`}
                   onClick={(e) => e.stopPropagation()}
@@ -427,6 +429,7 @@ export function StorefrontRenderer({
                     disabled={idx === 0}
                     className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"
                     title="Move section up"
+                    aria-label="Move section up"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -436,6 +439,7 @@ export function StorefrontRenderer({
                     disabled={idx === page.sections.length - 1}
                     className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"
                     title="Move section down"
+                    aria-label="Move section down"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -444,6 +448,7 @@ export function StorefrontRenderer({
                     onClick={() => onToggleSectionVisibility?.(section.id)}
                     className="rounded p-1 hover:bg-stone-100"
                     title={section.visible ? 'Hide section' : 'Show section'}
+                    aria-label={section.visible ? 'Hide section' : 'Show section'}
                   >
                     {section.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                   </button>
@@ -452,6 +457,7 @@ export function StorefrontRenderer({
                     onClick={() => onDuplicateSection?.(section.id)}
                     className="rounded p-1 hover:bg-stone-100"
                     title="Duplicate section"
+                    aria-label="Duplicate section"
                   >
                     <Copy className="h-3.5 w-3.5" />
                   </button>
@@ -460,6 +466,7 @@ export function StorefrontRenderer({
                     onClick={() => onDeleteSection?.(section.id)}
                     className="rounded p-1 text-rose-600 hover:bg-rose-50"
                     title="Delete section"
+                    aria-label="Delete section"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ProductDTO } from '@easyshop/shared';
@@ -15,17 +15,37 @@ export function CompareScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadCompare = useCallback(() => {
+    if (productIds.length < 2) {
+      setProducts([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    apiGet<{ products: ProductDTO[] }>(`/products/compare?ids=${encodeURIComponent(productIds.join(','))}`)
+    setError(null);
+    apiGet<{ products: ProductDTO[] }>(`/products/compare?ids=${encodeURIComponent(productIds.slice(0, 4).join(','))}`)
       .then((res) => setProducts(res.data?.products ?? []))
       .catch((err) => setError(err instanceof Error ? err.message : 'Unable to compare products'))
       .finally(() => setLoading(false));
   }, [productIds]);
 
+  useEffect(() => {
+    loadCompare();
+  }, [loadCompare]);
+
   if (loading) return <LoadingView label="Loading product comparison..." />;
-  if (error) return <ErrorView message={error} />;
-  if (!products.length) return <EmptyView title="Select 2–4 products to compare" />;
+  if (error) return <ErrorView message={error} onRetry={loadCompare} />;
+  if (products.length < 2) {
+    return (
+      <EmptyView
+        title="Select 2–4 products to compare"
+        subtitle="Tap the Compare icon on at least two products to inspect specs side by side."
+        actionLabel="Browse Products"
+        onAction={() => navigation.navigate('Home')}
+      />
+    );
+  }
 
   const specKeys = Array.from(
     new Set(products.flatMap((p) => Object.keys(p.specs || {})))
@@ -65,7 +85,9 @@ export function CompareScreen({ route, navigation }: Props) {
               </View>
               <View style={styles.row}>
                 <Text style={styles.lbl}>Stock</Text>
-                <Text style={styles.val}>{p.trackInventory ? p.stockQty : 'In stock'}</Text>
+                <Text style={styles.val}>
+                  {p.trackInventory ? (p.stockQty > 0 ? `${p.stockQty} left` : 'Out of stock') : 'In stock'}
+                </Text>
               </View>
               {specKeys.map((k) => (
                 <View key={k} style={styles.row}>
