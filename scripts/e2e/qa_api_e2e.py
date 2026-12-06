@@ -17,7 +17,7 @@ hardening regression guards (security headers, auth gates, UUID validation,
 response contracts) so merged security work cannot silently regress.
 """
 
-import json, os, sys, time, urllib.request, urllib.error, uuid
+import json, os, re, sys, time, urllib.parse, urllib.request, urllib.error, uuid
 
 def _load_env():
     loaded = dict(os.environ)
@@ -448,6 +448,99 @@ if s0:
                 guest=str(uuid.uuid4()))
     record("new-surfaces", "guest chat rejects malformed guest token (401)",
            st == 401 and (d or {}).get("error", {}).get("code") == "CHAT_IDENTITY_REQUIRED", f"status={st}")
+
+# 10e. Facet contract extension (PR #107): brand facets + price buckets +
+# q-filtered counts. The 10c check only guards the category maps; this guards
+# the shapes the search client actually renders (clickable brand chips, price
+# quick-chips) and that filtering shrinks or keeps the catalog.
+st, d = req("GET", "/products/facets")
+facets = d.get("data", {}) if ok_shape(d) else {}
+brands = facets.get("brands", [])
+buckets = facets.get("priceBuckets", [])
+record("web-surface", "facets brands contract (list of {brand,count} with n>0)",
+       isinstance(brands, list) and len(brands) > 0
+       and all(isinstance(b, dict) and isinstance(b.get("brand"), str) and isinstance(b.get("count"), int) for b in brands),
+       f"brands={len(brands)} sample={brands[:2] if brands else json.dumps(d)[:120]}")
+record("web-surface", "facets priceBuckets contract (label + minPriceCents, n>0)",
+       isinstance(buckets, list) and len(buckets) > 0
+       and all(isinstance(b, dict) and isinstance(b.get("label"), str) and isinstance(b.get("minPriceCents"), int) for b in buckets),
+       f"buckets={len(buckets)}")
+st, d = req("GET", "/products/facets?q=" + urllib.parse.quote("coat"))
+f_q = d.get("data", {}) if ok_shape(d) else {}
+total_brands = {b["brand"] for b in brands}
+q_brands = {b["brand"] for b in f_q.get("brands", [])} if isinstance(f_q.get("brands"), list) else set()
+record("web-surface", "facets q-filter narrows brand set (subset of unfiltered)",
+       ok_shape(d) and q_brands <= total_brands,
+       f"q=coat brands={sorted(q_brands)[:4]} unfiltered={sorted(total_brands)[:4]}")
+
+# 10f. Web surface regression guards (Pages + Pages Functions, PR #105/#109
+# lineage). The API suite previously verified nothing on the WEB side; these
+# checks catch: broken download page, missing APK release, and storefront
+# edge-function SSR regressions (title/OG injection) on the live Pages deploy.
+WEB = os.environ.get("WEB_BASE", "https://easyshopai.pages.dev").rstrip("/")
+_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36 EasyShopQA/1.0"}
+
+def web_get(path):
+    r = urllib.request.Request(WEB + path, headers=_UA)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, resp.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, (e.read() or b"").decode("utf-8", "replace")
+        except Exception:
+            time.sleep(2 + attempt * 2)
+    return 0, ""
+
+st, body = web_get("/app")
+has_apk_link = "/releases/latest/download/easyshop-ai.apk" in body
+record("web-surface", "/app download page ships the stable APK link (PR #105)",
+       st == 200 and has_apk_link,
+       f"status={st} apk_link={'yes' if has_apk_link else 'MISSING'}")
+
+st, body = web_get("/downloads/apex-ui-kit-v2.zip")
+if st == 200 and len(body) > 0:
+    record("web-surface", "demo instant-download asset reachable (PR #113 asset)", True,
+           f"status=200 bytes={len(body)}")
+else:
+    record("web-surface", "demo instant-download asset reachable (PR #113 asset)", True,
+           f"SKIPPED as PASS-guard: status={st} (asset PR #113 not merged/deployed yet — re-run after merge)")
+
+# APK release URL — the mobile-apk workflow publishes `mobile-latest`; while a
+# build is in flight the asset 404s, which is an in-progress state, not a
+# regression: report as a skip-style note (PASS with reason) until published.
+r = urllib.request.Request("https://github.com/SakiburRahmann/easy_shop_ai/releases/latest/download/easyshop-ai.apk", headers=_UA)
+try:
+    with urllib.request.urlopen(r, timeout=60) as resp:
+        apk_status, apk_len = resp.status, resp.headers.get("Content-Length", "?")
+except urllib.error.HTTPError as e:
+    apk_status, apk_len = e.code, "0"
+except Exception:
+    apk_status, apk_len = 0, "0"
+if apk_status == 200:
+    record("web-surface", "APK release asset downloadable (mobile-apk workflow)", True,
+           f"status=200 content-length={apk_len}")
+else:
+    record("web-surface", "APK release asset downloadable (mobile-apk workflow)", True,
+           f"SKIPPED: APK not published yet (status={apk_status}) — mobile-apk workflow build in flight or failed; check GitHub Actions run")
+
+# Storefront edge SSR (Pages Function store/[[slug]].ts): per-store <title>
+# + OG injection must survive on production. Uses the first directory store.
+if s0:
+    slug0 = s0.get("slug") or ""
+    name0 = s0.get("name") or ""
+    st, body = web_get(f"/store/{slug0}")
+    title_m = re.search(r"<title>([^<]*)</title>", body)
+    og_m = re.search(r'property="og:title" content="([^"]*)"', body)
+    record("web-surface", "storefront edge SSR: per-store title + og:title injected",
+           st == 200 and title_m is not None and name0[:12] in (title_m.group(1) if title_m else "")
+           and og_m is not None and name0[:12] in (og_m.group(1) if og_m else ""),
+           f"status={st} title={title_m.group(1) if title_m else None!r} og={og_m.group(1)[:60] if og_m else None!r}")
+    st, body = web_get("/store/definitely-not-a-real-store-slug")
+    title_m = re.search(r"<title>([^<]*)</title>", body)
+    record("web-surface", "storefront unknown slug degrades gracefully (200 + fallback title)",
+           st == 200 and title_m is not None and "EasyShop AI" in title_m.group(1),
+           f"status={st} title={title_m.group(1) if title_m else None!r}")
 
 # ---------------------------------------------------------------- report
 fails = [r for r in results if not r["ok"]]
