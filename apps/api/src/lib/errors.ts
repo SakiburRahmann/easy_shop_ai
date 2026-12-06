@@ -84,12 +84,20 @@ export function registerErrorHandlers(app: Hono<AppEnv>) {
     if (err instanceof ZodError) {
       return jsonError(c, 400, 'VALIDATION_ERROR', 'Validation failed', err.flatten());
     }
-    console.error('[API_ERROR]', c.get('requestId'), err);
+    // Unexpected error: log everything server-side, but NEVER surface the raw
+    // message to the client — internal messages can disclose database/schema
+    // details (Postgres constraint names, table/column names, driver errors)
+    // and read as unprofessional to shoppers. The client gets a generic,
+    // professional reply plus the request id so support/engineering can
+    // correlate the log line with the exact request.
+    const requestId = c.get('requestId');
+    console.error('[API_ERROR]', requestId, err);
     return jsonError(
       c,
       500,
       'INTERNAL_ERROR',
-      err instanceof Error ? err.message : 'Unexpected server error'
+      'Something went wrong on our side. Please try again shortly.',
+      requestId ? { requestId } : undefined
     );
   });
 
