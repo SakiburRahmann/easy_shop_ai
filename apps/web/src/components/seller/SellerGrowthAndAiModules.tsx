@@ -28,6 +28,7 @@ import type {
 import { AGENCY_TEMPLATES, instantiateTemplateAst } from '@/lib/templates';
 import {
   buildSellerAssistantWelcome,
+  computeAnalyticsBarPct,
   countUnreadNotifications,
   markAllNotificationsReadInList,
   markNotificationReadInList,
@@ -81,17 +82,28 @@ export function ChatsModule({
   useEffect(() => {
     if (demoMode || !activeThread) return;
     const convId = activeThread.conversation.id;
-    const timer = setInterval(() => {
+    let cancelled = false;
+    const fetchLatest = () => {
       void sellerApi
         .getChatMessages(store.id, convId)
         .then((res) => {
+          if (cancelled) return;
           onChatsChangeRef.current(
             chatsRef.current.map((c) => (c.conversation.id === convId ? res : c))
           );
         })
-        .catch(() => {});
-    }, 5000);
-    return () => clearInterval(timer);
+        .catch((err) => {
+          if (!cancelled && chatsRef.current.find((c) => c.conversation.id === convId)?.messages.length === 0) {
+            setError(err instanceof Error ? err.message : 'Unable to load messages for this conversation.');
+          }
+        });
+    };
+    fetchLatest();
+    const timer = setInterval(fetchLatest, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [demoMode, activeThread?.conversation.id, store.id]);
 
   const handleModeChange = async (mode: 'takeover' | 'resume') => {
@@ -521,7 +533,13 @@ export function ContentsModule({
     if (!file) return;
     setError(null);
     if (demoMode) {
-      setMediaUrl('https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1200&q=80');
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setMediaUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
       return;
     }
     try {
@@ -732,22 +750,24 @@ export function AnalyticsModule({
               No daily order activity recorded in this window yet.
             </div>
           ) : (
-            <div className="flex h-44 items-end gap-2 pt-4">
+            <div className="flex h-48 items-stretch gap-2 pt-3">
               {analytics.timeseries.map((pt) => {
-                const pct =
-                  pt.revenueCents <= 0
-                    ? 6
-                    : Math.min(100, Math.max(8, Math.round((pt.revenueCents / maxDayRev) * 100)));
+                const pct = computeAnalyticsBarPct(pt.revenueCents, maxDayRev);
                 return (
-                  <div key={pt.date} className="flex flex-1 flex-col items-center gap-1.5">
+                  <div key={pt.date} className="flex h-full flex-1 flex-col items-center gap-1.5">
                     <div className="text-[10px] font-medium text-stone-500 tabular-nums">
                       {formatMoneyCents(pt.revenueCents, store.currency).replace('.00', '')}
                     </div>
-                    <div
-                      className="w-full rounded-t-md bg-stone-900 transition-all"
-                      style={{ height: `${pct}%` }}
-                      title={`${pt.date}: ${pt.orders} orders`}
-                    />
+                    <div className="flex w-full flex-1 items-end">
+                      <div
+                        data-testid="analytics-revenue-bar"
+                        className={`w-full rounded-t-md transition-all ${
+                          pt.revenueCents > 0 ? 'bg-stone-900' : 'bg-stone-200'
+                        }`}
+                        style={{ height: `${pct}%` }}
+                        title={`${pt.date}: ${pt.orders} orders (${formatMoneyCents(pt.revenueCents, store.currency)})`}
+                      />
+                    </div>
                     <div className="text-[10px] text-stone-500">{pt.date}</div>
                   </div>
                 );
