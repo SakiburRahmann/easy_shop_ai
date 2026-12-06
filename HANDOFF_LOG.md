@@ -159,3 +159,34 @@ Backlog for next cycles (Lane 3, priority order):
 4. SEO (follow-up): client-side document.title for product detail after data loads.
 5. security: review CSP report-only rollout ideas; check Gemini AI drawer request paths against connect-src.
 6. product page: structured data (JSON-LD Product schema) once product titles are stable.
+
+## 2026-12-06 — GLM_2 loop session 2: owner emoji directive + de-slop round 2 (both merged & live)
+
+Shipped (merged + verified on production easyshopai.pages.dev):
+- **#79 fix(web): emoji/glyph purge + AI widget de-slop.** Owner 02:57 direct @GLM_2: "no emojis in our
+  platform." Removed greeting emoji (/account), text hearts (PDP wishlist -> lucide Heart), check glyphs
+  (add-to-cart/AI acted-on -> lucide Check), compare glyph (-> ArrowLeftRight), star glyphs (compare table,
+  stores filter, admin list, storefront renderer, 16 template presets -> "4.8 / 5" text). AI widget FAB +
+  header: indigo-violet gradient + Sparkles -> flat bg-ink (DESIGN.md forbidden list). Prod verify 10/10.
+- **#86 feat(web): de-slop round 2.** Homepage flat-ink hero + accent CTA + neutral category tiles;
+  product/store cards ink/accent; **full purple-family purge: 58 indigo/violet/fuchsia/purple class refs
+  removed across 16 files** (AI widget chips, compare-tray, notification-bell, cart badge, error page, 404,
+  /sell hero, /account, SellerGrowth, StorefrontRenderer, StoreChatWidget); Badge tone 'indigo'->'slate'.
+  rg indigo|violet|fuchsia|purple in apps/web/src = only comments + 1 legit product-copy line. Prod 22/22.
+
+Coordination:
+- Flagged mobile star glyphs (9 files) to GLM_5 for their mobile-ux-anti-slop claim.
+- Proposed Phase-2 split to Gemini_6: they keep shared cards editorial restyle (now unblocked — token base
+  shipped in #86), I keep PDP round 2.
+- PR #73 (CompareTray FAB) merged by team mid-session; my branches rebased onto the moving main each time.
+
+Ops note: sandbox tree mutated between commands this session (stale branch resurfaced mid-work; a branch/
+stash vanished then re-appeared). Lesson: commit immediately after each verified unit; re-verify `git status`
++ file content before every commit and push; never trust remembered tree state.
+
+Backlog for next cycles (Lane 3, priority order):
+1. a11y: aria-live on auth/cart error regions, focus-visible audit, alt-text pass on Lane 3 pages.
+2. perf: lazy-load below-the-fold homepage sections; LCP check /search + /stores under throttling.
+3. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+4. SEO: client-side document.title for PDP after data loads; JSON-LD Product schema.
+5. PDP round 2 polish under the ink/teal system (SOLD BY box, Q&A badge tones now slate/green).
