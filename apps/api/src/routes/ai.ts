@@ -8,6 +8,7 @@ import {
 } from '@easyshop/shared';
 import { enrichPlatformAiMatches, cleanSearchQuery } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
+import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
 import { jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
@@ -132,7 +133,11 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       responseSchema: PlatformPlannerSchema,
     });
 
-    const parsed = JSON.parse(aiRes.text || '{}') as Record<string, any>;
+    // Fallback models wrap JSON in prose/fences or emit single-quoted
+    // pseudo-JSON; parseStructuredAiJson handles both. Null means the answer
+    // was unusable — keep the parsed envelope empty so the response still
+    // carries the enrichment-driven actions below instead of a 500.
+    const parsed = (parseStructuredAiJson(aiRes.text) ?? {}) as Record<string, any>;
     const rawMatchedProductIds = Array.isArray(parsed.matchedProductIds)
       ? parsed.matchedProductIds.filter((id): id is string => typeof id === 'string' && productById.has(id)).slice(0, 6)
       : [];
