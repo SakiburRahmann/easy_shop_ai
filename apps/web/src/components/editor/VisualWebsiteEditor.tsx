@@ -47,6 +47,7 @@ import {
   undoHistory,
   updateFooterOnAst,
   updateHeaderOnAst,
+  updatePageSeoOnAst,
   updateSectionOnPage,
   updateThemeOnAst,
   validateAst,
@@ -601,6 +602,55 @@ export function VisualWebsiteEditor({
                     );
                   })}
                 </div>
+
+                {/* Per-Page SEO & OpenGraph */}
+                <div className="mt-4 space-y-2 border-t border-stone-200 pt-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                    Page SEO ({activePage.title})
+                  </div>
+                  <label className="block space-y-1 text-xs">
+                    <span className="text-stone-600">SEO Title</span>
+                    <input
+                      value={activePage.seo.title}
+                      onChange={(e) =>
+                        commitAst(
+                          updatePageSeoOnAst(ast, activePage.slug, { title: e.target.value })
+                        )
+                      }
+                      placeholder={`${store.name} — ${activePage.title}`}
+                      className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="text-stone-600">Meta Description</span>
+                    <textarea
+                      rows={2}
+                      value={activePage.seo.description}
+                      onChange={(e) =>
+                        commitAst(
+                          updatePageSeoOnAst(ast, activePage.slug, { description: e.target.value })
+                        )
+                      }
+                      placeholder="Short search & social share summary..."
+                      className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="text-stone-600">Social Share Image URL</span>
+                    <input
+                      value={activePage.seo.ogImage ?? ''}
+                      onChange={(e) =>
+                        commitAst(
+                          updatePageSeoOnAst(ast, activePage.slug, {
+                            ogImage: e.target.value.trim() || undefined,
+                          })
+                        )
+                      }
+                      placeholder="https://..."
+                      className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-mono"
+                    />
+                  </label>
+                </div>
               </div>
             ) : null}
 
@@ -615,8 +665,10 @@ export function VisualWebsiteEditor({
                       ['primary', 'Primary Brand'],
                       ['accent', 'Accent / CTA'],
                       ['background', 'Page Background'],
+                      ['secondary', 'Secondary'],
                       ['surface', 'Card Surface'],
                       ['text', 'Body Ink'],
+                      ['muted', 'Muted Text'],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex items-center justify-between gap-2">
@@ -723,6 +775,24 @@ export function VisualWebsiteEditor({
                       <option value="none">Reduced / Off</option>
                     </select>
                   </label>
+                  <label className="block space-y-1">
+                    <span className="text-stone-600">Layout Spacing</span>
+                    <select
+                      value={ast.theme.spacing}
+                      onChange={(e) =>
+                        commitAst(
+                          updateThemeOnAst(ast, {
+                            spacing: e.target.value as StoreTheme['spacing'],
+                          })
+                        )
+                      }
+                      className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5"
+                    >
+                      <option value="compact">Compact</option>
+                      <option value="comfortable">Comfortable</option>
+                      <option value="editorial">Editorial Airy</option>
+                    </select>
+                  </label>
                 </div>
               </div>
             ) : null}
@@ -735,6 +805,21 @@ export function VisualWebsiteEditor({
                     value={ast.header.logoText}
                     onChange={(e) => commitAst(updateHeaderOnAst(ast, { logoText: e.target.value }))}
                     className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-stone-600 font-medium">Header Logo Image URL (optional)</span>
+                  <input
+                    value={ast.header.logoUrl ?? ''}
+                    onChange={(e) =>
+                      commitAst(
+                        updateHeaderOnAst(ast, {
+                          logoUrl: e.target.value.trim() || undefined,
+                        })
+                      )
+                    }
+                    placeholder="https://..."
+                    className="w-full rounded-lg border border-stone-200 px-2.5 py-1.5 font-mono text-[11px]"
                   />
                 </label>
 
@@ -1076,6 +1161,20 @@ export function VisualWebsiteEditor({
               onToggleSectionVisibility={(id) => handleToggleVisibility(id)}
             />
           </div>
+          {selectedSection ? (
+            <div className="sticky bottom-3 mt-3 flex justify-center md:hidden">
+              <button
+                type="button"
+                onClick={() => setMobilePane('inspector')}
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-950 px-4 py-2 text-xs font-semibold text-white shadow-lg cursor-pointer"
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span>
+                  Edit {SECTION_LIBRARY_META.find((m) => m.type === selectedSection.type)?.label ?? selectedSection.type}
+                </span>
+              </button>
+            </div>
+          ) : null}
         </main>
 
         {/* Right Inspector Panel */}

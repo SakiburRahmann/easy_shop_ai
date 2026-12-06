@@ -592,6 +592,26 @@ export function updateFooterOnAst(
   return next;
 }
 
+export function updatePageSeoOnAst(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  patch: Partial<PageDefinition['seo']>
+): PageBuilderAST {
+  const next = cloneAst(ast);
+  next.pages = next.pages.map((p) =>
+    p.slug === pageSlug
+      ? {
+          ...p,
+          seo: {
+            ...p.seo,
+            ...patch,
+          },
+        }
+      : p
+  );
+  return next;
+}
+
 export function validateAst(ast: unknown): { ok: true; data: PageBuilderAST } | { ok: false; error: string } {
   const parsed = PageBuilderASTSchema.safeParse(ast);
   if (parsed.success) {

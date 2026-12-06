@@ -15,6 +15,7 @@ import {
   undoHistory,
   updateFooterOnAst,
   updateHeaderOnAst,
+  updatePageSeoOnAst,
   updateSectionOnPage,
   updateThemeOnAst,
   validateAst,
@@ -128,5 +129,16 @@ describe('editor-history pure AST state machine', () => {
     assert.equal(withFooter.footer.newsletterEnabled, false);
     assert.equal(withFooter.footer.columns.length, 1);
     assert.equal(validateAst(withFooter).ok, true);
+  });
+
+  it('updates per-page SEO title, description, and ogImage cleanly', () => {
+    const updated = updatePageSeoOnAst(baseAst, 'home', {
+      title: 'Atelier Test — Winter Lookbook',
+      description: 'Curated winter garments.',
+      ogImage: 'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?w=1200',
+    });
+    assert.equal(updated.pages[0]!.seo.title, 'Atelier Test — Winter Lookbook');
+    assert.equal(updated.pages[0]!.seo.description, 'Curated winter garments.');
+    assert.equal(validateAst(updated).ok, true);
   });
 });
