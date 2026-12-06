@@ -241,6 +241,101 @@ async function semanticProductSearch(
   );
 }
 
+/**
+ * GET /products/facets — Amazon/Etsy-style filter facet counts.
+ *
+ * The storefront filter sidebar needs to show "how many results would I get
+ * if I pick this category / brand / price bucket" — computed over the SAME
+ * search state the results list uses. Established marketplaces render these
+ * counts next to every filter; without them a sidebar is guesswork.
+ *
+ * Semantics (v1): category/subcategory counts deliberately EXCLUDE the
+ * category filters, so shoppers see sibling categories with live counts
+ * (classic faceted-search behavior). All other filters (q, store, fulfillment
+ * type, price range, min rating) apply. Aggregation is capped at 1000 rows —
+ * far beyond any real result page depth; counts say "up to" past that.
+ */
+const FACET_PRICE_BUCKETS = [
+  { label: 'under_$25', min: 0, max: 2500 },
+  { label: '$25_to_$50', min: 2500, max: 5000 },
+  { label: '$50_to_$100', min: 5000, max: 10000 },
+  { label: '$100_to_$250', min: 10000, max: 25000 },
+  { label: '$250_and_up', min: 25000, max: null },
+];
+
+marketplaceRoutes.get('/products/facets', async (c) => {
+  return withEdgeCache(c, async () => {
+    const qRaw = (c.req.query('q') ?? '').trim();
+    const q = qRaw.replace(/[,()]/g, ' ').slice(0, 80).trim();
+    const storeId = c.req.query('storeId') ?? '';
+    const fulfillmentType = c.req.query('fulfillmentType') ?? '';
+    const minPriceCents = Number(c.req.query('minPriceCents'));
+    const maxPriceCents = Number(c.req.query('maxPriceCents'));
+    const minRating = Number(c.req.query('minRating'));
+
+    const admin = createAdminClient(c.env);
+    let query = admin
+      .from('products')
+      .select('category_id, subcategory_id, brand, price_cents')
+      .eq('status', 'active');
+
+    if (q) query = query.or(
+      `title.ilike.%${q}%,subtitle.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%`
+    );
+    if (storeId && UUID_RE.test(storeId)) query = query.eq('store_id', storeId);
+    if (fulfillmentType === 'physical' || fulfillmentType === 'digital' || fulfillmentType === 'service') {
+      query = query.eq('fulfillment_type', fulfillmentType);
+    }
+    if (Number.isFinite(minPriceCents) && minPriceCents >= 0) query = query.gte('price_cents', minPriceCents);
+    if (Number.isFinite(maxPriceCents) && maxPriceCents >= 0) query = query.lte('price_cents', maxPriceCents);
+    if (Number.isFinite(minRating) && minRating > 0) query = query.gte('rating_avg', minRating);
+
+    const { data: rows, error } = await query.limit(1000);
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+    const categoryCounts: Record<string, number> = {};
+    const subcategoryCounts: Record<string, number> = {};
+    const brandCounts: Record<string, number> = {};
+    const bucketCounts = FACET_PRICE_BUCKETS.map((b) => ({ ...b, count: 0 }));
+
+    for (const row of rows ?? []) {
+      const cat = String(row.category_id);
+      const sub = String(row.subcategory_id);
+      const price = Number(row.price_cents) || 0;
+      const brand = String(row.brand ?? '').trim();
+
+      categoryCounts[cat] = (categoryCounts[cat] ?? 0) + 1;
+      subcategoryCounts[sub] = (subcategoryCounts[sub] ?? 0) + 1;
+      if (brand) brandCounts[brand] = (brandCounts[brand] ?? 0) + 1;
+      for (const bucket of bucketCounts) {
+        if (price >= bucket.min && (bucket.max === null || price < bucket.max)) {
+          bucket.count += 1;
+          break;
+        }
+      }
+    }
+
+    const brands = Object.entries(brandCounts)
+      .map(([brand, count]) => ({ brand, count }))
+      .sort((a, b) => b.count - a.count || a.brand.localeCompare(b.brand))
+      .slice(0, 8);
+
+    c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    return jsonOk(c, {
+      categories: categoryCounts,
+      subcategories: subcategoryCounts,
+      brands,
+      priceBuckets: bucketCounts.map((b) => ({
+        label: b.label,
+        minPriceCents: b.min,
+        maxPriceCents: b.max,
+        count: b.count,
+      })),
+      meta: { q: q || null, totalScanned: (rows ?? []).length, capped: (rows ?? []).length >= 1000 },
+    });
+  });
+});
+
 marketplaceRoutes.get('/products/compare', async (c) => {
   const rawIds = c.req.query('ids') || '';
   const ids = rawIds
