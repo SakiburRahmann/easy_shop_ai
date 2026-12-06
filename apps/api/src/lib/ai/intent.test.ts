@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conversationalReplyFor, hasProductIntent, isSmallTalk, shouldAttachCatalogMatches } from './intent.js';
+import {
+  conversationalReplyFor,
+  hasProductIntent,
+  isSmallTalk,
+  isStoreDirectoryFallbackQuery,
+  shouldAttachCatalogMatches,
+  shouldFallbackToSearch,
+} from './intent.js';
 
 test('pure greetings are small talk and get a conversational reply (no search)', () => {
   for (const message of ['hi', 'Hi!', 'hello', 'hey there is NOT expected'.replace(' there is NOT expected', ''), 'yo', 'HELLO']) {
@@ -26,11 +33,13 @@ test('shopping turns are never treated as small talk', () => {
   }
 });
 
-test('product intent detection', () => {
+test('product intent detection avoids brand/policy substring false positives', () => {
   assert.equal(hasProductIntent('find wireless headphones'), true);
   assert.equal(hasProductIntent('do you ship internationally?'), true);
+  assert.equal(hasProductIntent('I want to buy a desk lamp'), true);
   assert.equal(hasProductIntent('hello there, nice weather today'), false);
   assert.equal(hasProductIntent('what can you do'), false);
+  assert.equal(hasProductIntent('How does buyer protection work on EasyShop?'), false);
 });
 
 test('conversationalReplyFor returns null for real questions', () => {
@@ -43,4 +52,18 @@ test('shouldAttachCatalogMatches suppresses catalog matches for show_message unl
   assert.equal(shouldAttachCatalogMatches('show_message', true), true);
   assert.equal(shouldAttachCatalogMatches('navigate_to_search', false), true);
   assert.equal(shouldAttachCatalogMatches('navigate_to_product', false), true);
+});
+
+test('shouldFallbackToSearch honors explicit show_message and avoids fallback navigation', () => {
+  assert.equal(shouldFallbackToSearch('show_message', false, 'How do I return an order on EasyShop?'), false);
+  assert.equal(shouldFallbackToSearch('show_message', false, 'How does buyer protection work?'), false);
+  assert.equal(shouldFallbackToSearch('show_message', true, 'Match this photo'), true);
+  assert.equal(shouldFallbackToSearch('navigate_to_search', false, 'wireless headphones'), false);
+  assert.equal(shouldFallbackToSearch('', false, 'find wireless headphones'), true);
+});
+
+test('isStoreDirectoryFallbackQuery ignores EasyShop brand name', () => {
+  assert.equal(isStoreDirectoryFallbackQuery('How does EasyShop work?'), false);
+  assert.equal(isStoreDirectoryFallbackQuery('Browse ceramic stores near me'), true);
+  assert.equal(isStoreDirectoryFallbackQuery('Find artisanal home decor shops'), true);
 });

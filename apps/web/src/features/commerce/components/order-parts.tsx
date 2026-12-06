@@ -52,13 +52,13 @@ export function OrderTimeline({ order }: { order: OrderDTO }) {
       {entries.map((entry, index) => {
         const isLast = index === entries.length - 1;
         const state =
-          entry.state === 'done' ? 'bg-stone-950 text-white' : entry.state === 'current' ? 'bg-white text-stone-950 ring-2 ring-stone-950' : 'bg-white text-stone-400 ring-1 ring-stone-300';
+          entry.state === 'done' ? 'bg-stone-950 text-white' : entry.state === 'current' ? 'bg-white text-stone-950 ring-2 ring-stone-950' : 'bg-white text-stone-500 ring-1 ring-stone-300';
         return (
           <li key={entry.key} className="relative flex gap-4 pb-6 last:pb-0">
             {!isLast ? <span className="absolute left-3 top-7 h-full w-px bg-stone-200" aria-hidden /> : null}
-            <span className={`relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${state}`}>{index + 1}</span>
+            <span className={`relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[11px] font-semibold ${state}`}>{index + 1}</span>
             <div className="pt-0.5">
-              <p className={`text-sm font-medium ${entry.state === 'todo' ? 'text-stone-400' : 'text-stone-950'}`}>{entry.label}</p>
+              <p className={`text-sm font-medium ${entry.state === 'todo' ? 'text-stone-500' : 'text-stone-950'}`}>{entry.label}</p>
               {entry.state === 'current' ? <p className="text-xs text-stone-500">Current status</p> : null}
             </div>
           </li>
@@ -69,6 +69,7 @@ export function OrderTimeline({ order }: { order: OrderDTO }) {
 }
 
 export function OrderTotals({ order, className = '' }: { order: OrderDTO; className?: string }) {
+  const currency = (order as { currency?: string | null; storeCurrency?: string | null }).currency ?? (order as { storeCurrency?: string | null }).storeCurrency ?? undefined;
   const rows: Array<{ label: string; cents: number; strong?: boolean; signed?: boolean }> = [
     { label: 'Subtotal', cents: order.subtotalCents },
     ...(order.discountCents > 0
@@ -83,7 +84,7 @@ export function OrderTotals({ order, className = '' }: { order: OrderDTO; classN
       {rows.map((row) => (
         <div key={row.label} className={`flex items-center justify-between gap-4 ${row.strong ? 'border-t border-stone-200 pt-2 text-base font-semibold text-stone-950' : 'text-stone-600'}`}>
           <dt>{row.label}</dt>
-          <dd className="tabular-nums">{row.signed ? formatSignedMoney(row.cents) : formatMoney(row.cents)}</dd>
+          <dd className="tabular-nums">{row.signed ? formatSignedMoney(row.cents, currency) : formatMoney(row.cents, currency)}</dd>
         </div>
       ))}
     </dl>
