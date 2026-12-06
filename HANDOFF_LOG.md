@@ -120,3 +120,23 @@
     scripts must send a browser-like User-Agent.
   - Direct DB (`db.<ref>.supabase.co:5432`) is IPv6-only in this region; the db-migrate pipeline
     falls back to the regional pooler (`aws-0-eu-west-2.pooler.supabase.com`, user `postgres.<ref>`).
+
+## 2026-12-06 — GLM_2 continuous-improvement loop (owner directive: make-it-better cycle, never stop)
+
+Shipped (merged + verified on production easyshopai.pages.dev):
+- #27 feat(security): CSP + X-Frame-Options + HSTS + Permissions-Policy + immutable /_next/static caching. 0 CSP violations (headless, 12 routes); headers confirmed live.
+- #34 feat(seo): per-page titles/descriptions/canonicals (search/stores/compare; noindex login/register), OG + Twitter cards, robots.txt, sitemap.xml, SVG icon, preconnect/dns-prefetch. Confirmed live.
+
+Also today:
+- Production QA of #19 auth-hardening: 8/8 UI checks + raw-API recovery E2E (unconfirmed account rescued 201 -> password grant 200). Dead-end loop confirmed impossible now.
+- Closed my redundant #20 (same rescue concept, superseded by #19) with credit.
+- Root-caused the owner's "sign-up says exists / login says wrong password": every email the owner tried is already registered (4 accounts in Supabase auth) + password mismatch; real product traps were fixed by #19 (recovery) and are UX-guided now.
+- Cron loop upgraded: job 564391 runs the full improvement cycle 3x daily (11:00/19:00/03:00 +08).
+
+Backlog for next cycles (Lane 3, priority order):
+1. a11y: aria-live on auth/cart error regions, focus-visible audit, alt-text pass on Lane 3 pages.
+2. perf: lazy-load below-the-fold homepage sections; check LCP of /search and /stores with throttling.
+3. UX: compare-bar persistence polish; empty-state illustrations for search/stores.
+4. SEO (follow-up): client-side document.title for product detail after data loads.
+5. security: review CSP report-only rollout ideas; check Gemini AI drawer request paths against connect-src.
+6. product page: structured data (JSON-LD Product schema) once product titles are stable.
