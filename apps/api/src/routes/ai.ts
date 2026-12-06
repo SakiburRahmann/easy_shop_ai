@@ -6,7 +6,13 @@ import {
   PlatformAIResponseSchema,
   type PlatformAINavigationAction,
 } from '@easyshop/shared';
-import { conversationalReplyFor, hasProductIntent, shouldAttachCatalogMatches } from '../lib/ai/intent.js';
+import {
+  conversationalReplyFor,
+  hasProductIntent,
+  isStoreDirectoryFallbackQuery,
+  shouldAttachCatalogMatches,
+  shouldFallbackToSearch,
+} from '../lib/ai/intent.js';
 import { cleanSearchQuery, enrichPlatformAiMatches } from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
@@ -249,7 +255,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
 
     // Only fall back to a raw search page when the shopper actually wants
     // products; conversational turns must not navigate anywhere.
-    if (actions.length === 0 && (body.imageBase64 || hasProductIntent(body.message))) {
+    if (actions.length === 0 && shouldFallbackToSearch(actionType, hasImage, body.message)) {
       actions.push({
         type: 'navigate_to_search',
         query: body.message.slice(0, 120),
@@ -297,7 +303,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     // Clean natural-language noise before the query hits the search page:
     // "I want to buy a red t-shirt under $50" -> "red t-shirt $50".
     const cleanQuery = cleanSearchQuery(body.message);
-    if (q.includes('store') || q.includes('shop')) {
+    if (isStoreDirectoryFallbackQuery(body.message)) {
       actions.push({ type: 'navigate_to_stores', query: cleanQuery });
     } else if (matchedProds[0] && matchedProds.length === 1) {
       actions.push({

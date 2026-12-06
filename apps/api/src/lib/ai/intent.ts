@@ -34,16 +34,21 @@ const SMALL_TALK_RE = new RegExp(
   'i',
 );
 
-/** Words that signal the shopper wants catalog results, stores or purchase actions. */
+/**
+ * Whole-word patterns that signal the shopper wants catalog results, stores or
+ * purchase actions. Using word boundaries prevents brand/policy terms like
+ * "buyer" or "EasyShop" from triggering product-search fallbacks.
+ */
 const PRODUCT_INTENT_RE =
-  /(buy|find|show|search|look(ing)? ?(for|at)|recommend|suggest|compare|price|prices|cost|cheap|cheaper|under|budget|best|top|order|cart|checkout|store|seller|shop|product|item|stock|availability|available|deliver|delivery|ship|shipping|discount|coupon|code|deal|deals|sale|gift|photo|picture|image|size|color|colour|brand|need|want|get me|help me (pick|choose|decide))/i;
+  /\b(buy|find|show|search|look(?:ing)?\s+(?:for|at)|recommend|suggest|compare|prices?|cost|cheap(?:er)?|under|budget|best|top|orders?|carts?|checkout|stores?|sellers?|shops?|products?|items?|stock|availability|available|deliver(?:y)?|ship(?:ping)?|discounts?|coupons?|codes?|deals?|sale|gifts?|photos?|pictures?|images?|size|colou?r|brand|need|want|get me|help me (?:pick|choose|decide))\b/i;
 
 export function isSmallTalk(message: string): boolean {
   return SMALL_TALK_RE.test(message.trim());
 }
 
 export function hasProductIntent(message: string): boolean {
-  return PRODUCT_INTENT_RE.test(message);
+  const sanitized = message.replace(/\beasy\s*shop(?:\s*ai)?\b/gi, ' ');
+  return PRODUCT_INTENT_RE.test(sanitized);
 }
 
 /** A friendly conversational answer for small talk, or null when the turn needs the catalog flow. */
@@ -67,4 +72,27 @@ export function conversationalReplyFor(message: string): string | null {
 export function shouldAttachCatalogMatches(actionType: string, hasImage: boolean): boolean {
   if (hasImage) return true;
   return actionType !== 'show_message';
+}
+
+/**
+ * Only synthesize a default `navigate_to_search` action when the model did not
+ * explicitly pick `show_message` and the message has product/image intent.
+ */
+export function shouldFallbackToSearch(
+  actionType: string,
+  hasImage: boolean,
+  message: string
+): boolean {
+  if (hasImage) return true;
+  if (actionType === 'show_message') return false;
+  return hasProductIntent(message);
+}
+
+/**
+ * Catch-fallback helper for routing to `/stores` vs `/search`, ignoring the
+ * platform brand name "EasyShop".
+ */
+export function isStoreDirectoryFallbackQuery(message: string): boolean {
+  const sanitized = message.replace(/\beasy\s*shop(?:\s*ai)?\b/gi, ' ');
+  return /\b(?:stores?|shops?)\b/i.test(sanitized);
 }
