@@ -174,6 +174,14 @@ export async function requestOrderReturn(orderId: string, reason: string): Promi
   return getOrder(orderId);
 }
 
+/** Submits or updates a customer's store-level review (PRD 3.1). */
+export async function submitStoreReview(
+  storeId: string,
+  body: { rating: number; title?: string; body: string },
+): Promise<void> {
+  await apiPost<unknown>(`/stores/${encodeURIComponent(storeId)}/reviews`, body);
+}
+
 export interface DiscountValidation {
   code: string;
   discountCents: number;
