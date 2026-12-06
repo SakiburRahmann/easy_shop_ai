@@ -6,7 +6,7 @@ import type { CartStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
-import { Badge, EmptyView, ErrorView, LoadingView } from '../components/UIKit';
+import { Badge, EmptyView, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Orders'>;
 
@@ -49,12 +49,17 @@ export function OrdersScreen({ navigation }: Props) {
 
   if (!user) {
     return (
-      <View style={styles.screen}>
+      <View style={styles.signedOutWrap}>
         <EmptyView
           title="Sign in to view orders"
           subtitle="Track deliveries, access digital downloads, and manage returns."
           actionLabel="Go to Account"
           onAction={goToAccount}
+        />
+        <PrimaryButton
+          label="Sign In / Create Account"
+          onPress={() => navigation.getParent()?.navigate('AccountTab')}
+          style={{ width: '100%' }}
         />
       </View>
     );
@@ -77,36 +82,50 @@ export function OrdersScreen({ navigation }: Props) {
           onAction={goToMarketplace}
         />
       }
-      renderItem={({ item }) => (
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => navigation.navigate('OrderDetail', { orderId: item.id })}
-        >
-          <View style={styles.top}>
-            <Text style={styles.orderNum}>#{item.orderNumber}</Text>
-            <Badge
-              label={item.status}
-              tone={
-                item.status === 'delivered'
-                  ? 'success'
-                  : item.status === 'cancelled'
-                    ? 'danger'
-                    : 'primary'
-              }
-            />
-          </View>
-          <Text style={styles.store}>{item.storeName || 'Store Order'}</Text>
-          <Text style={styles.meta}>
-            {item.items.length} item(s) · Total {formatMoney(item.totalCents)}
-          </Text>
-        </TouchableOpacity>
-      )}
+      renderItem={({ item }) => {
+        const placedDate = new Date(item.createdAt).toLocaleDateString();
+        const itemQty = item.items.reduce((sum, entry) => sum + entry.quantity, 0);
+        return (
+          <TouchableOpacity
+            style={styles.card}
+            onPress={() => navigation.navigate('OrderDetail', { orderId: item.id })}
+          >
+            <View style={styles.top}>
+              <Text style={styles.orderNum}>#{item.orderNumber}</Text>
+              <Badge
+                label={item.status}
+                tone={
+                  item.status === 'delivered'
+                    ? 'success'
+                    : item.status === 'cancelled'
+                      ? 'danger'
+                      : 'primary'
+                }
+              />
+            </View>
+            <Text style={styles.store}>{item.storeName || 'Store Order'}</Text>
+            <Text style={styles.meta}>
+              Placed {placedDate} · {itemQty} item{itemQty === 1 ? '' : 's'} · Total {formatMoney(item.totalCents)}
+            </Text>
+            {item.trackingNumber ? (
+              <Text style={styles.tracking}>Tracking: {item.trackingNumber}</Text>
+            ) : null}
+          </TouchableOpacity>
+        );
+      }}
     />
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
+  signedOutWrap: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    justifyContent: 'center',
+    padding: 20,
+    gap: 12,
+  },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
@@ -119,4 +138,5 @@ const styles = StyleSheet.create({
   orderNum: { fontSize: 15, fontWeight: '800', color: COLORS.ink },
   store: { fontSize: 14, fontWeight: '600', color: COLORS.inkSoft },
   meta: { fontSize: 12, color: COLORS.inkMuted },
+  tracking: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
 });

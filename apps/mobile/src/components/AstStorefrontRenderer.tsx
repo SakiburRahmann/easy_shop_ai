@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -13,6 +13,11 @@ import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
+import {
+  canQuickAddProduct,
+  findCollectionPreviewProduct,
+  resolveStorefrontSecondaryTarget,
+} from '../lib/mobile-ux-helpers';
 import { PrimaryButton, ProductCard } from './UIKit';
 
 interface Props {
@@ -38,6 +43,7 @@ export function AstStorefrontRenderer({
   products,
   collections,
   onSelectProduct,
+  onQuickAdd,
 }: Props) {
   const [activePageSlug, setActivePageSlug] = useState(ast.pages[0]?.slug || 'home');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -49,6 +55,14 @@ export function AstStorefrontRenderer({
   const [submittingLead, setSubmittingLead] = useState(false);
   const [leadSuccess, setLeadSuccess] = useState<string | null>(null);
   const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [submittingNewsletter, setSubmittingNewsletter] = useState(false);
+  const [newsletterSuccess, setNewsletterSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ast.pages.some((pg) => pg.slug === activePageSlug)) {
+      setActivePageSlug(ast.pages[0]?.slug || 'home');
+    }
+  }, [ast.pages, activePageSlug]);
 
   const palette = ast.theme.palette;
   const sections = getVisibleSectionsForPage(ast, activePageSlug);
@@ -81,6 +95,31 @@ export function AstStorefrontRenderer({
     }
   }
 
+  async function handleNewsletterSubscribe() {
+    const clean = newsletterEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      Alert.alert('Invalid email', 'Please enter a valid email address.');
+      return;
+    }
+    setSubmittingNewsletter(true);
+    setNewsletterSuccess(null);
+    try {
+      await apiPost(`/stores/${encodeURIComponent(storeSlug)}/leads`, {
+        name: clean.split('@')[0] || 'Subscriber',
+        email: clean,
+        subject: 'Newsletter Subscription',
+        message: 'Subscribed to store newsletter from mobile app.',
+        sourcePage: 'newsletter',
+      });
+      setNewsletterEmail('');
+      setNewsletterSuccess('You are subscribed to drops and offers from this store.');
+    } catch (err) {
+      Alert.alert('Subscription failed', err instanceof Error ? err.message : 'Could not subscribe right now');
+    } finally {
+      setSubmittingNewsletter(false);
+    }
+  }
+
   function renderSection(section: PageSection) {
     const p = section.props as Record<string, unknown>;
     const bg = section.style?.backgroundColor || palette.surface || COLORS.surface;
@@ -104,6 +143,7 @@ export function AstStorefrontRenderer({
 
       case 'hero': {
         const heroImg = asStr(p.imageUrl);
+        const secondaryTarget = resolveStorefrontSecondaryTarget(ast, products);
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             {heroImg ? (
@@ -134,10 +174,16 @@ export function AstStorefrontRenderer({
                     <Text style={styles.ctaPrimaryText}>{asStr(p.ctaPrimaryLabel)}</Text>
                   </TouchableOpacity>
                 ) : null}
-                {asStr(p.ctaSecondaryLabel) ? (
+                {asStr(p.ctaSecondaryLabel) && secondaryTarget.type !== 'none' ? (
                   <TouchableOpacity
                     style={[styles.ctaSecondary, { borderColor: palette.primary || COLORS.ink }]}
-                    onPress={() => setActivePageSlug('about')}
+                    onPress={() => {
+                      if (secondaryTarget.type === 'page') {
+                        setActivePageSlug(secondaryTarget.slug);
+                      } else if (secondaryTarget.type === 'product') {
+                        onSelectProduct(secondaryTarget.product);
+                      }
+                    }}
                   >
                     <Text style={[styles.ctaSecondaryText, { color: fg }]}>
                       {asStr(p.ctaSecondaryLabel)}
@@ -164,14 +210,44 @@ export function AstStorefrontRenderer({
                 <Text style={styles.secSub}>Products coming soon.</Text>
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
-                  {list.map((prod) => (
-                    <ProductCard
-                      key={prod.id}
-                      product={prod}
-                      compact
-                      onPress={() => onSelectProduct(prod)}
-                    />
-                  ))}
+                  {list.map((prod) => {
+                    const quickStatus = canQuickAddProduct(prod);
+                    return (
+                      <View key={prod.id} style={styles.featuredProdCol}>
+                        <ProductCard
+                          product={prod}
+                          compact
+                          onPress={() => onSelectProduct(prod)}
+                        />
+                        {onQuickAdd ? (
+                          <TouchableOpacity
+                            style={[
+                              styles.quickAddBtn,
+                              !quickStatus.allowed && quickStatus.reason !== 'choose_options'
+                                ? styles.quickAddDisabled
+                                : null,
+                            ]}
+                            disabled={!quickStatus.allowed && quickStatus.reason !== 'choose_options'}
+                            onPress={() => {
+                              if (quickStatus.allowed) {
+                                onQuickAdd(prod);
+                              } else if (quickStatus.reason === 'choose_options') {
+                                onSelectProduct(prod);
+                              }
+                            }}
+                          >
+                            <Text style={styles.quickAddTxt}>
+                              {quickStatus.allowed
+                                ? '+ Quick Add'
+                                : quickStatus.reason === 'choose_options'
+                                  ? 'Select Options'
+                                  : 'Out of Stock'}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </ScrollView>
               )}
             </View>
@@ -189,7 +265,19 @@ export function AstStorefrontRenderer({
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                   {collections.map((c) => (
-                    <View key={c.id} style={styles.collectionCard}>
+                    <TouchableOpacity
+                      key={c.id}
+                      style={styles.collectionCard}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        const preview = findCollectionPreviewProduct(c.id, c.title, products);
+                        if (preview) {
+                          onSelectProduct(preview);
+                        } else {
+                          Alert.alert(c.title, c.description || 'Products in this collection will appear soon.');
+                        }
+                      }}
+                    >
                       {c.imageUrl ? (
                         <Image source={{ uri: c.imageUrl }} style={styles.collectionImg} />
                       ) : null}
@@ -199,7 +287,7 @@ export function AstStorefrontRenderer({
                           {c.description}
                         </Text>
                       ) : null}
-                    </View>
+                    </TouchableOpacity>
                   ))}
                 </ScrollView>
               )}
@@ -368,23 +456,24 @@ export function AstStorefrontRenderer({
             <View style={styles.sectionPad}>
               <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Join Our List')}</Text>
               <Text style={styles.secSub}>{asStr(p.subtitle, 'Get early access to drops and offers.')}</Text>
+              {newsletterSuccess ? (
+                <View style={styles.successBox}>
+                  <Text style={styles.successText}>{newsletterSuccess}</Text>
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                 <TextInput
                   style={[styles.input, { flex: 1 }]}
                   placeholder="you@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
                   value={newsletterEmail}
                   onChangeText={setNewsletterEmail}
                 />
                 <PrimaryButton
                   label="Join"
-                  onPress={() => {
-                    if (!newsletterEmail.includes('@')) {
-                      Alert.alert('Invalid email');
-                      return;
-                    }
-                    Alert.alert('Subscribed', 'You are on the list!');
-                    setNewsletterEmail('');
-                  }}
+                  loading={submittingNewsletter}
+                  onPress={() => void handleNewsletterSubscribe()}
                 />
               </View>
             </View>
@@ -392,25 +481,49 @@ export function AstStorefrontRenderer({
         );
 
       case 'service_booking_cta':
-      case 'countdown_promo':
+      case 'countdown_promo': {
+        const promoCode = asStr(p.promoCode);
+        const serviceProduct = products.find((prod) => prod.fulfillmentType === 'service') ?? products[0];
         return (
-          <View
+          <TouchableOpacity
             key={section.id}
+            activeOpacity={0.9}
             style={[
               styles.sectionCard,
               { backgroundColor: section.style?.backgroundColor || palette.primary || COLORS.ink },
             ]}
+            onPress={() => {
+              if (section.type === 'service_booking_cta' && serviceProduct) {
+                onSelectProduct(serviceProduct);
+                return;
+              }
+              if (promoCode) {
+                Alert.alert(
+                  'Store Promo Code',
+                  `Apply code "${promoCode}" at checkout in your Shopping Cart.`,
+                  products[0]
+                    ? [
+                        { text: 'OK', style: 'cancel' },
+                        { text: 'Shop Item', onPress: () => onSelectProduct(products[0]!) },
+                      ]
+                    : [{ text: 'OK' }],
+                );
+                return;
+              }
+              if (products[0]) onSelectProduct(products[0]);
+            }}
           >
             <View style={styles.sectionPad}>
               <Text style={[styles.secTitle, { color: '#FFFFFF' }]}>
                 {asStr(p.title, 'Book or Claim Offer')}
               </Text>
               <Text style={{ color: 'rgba(255,255,255,0.88)', marginTop: 4 }}>
-                {asStr(p.subtitle, asStr(p.promoCode ? `Use code ${asStr(p.promoCode)}` : ''))}
+                {asStr(p.subtitle, promoCode ? `Use code ${promoCode}` : 'Tap to explore')}
               </Text>
             </View>
-          </View>
+          </TouchableOpacity>
         );
+      }
 
       case 'rich_text':
       default: {
@@ -511,6 +624,18 @@ const styles = StyleSheet.create({
   ctaSecondaryText: { fontWeight: '700', fontSize: 13 },
   secTitle: { fontSize: 18, fontWeight: '700' },
   secSub: { fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
+  featuredProdCol: { marginRight: 10, gap: 6 },
+  quickAddBtn: {
+    backgroundColor: COLORS.ink,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADII.md,
+    alignItems: 'center',
+  },
+  quickAddDisabled: {
+    backgroundColor: COLORS.border,
+  },
+  quickAddTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   bodyText: { fontSize: 14, color: COLORS.inkSoft, lineHeight: 21 },
   storyImg: { width: '100%', height: 170 },
   collectionCard: {

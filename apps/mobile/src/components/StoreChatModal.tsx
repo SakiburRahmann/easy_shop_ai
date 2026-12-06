@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -12,7 +13,11 @@ import {
   View,
 } from 'react-native';
 import { Bot, Send, UserCheck, X } from 'lucide-react-native';
-import type { ChatConversationDTO, ChatMessageDTO, StoreAISuggestedAction } from '@easyshop/shared';
+import type {
+  ChatConversationDTO,
+  ChatMessageDTO,
+  StoreAISuggestedAction,
+} from '@easyshop/shared';
 import { apiGet, apiPost } from '../lib/api';
 import { getSupabaseClient } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -44,8 +49,10 @@ export function StoreChatModal({
   const [suggestedActions, setSuggestedActions] = useState<StoreAISuggestedAction[]>([]);
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [addingActionIdx, setAddingActionIdx] = useState<number | null>(null);
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const listRef = useRef<FlatList<ChatMessageDTO>>(null);
 
   const loadChat = useCallback(async () => {
     if (!user || !visible) return;
@@ -68,6 +75,14 @@ export function StoreChatModal({
   useEffect(() => {
     void loadChat();
   }, [loadChat]);
+
+  useEffect(() => {
+    if (!visible || messages.length === 0) return;
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToEnd({ animated: true });
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [visible, messages.length]);
 
   useEffect(() => {
     if (!visible || !conversation?.id) return;
@@ -93,11 +108,13 @@ export function StoreChatModal({
   }, [visible, conversation?.id, loadChat]);
 
   async function sendMessage(requestHuman = false) {
-    const text = input.trim() || (requestHuman ? 'I would like to speak with the store owner.' : '');
+    if (sending) return;
+    const draft = input;
+    const text = draft.trim() || (requestHuman ? 'I would like to speak with the store owner.' : '');
     if (!text) return;
     setSending(true);
     setError(null);
-    setInput('');
+    if (!requestHuman) setInput('');
     try {
       const { data } = await apiPost<{
         conversation: ChatConversationDTO;
@@ -115,13 +132,16 @@ export function StoreChatModal({
       }
       await loadChat();
     } catch (err) {
+      if (!requestHuman && draft.trim()) {
+        setInput((current) => (current ? current : draft));
+      }
       setError(err instanceof Error ? err.message : 'Failed to send message');
     } finally {
       setSending(false);
     }
   }
 
-  async function handleSuggestedAction(act: StoreAISuggestedAction) {
+  async function handleSuggestedAction(act: StoreAISuggestedAction, idx: number) {
     if (act.type === 'request_human_handoff') {
       await sendMessage(true);
       return;
@@ -132,8 +152,18 @@ export function StoreChatModal({
       return;
     }
     if (act.type === 'prepare_add_to_cart' && typeof act.payload.productId === 'string') {
-      await addItem({ productId: act.payload.productId, quantity: 1 });
-      setSuggestedActions((prev) => prev.filter((a) => a !== act));
+      if (addingActionIdx !== null) return;
+      setAddingActionIdx(idx);
+      setError(null);
+      try {
+        await addItem({ productId: act.payload.productId, quantity: 1 });
+        setSuggestedActions((prev) => prev.filter((a) => a !== act));
+        Alert.alert('Added to cart', `${act.label || 'Product'} has been added to your shopping cart.`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to add suggested item to cart');
+      } finally {
+        setAddingActionIdx(null);
+      }
     }
   }
 
@@ -180,7 +210,7 @@ export function StoreChatModal({
               style={{ marginTop: 12, width: '100%' }}
             />
           </View>
-        ) : loading ? (
+        ) : loading && messages.length === 0 ? (
           <View style={styles.authGate}>
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
@@ -201,9 +231,11 @@ export function StoreChatModal({
             {error ? <Text style={styles.errBanner}>{error}</Text> : null}
 
             <FlatList
+              ref={listRef}
               data={messages}
               keyExtractor={(m) => m.id}
               contentContainerStyle={styles.msgList}
+              onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
                 <Text style={styles.emptyChat}>
                   Ask about products, wholesale pricing, shipping, or your orders with {storeName}.
@@ -235,10 +267,13 @@ export function StoreChatModal({
                 {suggestedActions.map((act, idx) => (
                   <TouchableOpacity
                     key={idx}
-                    style={styles.actionChip}
-                    onPress={() => void handleSuggestedAction(act)}
+                    style={[styles.actionChip, addingActionIdx === idx ? { opacity: 0.6 } : null]}
+                    disabled={addingActionIdx !== null}
+                    onPress={() => void handleSuggestedAction(act, idx)}
                   >
-                    <Text style={styles.actionChipText}>{act.label}</Text>
+                    <Text style={styles.actionChipText}>
+                      {addingActionIdx === idx ? 'Adding...' : act.label}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>

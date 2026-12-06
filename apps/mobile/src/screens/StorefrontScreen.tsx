@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -38,7 +38,7 @@ interface StorePayload {
 export function StorefrontScreen({ route, navigation }: Props) {
   const { slug } = route.params;
   const { user } = useAuth();
-  const { followedStoreIds, toggleFollowStore } = useCart();
+  const { followedStoreIds, toggleFollowStore, addItem } = useCart();
 
   const [data, setData] = useState<StorePayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +46,8 @@ export function StorefrontScreen({ route, navigation }: Props) {
   const [chatOpen, setChatOpen] = useState(false);
   const [reviewBody, setReviewBody] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const trackedStoreRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,6 +66,19 @@ export function StorefrontScreen({ route, navigation }: Props) {
     void load();
   }, [load]);
 
+  const loadedStoreId = data?.store.id;
+  useEffect(() => {
+    if (!loadedStoreId || trackedStoreRef.current === loadedStoreId) return;
+    trackedStoreRef.current = loadedStoreId;
+    void apiPost('/analytics/track', {
+      storeId: loadedStoreId,
+      eventType: 'page_view',
+      metadata: { source: 'mobile_storefront', slug },
+    }).catch(() => {
+      // Non-blocking analytics telemetry
+    });
+  }, [loadedStoreId, slug]);
+
   if (loading && !data) return <LoadingView label="Opening storefront..." />;
   if (error || !data) {
     return <ErrorView message={error || 'Store not found'} onRetry={() => void load()} />;
@@ -77,12 +92,33 @@ export function StorefrontScreen({ route, navigation }: Props) {
     createDefaultAst({ storeName: store.name, tagline: store.tagline || store.description });
   const isFollowing = followedStoreIds.includes(store.id);
 
+  async function handleToggleFollow() {
+    try {
+      await toggleFollowStore(store.id);
+    } catch (err) {
+      Alert.alert('Follow failed', err instanceof Error ? err.message : 'Unable to update follow status');
+    }
+  }
+
+  async function handleQuickAdd(product: ProductDTO) {
+    try {
+      await addItem({ productId: product.id, quantity: 1 });
+      Alert.alert('Added to cart', `${product.title} was added to your cart.`);
+    } catch (err) {
+      Alert.alert('Could not add', err instanceof Error ? err.message : 'Unable to add item to cart');
+    }
+  }
+
   async function submitStoreReview() {
     if (!user) {
       Alert.alert('Sign in required', 'Sign in on the Account tab to leave a store review.');
       return;
     }
-    if (reviewBody.trim().length < 2) return;
+    if (reviewBody.trim().length < 2) {
+      Alert.alert('Review too short', 'Please write at least 2 characters before posting.');
+      return;
+    }
+    setSubmittingReview(true);
     try {
       await apiPost(`/stores/${store.id}/reviews`, {
         rating: reviewRating,
@@ -93,6 +129,8 @@ export function StorefrontScreen({ route, navigation }: Props) {
       await load();
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Unable to submit review');
+    } finally {
+      setSubmittingReview(false);
     }
   }
 
@@ -109,7 +147,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           {user && (
             <TouchableOpacity
               style={[styles.followBtn, isFollowing ? styles.followBtnActive : null]}
-              onPress={() => void toggleFollowStore(store.id)}
+              onPress={() => void handleToggleFollow()}
             >
               <Text style={[styles.followTxt, isFollowing ? { color: '#FFFFFF' } : null]}>
                 {isFollowing ? 'Following' : 'Follow'}
@@ -126,6 +164,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           onSelectProduct={(p) =>
             navigation.navigate('ProductDetail', { idOrSlug: p.slug || p.id, storeSlug: store.slug })
           }
+          onQuickAdd={(p) => void handleQuickAdd(p)}
         />
 
         <View style={styles.reviewBox}>
@@ -158,6 +197,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           <PrimaryButton
             label="Post Store Review"
             variant="outline"
+            loading={submittingReview}
             onPress={() => void submitStoreReview()}
           />
         </View>
