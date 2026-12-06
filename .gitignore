@@ -12,6 +12,10 @@ node_modules/
 *.key
 *.keystore
 *.jks
+# qa_api_e2e.py auto-loads secrets.env from scripts/e2e/ (and repo root) —
+# it can hold SUPABASE_SECRET_KEY / QA credentials, so it must never land in git.
+secrets.env
+qa_report.json
 
 # Build outputs
 dist/
