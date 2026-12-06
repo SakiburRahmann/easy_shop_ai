@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
+import { LazySection } from '@/components/lazy-section';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -207,23 +208,25 @@ export default function HomePage() {
                 No featured stores yet — sellers, claim your spot by creating a store today.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {home.featuredStores.map((store) => (
-                  <StoreCard
-                    key={store.id}
-                    store={store}
-                    initialFollowing={followedIds.has(store.id)}
-                    onFollowChange={(storeId, following) => {
-                      setFollowedIds((prev) => {
-                        const next = new Set(prev);
-                        if (following) next.add(storeId);
-                        else next.delete(storeId);
-                        return next;
-                      });
-                    }}
-                  />
-                ))}
-              </div>
+              <LazySection minHeight={300}>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {home.featuredStores.map((store) => (
+                    <StoreCard
+                      key={store.id}
+                      store={store}
+                      initialFollowing={followedIds.has(store.id)}
+                      onFollowChange={(storeId, following) => {
+                        setFollowedIds((prev) => {
+                          const next = new Set(prev);
+                          if (following) next.add(storeId);
+                          else next.delete(storeId);
+                          return next;
+                        });
+                      }}
+                    />
+                  ))}
+                </div>
+              </LazySection>
             )}
           </section>
         </>
@@ -275,11 +278,13 @@ function ProductRail({
           {emptyHint}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {products.slice(0, 8).map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <LazySection minHeight={520}>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {products.slice(0, 8).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </LazySection>
       )}
     </section>
   );
