@@ -14,6 +14,9 @@ import {
   groupAbandonedCarts,
   isOrderCancellable,
   prunePromosForStores,
+  isDirectMobileUpsellAddEligible,
+  pickMobileCartUpsells,
+  selectMobileUpsellSeeds,
   toDiscountCodesPayload,
 } from './commerce-helpers.js';
 
@@ -146,4 +149,28 @@ test('computeCartSignature stays stable across ordering and changes on mutation'
   assert.equal(sigA, sigB);
   assert.notEqual(sigA, sigChanged);
   assert.equal(computeCartSignature([]), 'empty');
+});
+
+test('mobile cart upsell helpers extract seeds, exclude cart/out-of-stock, and prioritize same store', () => {
+  const seeds = selectMobileUpsellSeeds([
+    { store: { id: 's1', name: 'Studio' }, items: [{ productId: 'p1', product: { slug: 'lamp-slug' } }] },
+    { store: { id: 's2', name: 'Empty' }, items: [] },
+  ]);
+  assert.deepEqual(seeds, [{ storeId: 's1', storeName: 'Studio', seedSlugOrId: 'lamp-slug' }]);
+
+  const picked = pickMobileCartUpsells({
+    storeId: 's1',
+    cartProductIds: new Set(['p1']),
+    candidates: [
+      { id: 'p1', storeId: 's1', slug: 'a', title: 'In Cart', priceCents: 1000, images: [], fulfillmentType: 'physical', trackInventory: true, stockQty: 4 },
+      { id: 'p2', storeId: 's1', slug: 'b', title: 'Zero Stock', priceCents: 1000, images: [], fulfillmentType: 'physical', trackInventory: true, stockQty: 0 },
+      { id: 'p3', storeId: 's2', slug: 'c', title: 'Other Store', priceCents: 1500, images: [], fulfillmentType: 'physical', trackInventory: true, stockQty: 2 },
+      { id: 'p4', storeId: 's1', slug: 'd', title: 'Match Cable', priceCents: 1200, images: [], fulfillmentType: 'physical', trackInventory: true, stockQty: 3 },
+      { id: 'p5', storeId: 's1', slug: 'e', title: 'Setup Service', priceCents: 3000, images: [], fulfillmentType: 'service', trackInventory: false, stockQty: 0 },
+    ],
+  });
+  assert.equal(picked.sameStoreOnly, true);
+  assert.deepEqual(picked.items.map((x) => x.id), ['p4', 'p5']);
+  assert.equal(isDirectMobileUpsellAddEligible(picked.items[0]!), true);
+  assert.equal(isDirectMobileUpsellAddEligible(picked.items[1]!), false);
 });

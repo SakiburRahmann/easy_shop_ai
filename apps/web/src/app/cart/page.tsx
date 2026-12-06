@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarClock, Check, ShoppingBag, Tag, X } from 'lucide-react';
-import type { CartItemDTO } from '@easyshop/shared';
+import { ArrowRight, CalendarClock, Check, Plus, ShoppingBag, Tag, X } from 'lucide-react';
+import type { CartItemDTO, ProductDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
+import { apiGet } from '@/lib/api-client';
 import { errorMessage, validateDiscount } from '@/features/commerce/api';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
 import {
@@ -15,20 +16,28 @@ import {
   writeStoredPromoCodes,
   type PromoDiscountState,
 } from '@/features/commerce/cart-discounts';
+import {
+  isDirectUpsellAddEligible,
+  pickStoreCartUpsells,
+  selectUpsellSeedsByStore,
+} from '@/features/commerce/cart-upsells';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
-import { CartLineRow, FreeShippingNote } from '@/features/commerce/components/cart-parts';
+import { CartLineRow, FreeShippingNote, ProductThumb } from '@/features/commerce/components/cart-parts';
 import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
 import { Button, ErrorState, Input, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
 function CartView() {
   const { cart, loading, refreshCart, updateQuantity, removeItem, addItem } = useCart();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyUpsellId, setBusyUpsellId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickingFor, setPickingFor] = useState<string | null>(null);
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [discounts, setDiscounts] = useState<Record<string, PromoDiscountState>>({});
   const [hydratedStorage, setHydratedStorage] = useState(false);
+  const [upsellCandidatesByStore, setUpsellCandidatesByStore] = useState<Record<string, ProductDTO[]>>({});
+  const fetchedSeedByStoreRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     void refreshCart();
@@ -41,6 +50,38 @@ function CartView() {
     }
     setHydratedStorage(true);
   }, []);
+
+  const upsellSeeds = useMemo(() => selectUpsellSeedsByStore(cart.stores), [cart.stores]);
+  const upsellSeedSignature = upsellSeeds
+    .map((s) => `${s.storeId}:${s.seedSlugOrId}`)
+    .join('|');
+
+  useEffect(() => {
+    if (upsellSeeds.length === 0) return;
+    let cancelled = false;
+    for (const seed of upsellSeeds) {
+      if (fetchedSeedByStoreRef.current[seed.storeId] === seed.seedSlugOrId) continue;
+      fetchedSeedByStoreRef.current[seed.storeId] = seed.seedSlugOrId;
+      void apiGet<{ products: ProductDTO[] }>(
+        `/products/${encodeURIComponent(seed.seedSlugOrId)}/related`,
+        { limit: '6' },
+      )
+        .then(({ data }) => {
+          if (cancelled) return;
+          setUpsellCandidatesByStore((prev) => ({
+            ...prev,
+            [seed.storeId]: data.products ?? [],
+          }));
+        })
+        .catch(() => {
+          // Non-blocking upsells: cart checkout stays unaffected
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upsellSeedSignature]);
 
   const applyCode = useCallback(
     async (storeId: string, rawCode: string, subtotalCents: number) => {
@@ -135,9 +176,26 @@ function CartView() {
     );
   }
 
+  async function handleAddUpsell(prod: ProductDTO) {
+    if (busyUpsellId) return;
+    setBusyUpsellId(prod.id);
+    setError(null);
+    try {
+      await addItem({ productId: prod.id, quantity: 1 });
+    } catch (err) {
+      setError(errorMessage(err, `Could not add ${prod.title} to your cart.`));
+    } finally {
+      setBusyUpsellId(null);
+    }
+  }
+
   const isEmpty = cart.items.length === 0;
   const showSkeleton = loading && isEmpty;
   const storeIds = cart.stores.map((g) => g.store.id);
+  const cartProductIds = useMemo(
+    () => new Set(cart.items.map((item) => item.productId)),
+    [cart.items],
+  );
   const promoDiscountCents = sumValidDiscountCents(storeIds, discounts);
   const estimatedTotalCents = calculateCartNetPayableCents(cart.totals.totalCents, promoDiscountCents);
 
@@ -156,7 +214,7 @@ function CartView() {
       {showSkeleton ? (
         <LoadingBlock label="Loading your cart" rows={3} />
       ) : isEmpty ? (
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
           <ShoppingBag className="mx-auto h-10 w-10 text-stone-400" />
           <h2 className="mt-4 font-serif text-2xl text-stone-950">Your cart is empty</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
@@ -165,13 +223,13 @@ function CartView() {
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link
               href="/stores"
-              className="inline-flex items-center gap-2 rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800"
+              className="inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800"
             >
               Browse stores <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500"
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500"
             >
               Continue shopping
             </Link>
@@ -187,8 +245,15 @@ function CartView() {
               const discount = discounts[group.store.id];
               const storeDiscountCents = discount?.status === 'valid' ? (discount.discountCents ?? 0) : 0;
               const storeNetTotal = Math.max(0, group.totalCents - storeDiscountCents);
+              const upsellResult = pickStoreCartUpsells({
+                storeId: group.store.id,
+                cartProductIds,
+                candidates: upsellCandidatesByStore[group.store.id] ?? [],
+                limit: 3,
+              });
+
               return (
-                <section key={group.store.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+                <section key={group.store.id} className="overflow-hidden rounded-lg border border-stone-200 bg-white">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-4">
                     {storeHref ? (
                       <Link href={storeHref} className="font-serif text-lg text-stone-950 hover:underline">
@@ -197,7 +262,11 @@ function CartView() {
                     ) : (
                       <h2 className="font-serif text-lg text-stone-950">{group.store.name}</h2>
                     )}
-                    <FreeShippingNote subtotalCents={group.subtotalCents} thresholdCents={group.shippingProfile?.freeShippingThresholdCents ?? null} currency={currency} />
+                    <FreeShippingNote
+                      subtotalCents={group.subtotalCents}
+                      thresholdCents={group.shippingProfile?.freeShippingThresholdCents ?? null}
+                      currency={currency}
+                    />
                   </header>
 
                   <ul className="divide-y divide-stone-100 px-5">
@@ -303,10 +372,72 @@ function CartView() {
                     ) : null}
                   </div>
 
+                  {upsellResult.items.length > 0 ? (
+                    <div className="border-t border-stone-100 bg-stone-50/40 px-5 py-4">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">
+                        {upsellResult.sameStoreOnly
+                          ? `Complete your order from ${group.store.name}`
+                          : 'Pairs well with your cart'}
+                      </p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                        {upsellResult.items.map((prod) => {
+                          const canQuickAdd = isDirectUpsellAddEligible(prod);
+                          const isAdding = busyUpsellId === prod.id;
+                          return (
+                            <div
+                              key={prod.id}
+                              className="flex items-center gap-3 rounded-lg border border-stone-200 bg-white p-2.5"
+                            >
+                              <ProductThumb
+                                images={prod.images}
+                                title={prod.title}
+                                className="h-12 w-12"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <Link
+                                  href={`/product/${prod.slug}`}
+                                  className="block truncate text-xs font-medium text-stone-900 hover:underline"
+                                >
+                                  {prod.title}
+                                </Link>
+                                <p className="mt-0.5 text-xs font-semibold text-stone-700 tabular-nums">
+                                  {formatMoney(prod.priceCents, upsellResult.sameStoreOnly ? currency : undefined)}
+                                </p>
+                              </div>
+                              {canQuickAdd ? (
+                                <button
+                                  type="button"
+                                  disabled={isAdding || Boolean(busyUpsellId)}
+                                  onClick={() => void handleAddUpsell(prod)}
+                                  aria-label={`Add ${prod.title} to cart`}
+                                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-900 transition hover:border-stone-900 disabled:opacity-50"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  {isAdding ? 'Adding' : 'Add'}
+                                </button>
+                              ) : (
+                                <Link
+                                  href={`/product/${prod.slug}`}
+                                  className="inline-flex h-8 shrink-0 items-center rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-900 hover:border-stone-900"
+                                >
+                                  View
+                                </Link>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <footer className="grid grid-cols-2 gap-x-6 gap-y-1 border-t border-stone-100 bg-stone-50/60 px-5 py-4 text-sm sm:grid-cols-4">
                     <dl className="contents">
                       <SummaryLine label="Subtotal" value={formatMoney(group.subtotalCents, currency)} />
-                      <SummaryLine label="Shipping" value={formatMoney(group.shippingCents, currency)} hint={group.shippingProfile?.estimatedDays} />
+                      <SummaryLine
+                        label="Shipping"
+                        value={formatMoney(group.shippingCents, currency)}
+                        hint={group.shippingProfile?.estimatedDays}
+                      />
                       <SummaryLine
                         label={storeDiscountCents > 0 ? 'Discount' : 'Tax'}
                         value={
@@ -330,12 +461,16 @@ function CartView() {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-2xl border border-stone-200 bg-white p-6">
+            <div className="rounded-lg border border-stone-200 bg-white p-6">
               <h2 className="font-serif text-xl text-stone-950">Order summary</h2>
               <dl className="mt-4 space-y-2 text-sm">
                 <SummaryLine label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
                 {cart.totals.discountCents > 0 ? (
-                  <SummaryLine label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" />
+                  <SummaryLine
+                    label="Discount"
+                    value={formatSignedMoney(-cart.totals.discountCents)}
+                    valueClass="text-emerald-700"
+                  />
                 ) : null}
                 {promoDiscountCents > 0 ? (
                   <SummaryLine
@@ -345,7 +480,9 @@ function CartView() {
                   />
                 ) : null}
                 <SummaryLine label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
-                {cart.totals.taxCents > 0 ? <SummaryLine label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
+                {cart.totals.taxCents > 0 ? (
+                  <SummaryLine label="Tax" value={formatMoney(cart.totals.taxCents)} />
+                ) : null}
                 <div className="flex items-center justify-between border-t border-stone-200 pt-3 text-base font-semibold text-stone-950">
                   <dt>Total</dt>
                   <dd className="tabular-nums">{formatMoney(estimatedTotalCents)}</dd>
@@ -356,7 +493,7 @@ function CartView() {
               </p>
               <Link
                 href="/checkout"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-stone-950 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-800"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-800"
               >
                 Checkout <ArrowRight className="h-4 w-4" />
               </Link>
@@ -373,7 +510,17 @@ function CartView() {
   );
 }
 
-function SummaryLine({ label, value, hint, valueClass = 'text-stone-900' }: { label: string; value: string; hint?: string; valueClass?: string }) {
+function SummaryLine({
+  label,
+  value,
+  hint,
+  valueClass = 'text-stone-900',
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  valueClass?: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-4">
       <dt className="text-stone-600">

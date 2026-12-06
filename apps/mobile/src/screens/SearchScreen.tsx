@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
+  Image,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,23 +10,33 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Search as SearchIcon } from 'lucide-react-native';
+import { Search as SearchIcon, Store as StoreIcon, X } from 'lucide-react-native';
 import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
-import type { MarketplaceStackParamList } from '../navigation/types';
+import type { MarketplaceStackParamList, RootTabParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { COLORS, RADII } from '../lib/theme';
+import {
+  buildMobileFacetsQuery,
+  buildMobileSearchQuery,
+  formatFacetCountLabel,
+  formatPriceBucketLabel,
+  shouldFetchSuggestions,
+  type ProductFacetsResponse,
+  type SearchSuggestResponse,
+} from '../lib/search-helpers';
+import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { EmptyView, ErrorView, LoadingView, ProductCard } from '../components/UIKit';
 
 type Props = NativeStackScreenProps<MarketplaceStackParamList, 'Search'>;
 
-const PRICE_CAPS = [
-  { label: 'Any Price', cents: undefined },
-  { label: 'Under $50', cents: 5000 },
-  { label: 'Under $100', cents: 10000 },
-  { label: 'Under $250', cents: 25000 },
+const FALLBACK_PRICE_CAPS = [
+  { label: 'Any Price', minPriceCents: undefined, maxPriceCents: undefined },
+  { label: 'Under $50', minPriceCents: undefined, maxPriceCents: 5000 },
+  { label: 'Under $100', minPriceCents: undefined, maxPriceCents: 10000 },
+  { label: 'Under $250', minPriceCents: undefined, maxPriceCents: 25000 },
 ] as const;
 
 const MIN_RATINGS = [
@@ -41,50 +53,132 @@ export function SearchScreen({ navigation, route }: Props) {
   const [subcategoryId, setSubcategoryId] = useState<string | undefined>(undefined);
   const [fulfillmentType, setFulfillmentType] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState<string>(route.params?.sort ?? 'relevance');
+  const [minPriceCents, setMinPriceCents] = useState<number | undefined>(undefined);
   const [maxPriceCents, setMaxPriceCents] = useState<number | undefined>(
     route.params?.maxPriceCents
   );
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [products, setProducts] = useState<ProductDTO[]>([]);
+  const [facets, setFacets] = useState<ProductFacetsResponse | null>(null);
+  const [suggestions, setSuggestions] = useState<SearchSuggestResponse | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const suggestSeqRef = useRef(0);
 
   useEffect(() => {
     setQ(route.params?.q ?? '');
     setCategoryId(route.params?.categoryId);
     setSubcategoryId(undefined);
+    setMinPriceCents(undefined);
     setMaxPriceCents(route.params?.maxPriceCents);
     if (route.params?.sort) setSort(route.params.sort);
   }, [route.params]);
 
   const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === categoryId);
 
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (categoryId) params.set('categoryId', categoryId);
-      if (subcategoryId) params.set('subcategoryId', subcategoryId);
-      if (fulfillmentType) params.set('fulfillmentType', fulfillmentType);
-      if (maxPriceCents != null) params.set('maxPriceCents', String(maxPriceCents));
-      if (minRating != null) params.set('minRating', String(minRating));
-      if (sort) params.set('sort', sort);
-      params.set('limit', '30');
-
-      const { data } = await apiGet<ProductDTO[]>(`/products?${params.toString()}`);
-      setProducts(data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Search failed');
-    } finally {
-      setLoading(false);
-    }
-  }, [q, categoryId, subcategoryId, fulfillmentType, maxPriceCents, minRating, sort]);
+  const fetchProductsAndFacets = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const searchQs = buildMobileSearchQuery({
+          q,
+          categoryId,
+          subcategoryId,
+          fulfillmentType,
+          minPriceCents,
+          maxPriceCents,
+          minRating,
+          sort,
+          limit: 30,
+        });
+        const facetsQs = buildMobileFacetsQuery({
+          q,
+          fulfillmentType,
+          minPriceCents,
+          maxPriceCents,
+          minRating,
+        });
+        const [prodRes, facetsRes] = await Promise.all([
+          apiGet<ProductDTO[]>(`/products?${searchQs}`),
+          apiGet<ProductFacetsResponse>(
+            facetsQs ? `/products/facets?${facetsQs}` : '/products/facets'
+          ).catch(() => null),
+        ]);
+        setProducts(prodRes.data ?? []);
+        if (facetsRes?.data) {
+          setFacets(facetsRes.data);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Search failed');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [q, categoryId, subcategoryId, fulfillmentType, minPriceCents, maxPriceCents, minRating, sort]
+  );
 
   useEffect(() => {
-    void fetchProducts();
-  }, [fetchProducts]);
+    void fetchProductsAndFacets(false);
+  }, [fetchProductsAndFacets]);
+
+  useEffect(() => {
+    if (!shouldFetchSuggestions(q) || !suggestOpen) {
+      if (!shouldFetchSuggestions(q)) setSuggestions(null);
+      return;
+    }
+    const reqId = ++suggestSeqRef.current;
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams({ q: q.trim(), limit: '5' }).toString();
+      void apiGet<SearchSuggestResponse>(`/search/suggest?${qs}`)
+        .then(({ data }) => {
+          if (suggestSeqRef.current === reqId) {
+            setSuggestions(data);
+          }
+        })
+        .catch(() => {
+          // Autocomplete failures should never interrupt typing
+        });
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [q, suggestOpen]);
+
+  function resetAllFilters() {
+    setQ('');
+    setCategoryId(undefined);
+    setSubcategoryId(undefined);
+    setFulfillmentType(undefined);
+    setMinPriceCents(undefined);
+    setMaxPriceCents(undefined);
+    setMinRating(undefined);
+    setSuggestOpen(false);
+  }
+
+  const priceBucketChips =
+    facets && facets.priceBuckets.length > 0
+      ? facets.priceBuckets
+          .filter((b) => b.count > 0 || (minPriceCents === b.minPriceCents && maxPriceCents === b.maxPriceCents))
+          .map((b) => ({
+            key: b.label,
+            label: formatFacetCountLabel(formatPriceBucketLabel(b), b.count),
+            minPriceCents: b.minPriceCents,
+            maxPriceCents: b.maxPriceCents ?? undefined,
+          }))
+      : FALLBACK_PRICE_CAPS.slice(1).map((c) => ({
+          key: c.label,
+          label: c.label,
+          minPriceCents: c.minPriceCents,
+          maxPriceCents: c.maxPriceCents,
+        }));
+
+  const hasSuggestions =
+    suggestOpen &&
+    suggestions &&
+    (suggestions.products.length > 0 || suggestions.stores.length > 0);
 
   return (
     <View style={styles.screen}>
@@ -95,15 +189,99 @@ export function SearchScreen({ navigation, route }: Props) {
             style={styles.searchInput}
             placeholder="Search products, tags, brands..."
             value={q}
-            onChangeText={setQ}
-            onSubmitEditing={() => void fetchProducts()}
+            onFocus={() => setSuggestOpen(true)}
+            onChangeText={(txt) => {
+              setQ(txt);
+              setSuggestOpen(true);
+            }}
+            returnKeyType="search"
+            onSubmitEditing={() => {
+              setSuggestOpen(false);
+              void fetchProductsAndFacets(false);
+            }}
           />
           {q ? (
-            <TouchableOpacity onPress={() => setQ('')}>
-              <Text style={{ color: COLORS.inkMuted, fontSize: 12 }}>Clear</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setQ('');
+                setSuggestions(null);
+                setSuggestOpen(false);
+              }}
+              accessibilityLabel="Clear search query"
+            >
+              <X size={16} color={COLORS.inkMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
+
+        {hasSuggestions && suggestions && (
+          <View style={styles.suggestCard}>
+            <View style={styles.suggestHead}>
+              <Text style={styles.suggestHeadText}>Instant Suggestions</Text>
+              <TouchableOpacity onPress={() => setSuggestOpen(false)}>
+                <Text style={styles.suggestDismiss}>Dismiss</Text>
+              </TouchableOpacity>
+            </View>
+            {suggestions.products.map((hit) => (
+              <TouchableOpacity
+                key={hit.id}
+                style={styles.suggestRow}
+                onPress={() => {
+                  setSuggestOpen(false);
+                  navigation.navigate('ProductDetail', {
+                    idOrSlug: hit.slug || hit.id,
+                    storeSlug: hit.storeSlug,
+                  });
+                }}
+              >
+                {hit.image ? (
+                  <Image source={{ uri: hit.image }} style={styles.suggestThumb} />
+                ) : (
+                  <View style={[styles.suggestThumb, styles.suggestInitial]}>
+                    <Text style={styles.suggestInitialText}>
+                      {hit.title.slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.suggestTitle} numberOfLines={1}>
+                    {hit.title}
+                  </Text>
+                  <Text style={styles.suggestMeta} numberOfLines={1}>
+                    {hit.storeName || hit.brand || 'Marketplace'}
+                  </Text>
+                </View>
+                <Text style={styles.suggestPrice}>{formatMoney(hit.priceCents)}</Text>
+              </TouchableOpacity>
+            ))}
+            {suggestions.stores.map((st) => (
+              <TouchableOpacity
+                key={st.id}
+                style={styles.suggestRow}
+                onPress={() => {
+                  setSuggestOpen(false);
+                  const root = navigation.getParent<BottomTabNavigationProp<RootTabParamList>>();
+                  root?.navigate('StoresTab', {
+                    screen: 'Storefront',
+                    params: { slug: st.slug, storeId: st.id },
+                  });
+                }}
+              >
+                <View style={[styles.suggestThumb, styles.suggestInitial]}>
+                  <StoreIcon size={15} color={COLORS.inkSoft} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.suggestTitle} numberOfLines={1}>
+                    {st.name}
+                  </Text>
+                  <Text style={styles.suggestMeta} numberOfLines={1}>
+                    Storefront · {st.productCount} products
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated', 'newest'] as const).map((s) => (
@@ -132,20 +310,50 @@ export function SearchScreen({ navigation, route }: Props) {
             <TouchableOpacity
               key={ft}
               style={[styles.chip, fulfillmentType === ft ? styles.chipActive : null]}
-              onPress={() => setFulfillmentType(ft)}
+              onPress={() => setFulfillmentType(fulfillmentType === ft ? undefined : ft)}
             >
               <Text style={[styles.chipText, fulfillmentType === ft ? { color: '#FFFFFF' } : null]}>
                 {ft}
               </Text>
             </TouchableOpacity>
           ))}
-          {PRICE_CAPS.map((cap) => {
-            const active = maxPriceCents === cap.cents;
+          <TouchableOpacity
+            style={[
+              styles.chip,
+              minPriceCents === undefined && maxPriceCents === undefined ? styles.chipActive : null,
+            ]}
+            onPress={() => {
+              setMinPriceCents(undefined);
+              setMaxPriceCents(undefined);
+            }}
+          >
+            <Text
+              style={[
+                styles.chipText,
+                minPriceCents === undefined && maxPriceCents === undefined
+                  ? { color: '#FFFFFF' }
+                  : null,
+              ]}
+            >
+              Any Price
+            </Text>
+          </TouchableOpacity>
+          {priceBucketChips.map((cap) => {
+            const active =
+              minPriceCents === cap.minPriceCents && maxPriceCents === cap.maxPriceCents;
             return (
               <TouchableOpacity
-                key={cap.label}
+                key={cap.key}
                 style={[styles.chip, active ? styles.chipActive : null]}
-                onPress={() => setMaxPriceCents(cap.cents)}
+                onPress={() => {
+                  if (active) {
+                    setMinPriceCents(undefined);
+                    setMaxPriceCents(undefined);
+                  } else {
+                    setMinPriceCents(cap.minPriceCents);
+                    setMaxPriceCents(cap.maxPriceCents);
+                  }
+                }}
               >
                 <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
                   {cap.label}
@@ -181,21 +389,24 @@ export function SearchScreen({ navigation, route }: Props) {
               All Categories
             </Text>
           </TouchableOpacity>
-          {BUSINESS_TAXONOMY.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={[styles.chip, categoryId === cat.id ? styles.chipActive : null]}
-              onPress={() => {
-                const next = categoryId === cat.id ? undefined : cat.id;
-                setCategoryId(next);
-                setSubcategoryId(undefined);
-              }}
-            >
-              <Text style={[styles.chipText, categoryId === cat.id ? { color: '#FFFFFF' } : null]}>
-                {cat.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {BUSINESS_TAXONOMY.map((cat) => {
+            const catCount = facets?.categories[cat.id];
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={[styles.chip, categoryId === cat.id ? styles.chipActive : null]}
+                onPress={() => {
+                  const next = categoryId === cat.id ? undefined : cat.id;
+                  setCategoryId(next);
+                  setSubcategoryId(undefined);
+                }}
+              >
+                <Text style={[styles.chipText, categoryId === cat.id ? { color: '#FFFFFF' } : null]}>
+                  {formatFacetCountLabel(cat.name, catCount)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
 
         {activeCategory && activeCategory.subcategories.length > 0 && (
@@ -215,18 +426,40 @@ export function SearchScreen({ navigation, route }: Props) {
                 onPress={() => setSubcategoryId(subcategoryId === sub.id ? undefined : sub.id)}
               >
                 <Text style={[styles.chipText, subcategoryId === sub.id ? { color: '#FFFFFF' } : null]}>
-                  {sub.name}
+                  {formatFacetCountLabel(sub.name, facets?.subcategories[sub.id])}
                 </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
         )}
+
+        {facets && facets.brands.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {facets.brands.map((b) => {
+              const active = q.trim().toLowerCase() === b.brand.toLowerCase();
+              return (
+                <TouchableOpacity
+                  key={b.brand}
+                  style={[styles.chip, active ? styles.chipActive : null]}
+                  onPress={() => {
+                    setSuggestOpen(false);
+                    setQ(active ? '' : b.brand);
+                  }}
+                >
+                  <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                    {formatFacetCountLabel(b.brand, b.count)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
-      {loading ? (
+      {loading && !refreshing ? (
         <LoadingView label="Searching catalog..." />
       ) : error ? (
-        <ErrorView message={error} onRetry={() => void fetchProducts()} />
+        <ErrorView message={error} onRetry={() => void fetchProductsAndFacets(false)} />
       ) : (
         <FlatList
           data={products}
@@ -234,19 +467,18 @@ export function SearchScreen({ navigation, route }: Props) {
           keyExtractor={(item) => item.id}
           columnWrapperStyle={{ gap: 10 }}
           contentContainerStyle={{ padding: 14, gap: 10 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void fetchProductsAndFacets(true)}
+            />
+          }
           ListEmptyComponent={
             <EmptyView
               title="No matching products"
-              subtitle="Try adjusting your category, price cap, rating, or search query."
+              subtitle="Try adjusting your category, price range, rating, or search query."
               actionLabel="Reset Filters"
-              onAction={() => {
-                setQ('');
-                setCategoryId(undefined);
-                setSubcategoryId(undefined);
-                setFulfillmentType(undefined);
-                setMaxPriceCents(undefined);
-                setMinRating(undefined);
-              }}
+              onAction={resetAllFilters}
             />
           }
           renderItem={({ item }) => (
@@ -283,18 +515,53 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.bg,
-    borderRadius: RADII.md,
     borderWidth: 1,
     borderColor: COLORS.border,
+    borderRadius: RADII.md,
     paddingHorizontal: 12,
     gap: 8,
   },
   searchInput: { flex: 1, paddingVertical: 9, fontSize: 14, color: COLORS.ink },
-  chips: { gap: 8 },
+  suggestCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    padding: 8,
+    gap: 6,
+  },
+  suggestHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    paddingBottom: 2,
+  },
+  suggestHeadText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+    textTransform: 'uppercase',
+  },
+  suggestDismiss: { fontSize: 11, fontWeight: '600', color: COLORS.primary },
+  suggestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+  },
+  suggestThumb: { width: 34, height: 34, borderRadius: RADII.sm, backgroundColor: COLORS.surfaceAlt },
+  suggestInitial: { alignItems: 'center', justifyContent: 'center' },
+  suggestInitialText: { fontSize: 13, fontWeight: '700', color: COLORS.inkSoft },
+  suggestTitle: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
+  suggestMeta: { fontSize: 11, color: COLORS.inkMuted },
+  suggestPrice: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
+  chips: { gap: 7, paddingRight: 10 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: RADII.pill,
+    borderRadius: RADII.sm,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
