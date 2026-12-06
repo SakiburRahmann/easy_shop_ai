@@ -106,3 +106,123 @@ export function unwrapJoinedRecord(value: unknown): Record<string, unknown> | nu
   }
   return typeof value === 'object' ? (value as Record<string, unknown>) : null;
 }
+
+export interface CartLineValidationInput {
+  product_id?: unknown;
+  variant_id?: unknown;
+  quantity?: unknown;
+  service_slot?: unknown;
+  products?: unknown;
+  product_variants?: unknown;
+  stores?: unknown;
+}
+
+export function validateShippingAddressFields(
+  address: Record<string, unknown> | null | undefined
+): string | null {
+  if (!address || typeof address !== 'object' || Array.isArray(address)) {
+    return 'Shipping address is required for physical items';
+  }
+  const str = (key: string) => (typeof address[key] === 'string' ? address[key].trim() : '');
+  if (!str('recipientName')) return 'Recipient name is required in shipping address';
+  if (str('phone').length < 4) return 'Valid phone number is required in shipping address';
+  if (str('line1').length < 2) return 'Street address (line 1) is required';
+  if (!str('city')) return 'City is required in shipping address';
+  if (!str('postalCode')) return 'Postal code is required in shipping address';
+  if (str('country').length < 2) return 'Country is required in shipping address';
+  return null;
+}
+
+export function validateCartLinesBeforeCheckout(
+  cartItems: CartLineValidationInput[]
+): { ok: true } | { ok: false; status: 400 | 409; code: string; message: string } {
+  const normalizedForAvailability: CartCheckoutLineLike[] = cartItems.map((ci) => ({
+    products: unwrapJoinedRecord(ci.products),
+    stores: unwrapJoinedRecord(ci.stores),
+  }));
+  const unavailable = findUnavailableCartItem(normalizedForAvailability);
+  if (unavailable) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'PRODUCT_UNAVAILABLE',
+      message: `"${unavailable.title}" is no longer available for checkout. Please remove it from your cart.`,
+    };
+  }
+
+  const aggregatedStockDemand = new Map<
+    string,
+    { requestedQty: number; availableStock: number; title: string }
+  >();
+
+  for (const ci of cartItems) {
+    const product = unwrapJoinedRecord(ci.products);
+    const variant = unwrapJoinedRecord(ci.product_variants);
+    const title =
+      typeof product?.title === 'string' && product.title.trim() ? product.title : 'An item';
+
+    if (ci.variant_id && (!variant || variant.is_active === false)) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'PRODUCT_UNAVAILABLE',
+        message: `Selected option for "${title}" is no longer available. Please remove it from your cart.`,
+      };
+    }
+
+    const fulfillmentType = String(product?.fulfillment_type ?? 'physical');
+    if (fulfillmentType === 'service' && !serviceSlotKey(ci.service_slot)) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'SERVICE_SLOT_REQUIRED',
+        message: `Please choose a booking date and time for "${title}" before checkout.`,
+      };
+    }
+
+    const qtyRaw = Number(ci.quantity ?? 0);
+    if (!Number.isFinite(qtyRaw) || qtyRaw < 1) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'INVALID_QUANTITY',
+        message: `Invalid quantity for "${title}".`,
+      };
+    }
+
+    const trackInventory = Boolean(product?.track_inventory ?? true);
+    if (fulfillmentType === 'physical' && trackInventory) {
+      const productId = String(ci.product_id ?? product?.id ?? '');
+      const variantId = ci.variant_id ? String(ci.variant_id) : '';
+      const key = `${productId}::${variantId}`;
+      const availableStock = resolveAvailableStock(
+        product?.stock_qty,
+        variant?.stock_qty,
+        Boolean(ci.variant_id)
+      );
+      const prev = aggregatedStockDemand.get(key);
+      const nextRequested = (prev?.requestedQty ?? 0) + Math.floor(qtyRaw);
+      aggregatedStockDemand.set(key, {
+        requestedQty: nextRequested,
+        availableStock,
+        title,
+      });
+    }
+  }
+
+  for (const demand of aggregatedStockDemand.values()) {
+    if (demand.requestedQty > demand.availableStock) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'INSUFFICIENT_STOCK',
+        message:
+          demand.availableStock <= 0
+            ? `"${demand.title}" is out of stock. Please remove it from your cart.`
+            : `Only ${demand.availableStock} left in stock for "${demand.title}".`,
+      };
+    }
+  }
+
+  return { ok: true };
+}

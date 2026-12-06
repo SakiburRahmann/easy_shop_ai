@@ -7,6 +7,8 @@ import {
   isValidUuid,
   resolveAvailableStock,
   serviceSlotKey,
+  validateCartLinesBeforeCheckout,
+  validateShippingAddressFields,
 } from './cart-checkout-policy.js';
 
 test('isValidUuid validates v1-v5 UUIDs and rejects malformed strings', () => {
@@ -93,4 +95,76 @@ test('findUnavailableCartItem detects suspended products or stores', () => {
     ]),
     { title: 'Widget', reason: 'inactive_store' }
   );
+});
+
+test('validateShippingAddressFields rejects whitespace-only fields and accepts complete addresses', () => {
+  assert.ok(validateShippingAddressFields(null));
+  assert.ok(
+    validateShippingAddressFields({
+      recipientName: '   ',
+      phone: '123456',
+      line1: '123 Main',
+      city: 'NY',
+      postalCode: '10001',
+      country: 'US',
+    })
+  );
+  assert.equal(
+    validateShippingAddressFields({
+      recipientName: 'Jane Doe',
+      phone: '+15551234',
+      line1: '123 Main St',
+      city: 'New York',
+      postalCode: '10001',
+      country: 'US',
+    }),
+    null
+  );
+});
+
+test('validateCartLinesBeforeCheckout catches aggregated duplicate stock, inactive variants, and missing service slots', () => {
+  // Two cart rows referencing same physical product whose sum exceeds stock_qty
+  const dupStockRes = validateCartLinesBeforeCheckout([
+    {
+      product_id: 'p1',
+      quantity: 2,
+      products: { id: 'p1', title: 'Wool Jacket', status: 'active', fulfillment_type: 'physical', track_inventory: true, stock_qty: 3 },
+      stores: { status: 'active' },
+    },
+    {
+      product_id: 'p1',
+      quantity: 2,
+      products: { id: 'p1', title: 'Wool Jacket', status: 'active', fulfillment_type: 'physical', track_inventory: true, stock_qty: 3 },
+      stores: { status: 'active' },
+    },
+  ]);
+  assert.equal(dupStockRes.ok, false);
+  if (!dupStockRes.ok) assert.equal(dupStockRes.code, 'INSUFFICIENT_STOCK');
+
+  // Service item missing service_slot
+  const missingSlotRes = validateCartLinesBeforeCheckout([
+    {
+      product_id: 'p2',
+      quantity: 1,
+      service_slot: null,
+      products: { id: 'p2', title: 'Styling Consultation', status: 'active', fulfillment_type: 'service', track_inventory: false },
+      stores: { status: 'active' },
+    },
+  ]);
+  assert.equal(missingSlotRes.ok, false);
+  if (!missingSlotRes.ok) assert.equal(missingSlotRes.code, 'SERVICE_SLOT_REQUIRED');
+
+  // Inactive variant
+  const inactiveVarRes = validateCartLinesBeforeCheckout([
+    {
+      product_id: 'p3',
+      variant_id: 'v1',
+      quantity: 1,
+      products: { id: 'p3', title: 'Tee', status: 'active', fulfillment_type: 'physical', track_inventory: true, stock_qty: 10 },
+      product_variants: { id: 'v1', is_active: false, stock_qty: 5 },
+      stores: { status: 'active' },
+    },
+  ]);
+  assert.equal(inactiveVarRes.ok, false);
+  if (!inactiveVarRes.ok) assert.equal(inactiveVarRes.code, 'PRODUCT_UNAVAILABLE');
 });
