@@ -14,6 +14,7 @@ import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
+import { formatCountLabel, getCategoryName } from '@/lib/marketplace-helpers';
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
@@ -55,6 +56,7 @@ export function ProductDetail({
   const { user, profile } = useAuth();
 
   const [activeImage, setActiveImage] = useState(0);
+  const [failedImages, setFailedImages] = useState<Set<number>>(new Set());
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
     payload.variants.find((v) => v.isDefault)?.id ?? payload.variants[0]?.id ?? null,
   );
@@ -258,7 +260,7 @@ export function ProductDetail({
         </Link>
         <span className="mx-2">/</span>
         <Link href={`/search?categoryId=${product.categoryId}`} className="hover:text-zinc-800">
-          {product.categoryId}
+          {getCategoryName(product.categoryId)}
         </Link>
         <span className="mx-2">/</span>
         <span className="text-zinc-800">{product.title}</span>
@@ -267,11 +269,15 @@ export function ProductDetail({
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <div>
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
-            {gallery[activeImage] ? (
+            {gallery[activeImage] && !failedImages.has(activeImage) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={gallery[activeImage]}
                 alt={product.title}
+                referrerPolicy="no-referrer"
+                onError={() =>
+                  setFailedImages((prev) => new Set(prev).add(activeImage))
+                }
                 className="aspect-square w-full object-cover"
               />
             ) : (
@@ -299,7 +305,12 @@ export function ProductDetail({
                   aria-label={`View image ${i + 1}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`${product.title} ${i + 1}`} className="h-full w-full object-cover" />
+                  <img
+                    src={url}
+                    alt={`${product.title} ${i + 1}`}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
                 </button>
               ))}
             </div>
@@ -320,7 +331,7 @@ export function ProductDetail({
           <div className="mt-2 flex items-center gap-2">
             <StarRating rating={product.ratingAvg} size="md" />
             <span className="text-sm text-zinc-500">
-              {product.ratingAvg.toFixed(1)} ({product.ratingCount} ratings)
+              {product.ratingAvg.toFixed(1)} ({formatCountLabel(product.ratingCount, 'rating')})
             </span>
           </div>
 

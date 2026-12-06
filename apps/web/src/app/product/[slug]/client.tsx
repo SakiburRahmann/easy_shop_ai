@@ -4,47 +4,77 @@
  * Product Detail Page client (PRD 3.1): full payload from
  * GET /products/:idOrSlug — product + store + variants + reviews + Q&A +
  * crossSellProducts. Works both under `next dev` (real dynamic param) and the
- * static-export SPA rewrite (slug parsed from the URL path).
+ * static-export SPA rewrite (slug parsed from the URL path or `?slug=`).
  */
 
 import { ProductCard } from '@/components/product-card';
 import { ProductDetail, type PdpPayload } from '@/components/product-detail';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
+import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import type { ProductDTO } from '@easyshop/shared';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
 /** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A + crossSell. */
+interface ApiPdpQuestion {
+  id: string;
+  question: string;
+  answer: string | null;
+  answeredBy?: string | null;
+  answeredByAi?: boolean;
+  askedByName?: string;
+  createdAt: string;
+}
+
 interface ApiPdpPayload {
   product: ProductDTO;
   store: PdpPayload['store'];
   variants: PdpPayload['variants'];
   reviews: PdpPayload['reviews'];
-  qna: PdpPayload['questions'];
+  qna: ApiPdpQuestion[];
   crossSellProducts: ProductDTO[];
 }
 
-/** Resolve the real slug: dynamic param, or the path after /product/ when the
- * SPA rewrite serves the placeholder export. */
-function resolveSlug(param: string | undefined): string {
-  if (param && param !== 'index') return param;
-  if (typeof window === 'undefined') return 'index';
-  const parts = window.location.pathname.split('/').filter(Boolean);
-  const i = parts.indexOf('product');
-  return i >= 0 ? (parts[i + 1] ?? 'index') : 'index';
+export function ProductPageClient() {
+  return (
+    <Suspense
+      fallback={
+        <div className="grid grid-cols-1 gap-8 py-8 lg:grid-cols-2">
+          <Skeleton className="aspect-square w-full" />
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-6 w-1/3" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        </div>
+      }
+    >
+      <ProductPageInner />
+    </Suspense>
+  );
 }
 
-export function ProductPageClient() {
+function ProductPageInner() {
   const params = useParams<{ slug: string }>();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchSlug = searchParams.get('slug');
   const [data, setData] = useState<{ product: ProductDTO; payload: PdpPayload } | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const slug = resolveSlug(params?.slug);
+    const slug = resolveProductSlug(
+      params?.slug,
+      typeof window !== 'undefined' ? window.location.pathname : pathname,
+      searchSlug,
+    );
     if (slug === 'index' || !slug) return;
     let cancelled = false;
+    setError(null);
+    setNotFound(false);
     apiGet<ApiPdpPayload>(`/products/${slug}`)
       .then(({ data }) => {
         if (cancelled) return;
@@ -53,8 +83,14 @@ export function ProductPageClient() {
           payload: {
             store: data.store,
             variants: data.variants ?? [],
-            reviews: (data.reviews ?? []).map((r) => ({ ...r, customerName: r.customerName ?? (r as { authorName?: string }).authorName })),
-            questions: data.qna ?? [],
+            reviews: (data.reviews ?? []).map((r) => ({
+              ...r,
+              customerName: r.customerName ?? (r as { authorName?: string }).authorName,
+            })),
+            questions: (data.qna ?? []).map((q) => ({
+              ...q,
+              answeredByAi: q.answeredByAi ?? q.answeredBy === 'ai',
+            })),
             crossSell: data.crossSellProducts ?? [],
           },
         });
@@ -68,7 +104,7 @@ export function ProductPageClient() {
     return () => {
       cancelled = true;
     };
-  }, [params?.slug]);
+  }, [params?.slug, pathname, searchSlug]);
 
   if (notFound) {
     return (

@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Badge, Card, StarRating } from '@/components/ui';
 import { apiDelete, apiPost } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
+import { formatCountLabel } from '@/lib/marketplace-helpers';
 import { cx, formatCents, gradientFor, initialsFor } from '@/lib/utils';
 import type { StoreDTO } from '@easyshop/shared';
 
@@ -21,17 +22,31 @@ export type StoreWithPreviews = StoreDTO & {
   previewProducts?: StorePreviewProduct[];
 };
 
-export function StoreCard({ store, className }: { store: StoreWithPreviews; className?: string }) {
+export function StoreCard({
+  store,
+  initialFollowing = false,
+  onFollowChange,
+  className,
+}: {
+  store: StoreWithPreviews;
+  initialFollowing?: boolean;
+  onFollowChange?: (storeId: string, following: boolean) => void;
+  className?: string;
+}) {
   const previews = store.previewProducts ?? [];
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   return (
     <Card className={cx('card-lift overflow-hidden', className)}>
       <div className="relative h-24 bg-zinc-100">
-        {store.coverUrl ? (
+        {store.coverUrl && !coverFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={store.coverUrl}
             alt={`${store.name} cover`}
+            referrerPolicy="no-referrer"
+            onError={() => setCoverFailed(true)}
             className="h-full w-full object-cover"
             loading="lazy"
           />
@@ -39,11 +54,13 @@ export function StoreCard({ store, className }: { store: StoreWithPreviews; clas
           <div className={cx('h-full w-full bg-gradient-to-br', gradientFor(store.id))} />
         )}
         <div className="absolute -bottom-5 left-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white shadow">
-          {store.logoUrl ? (
+          {store.logoUrl && !logoFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={store.logoUrl}
               alt={`${store.name} logo`}
+              referrerPolicy="no-referrer"
+              onError={() => setLogoFailed(true)}
               className="h-full w-full object-cover"
               loading="lazy"
             />
@@ -91,6 +108,7 @@ export function StoreCard({ store, className }: { store: StoreWithPreviews; clas
                   <img
                     src={item.image}
                     alt={item.title}
+                    referrerPolicy="no-referrer"
                     className="aspect-square w-full object-cover transition group-hover/prev:scale-105"
                     loading="lazy"
                   />
@@ -105,9 +123,9 @@ export function StoreCard({ store, className }: { store: StoreWithPreviews; clas
         )}
 
         <div className="mt-2.5 flex items-center gap-3 text-xs text-zinc-500">
-          <span>{store.productCount} products</span>
+          <span>{formatCountLabel(store.productCount, 'product')}</span>
           <span aria-hidden>·</span>
-          <span>{store.followerCount} followers</span>
+          <span>{formatCountLabel(store.followerCount, 'follower')}</span>
         </div>
 
         <div className="mt-3 flex gap-2">
@@ -117,18 +135,34 @@ export function StoreCard({ store, className }: { store: StoreWithPreviews; clas
           >
             Visit Store
           </Link>
-          <FollowButton storeId={store.id} />
+          <FollowButton
+            storeId={store.id}
+            initialFollowing={initialFollowing}
+            onFollowChange={onFollowChange}
+          />
         </div>
       </div>
     </Card>
   );
 }
 
-function FollowButton({ storeId }: { storeId: string }) {
+function FollowButton({
+  storeId,
+  initialFollowing,
+  onFollowChange,
+}: {
+  storeId: string;
+  initialFollowing: boolean;
+  onFollowChange?: (storeId: string, following: boolean) => void;
+}) {
   const router = useRouter();
   const { user } = useAuth();
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState(initialFollowing);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setFollowing(initialFollowing);
+  }, [initialFollowing]);
 
   async function toggle() {
     if (!user) {
@@ -145,6 +179,7 @@ function FollowButton({ storeId }: { storeId: string }) {
       } else {
         await apiDelete(`/stores/${storeId}/follow`);
       }
+      onFollowChange?.(storeId, next);
     } catch {
       setFollowing(!next);
     } finally {
@@ -158,7 +193,7 @@ function FollowButton({ storeId }: { storeId: string }) {
       disabled={busy}
       onClick={() => void toggle()}
       className={cx(
-        'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+        'rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap',
         following
           ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
           : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50',

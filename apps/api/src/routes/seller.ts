@@ -17,6 +17,7 @@ import {
   isValidCategoryPair,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { isAllowedMediaMimeType } from '../lib/security.js';
 import { statusAfterReturnRejection } from '../lib/orders-policy.js';
 import {
   mapChatConversationRow,
@@ -1115,8 +1116,20 @@ sellerRoutes.post('/seller/stores/:storeId/media', requireAuth, async (c) => {
     })
   );
 
+  if (!isAllowedMediaMimeType(body.mimeType)) {
+    throw new ApiError(
+      400,
+      'UNSUPPORTED_MEDIA_TYPE',
+      'Only PNG, JPEG, WebP, GIF, AVIF, and PDF media uploads are allowed.'
+    );
+  }
   const cleaned = body.base64.replace(/^data:[^;]+;base64,/, '');
-  const binStr = atob(cleaned);
+  let binStr: string;
+  try {
+    binStr = atob(cleaned);
+  } catch {
+    throw new ApiError(400, 'INVALID_BASE64', 'Invalid base64 media payload.');
+  }
   const bytes = new Uint8Array(binStr.length);
   for (let i = 0; i < binStr.length; i++) {
     bytes[i] = binStr.charCodeAt(i);
@@ -1187,7 +1200,7 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
   const pageViews = allEvents.filter((e) => e.event_type === 'page_view').length;
   const productViews = allEvents.filter((e) => e.event_type === 'product_view').length;
   const addToCarts = allEvents.filter((e) => e.event_type === 'add_to_cart').length;
-  const completedOrders = (orders ?? []).filter((o) => o.status !== 'cancelled').length;
+  const completedOrders = (orders ?? []).filter((o) => o.status !== 'cancelled' && o.status !== 'refunded').length;
   const liveSessions = new Set(
     allEvents.filter((e) => e.created_at >= fifteenMinsAgo).map((e) => e.session_id)
   ).size;
