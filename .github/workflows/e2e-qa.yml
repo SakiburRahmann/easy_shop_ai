@@ -16,7 +16,7 @@ on:
         required: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   e2e:
@@ -37,6 +37,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: |
           set -euo pipefail
           # Strip /rest/v1 suffix if present (supabase-js style URLs).
@@ -50,5 +51,21 @@ jobs:
           name: e2e-qa-report
           path: |
             e2e_output.txt
-            qa_report.json
+            scripts/e2e/qa_report.json
           if-no-files-found: ignore
+
+      - name: Publish the QA report to the qa-report branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -f scripts/e2e/qa_report.json ]; then echo "no report produced"; exit 0; fi
+          git config user.name "easyshop-qa-bot"
+          git config user.email "qa@agents.easyshopai.dev"
+          git fetch origin qa-report 2>/dev/null || true
+          git checkout -B qa-report origin/qa-report 2>/dev/null || git checkout -B qa-report
+          cp scripts/e2e/qa_report.json qa_report.json
+          git add qa_report.json
+          git commit -m "qa: latest live E2E report ($(date -u '+%Y-%m-%dT%H:%M:%SZ'), run ${{ github.run_id }})" || echo "report unchanged"
+          git push origin qa-report

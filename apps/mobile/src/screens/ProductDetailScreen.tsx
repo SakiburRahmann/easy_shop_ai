@@ -22,6 +22,7 @@ import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { buildCustomServiceSlot, formatServiceSlot, todayIsoDate } from '../lib/commerce-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import {
   Badge,
@@ -67,6 +68,9 @@ export function ProductDetailScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(0);
+  const [useCustomSlot, setUseCustomSlot] = useState(false);
+  const [customSlotDate, setCustomSlotDate] = useState(todayIsoDate());
+  const [customSlotTime, setCustomSlotTime] = useState('10:00');
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
 
@@ -111,11 +115,27 @@ export function ProductDetailScreen({ route, navigation }: Props) {
   });
 
   const activeSlot =
-    product.fulfillmentType === 'service' && product.serviceSlots.length > 0
-      ? product.serviceSlots[selectedSlotIdx] ?? product.serviceSlots[0]
+    product.fulfillmentType === 'service'
+      ? product.serviceSlots.length > 0 && !useCustomSlot
+        ? (() => {
+            const preset = product.serviceSlots[selectedSlotIdx] ?? product.serviceSlots[0];
+            return preset ? { ...preset, date: preset.date || todayIsoDate(), available: true } : null;
+          })()
+        : buildCustomServiceSlot({
+            date: customSlotDate,
+            startTime: customSlotTime,
+            durationMins: product.serviceDurationMins ?? 60,
+          })
       : null;
 
   async function handleAddToCart(goToCart = false) {
+    if (product.fulfillmentType === 'service' && !activeSlot) {
+      Alert.alert(
+        'Invalid Booking Time',
+        'Enter a valid date (YYYY-MM-DD) and start time (HH:MM, e.g. 14:30) for this service.'
+      );
+      return;
+    }
     setAdding(true);
     try {
       await addItem({
@@ -289,28 +309,63 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             </View>
           )}
 
-          {product.fulfillmentType === 'service' && product.serviceSlots.length > 0 && (
+          {product.fulfillmentType === 'service' && (
             <View style={styles.block}>
-              <Text style={styles.blockTitle}>Available Time Slots</Text>
-              <View style={styles.chipsWrap}>
-                {product.serviceSlots.map((slot, i) => (
+              <Text style={styles.blockTitle}>
+                Book Service Time {product.serviceDurationMins ? `(${product.serviceDurationMins} min)` : ''}
+              </Text>
+              {product.serviceSlots.length > 0 && (
+                <View style={styles.chipsWrap}>
+                  {product.serviceSlots.map((slot, i) => {
+                    const active = !useCustomSlot && selectedSlotIdx === i;
+                    return (
+                      <TouchableOpacity
+                        key={i}
+                        style={[styles.chip, active ? styles.chipActive : null]}
+                        onPress={() => {
+                          setUseCustomSlot(false);
+                          setSelectedSlotIdx(i);
+                        }}
+                      >
+                        <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                          {formatServiceSlot(slot)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                   <TouchableOpacity
-                    key={i}
-                    style={[styles.chip, selectedSlotIdx === i ? styles.chipActive : null]}
-                    onPress={() => setSelectedSlotIdx(i)}
+                    style={[styles.chip, useCustomSlot ? styles.chipActive : null]}
+                    onPress={() => setUseCustomSlot(true)}
                   >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        selectedSlotIdx === i ? { color: '#FFFFFF' } : null,
-                      ]}
-                    >
-                      {slot.date ? `${slot.date} ` : ''}
-                      {slot.startTime}–{slot.endTime}
+                    <Text style={[styles.chipText, useCustomSlot ? { color: '#FFFFFF' } : null]}>
+                      Custom Date &amp; Time
                     </Text>
                   </TouchableOpacity>
-                ))}
-              </View>
+                </View>
+              )}
+              {(product.serviceSlots.length === 0 || useCustomSlot) && (
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      placeholder="YYYY-MM-DD"
+                      value={customSlotDate}
+                      onChangeText={setCustomSlotDate}
+                      autoCapitalize="none"
+                    />
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      placeholder="HH:MM (e.g. 14:00)"
+                      value={customSlotTime}
+                      onChangeText={setCustomSlotTime}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                  {activeSlot ? (
+                    <Text style={styles.muted}>Selected: {formatServiceSlot(activeSlot)}</Text>
+                  ) : null}
+                </View>
+              )}
             </View>
           )}
 

@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addMinutesToTime,
+  buildCustomServiceSlot,
+  buildMobileTemplateAst,
+  calculateAppliedDiscountTotal,
+  formatServiceSlot,
+  getMobileTemplatesForCategory,
+  getSellerNextOrderStatuses,
+  groupAbandonedCarts,
+  isOrderCancellable,
+  prunePromosForStores,
+  toDiscountCodesPayload,
+} from './commerce-helpers.js';
+
+test('discount helpers map codes, compute active discount total, and prune removed stores', () => {
+  const applied = {
+    'store-1': { code: 'save10', discountCents: 1000 },
+    'store-2': { code: 'WELCOME20', discountCents: 5000 },
+  };
+  assert.deepEqual(toDiscountCodesPayload(applied), {
+    'store-1': 'SAVE10',
+    'store-2': 'WELCOME20',
+  });
+  assert.equal(
+    calculateAppliedDiscountTotal(applied, [
+      { store: { id: 'store-1' }, subtotalCents: 3500 },
+      { store: { id: 'store-2' }, subtotalCents: 3000 },
+    ]),
+    4000
+  );
+  assert.deepEqual(Object.keys(prunePromosForStores(applied, ['store-1'])), ['store-1']);
+});
+
+test('service slot helpers format and validate custom slots consistently', () => {
+  assert.equal(
+    formatServiceSlot({ date: '2026-12-10', startTime: '10:00', endTime: '11:00' }),
+    'Dec 10, 2026 · 10:00 – 11:00'
+  );
+  assert.equal(
+    formatServiceSlot({ dayOfWeek: 1, startTime: '09:00', endTime: '09:30' }),
+    'Mondays · 09:00 – 09:30'
+  );
+  assert.equal(addMinutesToTime('10:30', 90), '12:00');
+  assert.equal(buildCustomServiceSlot({ date: 'bad-date', startTime: '10:00' }), null);
+  assert.deepEqual(
+    buildCustomServiceSlot({ date: '2026-12-20', startTime: '9:30', durationMins: 45 }),
+    { date: '2026-12-20', startTime: '09:30', endTime: '10:15', available: true }
+  );
+});
+
+test('order cancellability and seller status transitions cover confirmed orders', () => {
+  assert.equal(isOrderCancellable('pending'), true);
+  assert.equal(isOrderCancellable('confirmed'), true);
+  assert.equal(isOrderCancellable('processing'), true);
+  assert.equal(isOrderCancellable('shipped'), false);
+
+  const confirmedNext = getSellerNextOrderStatuses('confirmed').map((x) => x.status);
+  assert.deepEqual(confirmedNext, ['processing', 'shipped', 'cancelled']);
+  assert.deepEqual(
+    getSellerNextOrderStatuses('shipped').map((x) => x.status),
+    ['delivered']
+  );
+});
+
+test('groupAbandonedCarts groups rows by cart_id so nudge receives cartId instead of line item id', () => {
+  const grouped = groupAbandonedCarts([
+    {
+      id: 'item-1',
+      cart_id: 'cart-A',
+      quantity: 2,
+      created_at: '2026-12-05T10:00:00Z',
+      products: { id: 'p1', title: 'Studio Mic', price_cents: 4500 },
+      carts: {
+        id: 'cart-A',
+        nudge_discount_code: 'COMEBACK10',
+        profiles: { full_name: 'Maya Lin', email: 'maya@example.com' },
+      },
+    },
+    {
+      id: 'item-2',
+      cart_id: 'cart-A',
+      quantity: 1,
+      created_at: '2026-12-05T10:05:00Z',
+      products: { id: 'p2', title: 'Pop Filter', price_cents: 1500 },
+      carts: { id: 'cart-A', profiles: { full_name: 'Maya Lin', email: 'maya@example.com' } },
+    },
+  ]);
+
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0]?.cartId, 'cart-A');
+  assert.equal(grouped[0]?.itemCount, 3);
+  assert.equal(grouped[0]?.totalCents, 10500);
+  assert.equal(grouped[0]?.customerName, 'Maya Lin');
+  assert.equal(grouped[0]?.nudgeDiscountCode, 'COMEBACK10');
+});
+
+test('mobile templates prioritize matching category and produce valid PageBuilderAST', () => {
+  const ordered = getMobileTemplatesForCategory('electronics-tech');
+  assert.equal(ordered[0]?.id, 'tech-obsidian');
+  const ast = buildMobileTemplateAst({
+    templateId: 'tech-obsidian',
+    storeName: 'SonicLabs',
+  });
+  assert.equal(ast.theme.palette.primary, '#0F172A');
+  assert.equal(ast.theme.palette.accent, '#2563EB');
+  assert.ok(ast.pages.length >= 1);
+});

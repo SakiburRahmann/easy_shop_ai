@@ -13,6 +13,8 @@ import {
   removePageFromAst,
   removeSectionFromPage,
   undoHistory,
+  updateFooterOnAst,
+  updateHeaderOnAst,
   updateSectionOnPage,
   updateThemeOnAst,
   validateAst,
@@ -97,5 +99,34 @@ describe('editor-history pure AST state machine', () => {
     broken.header.navItems.push({ id: 'bad', label: 'XSS', href: 'javascript:alert(1)' });
     const invalidCheck = validateAst(broken);
     assert.equal(invalidCheck.ok, false);
+  });
+
+  it('updates header nav items and footer columns cleanly', () => {
+    const withHeader = updateHeaderOnAst(baseAst, {
+      logoText: 'Renamed Atelier',
+      variant: 'editorial',
+      navItems: [
+        ...baseAst.header.navItems,
+        { id: 'nav-custom', label: 'Journal', href: '#journal' },
+      ],
+    });
+    assert.equal(withHeader.header.logoText, 'Renamed Atelier');
+    assert.equal(withHeader.header.variant, 'editorial');
+    assert.ok(withHeader.header.navItems.some((n) => n.href === '#journal'));
+
+    const withFooter = updateFooterOnAst(withHeader, {
+      copyrightText: '© 2026 Renamed Atelier',
+      newsletterEnabled: false,
+      columns: [
+        {
+          id: 'col-1',
+          title: 'Shop',
+          links: [{ label: 'All Goods', href: '#featured-products' }],
+        },
+      ],
+    });
+    assert.equal(withFooter.footer.newsletterEnabled, false);
+    assert.equal(withFooter.footer.columns.length, 1);
+    assert.equal(validateAst(withFooter).ok, true);
   });
 });

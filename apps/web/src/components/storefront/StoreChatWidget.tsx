@@ -21,6 +21,7 @@ import {
   fetchCustomerStoreChat,
   sendCustomerStoreChatMessage,
 } from '@/lib/studio-api';
+import { mergeStoreChatTurn } from '@/lib/storefront-helpers';
 
 interface StoreChatWidgetProps {
   store: StoreDTO;
@@ -239,8 +240,10 @@ export function StoreChatWidget({
         content,
         requestHuman: Boolean(opts?.requestHuman),
       });
-      setConversation(data.conversation);
-      setMessages(data.messages);
+      if (data.conversation) {
+        setConversation(data.conversation);
+      }
+      setMessages((prev) => mergeStoreChatTurn(prev, data));
     } catch (err) {
       setChatError(err instanceof Error ? err.message : 'Message failed to send');
     } finally {
@@ -413,6 +416,16 @@ export function StoreChatWidget({
                         ? 'Sign In & Open Chat'
                         : 'Create Account & Chat'}
                   </button>
+                  {authMode === 'signin' ? (
+                    <div className="text-center">
+                      <a
+                        href={`/login${email.trim() ? `?email=${encodeURIComponent(email.trim())}` : ''}`}
+                        className="text-xs text-stone-500 underline underline-offset-2 hover:text-stone-900"
+                      >
+                        Forgot password?
+                      </a>
+                    </div>
+                  ) : null}
                 </form>
               </div>
             </div>
@@ -465,7 +478,9 @@ export function StoreChatWidget({
                           ? 'You'
                           : msg.senderRole === 'seller'
                             ? `${store.name} Owner`
-                            : personaName}
+                            : msg.senderRole === 'system'
+                              ? 'Store System'
+                              : personaName}
                       </span>
                       <div
                         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${

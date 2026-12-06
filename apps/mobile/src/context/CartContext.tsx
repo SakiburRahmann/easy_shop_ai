@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { CartDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
+import type { CartDTO, CartItemDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken } from '../lib/api';
+import {
+  prunePromosForStores,
+  type AppliedPromo,
+  type ServiceSlotValue,
+} from '../lib/commerce-helpers';
 import { getSupabaseClient } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
@@ -20,6 +25,7 @@ interface CartContextValue {
   totalItems: number;
   subtotalCents: number;
   loading: boolean;
+  appliedPromos: Record<string, AppliedPromo>;
   compareIds: string[];
   wishlistIds: string[];
   followedStoreIds: string[];
@@ -31,10 +37,14 @@ interface CartContextValue {
     productId: string;
     variantId?: string | null;
     quantity?: number;
-    serviceSlot?: { date?: string; startTime: string; endTime: string; available: boolean } | null;
+    serviceSlot?: ServiceSlotValue | null;
   }) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
+  replaceItemSlot: (item: CartItemDTO, slot: ServiceSlotValue) => Promise<void>;
+  applyPromoCode: (storeId: string, code: string, subtotalCents: number) => Promise<AppliedPromo>;
+  removePromoCode: (storeId: string) => void;
+  clearAppliedPromos: () => void;
   toggleCompare: (productId: string) => void;
   clearCompare: () => void;
   toggleWishlist: (productId: string) => Promise<void>;
@@ -62,6 +72,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [cart, setCart] = useState<CartDTO>(EMPTY_CART);
   const [loading, setLoading] = useState(false);
+  const [appliedPromos, setAppliedPromos] = useState<Record<string, AppliedPromo>>({});
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
@@ -72,12 +83,60 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data } = await apiGet<CartDTO>('/cart');
       setCart(data);
+      const activeIds = (data.stores ?? []).map((s) => s.store.id);
+      setAppliedPromos((prev) => prunePromosForStores(prev, activeIds));
     } catch {
       // Preserve last cart
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Re-validate any applied promo codes if a store's subtotal changes (e.g. qty edit).
+  const storeSubtotalsKey = cart.stores.map((s) => `${s.store.id}:${s.subtotalCents}`).join('|');
+  useEffect(() => {
+    const entries = Object.entries(appliedPromos);
+    if (entries.length === 0 || cart.stores.length === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      for (const [storeId, promo] of entries) {
+        const storeGroup = cart.stores.find((s) => s.store.id === storeId);
+        if (!storeGroup) continue;
+        try {
+          const { data } = await apiPost<AppliedPromo>('/discounts/validate', {
+            storeId,
+            code: promo.code,
+            subtotalCents: storeGroup.subtotalCents,
+          });
+          if (!cancelled && data.discountCents !== promo.discountCents) {
+            setAppliedPromos((prev) => ({
+              ...prev,
+              [storeId]: {
+                code: data.code,
+                discountCents: data.discountCents,
+                type: data.type,
+                value: data.value,
+              },
+            }));
+          }
+        } catch {
+          if (!cancelled) {
+            setAppliedPromos((prev) => {
+              const next = { ...prev };
+              delete next[storeId];
+              return next;
+            });
+          }
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeSubtotalsKey]);
 
   const refreshEngagement = useCallback(async () => {
     if (!user) {
@@ -134,7 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       productId: string;
       variantId?: string | null;
       quantity?: number;
-      serviceSlot?: { date?: string; startTime: string; endTime: string; available: boolean } | null;
+      serviceSlot?: ServiceSlotValue | null;
     }) => {
       const guestToken = await getOrCreateGuestToken();
       await apiPost('/cart/items', {
@@ -164,6 +223,58 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     },
     [refreshCart]
   );
+
+  const replaceItemSlot = useCallback(
+    async (item: CartItemDTO, slot: ServiceSlotValue) => {
+      const guestToken = await getOrCreateGuestToken();
+      await apiPost('/cart/items', {
+        productId: item.productId,
+        variantId: item.variantId ?? null,
+        quantity: item.quantity,
+        serviceSlot: slot,
+        guestToken,
+      });
+      try {
+        await apiDelete(`/cart/items/${item.id}`);
+      } catch {
+        // If replacement merged cleanly or item already removed, refreshCart syncs state.
+      }
+      await refreshCart();
+    },
+    [refreshCart]
+  );
+
+  const applyPromoCode = useCallback(
+    async (storeId: string, rawCode: string, subtotalCents: number): Promise<AppliedPromo> => {
+      const code = rawCode.trim().toUpperCase();
+      const { data } = await apiPost<AppliedPromo>('/discounts/validate', {
+        storeId,
+        code,
+        subtotalCents,
+      });
+      const promo: AppliedPromo = {
+        code: data.code,
+        discountCents: data.discountCents,
+        type: data.type,
+        value: data.value,
+      };
+      setAppliedPromos((prev) => ({ ...prev, [storeId]: promo }));
+      return promo;
+    },
+    []
+  );
+
+  const removePromoCode = useCallback((storeId: string) => {
+    setAppliedPromos((prev) => {
+      const next = { ...prev };
+      delete next[storeId];
+      return next;
+    });
+  }, []);
+
+  const clearAppliedPromos = useCallback(() => {
+    setAppliedPromos({});
+  }, []);
 
   const toggleCompare = useCallback((productId: string) => {
     setCompareIds((prev) => {
@@ -223,6 +334,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         totalItems: cart.totals.itemCount,
         subtotalCents: cart.totals.subtotalCents,
         loading,
+        appliedPromos,
         compareIds,
         wishlistIds,
         followedStoreIds,
@@ -233,6 +345,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addItem,
         updateQuantity,
         removeItem,
+        replaceItemSlot,
+        applyPromoCode,
+        removePromoCode,
+        clearAppliedPromos,
         toggleCompare,
         clearCompare,
         toggleWishlist,
