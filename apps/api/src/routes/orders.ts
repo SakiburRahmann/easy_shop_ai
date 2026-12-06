@@ -139,7 +139,7 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
     .eq('id', orderId)
     .eq('customer_id', userId)
     .in('status', [...CANCELLABLE_STATUSES])
-    .select('*, stores(name, slug)')
+    .select('*, stores(name, slug, owner_id)')
     .maybeSingle();
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
