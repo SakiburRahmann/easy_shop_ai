@@ -41,7 +41,6 @@ function DirectoryInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
-
   const page = Number(params.get('page') ?? '1') || 1;
   const activeCategoryId = params.get('categoryId') ?? '';
   const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === activeCategoryId);
@@ -103,42 +102,52 @@ function DirectoryInner() {
   }
 
   return (
-    <div className="py-6">
-      <header className="rounded-2xl bg-gradient-to-r from-zinc-900 to-zinc-700 px-6 py-10 text-white sm:px-10">
-        <h1 className="text-2xl font-bold sm:text-3xl">Browse All Stores</h1>
-        <p className="mt-2 max-w-xl text-sm text-zinc-300">
-          Every store on the marketplace, independently owned. Search by name, category, or the
-          products they sell, then follow your favorites.
-        </p>
-        <form
-          key={params.get('q') ?? ''}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = new FormData(e.currentTarget).get('q');
-            router.push(buildHref({ q: typeof q === 'string' && q.trim() ? q.trim() : '', page: '' }));
-          }}
-          className="mt-6 flex max-w-xl gap-2"
-        >
-          <input
-            type="search"
-            name="q"
-            defaultValue={params.get('q') ?? ''}
-            placeholder="Search stores, brands, or products they sell…"
-            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-sm outline-none focus:ring-2 focus:ring-indigo-400"
-            aria-label="Search stores"
-          />
-          <button
-            type="submit"
-            className="h-11 shrink-0 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500"
+    <div className="py-8">
+      <header className="rounded-lg border border-[#E4E2DC] bg-white px-6 py-8 sm:px-10">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div>
+            <p className="text-xs font-medium tracking-wide text-[#14533C]">Storefront Directory</p>
+            <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-stone-950 sm:text-4xl">
+              Independent stores
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-stone-600">
+              Browse verified independent brands by specialty, rating, or catalog items, and follow
+              the shops you want to keep up with.
+            </p>
+          </div>
+
+          <form
+            key={params.get('q') ?? ''}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = new FormData(e.currentTarget).get('q');
+              router.push(buildHref({ q: typeof q === 'string' && q.trim() ? q.trim() : '', page: '' }));
+            }}
+            className="flex w-full max-w-md gap-2"
           >
-            Search
-          </button>
-        </form>
+            <input
+              type="search"
+              name="q"
+              defaultValue={params.get('q') ?? ''}
+              placeholder="Search stores, brands, or products…"
+              className="h-10 flex-1 rounded-md border border-stone-300 bg-[#F8F7F4] px-3.5 text-sm text-stone-900 placeholder:text-stone-400 outline-none focus:border-stone-950 focus:bg-white"
+              aria-label="Search stores"
+            />
+            <button
+              type="submit"
+              className="h-10 shrink-0 rounded-md bg-stone-950 px-4 text-sm font-medium text-white hover:bg-stone-800 whitespace-nowrap"
+            >
+              Search
+            </button>
+          </form>
+        </div>
       </header>
 
-      {/* Sort tabs + Secondary filters (PRD 3.1: Subcategory & Min Rating) */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex flex-wrap gap-2" aria-label="Sort stores">
+        <nav
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#E4E2DC] bg-stone-100 p-1"
+          aria-label="Sort stores"
+        >
           {SORTS.map((s) => {
             const active = (params.get('sort') ?? 'featured') === s.value;
             return (
@@ -147,8 +156,8 @@ function DirectoryInner() {
                 href={buildHref({ sort: s.value, page: '' })}
                 className={
                   active
-                    ? 'rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white'
-                    : 'rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
+                    ? 'rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-stone-950 shadow-xs whitespace-nowrap'
+                    : 'rounded-md px-3 py-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 whitespace-nowrap'
                 }
               >
                 {s.label}
@@ -163,7 +172,7 @@ function DirectoryInner() {
               aria-label="Filter by subcategory"
               value={activeSubcategoryId}
               onChange={(e) => router.push(buildHref({ subcategoryId: e.target.value, page: '' }))}
-              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
+              className="h-9 rounded-md border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 outline-none focus:border-stone-950"
             >
               <option value="">All subcategories</option>
               {activeCategory.subcategories.map((sub) => (
@@ -177,7 +186,7 @@ function DirectoryInner() {
             aria-label="Filter by minimum rating"
             value={activeMinRating}
             onChange={(e) => router.push(buildHref({ minRating: e.target.value, page: '' }))}
-            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-indigo-500"
+            className="h-9 rounded-md border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 outline-none focus:border-stone-950"
           >
             <option value="">Any rating</option>
             <option value="4.5">4.5★ &amp; up</option>
@@ -187,7 +196,7 @@ function DirectoryInner() {
           {(params.get('q') || activeCategoryId || activeSubcategoryId || activeMinRating) && (
             <Link
               href="/stores"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+              className="px-2 text-xs font-medium text-[#14533C] underline-offset-4 hover:underline"
             >
               Reset filters
             </Link>
@@ -195,17 +204,16 @@ function DirectoryInner() {
         </div>
       </div>
 
-      {/* Category chips — PRD 3.5 taxonomy */}
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-4 flex flex-wrap gap-1.5 border-b border-[#E4E2DC] pb-4">
         <Link
           href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
           className={
             !activeCategoryId
-              ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-              : 'rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
+              ? 'rounded-md bg-stone-950 px-3 py-1.5 text-xs font-medium text-white whitespace-nowrap'
+              : 'rounded-md border border-[#E4E2DC] bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-400 whitespace-nowrap'
           }
         >
-          All
+          All categories
         </Link>
         {BUSINESS_TAXONOMY.map((c) => {
           const active = activeCategoryId === c.id;
@@ -215,8 +223,8 @@ function DirectoryInner() {
               href={buildHref({ categoryId: c.id, subcategoryId: '', page: '' })}
               className={
                 active
-                  ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
+                  ? 'rounded-md bg-stone-950 px-3 py-1.5 text-xs font-medium text-white whitespace-nowrap'
+                  : 'rounded-md border border-[#E4E2DC] bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-stone-400 whitespace-nowrap'
               }
             >
               {c.name}
@@ -235,16 +243,17 @@ function DirectoryInner() {
         <div className="mt-8">
           <EmptyState
             title="No stores found"
-            description="No stores match your search yet. New stores open every day — try another category or reset your filters."
+            description="No stores match your current filters. Reset filters or try a broader search term."
           />
         </div>
       )}
+
       {!loading && !error && stores.length > 0 && (
         <>
-          <p className="mt-6 text-sm text-zinc-500">
+          <p className="font-tabular mt-6 text-xs font-medium text-stone-500">
             {formatCountLabel(meta?.total ?? stores.length, 'store')}
           </p>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {stores.map((store) => (
               <StoreCard
                 key={store.id}
@@ -261,23 +270,24 @@ function DirectoryInner() {
               />
             ))}
           </div>
+
           {(meta?.totalPages ?? 1) > 1 && (
             <nav className="mt-8 flex items-center justify-center gap-3" aria-label="Pagination">
               {page > 1 && (
                 <Link
                   href={buildHref({ page: String(page - 1) })}
-                  className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                  className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:border-stone-900"
                 >
                   ← Previous
                 </Link>
               )}
-              <span className="text-sm text-zinc-500">
+              <span className="font-tabular text-sm text-stone-500">
                 Page {page} of {meta?.totalPages ?? 1}
               </span>
               {page < (meta?.totalPages ?? 1) && (
                 <Link
                   href={buildHref({ page: String(page + 1) })}
-                  className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                  className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:border-stone-900"
                 >
                   Next →
                 </Link>

@@ -1,7 +1,29 @@
 import type { Metadata } from 'next';
+import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
 import './globals.css';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['400', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://easyshopai.pages.dev'),
@@ -39,7 +61,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${fraunces.variable} ${jetbrainsMono.variable}`}
+    >
       <head>
         {/* Warm up the cross-origin connections the app makes on first paint. */}
         <link rel="preconnect" href="https://svalsqonflrvtmvrnafa.supabase.co" crossOrigin="anonymous" />
@@ -47,7 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
       </head>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen bg-[var(--background)] font-sans text-[var(--foreground)] antialiased">
         <AppProviders>
           <MarketplaceShell>{children}</MarketplaceShell>
         </AppProviders>

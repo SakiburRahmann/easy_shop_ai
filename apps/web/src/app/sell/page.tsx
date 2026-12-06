@@ -1,51 +1,91 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 export const metadata: Metadata = { title: 'Become a seller' };
 
 /**
- * Seller onboarding landing (PRD 3.4): explains the value, then hands off to
- * the seller dashboard (Lane 4's apps/web dashboard routes).
+ * Seller onboarding landing (PRD 3.4): editorial storefront overview handing off
+ * to the Seller Studio workspace.
  */
 export default function SellPage() {
   return (
-    <div className="py-6">
-      <section className="rounded-2xl bg-gradient-to-br from-zinc-900 via-indigo-950 to-indigo-900 px-6 py-14 text-center text-white sm:px-12">
-        <h1 className="mx-auto max-w-2xl text-3xl font-bold sm:text-4xl">
-          Open your store. Keep it yours.
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-indigo-200">
-          Create multiple stores under one account, pick from agency-grade templates, customize
-          every pixel in the visual editor, and let your own AI assistant handle customers.
-        </p>
-        <a
-          href="/seller"
-          className="mt-8 inline-block rounded-full bg-indigo-500 px-8 py-3.5 text-sm font-semibold text-white hover:bg-indigo-400"
-        >
-          Go to seller dashboard
-        </a>
+    <div className="space-y-12 py-8">
+      <section className="rounded-lg border border-[#E4E2DC] bg-white px-6 py-12 sm:px-12 sm:py-16">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <p className="text-xs font-medium tracking-wide text-[#14533C]">
+              For independent merchants &amp; studios
+            </p>
+            <h1 className="font-display mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-stone-950 sm:text-5xl sm:leading-[1.08]">
+              Open a storefront that feels genuinely yours.
+            </h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-stone-600">
+              Run multiple stores from one workspace, publish custom multi-page storefronts with the
+              visual editor, and connect a Store AI concierge trained on your actual catalog and
+              policies.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                href="/seller"
+                className="inline-flex h-11 items-center rounded-md bg-stone-950 px-6 text-sm font-medium text-white transition hover:bg-stone-800 whitespace-nowrap"
+              >
+                Open Seller Studio
+              </Link>
+              <Link
+                href="/stores"
+                className="text-sm font-medium text-stone-700 underline-offset-4 hover:text-stone-950 hover:underline whitespace-nowrap"
+              >
+                Browse live storefronts →
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="overflow-hidden rounded-lg border border-[#E4E2DC] bg-[#F8F7F4]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/marketplace-hero.jpg"
+                alt="Independent brands selling electronics, ceramics, and textiles on EasyShop"
+                referrerPolicy="no-referrer"
+                className="aspect-[4/3] w-full object-cover"
+              />
+              <div className="flex items-center justify-between border-t border-[#E4E2DC] bg-white px-4 py-3 text-xs text-stone-600">
+                <span>13 merchant categories</span>
+                <span className="font-tabular font-medium text-stone-900">0% listing fee to start</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section
+        aria-label="Merchant capabilities"
+        className="grid grid-cols-1 divide-y divide-[#E4E2DC] rounded-lg border border-[#E4E2DC] bg-white md:grid-cols-3 md:divide-x md:divide-y-0"
+      >
         {[
           {
-            title: '13 categories',
-            body: 'From fashion to food to bookable services — pick your category and subcategory when you create a store.',
+            index: '01.',
+            title: 'Physical, digital & bookable catalogs',
+            body: 'List shipped inventory with variants, instant digital files, or appointment-based services with real date and time slots alongside wholesale price tiers.',
           },
           {
-            title: 'Sell anything',
-            body: 'Physical products with shipping, instant digital downloads, or bookable services with date & time slots.',
+            index: '02.',
+            title: 'Draft-to-publish visual studio',
+            body: 'Compose multi-page storefronts from structured editorial sections, tune typography and palette tokens, and preview safely before publishing live.',
           },
           {
-            title: 'AI that works for you',
-            body: 'Configure your Store AI persona, rules and FAQs. It chats with customers and hands off to you when needed.',
+            index: '03.',
+            title: 'Catalog-grounded Store AI',
+            body: 'Configure your store persona, shipping rules, and FAQs. Buyers get grounded product recommendations and seamless handoff to your live inbox.',
           },
-        ].map((f) => (
-          <div key={f.title} className="rounded-xl border border-zinc-200 bg-white p-6">
-            <h2 className="text-base font-semibold text-zinc-900">{f.title}</h2>
-            <p className="mt-2 text-sm text-zinc-600">{f.body}</p>
+        ].map((item) => (
+          <div key={item.index} className="p-7 sm:p-8">
+            <p className="font-mono text-xs font-medium text-stone-400">{item.index}</p>
+            <h2 className="font-display mt-2 text-lg font-semibold text-stone-950">{item.title}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-stone-600">{item.body}</p>
           </div>
         ))}
-      </div>
+      </section>
     </div>
   );
 }
