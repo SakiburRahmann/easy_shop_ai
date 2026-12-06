@@ -35,6 +35,21 @@ const SUGGESTIONS = [
   'Take me to Atelier Kuro storefront',
 ];
 
+/** Human labels for the action pills (raw snake_case type as fallback). */
+const ACTION_LABELS: Record<string, string> = {
+  navigate_to_product: 'View product',
+  navigate_to_search: 'Search results',
+  navigate_to_stores: 'Browse stores',
+  navigate_to_store: 'Visit store',
+  open_compare: 'Compare',
+  open_cart: 'Open cart',
+  add_to_cart: 'Add to cart',
+  show_message: 'More info',
+};
+
+/** The /ai/platform schema caps image payloads at 6,000,000 base64 chars. */
+const MAX_IMAGE_BASE64_CHARS = 5_500_000;
+
 export function PlatformAIScreen() {
   const navigation = useNavigation<any>();
   const { addItem } = useCart();
@@ -72,6 +87,13 @@ export function PlatformAIScreen() {
 
     const asset = !res.canceled ? res.assets[0] : undefined;
     if (asset && typeof asset.base64 === 'string' && asset.base64.length > 0) {
+      if (asset.base64.length > MAX_IMAGE_BASE64_CHARS) {
+        Alert.alert(
+          'Photo too large',
+          'Please pick a smaller photo or retake it closer to the item — visual search accepts images up to ~4 MB.'
+        );
+        return;
+      }
       const mime: 'image/jpeg' | 'image/png' =
         asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
       setSelectedImage({ uri: asset.uri, base64: asset.base64, mimeType: mime });
@@ -138,6 +160,7 @@ export function PlatformAIScreen() {
   }
 
   async function sendPrompt(overrideText?: string) {
+    if (sending) return; // keyboard submit is not disabled by `sending`
     const text = (overrideText ?? input).trim() || (selectedImage ? 'Find products matching this image' : '');
     if (!text) return;
 
@@ -182,7 +205,8 @@ export function PlatformAIScreen() {
           a.type === 'navigate_to_stores' ||
           a.type === 'navigate_to_store' ||
           a.type === 'open_cart' ||
-          a.type === 'open_compare'
+          a.type === 'open_compare' ||
+          a.type === 'add_to_cart'
       );
       if (primaryNav) {
         setTimeout(() => executeAction(primaryNav), 450);
@@ -234,7 +258,7 @@ export function PlatformAIScreen() {
                       onPress={() => executeAction(act)}
                     >
                       <Text style={styles.actionPillText}>
-                        {act.type.replace(/_/g, ' ')}
+                        {ACTION_LABELS[act.type] ?? act.type.replace(/_/g, ' ')}
                       </Text>
                     </TouchableOpacity>
                   ))}
