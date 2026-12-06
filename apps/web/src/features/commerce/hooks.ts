@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getSupabaseClient } from '@/lib/supabase';
+import { loadSupabaseClient } from '@/lib/supabase';
 import { errorMessage } from './api';
 
 export interface ResourceState<T> {
@@ -93,21 +93,26 @@ export function useRealtime(
 
   useEffect(() => {
     if (!options) return;
+    let cancelled = false;
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
-    try {
-      channel = getSupabaseClient().channel(`rt:${options.table}:${options.filter ?? 'all'}:${Math.random().toString(36).slice(2, 8)}`);
-      channel
-        .on(
-          'postgres_changes',
-          { event: options.event ?? '*', schema: 'public', table: options.table, filter: options.filter },
-          (payload: RealtimePayload) => callbackRef.current(payload),
-        )
-        .subscribe((status) => setLive(status === 'SUBSCRIBED'));
-    } catch {
-      setLive(false);
-    }
+    let client: SupabaseClient | null = null;
+    void loadSupabaseClient()
+      .then((supabase) => {
+        if (cancelled) return;
+        client = supabase;
+        channel = supabase.channel(`rt:${options.table}:${options.filter ?? 'all'}:${Math.random().toString(36).slice(2, 8)}`);
+        channel
+          .on(
+            'postgres_changes',
+            { event: options.event ?? '*', schema: 'public', table: options.table, filter: options.filter },
+            (payload: RealtimePayload) => callbackRef.current(payload),
+          )
+          .subscribe((status) => setLive(status === 'SUBSCRIBED'));
+      })
+      .catch(() => setLive(false));
     return () => {
-      if (channel) void getSupabaseClient().removeChannel(channel);
+      cancelled = true;
+      if (channel && client) void client.removeChannel(channel);
       setLive(false);
     };
   }, [options?.table, options?.filter, options?.event]);
