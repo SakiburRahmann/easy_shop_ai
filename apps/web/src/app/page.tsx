@@ -26,6 +26,7 @@ import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel } from '@/lib/marketplace-helpers';
+import { SITE_ORIGIN } from '@/lib/site-config';
 import { BUSINESS_TAXONOMY, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 
 interface HomePayload {
@@ -36,31 +37,31 @@ interface HomePayload {
   categoryCounts: Record<string, number>;
 }
 
-const SITE_URL = 'https://easyshopai.pages.dev';
-
 /** Homepage structured data: Organization + WebSite (with SearchAction) for
- * Google rich results / sitelinks. Static shell — ships in the first HTML. */
+ * Google rich results / sitelinks. Static shell — ships in the first HTML.
+ * Origin resolved from NEXT_PUBLIC_APP_URL (lib/site-config) so a custom
+ * domain flows through without code changes. */
 const HOME_JSON_LD = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': SITE_URL + '/#organization',
+      '@id': SITE_ORIGIN + '/#organization',
       name: 'EasyShop AI',
-      url: SITE_URL + '/',
-      logo: SITE_URL + '/icon.svg',
+      url: SITE_ORIGIN + '/',
+      logo: SITE_ORIGIN + '/icon.svg',
     },
     {
       '@type': 'WebSite',
-      '@id': SITE_URL + '/#website',
-      url: SITE_URL + '/',
+      '@id': SITE_ORIGIN + '/#website',
+      url: SITE_ORIGIN + '/',
       name: 'EasyShop AI',
-      publisher: { '@id': SITE_URL + '/#organization' },
+      publisher: { '@id': SITE_ORIGIN + '/#organization' },
       potentialAction: {
         '@type': 'SearchAction',
         target: {
           '@type': 'EntryPoint',
-          urlTemplate: SITE_URL + '/search?q={search_term_string}',
+          urlTemplate: SITE_ORIGIN + '/search?q={search_term_string}',
         },
         'query-input': 'required name=search_term_string',
       },

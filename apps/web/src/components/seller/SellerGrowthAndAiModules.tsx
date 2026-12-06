@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { SITE_ORIGIN, storeUrl } from '@/lib/site-config';
 import {
   Activity,
   Bot,
@@ -365,7 +366,7 @@ export function GrowthSeoModule({
   const shareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/store/${store.slug}`
-      : `https://easyshopai.pages.dev/store/${store.slug}`;
+      : storeUrl(store.slug);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -483,7 +484,7 @@ export function GrowthSeoModule({
             </div>
             <div className="p-4 space-y-1">
               <div className="text-[11px] uppercase tracking-wider text-stone-400">
-                easyshopai.pages.dev/store/{store.slug}
+                {SITE_ORIGIN.replace(/^https?:\/\//, '')}/store/{store.slug}
               </div>
               <div className="font-semibold text-sm text-stone-900 line-clamp-1">{seoTitle}</div>
               <div className="text-xs text-stone-600 line-clamp-2">{seoDescription}</div>
