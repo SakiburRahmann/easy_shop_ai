@@ -247,11 +247,12 @@ IDEmp = str(uuid.uuid4())
 address = {"label": "Home", "recipientName": "QA Runner", "phone": "+8801700000000", "line1": "12 Test Street",
            "city": "Dhaka", "postalCode": "1200", "country": "Bangladesh", "isDefault": True}
 if TOKEN and p0:
-    # Fresh stock baseline read IMMEDIATELY before checkout. Another QA run
-    # (CI dispatch or a teammate) can interleave with ours and mutate the
-    # shared seeded product's stock; asserting against the section-1 snapshot
-    # produced false failures on concurrent runs (observed 2026-12-06).
-    st, d = req("GET", f"/products/{p0['slug']}")
+    # Fresh stock baseline read IMMEDIATELY before checkout, against the SAME
+    # product the assertions use (stock_target_slug = this run's own isolated
+    # product; falls back to p0 only when seller setup failed). Reading the
+    # shared p0 product here while the assertion reads the isolated one mixed
+    # baselines (77 vs 50) and failed every stock check — fixed 2026-12-06.
+    st, d = req("GET", f"/products/{stock_target_slug}")
     prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
     stock_baseline = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
 
