@@ -850,6 +850,11 @@ sellerRoutes.get('/seller/stores/:storeId/chats', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
+  // chat_conversations has TWO foreign keys to profiles (customer_id and
+  // assigned_seller_id), so the embed MUST be disambiguated — the bare
+  // `profiles(...)` form made PostgREST reject every request with
+  // "more than one relationship was found" (500, dashboard Messages panel
+  // dead on production, found 2026-12-06).
   const { data, error } = await admin
     .from('chat_conversations')
     .select('*, profiles!chat_conversations_customer_id_fkey(full_name, email), stores(name, slug)')
