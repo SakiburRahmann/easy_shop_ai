@@ -536,7 +536,7 @@ cartRoutes.post('/cart/merge', requireAuth, async (c) => {
 
 const ValidateDiscountSchema = z.object({
   storeId: z.string().uuid(),
-  code: z.string().min(1).max(32),
+  code: z.string().trim().min(1).max(32),
   subtotalCents: z.number().int().nonnegative(),
 });
 
