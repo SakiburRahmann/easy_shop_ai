@@ -13,8 +13,11 @@ export interface Env {
   // must live in a Worker secret, never in [vars].
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_API_TOKEN?: string;
+  /** Workers AI model used as the in-region fallback AI provider. */
+  WORKERS_AI_MODEL?: string;
+  /** Cloudflare Workers AI binding (see [ai] in wrangler.toml). */
   AI?: {
-    run: (model: string, input: { text: string[] }) => Promise<{ data?: number[][] }>;
+    run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
   };
 }
 
