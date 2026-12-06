@@ -108,11 +108,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabaseClient();
     const cleanEmail = normalizeAuthEmail(email);
     const cleanName = fullName.trim();
+    let createdViaApi = false;
     try {
       await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
+      createdViaApi = true;
       const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
       return { error: error ? mapAuthError(error.message) : null };
     } catch (err) {
+      if (createdViaApi) {
+        return {
+          error:
+            'Your account was created, but auto sign-in could not complete. Please sign in with your email and password.',
+        };
+      }
       if (err instanceof ApiClientError && err.status > 0) {
         return { error: mapAuthError(err.message) };
       }
