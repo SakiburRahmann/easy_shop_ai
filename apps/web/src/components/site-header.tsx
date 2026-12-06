@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, Search, ShoppingCart, Sparkles, X } from 'lucide-react';
+import { NotificationBell } from '@/components/notification-bell';
 import { Badge, Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
@@ -32,7 +33,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
         <button
           type="button"
           onClick={() => setMobileOpen((v) => !v)}
@@ -63,7 +64,7 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <form onSubmit={submitSearch} className="mx-auto hidden w-full max-w-md md:block">
+        <form onSubmit={submitSearch} className="mx-auto hidden min-w-48 flex-1 max-w-sm md:block xl:max-w-md">
           <div className="relative">
             <input
               type="search"
@@ -87,6 +88,8 @@ export function SiteHeader() {
             <Sparkles className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">AI Assistant</span>
           </button>
+
+          <NotificationBell />
 
           <Link
             href="/cart"

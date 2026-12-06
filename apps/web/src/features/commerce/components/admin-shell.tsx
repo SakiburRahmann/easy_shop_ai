@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { LayoutDashboard, MessageSquareWarning, Package, Store } from 'lucide-react';
+import { LayoutDashboard, MessageSquareWarning, Package, Store, Users } from 'lucide-react';
 import { useBrowserLocation } from '../hooks';
 import { RequireSuperAdmin } from './commerce-page';
 import { PageHeader } from './primitives';
@@ -12,6 +12,7 @@ const TABS = [
   { href: '/admin/stores', label: 'Stores', icon: Store },
   { href: '/admin/products', label: 'Products', icon: Package },
   { href: '/admin/moderation', label: 'Moderation', icon: MessageSquareWarning },
+  { href: '/admin/users', label: 'Users', icon: Users },
 ];
 
 export function AdminShell({ title, description, actions, children }: { title: string; description?: string; actions?: ReactNode; children: ReactNode }) {

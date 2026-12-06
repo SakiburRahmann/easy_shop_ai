@@ -18,14 +18,15 @@ function StoresView() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+
   const { data, loading, error, reload, setData } = useResource(
     () => getAdminStores({ page, limit: PAGE_SIZE, q: query || undefined, status: status || undefined }),
     [page, query, status],
   );
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
 
-  async function act(store: StoreDTO, body: { status: 'active' | 'suspended'; isFeatured?: boolean }, message: string) {
+  async function act(store: StoreDTO, body: { status?: 'active' | 'suspended'; isFeatured?: boolean }, message: string) {
     setBusyId(store.id);
     setNotice(null);
     try {
@@ -42,9 +43,9 @@ function StoresView() {
             }
           : current,
       );
-      setNotice(message);
+      setNotice({ text: message, tone: 'info' });
     } catch (err) {
-      setNotice(errorMessage(err, 'The store could not be updated.'));
+      setNotice({ text: errorMessage(err, 'The store could not be updated.'), tone: 'error' });
     } finally {
       setBusyId(null);
     }
@@ -79,12 +80,19 @@ function StoresView() {
       </form>
 
       {notice ? (
-        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status">
-          {notice}
+        <p
+          className={`mb-4 rounded-xl px-4 py-2 text-sm ${
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+          }`}
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+        >
+          {notice.text}
         </p>
       ) : null}
+
       {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
       {loading && !data ? <LoadingBlock rows={3} /> : null}
+
       {!loading && stores.length === 0 ? (
         <EmptyState title="No stores found" description="Try another search or status filter." />
       ) : (
@@ -117,7 +125,18 @@ function StoresView() {
                     <Link href={`/store/${store.slug}`} className="inline-flex items-center rounded-full border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500">
                       Visit
                     </Link>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(store, { status: suspended ? 'suspended' : 'active', isFeatured: !store.isFeatured }, store.isFeatured ? 'Removed from featured.' : 'Store featured.')}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(
+                          store,
+                          { isFeatured: !store.isFeatured },
+                          store.isFeatured ? 'Removed from featured.' : 'Store featured.',
+                        )
+                      }
+                    >
                       {store.isFeatured ? 'Unfeature' : 'Feature'}
                     </Button>
                     {suspended ? (
@@ -136,6 +155,7 @@ function StoresView() {
           </ul>
         </div>
       )}
+
       <Pager page={page} meta={meta} onChange={setPage} />
     </>
   );

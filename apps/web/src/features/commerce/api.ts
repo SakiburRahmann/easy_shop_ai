@@ -8,6 +8,7 @@ import {
   asString,
   isRecord,
   normalizeAdminOverview,
+  normalizeAdminUsers,
   normalizeCheckoutOrders,
   normalizeFollowing,
   normalizeModeration,
@@ -16,6 +17,8 @@ import {
   normalizeOrdersPage,
   normalizePage,
   normalizeWishlist,
+  type AdminUserDTO,
+  type AdminUserRole,
   type FollowingEntry,
   type ModerationQueue,
   type NotificationDTO,
@@ -232,8 +235,16 @@ export async function markNotificationRead(notificationId: string): Promise<void
   await apiPost(`/notifications/${encodeURIComponent(notificationId)}/read`);
 }
 
-/** No bulk route exists in the contract, so the client marks each one. */
-export async function markAllNotificationsRead(ids: string[]): Promise<void> {
+/** Uses the atomic bulk endpoint, falling back to per-id calls if unavailable. */
+export async function markAllNotificationsRead(ids: string[] = []): Promise<void> {
+  try {
+    await apiPost('/notifications/read-all');
+    return;
+  } catch (err) {
+    if (!(err instanceof ApiClientError && err.status === 404)) {
+      throw err;
+    }
+  }
   for (const id of ids) {
     try {
       await markNotificationRead(id);
@@ -278,7 +289,7 @@ export async function getAdminProducts(params: AdminListParams = {}): Promise<Pa
 }
 
 export interface AdminModerationBody {
-  status: 'active' | 'suspended' | 'published' | 'flagged' | 'hidden';
+  status?: 'active' | 'draft' | 'archived' | 'suspended' | 'published' | 'flagged' | 'hidden';
   isFeatured?: boolean;
 }
 
@@ -290,13 +301,13 @@ export async function updateAdminProduct(productId: string, body: AdminModeratio
   await apiPatch(`/admin/products/${encodeURIComponent(productId)}`, body);
 }
 
-export async function getAdminModeration(): Promise<ModerationQueue> {
-  const { data } = await apiGet<unknown>('/admin/moderation');
+export async function getAdminModeration(status?: string): Promise<ModerationQueue> {
+  const { data } = await apiGet<unknown>(`/admin/moderation${buildQuery({ status })}`);
   return normalizeModeration(data);
 }
 
 /** Path segment of `PATCH /admin/moderation/:kind/:id` for each queue. */
-export type ModerationKind = 'product-review' | 'qna';
+export type ModerationKind = 'product-review' | 'store-review' | 'qna';
 
 export async function moderateContent(
   kind: ModerationKind,
@@ -304,4 +315,25 @@ export async function moderateContent(
   body: { status: 'published' | 'hidden' | 'flagged' },
 ): Promise<void> {
   await apiPatch(`/admin/moderation/${kind}/${encodeURIComponent(id)}`, body);
+}
+
+export interface AdminUsersParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  role?: string;
+}
+
+export async function getAdminUsers(params: AdminUsersParams = {}): Promise<PageResult<AdminUserDTO>> {
+  const page = params.page ?? 1;
+  const limit = params.limit ?? 15;
+  const { data, meta } = await apiGet<unknown, PaginatedMeta>(
+    `/admin/users${buildQuery({ page, limit, q: params.q, role: params.role })}`,
+  );
+  const items = normalizeAdminUsers(data);
+  return { items, meta: meta ?? { page, limit, total: items.length, totalPages: 1 } };
+}
+
+export async function updateAdminUserRole(userId: string, role: AdminUserRole): Promise<void> {
+  await apiPatch(`/admin/users/${encodeURIComponent(userId)}`, { role });
 }

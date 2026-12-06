@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { AddressSchema } from '@easyshop/shared';
-import { isSafeHttpUrl } from '../lib/security';
+import { isSafeHttpUrl, isValidUuid } from '../lib/security';
 import {
   canRecoverUnconfirmedUser,
   findAuthUserByEmail,
@@ -233,15 +233,32 @@ authRoutes.get('/notifications', requireAuth, async (c) => {
   );
 });
 
+authRoutes.post('/notifications/read-all', requireAuth, async (c) => {
+  const userId = c.get('userId')!;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('user_id', userId)
+    .eq('is_read', false)
+    .select('id');
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, { read: true, updatedCount: (data ?? []).length });
+});
+
 authRoutes.post('/notifications/:id/read', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const id = c.req.param('id');
+  if (!isValidUuid(id)) throw new ApiError(400, 'INVALID_NOTIFICATION_ID', 'Invalid notification ID');
   const admin = createAdminClient(c.env);
-  const { error } = await admin
+  const { data, error } = await admin
     .from('notifications')
     .update({ is_read: true })
     .eq('id', id)
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    .select('id')
+    .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!data) throw new ApiError(404, 'NOTIFICATION_NOT_FOUND', 'Notification not found');
   return jsonOk(c, { read: true });
 });
