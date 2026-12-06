@@ -6,6 +6,7 @@ import { Heart, ShoppingBag } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
 import { apiGet } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
+import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { errorMessage, getWishlist, removeWishlistEntry } from '@/features/commerce/api';
 import { formatMoney, percentOff } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
@@ -105,18 +106,25 @@ function WishlistView() {
             const busy = busyId === entry.productId;
             const productHref = product?.slug ? `/product/${product.slug}` : `/product/${entry.productId}`;
             const storeHref = product?.storeSlug ? `/store/${product.storeSlug}` : null;
+            const unavailable = product ? isProductUnavailable(product) : true;
             const off = product ? percentOff(product.priceCents, product.compareAtPriceCents) : 0;
             return (
               <li key={entry.productId} className="flex flex-col rounded-2xl border border-stone-200 bg-white p-4">
                 {product ? (
-                  <Link href={productHref} className="flex gap-3">
-                    <ProductThumb images={product.images} title={product.title} className="h-20 w-20" />
-                    <span className="min-w-0">
-                      <span className="block font-medium leading-snug text-stone-950">{product.title}</span>
+                  <div className="flex gap-3">
+                    <Link href={productHref} className="shrink-0">
+                      <ProductThumb images={product.images} title={product.title} className="h-20 w-20" />
+                    </Link>
+                    <div className="min-w-0">
+                      <Link href={productHref} className="block font-medium leading-snug text-stone-950 hover:underline">
+                        {product.title}
+                      </Link>
                       {storeHref ? (
-                        <span className="mt-1 block text-xs text-stone-500">{product.storeName ?? 'View store'}</span>
+                        <Link href={storeHref} className="mt-1 block text-xs text-stone-500 hover:text-stone-900 hover:underline">
+                          {product.storeName ?? 'View store'}
+                        </Link>
                       ) : null}
-                      <span className="mt-2 flex items-baseline gap-2">
+                      <div className="mt-2 flex flex-wrap items-baseline gap-2">
                         <span className="font-semibold text-stone-950 tabular-nums">{formatMoney(product.priceCents)}</span>
                         {product.compareAtPriceCents ? (
                           <>
@@ -124,16 +132,26 @@ function WishlistView() {
                             {off > 0 ? <Badge tone="danger">{off}% off</Badge> : null}
                           </>
                         ) : null}
-                      </span>
-                    </span>
-                  </Link>
+                        {unavailable ? <Badge tone="warning">Out of stock</Badge> : null}
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <p className="text-sm text-stone-600">This product is no longer available.</p>
                 )}
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                  <Button size="sm" variant="secondary" disabled={!product || busy} onClick={() => void addToCart(entry)}>
-                    <ShoppingBag className="h-3.5 w-3.5" /> Add to cart
-                  </Button>
+                  {product?.fulfillmentType === 'service' ? (
+                    <Link
+                      href={productHref}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
+                    >
+                      Choose time slot
+                    </Link>
+                  ) : (
+                    <Button size="sm" variant="secondary" disabled={!product || unavailable || busy} onClick={() => void addToCart(entry)}>
+                      <ShoppingBag className="h-3.5 w-3.5" /> {unavailable ? 'Out of stock' : 'Add to cart'}
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(entry)}>
                     Remove
                   </Button>

@@ -17,8 +17,14 @@ import {
   isValidCategoryPair,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
-import { isAllowedMediaMimeType } from '../lib/security.js';
+import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
 import { statusAfterReturnRejection } from '../lib/orders-policy.js';
+import {
+  aggregateStoreCustomers,
+  buildQuoteNotificationLink,
+  isReturnTransitionAllowed,
+  isSellerOrderTransitionAllowed,
+} from '../lib/seller-metrics.js';
 import {
   mapChatConversationRow,
   mapChatMessageRow,
@@ -32,6 +38,13 @@ import type { AppEnv } from '../lib/types.js';
 import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
 
 export const sellerRoutes = new Hono<AppEnv>();
+
+function assertUuidParam(value: string, label: string): string {
+  if (!isValidUuid(value)) {
+    throw new ApiError(400, 'INVALID_ID', `Invalid ${label} ID`);
+  }
+  return value;
+}
 
 // Create a new store (any signed-in user becomes a seller and can create multiple stores)
 sellerRoutes.post('/stores', requireAuth, async (c) => {
@@ -319,7 +332,7 @@ sellerRoutes.post('/seller/stores/:storeId/products', requireAuth, async (c) => 
 
 sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const productId = c.req.param('productId');
+  const productId = assertUuidParam(c.req.param('productId'), 'product');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, UpdateProductSchema);
   const admin = createAdminClient(c.env);
@@ -382,11 +395,18 @@ sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, a
 
 sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const productId = c.req.param('productId');
+  const productId = assertUuidParam(c.req.param('productId'), 'product');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { error } = await admin.from('products').delete().eq('id', productId).eq('store_id', storeId);
+  const { data: deleted, error } = await admin
+    .from('products')
+    .delete()
+    .eq('id', productId)
+    .eq('store_id', storeId)
+    .select('id')
+    .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!deleted) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
   return jsonOk(c, { deleted: true });
 });
 
@@ -433,7 +453,7 @@ sellerRoutes.post('/seller/stores/:storeId/collections', requireAuth, async (c) 
 
 sellerRoutes.patch('/seller/stores/:storeId/collections/:collectionId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const collectionId = c.req.param('collectionId');
+  const collectionId = assertUuidParam(c.req.param('collectionId'), 'collection');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, CreateCollectionSchema.partial());
   const admin = createAdminClient(c.env);
@@ -451,8 +471,9 @@ sellerRoutes.patch('/seller/stores/:storeId/collections/:collectionId', requireA
     .eq('id', collectionId)
     .eq('store_id', storeId)
     .select('*')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  if (!col) throw new ApiError(404, 'COLLECTION_NOT_FOUND', 'Collection not found');
 
   if (body.productIds) {
     await admin.from('collection_products').delete().eq('collection_id', collectionId);
@@ -467,10 +488,18 @@ sellerRoutes.patch('/seller/stores/:storeId/collections/:collectionId', requireA
 
 sellerRoutes.delete('/seller/stores/:storeId/collections/:collectionId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const collectionId = c.req.param('collectionId');
+  const collectionId = assertUuidParam(c.req.param('collectionId'), 'collection');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  await admin.from('collections').delete().eq('id', collectionId).eq('store_id', storeId);
+  const { data: deleted, error } = await admin
+    .from('collections')
+    .delete()
+    .eq('id', collectionId)
+    .eq('store_id', storeId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!deleted) throw new ApiError(404, 'COLLECTION_NOT_FOUND', 'Collection not found');
   return jsonOk(c, { deleted: true });
 });
 
@@ -491,23 +520,75 @@ sellerRoutes.get('/seller/stores/:storeId/orders', requireAuth, async (c) => {
 
 sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const orderId = c.req.param('orderId');
+  const orderId = assertUuidParam(c.req.param('orderId'), 'order');
   const store = await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, UpdateOrderStatusSchema);
   const admin = createAdminClient(c.env);
 
+  const { data: existing, error: fetchErr } = await admin
+    .from('orders')
+    .select('id, status, payment_status, discount_code')
+    .eq('id', orderId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (fetchErr) throw new ApiError(500, 'DB_ERROR', fetchErr.message);
+  if (!existing) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+
+  if (!isSellerOrderTransitionAllowed(String(existing.status), body.status)) {
+    throw new ApiError(
+      409,
+      'INVALID_STATUS_TRANSITION',
+      `Orders with status "${existing.status}" can no longer be changed`
+    );
+  }
+
   const updates: Record<string, unknown> = { status: body.status };
   if (body.trackingNumber !== undefined) updates.tracking_number = body.trackingNumber;
+  if (body.status === 'cancelled' && existing.payment_status === 'paid') {
+    updates.payment_status = 'refunded';
+  }
 
   const { data: order, error } = await admin
     .from('orders')
     .update(updates)
     .eq('id', orderId)
     .eq('store_id', storeId)
+    .eq('status', existing.status)
     .select('*, order_items(*)')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
+  if (!order) {
+    throw new ApiError(409, 'INVALID_STATUS_TRANSITION', 'Order status was updated concurrently; please refresh');
+  }
+
+  if (body.status === 'cancelled') {
+    const items = Array.isArray(order.order_items) ? order.order_items : [];
+    for (const item of items) {
+      try {
+        await admin.rpc('restore_stock_atomic', {
+          p_product_id: String(item.product_id),
+          p_variant_id: item.variant_id ? String(item.variant_id) : null,
+          p_quantity: Number(item.quantity ?? 0),
+        });
+      } catch {
+        // The cancellation stands; seller can reconcile stock manually if needed.
+      }
+    }
+    if (existing.discount_code) {
+      const { data: discount } = await admin
+        .from('discounts')
+        .select('id, used_count')
+        .eq('store_id', storeId)
+        .eq('code', existing.discount_code)
+        .maybeSingle();
+      if (discount) {
+        await admin
+          .from('discounts')
+          .update({ used_count: Math.max(0, Number(discount.used_count ?? 0) - 1) })
+          .eq('id', discount.id);
+      }
+    }
+  }
 
   await admin.from('notifications').insert({
     user_id: order.customer_id,
@@ -537,20 +618,38 @@ sellerRoutes.get('/seller/stores/:storeId/returns', requireAuth, async (c) => {
 
 sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const returnId = c.req.param('returnId');
+  const returnId = assertUuidParam(c.req.param('returnId'), 'return');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, ResolveReturnRequestSchema);
   const admin = createAdminClient(c.env);
+
+  const { data: existingRet, error: fetchErr } = await admin
+    .from('order_returns')
+    .select('id, status')
+    .eq('id', returnId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (fetchErr) throw new ApiError(500, 'DB_ERROR', fetchErr.message);
+  if (!existingRet) throw new ApiError(404, 'RETURN_NOT_FOUND', 'Return request not found');
+
+  if (!isReturnTransitionAllowed(String(existingRet.status), body.status)) {
+    throw new ApiError(
+      409,
+      'RETURN_ALREADY_RESOLVED',
+      `Return request in "${existingRet.status}" state cannot transition to "${body.status}"`
+    );
+  }
 
   const { data: ret, error } = await admin
     .from('order_returns')
     .update({ status: body.status, seller_note: body.sellerNote ?? null })
     .eq('id', returnId)
     .eq('store_id', storeId)
+    .eq('status', existingRet.status)
     .select('*')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  if (!ret) throw new ApiError(404, 'RETURN_NOT_FOUND', 'Return request not found');
+  if (!ret) throw new ApiError(409, 'RETURN_ALREADY_RESOLVED', 'Return request was updated concurrently');
 
   if (body.status === 'refunded') {
     await admin
@@ -613,7 +712,7 @@ sellerRoutes.get('/seller/stores/:storeId/quotes', requireAuth, async (c) => {
 
 sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const quoteId = c.req.param('quoteId');
+  const quoteId = assertUuidParam(c.req.param('quoteId'), 'quote');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, RespondQuoteRequestSchema);
   const admin = createAdminClient(c.env);
@@ -627,10 +726,13 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
     })
     .eq('id', quoteId)
     .eq('store_id', storeId)
-    .select('*')
+    .select('*, products(slug)')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   if (!quote) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+
+  const rawProd = Array.isArray(quote.products) ? quote.products[0] : quote.products;
+  const productSlug = rawProd && typeof rawProd === 'object' ? (rawProd as { slug?: string }).slug : null;
 
   if (quote.customer_id) {
     await admin.from('notifications').insert({
@@ -639,7 +741,7 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
       type: 'quote_updated',
       title: `B2B Quote ${body.status}`,
       body: body.sellerResponse || `Seller responded to your quote request.`,
-      link: quote.product_id ? `/product/${quote.product_id}` : '/orders',
+      link: buildQuoteNotificationLink(productSlug),
     });
   }
   return jsonOk(c, quote);
@@ -661,10 +763,21 @@ sellerRoutes.get('/seller/stores/:storeId/abandoned-carts', requireAuth, async (
 
 sellerRoutes.post('/seller/stores/:storeId/abandoned-carts/:cartId/nudge', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const cartId = c.req.param('cartId');
+  const cartId = assertUuidParam(c.req.param('cartId'), 'cart');
   const store = await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, z.object({ discountCode: z.string().max(32).optional(), message: z.string().max(300).optional() }));
   const admin = createAdminClient(c.env);
+
+  const { data: storeCartItem } = await admin
+    .from('cart_items')
+    .select('id')
+    .eq('cart_id', cartId)
+    .eq('store_id', storeId)
+    .limit(1)
+    .maybeSingle();
+  if (!storeCartItem) {
+    throw new ApiError(404, 'CART_NOT_FOUND', 'No abandoned cart items found for this store');
+  }
 
   const { data: cart } = await admin
     .from('carts')
@@ -698,7 +811,7 @@ sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => 
   const [{ data: orders }, { data: leads }] = await Promise.all([
     admin
       .from('orders')
-      .select('customer_id, total_cents, created_at, profiles(id, email, full_name, phone)')
+      .select('customer_id, status, total_cents, created_at, profiles(id, email, full_name, phone)')
       .eq('store_id', storeId)
       .order('created_at', { ascending: false }),
     admin
@@ -708,44 +821,15 @@ sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => 
       .order('created_at', { ascending: false }),
   ]);
 
-  const byCustomer = new Map<string, {
-    customerId: string;
-    email: string;
-    fullName: string;
-    phone: string | null;
-    ordersCount: number;
-    lifetimeSpendCents: number;
-    lastOrderAt: string;
-  }>();
-
-  for (const o of orders ?? []) {
-    const prof = (o.profiles && !Array.isArray(o.profiles) ? o.profiles : null) as Record<string, any> | null;
-    const prev = byCustomer.get(o.customer_id);
-    if (prev) {
-      prev.ordersCount += 1;
-      prev.lifetimeSpendCents += Number(o.total_cents ?? 0);
-    } else {
-      byCustomer.set(o.customer_id, {
-        customerId: o.customer_id,
-        email: String(prof?.email ?? ''),
-        fullName: String(prof?.full_name ?? 'Customer'),
-        phone: prof?.phone ?? null,
-        ordersCount: 1,
-        lifetimeSpendCents: Number(o.total_cents ?? 0),
-        lastOrderAt: o.created_at,
-      });
-    }
-  }
-
   return jsonOk(c, {
-    customers: Array.from(byCustomer.values()),
+    customers: aggregateStoreCustomers(orders ?? []),
     leads: leads ?? [],
   });
 });
 
 sellerRoutes.patch('/seller/stores/:storeId/leads/:leadId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const leadId = c.req.param('leadId');
+  const leadId = assertUuidParam(c.req.param('leadId'), 'lead');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, z.object({ status: z.enum(['new', 'contacted', 'converted', 'archived']) }));
   const admin = createAdminClient(c.env);
@@ -755,8 +839,9 @@ sellerRoutes.patch('/seller/stores/:storeId/leads/:leadId', requireAuth, async (
     .eq('id', leadId)
     .eq('store_id', storeId)
     .select('*')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!data) throw new ApiError(404, 'LEAD_NOT_FOUND', 'Lead not found');
   return jsonOk(c, data);
 });
 
@@ -776,7 +861,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats', requireAuth, async (c) => {
 
 sellerRoutes.get('/seller/stores/:storeId/chats/:conversationId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const conversationId = c.req.param('conversationId');
+  const conversationId = assertUuidParam(c.req.param('conversationId'), 'conversation');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
 
@@ -803,7 +888,7 @@ sellerRoutes.get('/seller/stores/:storeId/chats/:conversationId', requireAuth, a
 
 sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/takeover', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const conversationId = c.req.param('conversationId');
+  const conversationId = assertUuidParam(c.req.param('conversationId'), 'conversation');
   const userId = c.get('userId')!;
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
@@ -814,8 +899,9 @@ sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/takeover', requ
     .eq('id', conversationId)
     .eq('store_id', storeId)
     .select('*, stores(name, slug)')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!conv) throw new ApiError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
 
   await admin.from('chat_messages').insert({
     conversation_id: conversationId,
@@ -827,7 +913,7 @@ sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/takeover', requ
 
 sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/resume-ai', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const conversationId = c.req.param('conversationId');
+  const conversationId = assertUuidParam(c.req.param('conversationId'), 'conversation');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
 
@@ -837,8 +923,9 @@ sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/resume-ai', req
     .eq('id', conversationId)
     .eq('store_id', storeId)
     .select('*, stores(name, slug)')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!conv) throw new ApiError(404, 'CONVERSATION_NOT_FOUND', 'Conversation not found');
 
   await admin.from('chat_messages').insert({
     conversation_id: conversationId,
@@ -850,7 +937,7 @@ sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/resume-ai', req
 
 sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/reply', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const conversationId = c.req.param('conversationId');
+  const conversationId = assertUuidParam(c.req.param('conversationId'), 'conversation');
   const userId = c.get('userId')!;
   const store = await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, z.object({ content: z.string().min(1).max(4000) }));
@@ -939,7 +1026,7 @@ sellerRoutes.post('/seller/stores/:storeId/discounts', requireAuth, async (c) =>
 
 sellerRoutes.patch('/seller/stores/:storeId/discounts/:discountId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const discountId = c.req.param('discountId');
+  const discountId = assertUuidParam(c.req.param('discountId'), 'discount');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, CreateDiscountSchema.partial());
   const admin = createAdminClient(c.env);
@@ -959,17 +1046,26 @@ sellerRoutes.patch('/seller/stores/:storeId/discounts/:discountId', requireAuth,
     .eq('id', discountId)
     .eq('store_id', storeId)
     .select('*')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  if (!data) throw new ApiError(404, 'DISCOUNT_NOT_FOUND', 'Discount code not found');
   return jsonOk(c, data);
 });
 
 sellerRoutes.delete('/seller/stores/:storeId/discounts/:discountId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const discountId = c.req.param('discountId');
+  const discountId = assertUuidParam(c.req.param('discountId'), 'discount');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  await admin.from('discounts').delete().eq('id', discountId).eq('store_id', storeId);
+  const { data: deleted, error } = await admin
+    .from('discounts')
+    .delete()
+    .eq('id', discountId)
+    .eq('store_id', storeId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!deleted) throw new ApiError(404, 'DISCOUNT_NOT_FOUND', 'Discount code not found');
   return jsonOk(c, { deleted: true });
 });
 
@@ -1075,16 +1171,24 @@ sellerRoutes.post('/seller/stores/:storeId/contents', requireAuth, async (c) => 
 
 sellerRoutes.delete('/seller/stores/:storeId/contents/:contentId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const contentId = c.req.param('contentId');
+  const contentId = assertUuidParam(c.req.param('contentId'), 'content');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  await admin.from('store_contents').delete().eq('id', contentId).eq('store_id', storeId);
+  const { data: deleted, error } = await admin
+    .from('store_contents')
+    .delete()
+    .eq('id', contentId)
+    .eq('store_id', storeId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!deleted) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Content entry not found');
   return jsonOk(c, { deleted: true });
 });
 
 sellerRoutes.post('/seller/stores/:storeId/qna/:qnaId/answer', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
-  const qnaId = c.req.param('qnaId');
+  const qnaId = assertUuidParam(c.req.param('qnaId'), 'question');
   await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, AnswerQnaSchema);
   const admin = createAdminClient(c.env);
@@ -1098,8 +1202,9 @@ sellerRoutes.post('/seller/stores/:storeId/qna/:qnaId/answer', requireAuth, asyn
     .eq('id', qnaId)
     .eq('store_id', storeId)
     .select('*')
-    .single();
+    .maybeSingle();
   if (error) throw new ApiError(400, 'DB_ERROR', error.message);
+  if (!data) throw new ApiError(404, 'QNA_NOT_FOUND', 'Question not found');
   return jsonOk(c, data);
 });
 

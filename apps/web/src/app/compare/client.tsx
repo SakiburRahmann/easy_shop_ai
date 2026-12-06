@@ -6,6 +6,7 @@
  */
 
 import { EmptyState, Skeleton } from '@/components/ui';
+import { availabilityLabel, isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { apiGet } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
@@ -31,6 +32,7 @@ export default function ComparePage() {
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -86,10 +88,19 @@ export default function ComparePage() {
     window.dispatchEvent(new Event('esai:compare-changed'));
   }
 
-  async function quickAdd(productId: string) {
-    await addItem({ productId, quantity: 1 });
-    setAddedId(productId);
-    setTimeout(() => setAddedId((cur) => (cur === productId ? null : cur)), 1800);
+  async function quickAdd(product: ProductDTO) {
+    setActionError(null);
+    try {
+      await addItem({
+        productId: product.id,
+        quantity: 1,
+        serviceSlot: product.serviceSlots?.[0] ?? null,
+      });
+      setAddedId(product.id);
+      setTimeout(() => setAddedId((cur) => (cur === product.id ? null : cur)), 1800);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not add product to cart.');
+    }
   }
 
   if (loading) {
@@ -177,6 +188,15 @@ export default function ComparePage() {
         </div>
       </div>
 
+      {actionError ? (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="text-xs font-medium underline">
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead>
@@ -191,6 +211,7 @@ export default function ComparePage() {
                         <img
                           src={p.images[0]}
                           alt={p.title}
+                          referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -204,19 +225,28 @@ export default function ComparePage() {
                         </div>
                       )}
                     </div>
-                    <span className="line-clamp-2 font-semibold text-zinc-900 hover:text-indigo-700">
+                    <span className="line-clamp-2 min-h-[2.5rem] font-semibold text-zinc-900 hover:text-indigo-700">
                       {p.title}
                     </span>
                   </Link>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={p.stockQty === 0}
-                      onClick={() => void quickAdd(p.id)}
-                      className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-                    >
-                      {addedId === p.id ? 'Added ✓' : 'Add to cart'}
-                    </button>
+                    {p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
+                      <Link
+                        href={`/product/${p.slug}`}
+                        className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                      >
+                        Choose slot
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isProductUnavailable(p)}
+                        onClick={() => void quickAdd(p)}
+                        className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        {addedId === p.id ? 'Added ✓' : isProductUnavailable(p) ? 'Out of stock' : 'Add to cart'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => remove(p.id)}
@@ -233,12 +263,12 @@ export default function ComparePage() {
             <CompareRow label="Price" values={products.map((p) => formatCents(p.priceCents))} bold />
             <CompareRow
               label="Rating"
-              values={products.map((p) => `${p.ratingAvg.toFixed(1)} ★ (${p.ratingCount})`)}
+              values={products.map((p) => `${p.ratingAvg.toFixed(1)} ★ (${p.ratingCount} rating${p.ratingCount === 1 ? '' : 's'})`)}
             />
             <CompareRow label="Type" values={products.map((p) => fulfillmentLabel(p.fulfillmentType))} />
             <CompareRow
               label="Availability"
-              values={products.map((p) => (p.stockQty > 0 ? `${p.stockQty} available` : 'Out of stock'))}
+              values={products.map((p) => availabilityLabel(p))}
             />
             <CompareRow
               label="Wholesale"
