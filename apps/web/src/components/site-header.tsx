@@ -42,7 +42,7 @@ export function SiteHeader() {
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
 
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <Link href="/" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-black text-white">
             ES
           </span>
@@ -56,7 +56,7 @@ export function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              className="whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
             >
               {link.label}
             </Link>
@@ -81,7 +81,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
-            className="flex h-10 items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-sm font-medium text-white shadow-sm transition-shadow hover:shadow-md"
+            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-sm font-medium text-white shadow-sm transition-shadow hover:shadow-md"
             title="Ask the Platform AI assistant"
           >
             <Sparkles className="h-4 w-4" aria-hidden />
@@ -110,32 +110,32 @@ export function SiteHeader() {
               )}
               <Link
                 href="/orders"
-                className="hidden rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 xl:block"
+                className="hidden whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 xl:block"
               >
                 Orders
               </Link>
               <Link
                 href="/account"
-                className="hidden rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 sm:block"
+                className="hidden whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 sm:block"
               >
                 {profile?.fullName?.split(' ')[0] ?? 'Account'}
               </Link>
               {profile && profile.role !== 'customer' ? (
                 <Link
                   href="/seller"
-                  className="hidden rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 sm:block"
+                  className="hidden whitespace-nowrap shrink-0 rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 sm:block"
                 >
                   Seller Studio
                 </Link>
               ) : (
                 <Link
                   href="/sell"
-                  className="hidden rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:block"
+                  className="hidden whitespace-nowrap shrink-0 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:block"
                 >
                   Sell
                 </Link>
               )}
-              <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+              <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0" onClick={() => void signOut()}>
                 Sign out
               </Button>
             </div>
@@ -143,17 +143,17 @@ export function SiteHeader() {
             <div className="flex items-center gap-1">
               <Link
                 href="/sell"
-                className="hidden rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 lg:block"
+                className="hidden whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 lg:block"
               >
                 Sell
               </Link>
               <Link
                 href="/login"
-                className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                className="whitespace-nowrap shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
               >
                 Sign in
               </Link>
-              <Button size="sm" className="hidden sm:inline-flex" onClick={() => router.push('/register')}>
+              <Button size="sm" className="hidden whitespace-nowrap shrink-0 sm:inline-flex" onClick={() => router.push('/register')}>
                 Sign up
               </Button>
             </div>
