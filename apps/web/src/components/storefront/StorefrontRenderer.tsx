@@ -32,7 +32,12 @@ import {
   type StoreContentDTO,
   type StoreReviewDTO,
 } from '@/lib/studio-api';
-import { buildNewsletterLeadPayload, getCardHoverClass } from '@/lib/storefront-helpers';
+import {
+  buildNewsletterLeadPayload,
+  buildStorefrontMobileNavItems,
+  getCardHoverClass,
+  resolveStorefrontNavAction,
+} from '@/lib/storefront-helpers';
 
 export interface StorefrontRendererProps {
   store: StoreDTO;
@@ -213,22 +218,31 @@ export function StorefrontRenderer({
     return list;
   }, [products, collections, selectedCollectionId, searchQuery]);
 
+  const mobileNavItems = useMemo(() => buildStorefrontMobileNavItems(ast), [ast]);
+
   const handleNavClick = (href: string) => {
-    if (href.startsWith('#')) {
-      const target = href.slice(1);
-      const matchingPage = ast.pages.find((p) => p.slug === target);
-      if (matchingPage) {
-        onChangePage(matchingPage.slug);
-        return;
-      }
+    const action = resolveStorefrontNavAction(href, ast.pages);
+    if (action.type === 'page') {
+      onChangePage(action.slug);
+      return;
+    }
+    if (action.type === 'scroll') {
       if (activePageSlug !== 'home') {
         onChangePage('home');
         setTimeout(() => {
-          document.getElementById(target)?.scrollIntoView({ behavior: 'smooth' });
+          document.getElementById(action.sectionId)?.scrollIntoView({ behavior: 'smooth' });
         }, 80);
       } else {
-        document.getElementById(target)?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(action.sectionId)?.scrollIntoView({ behavior: 'smooth' });
       }
+      return;
+    }
+    if (action.type === 'internal_route') {
+      window.location.assign(action.href);
+      return;
+    }
+    if (action.type === 'external_url') {
+      window.open(action.href, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -294,8 +308,8 @@ export function StorefrontRenderer({
 
           <nav className="hidden md:flex items-center gap-6" aria-label="Storefront navigation">
             {ast.header.navItems.map((item) => {
-              const targetSlug = item.href.startsWith('#') ? item.href.slice(1) : '';
-              const isActive = targetSlug === activePageSlug;
+              const action = resolveStorefrontNavAction(item.href, ast.pages);
+              const isActive = action.type === 'page' && action.slug === activePageSlug;
               return (
                 <button
                   key={item.id}
@@ -348,21 +362,35 @@ export function StorefrontRenderer({
           </div>
         </div>
 
-        {/* Mobile page strip + expandable inline catalog search */}
-        <div className="flex md:hidden items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs" style={{ borderColor: `${palette.text}10` }}>
-          {ast.pages.map((p) => (
-            <button
-              key={p.slug}
-              type="button"
-              onClick={() => onChangePage(p.slug)}
-              className={`shrink-0 font-medium ${
-                p.slug === activePageSlug ? 'opacity-100 underline underline-offset-4' : 'opacity-65'
-              }`}
-            >
-              {p.title}
-            </button>
-          ))}
-        </div>
+        {/* Mobile nav strip + expandable inline catalog search */}
+        <nav
+          aria-label="Mobile storefront navigation"
+          className="flex md:hidden items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs"
+          style={{ borderColor: `${palette.text}10` }}
+        >
+          <a
+            href="/"
+            className="sm:hidden inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity"
+          >
+            <StoreIcon className="h-3 w-3" />
+            <span>Marketplace</span>
+          </a>
+          {mobileNavItems.map((item) => {
+            const isActive = item.pageSlug === activePageSlug;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.href)}
+                className={`shrink-0 font-medium cursor-pointer ${
+                  isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-70 hover:opacity-100'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
 
         {searchOpen ? (
           <div className="border-t px-4 py-3 sm:px-6 lg:px-8" style={{ borderColor: `${palette.text}14` }}>
