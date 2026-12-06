@@ -142,3 +142,91 @@ describe('editor-history pure AST state machine', () => {
     assert.equal(validateAst(updated).ok, true);
   });
 });
+
+import {
+  addElementToSection,
+  createDefaultElementForType,
+  duplicateElementInSection,
+  extractStoreMediaLibrary,
+  moveElementInSection,
+  removeElementFromSection,
+  updateElementInSection,
+} from './editor-history';
+
+describe('composable element blocks & media library extraction', () => {
+  const baseAst = createDefaultAst({
+    storeName: 'Atelier Test',
+    tagline: 'Precision essentials',
+  });
+
+  it('adds, updates, moves, duplicates, and deletes elements cleanly inside a section', () => {
+    const canvasSec = createDefaultSectionForType('element_canvas');
+    let ast = addSectionToPage(baseAst, 'home', canvasSec, 1);
+    const badgeEl = createDefaultElementForType('badge');
+    ast = addElementToSection(ast, 'home', canvasSec.id, badgeEl, 0);
+
+    const sec1 = ast.pages[0]!.sections.find((s) => s.id === canvasSec.id)!;
+    assert.equal(sec1.elements![0]!.id, badgeEl.id);
+
+    ast = updateElementInSection(ast, 'home', canvasSec.id, badgeEl.id, {
+      content: 'Limited Capsule',
+      style: { fontSizePx: 13 },
+    });
+    assert.equal(
+      ast.pages[0]!.sections.find((s) => s.id === canvasSec.id)!.elements![0]!.content,
+      'Limited Capsule'
+    );
+
+    ast = moveElementInSection(ast, 'home', canvasSec.id, badgeEl.id, 'down');
+    assert.equal(
+      ast.pages[0]!.sections.find((s) => s.id === canvasSec.id)!.elements![1]!.id,
+      badgeEl.id
+    );
+
+    const dup = duplicateElementInSection(ast, 'home', canvasSec.id, badgeEl.id);
+    assert.ok(dup.duplicatedId);
+    ast = dup.ast;
+
+    ast = removeElementFromSection(ast, 'home', canvasSec.id, dup.duplicatedId!);
+    assert.equal(
+      ast.pages[0]!.sections.find((s) => s.id === canvasSec.id)!.elements!.some((e) => e.id === dup.duplicatedId),
+      false
+    );
+    assert.equal(validateAst(ast).ok, true);
+  });
+
+  it('extracts deduplicated store media assets from AST and catalog products', () => {
+    const media = extractStoreMediaLibrary(baseAst, [
+      {
+        id: 'p1',
+        storeId: 's1',
+        title: 'Wool Trench',
+        slug: 'wool-trench',
+        subtitle: '',
+        description: '',
+        brand: '',
+        fulfillmentType: 'physical',
+        categoryId: 'fashion-apparel',
+        subcategoryId: 'clothing-store',
+        priceCents: 24000,
+        compareAtPriceCents: null,
+        isFeatured: true,
+        stockQty: 5,
+        trackInventory: true,
+        serviceSlots: [],
+        wholesaleTiers: [],
+        images: ['https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800'],
+        specs: {},
+        tags: [],
+        status: 'active',
+        ratingAvg: 5,
+        ratingCount: 2,
+        salesCount: 4,
+        createdAt: new Date().toISOString(),
+        variants: [],
+      },
+    ]);
+    assert.ok(media.some((m) => m.source === 'product' && m.label === 'Wool Trench'));
+    assert.ok(media.some((m) => m.source === 'page'));
+  });
+});

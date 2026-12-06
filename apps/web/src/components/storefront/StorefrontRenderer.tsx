@@ -16,6 +16,8 @@ import {
   Mail,
   MessageSquare,
   Package,
+  Play,
+  Plus,
   Search,
   ShoppingBag,
   Sparkles,
@@ -23,7 +25,18 @@ import {
   Store as StoreIcon,
   Trash2,
 } from 'lucide-react';
-import type { PageBuilderAST, PageSection, ProductDTO, StoreDTO } from '@easyshop/shared';
+import type {
+  PageBuilderAST,
+  PageSection,
+  ProductDTO,
+  SectionElement,
+  StoreDTO,
+  StoreFooter,
+  StoreHeader,
+} from '@easyshop/shared';
+import { EditableImage } from './EditableImage';
+import { ElementBlocksRenderer, toVideoEmbedUrl } from './ElementBlocksRenderer';
+import { InlineEditableText } from './InlineEditableText';
 import { getPageBySlug } from '@easyshop/shared';
 import {
   formatMoneyCents,
@@ -53,12 +66,25 @@ export interface StorefrontRendererProps {
   cartCount?: number;
   demoMode?: boolean;
   interactiveEditorMode?: boolean;
+  isMobilePreview?: boolean;
   selectedSectionId?: string | null;
+  selectedElementId?: string | null;
   onSelectSection?: (sectionId: string) => void;
+  onSelectElement?: (sectionId: string, elementId: string) => void;
   onMoveSection?: (sectionId: string, dir: 'up' | 'down') => void;
   onDuplicateSection?: (sectionId: string) => void;
   onDeleteSection?: (sectionId: string) => void;
   onToggleSectionVisibility?: (sectionId: string) => void;
+  onUpdateSectionProps?: (sectionId: string, propPatch: Record<string, unknown>) => void;
+  onUpdateHeader?: (patch: Partial<StoreHeader>) => void;
+  onUpdateFooter?: (patch: Partial<StoreFooter>) => void;
+  onUpdateElement?: (sectionId: string, elementId: string, patch: Partial<SectionElement>) => void;
+  onMoveElement?: (sectionId: string, elementId: string, dir: 'up' | 'down') => void;
+  onDuplicateElement?: (sectionId: string, elementId: string) => void;
+  onDeleteElement?: (sectionId: string, elementId: string) => void;
+  onRequestAddElement?: (sectionId: string) => void;
+  onRequestAddSection?: () => void;
+  onRequestImageEdit?: (title: string, currentUrl: string, onApply: (url: string) => void) => void;
 }
 
 const PADDING_Y: Record<string, string> = {
@@ -163,12 +189,25 @@ export function StorefrontRenderer({
   cartCount = 0,
   demoMode = false,
   interactiveEditorMode = false,
+  isMobilePreview = false,
   selectedSectionId = null,
+  selectedElementId = null,
   onSelectSection,
+  onSelectElement,
   onMoveSection,
   onDuplicateSection,
   onDeleteSection,
   onToggleSectionVisibility,
+  onUpdateSectionProps,
+  onUpdateHeader,
+  onUpdateFooter,
+  onUpdateElement,
+  onMoveElement,
+  onDuplicateElement,
+  onDeleteElement,
+  onRequestAddElement,
+  onRequestAddSection,
+  onRequestImageEdit,
 }: StorefrontRendererProps) {
   const prefersReducedMotion = useReducedMotion();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -285,25 +324,46 @@ export function StorefrontRenderer({
               <span>Marketplace</span>
             </a>
             <span className="hidden sm:inline opacity-20">/</span>
-            <button
-              type="button"
-              onClick={() => onChangePage('home')}
-              className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
-            >
-              {ast.header.logoUrl || store.logoUrl ? (
-                <SafeImage
-                  src={ast.header.logoUrl || store.logoUrl}
+            <div className="flex items-center gap-2.5 text-left min-w-0">
+              {ast.header.logoUrl || store.logoUrl || interactiveEditorMode ? (
+                <EditableImage
+                  src={ast.header.logoUrl || store.logoUrl || ''}
                   alt={ast.header.logoText || store.name}
                   className="h-8 w-8 rounded-lg object-cover shrink-0 border border-black/10"
+                  wrapperClassName="relative h-8 w-8 shrink-0 rounded-lg overflow-hidden"
+                  editable={interactiveEditorMode}
+                  onRequestChange={
+                    onRequestImageEdit
+                      ? () =>
+                          onRequestImageEdit(
+                            'Store Logo',
+                            ast.header.logoUrl || store.logoUrl || '',
+                            (url) => onUpdateHeader?.({ logoUrl: url })
+                          )
+                      : undefined
+                  }
                 />
               ) : null}
-              <span
-                className="truncate text-lg font-semibold tracking-tight"
-                style={{ fontFamily: `"${ast.theme.typography.displayFont}", Georgia, serif` }}
-              >
-                {ast.header.logoText || store.name}
-              </span>
-            </button>
+              {interactiveEditorMode ? (
+                <InlineEditableText
+                  as="span"
+                  value={ast.header.logoText || store.name}
+                  editable
+                  onCommit={(next) => onUpdateHeader?.({ logoText: next })}
+                  className="truncate text-lg font-semibold tracking-tight"
+                  style={{ fontFamily: `"${ast.theme.typography.displayFont}", Georgia, serif` }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onChangePage('home')}
+                  className="truncate text-lg font-semibold tracking-tight cursor-pointer"
+                  style={{ fontFamily: `"${ast.theme.typography.displayFont}", Georgia, serif` }}
+                >
+                  {ast.header.logoText || store.name}
+                </button>
+              )}
+            </div>
           </div>
 
           <nav className="hidden md:flex items-center gap-6" aria-label="Storefront navigation">
@@ -436,26 +496,41 @@ export function StorefrontRenderer({
               className={`relative group transition-all ${
                 interactiveEditorMode ? 'cursor-pointer' : ''
               } ${!section.visible && interactiveEditorMode ? 'opacity-40 grayscale' : ''} ${
-                isSelected ? 'ring-2 ring-inset ring-accent' : interactiveEditorMode ? 'hover:ring-1 hover:ring-inset hover:ring-accent/40' : ''
+                isSelected
+                  ? 'ring-2 ring-inset ring-[#2563EB]'
+                  : interactiveEditorMode
+                    ? 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#2563EB]/60'
+                    : ''
               }`}
             >
               {interactiveEditorMode ? (
                 <div
-                  className={`absolute right-2 z-20 flex items-center gap-1 rounded-lg border border-stone-200 bg-white/95 px-2 py-1 text-xs text-stone-700 shadow-sm backdrop-blur transition-opacity ${
-                    section.type === 'announcement_bar' ? 'top-full mt-1.5' : 'top-2'
+                  className={`absolute right-3 z-20 flex items-center gap-0.5 rounded-lg bg-[#141413] px-2 py-1 text-[11px] text-white shadow-lg transition-opacity ${
+                    section.type === 'announcement_bar' ? 'top-full mt-1.5' : 'top-2.5'
                   } ${
                     isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }`}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <span className="px-1.5 font-medium capitalize text-stone-500">
-                    {section.type.replace(/_/g, ' ')}
+                  <span className="px-1.5 font-mono uppercase tracking-wider text-[10px] text-white/75">
+                    {section.label || section.type.replace(/_/g, ' ')}
                   </span>
+                  {onRequestAddElement ? (
+                    <button
+                      type="button"
+                      onClick={() => onRequestAddElement(section.id)}
+                      className="inline-flex items-center gap-1 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-white/25 cursor-pointer mr-1"
+                      title="Insert element into section"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Element</span>
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => onMoveSection?.(section.id, 'up')}
                     disabled={idx === 0}
-                    className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"
+                    className="rounded p-1 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
                     title="Move section up"
                     aria-label="Move section up"
                   >
@@ -465,7 +540,7 @@ export function StorefrontRenderer({
                     type="button"
                     onClick={() => onMoveSection?.(section.id, 'down')}
                     disabled={idx === page.sections.length - 1}
-                    className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"
+                    className="rounded p-1 hover:bg-white/15 disabled:opacity-30 cursor-pointer"
                     title="Move section down"
                     aria-label="Move section down"
                   >
@@ -474,7 +549,7 @@ export function StorefrontRenderer({
                   <button
                     type="button"
                     onClick={() => onToggleSectionVisibility?.(section.id)}
-                    className="rounded p-1 hover:bg-stone-100"
+                    className="rounded p-1 hover:bg-white/15 cursor-pointer"
                     title={section.visible ? 'Hide section' : 'Show section'}
                     aria-label={section.visible ? 'Hide section' : 'Show section'}
                   >
@@ -483,7 +558,7 @@ export function StorefrontRenderer({
                   <button
                     type="button"
                     onClick={() => onDuplicateSection?.(section.id)}
-                    className="rounded p-1 hover:bg-stone-100"
+                    className="rounded p-1 hover:bg-white/15 cursor-pointer"
                     title="Duplicate section"
                     aria-label="Duplicate section"
                   >
@@ -492,7 +567,7 @@ export function StorefrontRenderer({
                   <button
                     type="button"
                     onClick={() => onDeleteSection?.(section.id)}
-                    className="rounded p-1 text-rose-600 hover:bg-rose-50"
+                    className="rounded p-1 text-rose-300 hover:bg-rose-600/35 cursor-pointer"
                     title="Delete section"
                     aria-label="Delete section"
                   >
@@ -520,10 +595,63 @@ export function StorefrontRenderer({
                 onQuickAdd={handleQuickAdd}
                 addedProductId={addedProductId}
                 demoMode={demoMode}
+                interactiveEditorMode={interactiveEditorMode}
+                onUpdateProps={(patch) => onUpdateSectionProps?.(section.id, patch)}
+                onRequestImageEdit={onRequestImageEdit}
               />
+
+              {Array.isArray(section.elements) && section.elements.length > 0 ? (
+                <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
+                  <ElementBlocksRenderer
+                    ast={ast}
+                    sectionId={section.id}
+                    elements={section.elements}
+                    columns={section.columns ?? 2}
+                    isMobilePreview={isMobilePreview}
+                    editable={interactiveEditorMode}
+                    selectedElementId={selectedElementId}
+                    onSelectElement={(elId) => onSelectElement?.(section.id, elId)}
+                    onUpdateElement={(elId, patch) => onUpdateElement?.(section.id, elId, patch)}
+                    onMoveElement={(elId, dir) => onMoveElement?.(section.id, elId, dir)}
+                    onDuplicateElement={(elId) => onDuplicateElement?.(section.id, elId)}
+                    onDeleteElement={(elId) => onDeleteElement?.(section.id, elId)}
+                    onRequestImageEdit={onRequestImageEdit}
+                    onNavigateHref={handleNavClick}
+                  />
+                </div>
+              ) : null}
+
+              {interactiveEditorMode && isSelected && onRequestAddElement ? (
+                <div
+                  className="mx-auto max-w-7xl px-4 pb-4 sm:px-6 lg:px-8 flex justify-end"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onRequestAddElement(section.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#2563EB]/50 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-[#2563EB] hover:bg-blue-50 cursor-pointer shadow-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Element Block</span>
+                  </button>
+                </div>
+              ) : null}
             </div>
           );
         })}
+
+        {interactiveEditorMode && onRequestAddSection ? (
+          <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              onClick={onRequestAddSection}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#D5D3CB] bg-white/70 py-5 text-xs font-semibold text-[#141413] hover:border-[#141413] hover:bg-white transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Section to {page.title}</span>
+            </button>
+          </div>
+        ) : null}
       </main>
 
       {contents.length > 0 ? (
@@ -603,7 +731,16 @@ export function StorefrontRenderer({
             className="mt-10 flex flex-col gap-3 border-t pt-6 text-xs opacity-65 sm:flex-row sm:items-center sm:justify-between"
             style={{ borderColor: `${palette.text}12` }}
           >
-            <span>{ast.footer.copyrightText || `© ${store.name}`}</span>
+            {interactiveEditorMode ? (
+              <InlineEditableText
+                as="span"
+                value={ast.footer.copyrightText || `© ${store.name}`}
+                editable
+                onCommit={(next) => onUpdateFooter?.({ copyrightText: next })}
+              />
+            ) : (
+              <span>{ast.footer.copyrightText || `© ${store.name}`}</span>
+            )}
             <div className="flex items-center gap-4">
               <a href="/stores" className="hover:underline">
                 Browse All Stores
@@ -636,6 +773,9 @@ function SectionBlock({
   onQuickAdd,
   addedProductId,
   demoMode,
+  interactiveEditorMode,
+  onUpdateProps,
+  onRequestImageEdit,
 }: {
   section: PageSection;
   ast: PageBuilderAST;
@@ -653,6 +793,9 @@ function SectionBlock({
   onQuickAdd: (product: ProductDTO) => void;
   addedProductId: string | null;
   demoMode: boolean;
+  interactiveEditorMode: boolean;
+  onUpdateProps: (patch: Record<string, unknown>) => void;
+  onRequestImageEdit?: (title: string, currentUrl: string, onApply: (url: string) => void) => void;
 }) {
   const palette = ast.theme.palette;
   const props = section.props as Record<string, unknown>;
@@ -684,15 +827,28 @@ function SectionBlock({
           }}
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3 text-center">
-            <span>{String(props.text ?? '')}</span>
+            <InlineEditableText
+              value={String(props.text ?? '')}
+              editable={interactiveEditorMode}
+              onCommit={(next) => onUpdateProps({ text: next })}
+            />
             {props.ctaLabel ? (
-              <button
-                type="button"
-                onClick={() => onNavigateHref(String(props.ctaHref ?? '#featured-products'))}
-                className="underline underline-offset-4 font-semibold hover:opacity-80 cursor-pointer"
-              >
-                {String(props.ctaLabel)}
-              </button>
+              interactiveEditorMode ? (
+                <InlineEditableText
+                  value={String(props.ctaLabel)}
+                  editable
+                  onCommit={(next) => onUpdateProps({ ctaLabel: next })}
+                  className="underline underline-offset-4 font-semibold"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigateHref(String(props.ctaHref ?? '#featured-products'))}
+                  className="underline underline-offset-4 font-semibold hover:opacity-80 cursor-pointer"
+                >
+                  {String(props.ctaLabel)}
+                </button>
+              )
             ) : null}
           </div>
         </div>
@@ -718,18 +874,32 @@ function SectionBlock({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
               <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8 text-white">
-                {badge ? (
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 mb-3">
-                    {badge}
-                  </p>
+                {badge || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={badge}
+                    placeholder="Add eyebrow badge..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ badge: next })}
+                    className="text-xs font-semibold uppercase tracking-[0.2em] text-white/80 mb-3"
+                  />
                 ) : null}
-                <h1
+                <InlineEditableText
+                  as="h1"
+                  value={headline}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ headline: next })}
                   className="max-w-3xl text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.05] tracking-tight"
                   style={{ fontFamily: displayFont }}
-                >
-                  {headline}
-                </h1>
-                <p className="mt-4 max-w-xl text-base sm:text-lg text-white/85">{subheadline}</p>
+                />
+                <InlineEditableText
+                  as="p"
+                  multiline
+                  value={subheadline}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subheadline: next })}
+                  className="mt-4 max-w-xl text-base sm:text-lg text-white/85"
+                />
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   {props.ctaPrimaryLabel ? (
                     <button
@@ -767,23 +937,33 @@ function SectionBlock({
               }`}
             >
               <div className={isCentered ? 'space-y-6' : 'lg:col-span-6 space-y-6'}>
-                {badge ? (
-                  <p
+                {badge || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={badge}
+                    placeholder="Add eyebrow label..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ badge: next })}
                     className="text-xs font-semibold uppercase tracking-[0.2em]"
                     style={{ color: palette.accent }}
-                  >
-                    {badge}
-                  </p>
+                  />
                 ) : null}
-                <h1
+                <InlineEditableText
+                  as="h1"
+                  value={headline}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ headline: next })}
                   className="text-4xl sm:text-5xl lg:text-[3.4rem] font-semibold leading-[1.06] tracking-tight"
                   style={{ fontFamily: displayFont }}
-                >
-                  {headline}
-                </h1>
-                <p className="text-base sm:text-lg opacity-80 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                  {subheadline}
-                </p>
+                />
+                <InlineEditableText
+                  as="p"
+                  multiline
+                  value={subheadline}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subheadline: next })}
+                  className="text-base sm:text-lg opacity-80 leading-relaxed max-w-xl mx-auto lg:mx-0"
+                />
                 <div
                   className={`flex flex-wrap items-center gap-3 ${
                     isCentered ? 'justify-center' : 'justify-start'
@@ -829,7 +1009,21 @@ function SectionBlock({
                   className={`overflow-hidden border shadow-sm aspect-[4/3] ${radius}`}
                   style={{ borderColor: `${palette.text}14`, backgroundColor: palette.surface }}
                 >
-                  <SafeImage src={imageUrl} alt={headline} className="h-full w-full object-cover" />
+                  <EditableImage
+                    src={imageUrl}
+                    alt={headline}
+                    className="h-full w-full object-cover"
+                    wrapperClassName="relative h-full w-full"
+                    editable={interactiveEditorMode}
+                    onRequestChange={
+                      onRequestImageEdit
+                        ? () =>
+                            onRequestImageEdit('Hero Cover Photo', imageUrl ?? '', (url) =>
+                              onUpdateProps({ imageUrl: url })
+                            )
+                        : undefined
+                    }
+                  />
                 </div>
               </div>
             </div>
@@ -856,13 +1050,27 @@ function SectionBlock({
             <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
               {items.map((item, i) => (
                 <div key={i} className="space-y-1 text-center md:text-left">
-                  <div
+                  <InlineEditableText
+                    as="div"
+                    value={item.value}
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => {
+                      const nextItems = items.map((it, idx2) => (idx2 === i ? { ...it, value: next } : it));
+                      onUpdateProps({ items: nextItems });
+                    }}
                     className="text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight"
                     style={{ fontFamily: displayFont, color: palette.primary }}
-                  >
-                    {item.value}
-                  </div>
-                  <div className="text-xs sm:text-sm opacity-70">{item.label}</div>
+                  />
+                  <InlineEditableText
+                    as="div"
+                    value={item.label}
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => {
+                      const nextItems = items.map((it, idx2) => (idx2 === i ? { ...it, label: next } : it));
+                      onUpdateProps({ items: nextItems });
+                    }}
+                    className="text-xs sm:text-sm opacity-70"
+                  />
                 </div>
               ))}
             </div>
@@ -887,14 +1095,23 @@ function SectionBlock({
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className={`mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${alignClass}`}>
               <div>
-                <h2
+                <InlineEditableText
+                  as="h2"
+                  value={String(props.title ?? 'Featured Products')}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ title: next })}
                   className="text-2xl sm:text-3xl font-semibold tracking-tight"
                   style={{ fontFamily: displayFont }}
-                >
-                  {String(props.title ?? 'Featured Products')}
-                </h2>
-                {props.subtitle ? (
-                  <p className="mt-1.5 text-sm sm:text-base opacity-70">{String(props.subtitle)}</p>
+                />
+                {props.subtitle || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={String(props.subtitle ?? '')}
+                    placeholder="Add subtitle..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ subtitle: next })}
+                    className="mt-1.5 text-sm sm:text-base opacity-70"
+                  />
                 ) : null}
               </div>
               {selectedCollectionId ? (
@@ -1010,14 +1227,23 @@ function SectionBlock({
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className={`mb-8 ${alignClass}`}>
-              <h2
+              <InlineEditableText
+                as="h2"
+                value={String(props.title ?? 'Shop by Collection')}
+                editable={interactiveEditorMode}
+                onCommit={(next) => onUpdateProps({ title: next })}
                 className="text-2xl sm:text-3xl font-semibold tracking-tight"
                 style={{ fontFamily: displayFont }}
-              >
-                {String(props.title ?? 'Shop by Collection')}
-              </h2>
-              {props.subtitle ? (
-                <p className="mt-1.5 text-sm sm:text-base opacity-70">{String(props.subtitle)}</p>
+              />
+              {props.subtitle || interactiveEditorMode ? (
+                <InlineEditableText
+                  as="p"
+                  value={String(props.subtitle ?? '')}
+                  placeholder="Add collection intro..."
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subtitle: next })}
+                  className="mt-1.5 text-sm sm:text-base opacity-70"
+                />
               ) : null}
             </div>
 
@@ -1086,21 +1312,55 @@ function SectionBlock({
               {!centered && imageLeft ? (
                 <div className="lg:col-span-6">
                   <div className={`overflow-hidden border aspect-[4/3] ${radius}`} style={{ borderColor: `${palette.text}14` }}>
-                    <SafeImage src={String(props.imageUrl ?? '')} alt={String(props.title ?? '')} className="h-full w-full object-cover" />
+                    <EditableImage
+                    src={String(props.imageUrl ?? '')}
+                    alt={String(props.title ?? 'Editorial photograph')}
+                    className="h-full w-full object-cover"
+                    wrapperClassName="relative h-full w-full"
+                    editable={interactiveEditorMode}
+                    onRequestChange={
+                      onRequestImageEdit
+                        ? () =>
+                            onRequestImageEdit(
+                              'Editorial Photo',
+                              String(props.imageUrl ?? ''),
+                              (url) => onUpdateProps({ imageUrl: url })
+                            )
+                        : undefined
+                    }
+                  />
                   </div>
                 </div>
               ) : null}
 
               <div className={centered ? 'space-y-4' : 'lg:col-span-6 space-y-4'}>
-                {props.eyebrow ? (
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
-                    {String(props.eyebrow)}
-                  </p>
+                {props.eyebrow || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={String(props.eyebrow ?? '')}
+                    placeholder="Add eyebrow..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ eyebrow: next })}
+                    className="text-xs font-semibold uppercase tracking-[0.2em]"
+                    style={{ color: palette.accent }}
+                  />
                 ) : null}
-                <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight" style={{ fontFamily: displayFont }}>
-                  {String(props.title ?? '')}
-                </h2>
-                <p className="text-base leading-relaxed opacity-80">{String(props.body ?? '')}</p>
+                <InlineEditableText
+                  as="h2"
+                  value={String(props.title ?? '')}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ title: next })}
+                  className="text-3xl sm:text-4xl font-semibold tracking-tight"
+                  style={{ fontFamily: displayFont }}
+                />
+                <InlineEditableText
+                  as="p"
+                  multiline
+                  value={String(props.body ?? '')}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ body: next })}
+                  className="text-base leading-relaxed opacity-80"
+                />
                 {props.ctaLabel ? (
                   <button
                     type="button"
@@ -1117,7 +1377,23 @@ function SectionBlock({
               {!centered && !imageLeft ? (
                 <div className="lg:col-span-6">
                   <div className={`overflow-hidden border aspect-[4/3] ${radius}`} style={{ borderColor: `${palette.text}14` }}>
-                    <SafeImage src={String(props.imageUrl ?? '')} alt={String(props.title ?? '')} className="h-full w-full object-cover" />
+                    <EditableImage
+                    src={String(props.imageUrl ?? '')}
+                    alt={String(props.title ?? 'Editorial photograph')}
+                    className="h-full w-full object-cover"
+                    wrapperClassName="relative h-full w-full"
+                    editable={interactiveEditorMode}
+                    onRequestChange={
+                      onRequestImageEdit
+                        ? () =>
+                            onRequestImageEdit(
+                              'Editorial Photo',
+                              String(props.imageUrl ?? ''),
+                              (url) => onUpdateProps({ imageUrl: url })
+                            )
+                        : undefined
+                    }
+                  />
                   </div>
                 </div>
               ) : null}
@@ -1133,10 +1409,24 @@ function SectionBlock({
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className={`mb-8 ${alignClass}`}>
-              <h2 className="text-2xl sm:text-3xl font-semibold" style={{ fontFamily: displayFont }}>
-                {String(props.title ?? 'Lookbook Gallery')}
-              </h2>
-              {props.subtitle ? <p className="mt-1.5 text-sm opacity-70">{String(props.subtitle)}</p> : null}
+              <InlineEditableText
+                as="h2"
+                value={String(props.title ?? 'Lookbook Gallery')}
+                editable={interactiveEditorMode}
+                onCommit={(next) => onUpdateProps({ title: next })}
+                className="text-2xl sm:text-3xl font-semibold"
+                style={{ fontFamily: displayFont }}
+              />
+              {props.subtitle || interactiveEditorMode ? (
+                <InlineEditableText
+                  as="p"
+                  value={String(props.subtitle ?? '')}
+                  placeholder="Add gallery caption..."
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subtitle: next })}
+                  className="mt-1.5 text-sm opacity-70"
+                />
+              ) : null}
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {images.map((url, idx) => (
@@ -1145,7 +1435,23 @@ function SectionBlock({
                   className={`overflow-hidden border aspect-[4/3] ${radius}`}
                   style={{ borderColor: `${palette.text}14` }}
                 >
-                  <SafeImage src={url} alt={`Gallery ${idx + 1}`} className="h-full w-full object-cover" />
+                  <EditableImage
+                    src={url}
+                    alt={`Gallery ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                    wrapperClassName="relative h-full w-full"
+                    editable={interactiveEditorMode}
+                    onRequestChange={
+                      onRequestImageEdit
+                        ? () =>
+                            onRequestImageEdit(`Gallery Tile ${idx + 1}`, url, (nextUrl) => {
+                              const nextImgs = [...images];
+                              nextImgs[idx] = nextUrl;
+                              onUpdateProps({ images: nextImgs });
+                            })
+                        : undefined
+                    }
+                  />
                 </div>
               ))}
             </div>
@@ -1292,6 +1598,109 @@ function SectionBlock({
       );
     }
 
+    case 'element_canvas': {
+      return (
+        <motion.section {...motionProps} style={sectionColors} className={pyClass}>
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
+            {props.eyebrow || props.title || props.subtitle || interactiveEditorMode ? (
+              <div className={alignClass}>
+                {props.eyebrow || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={String(props.eyebrow ?? '')}
+                    placeholder="Add eyebrow..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ eyebrow: next })}
+                    className="text-xs font-semibold uppercase tracking-[0.18em] mb-1.5"
+                    style={{ color: palette.accent }}
+                  />
+                ) : null}
+                <InlineEditableText
+                  as="h2"
+                  value={String(props.title ?? 'Custom Section')}
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ title: next })}
+                  className="text-2xl sm:text-3xl font-semibold tracking-tight"
+                  style={{ fontFamily: displayFont }}
+                />
+                {props.subtitle || interactiveEditorMode ? (
+                  <InlineEditableText
+                    as="p"
+                    value={String(props.subtitle ?? '')}
+                    placeholder="Add subtitle..."
+                    editable={interactiveEditorMode}
+                    onCommit={(next) => onUpdateProps({ subtitle: next })}
+                    className="mt-1.5 text-sm sm:text-base opacity-75"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </motion.section>
+      );
+    }
+
+    case 'video_showcase': {
+      const embedUrl = toVideoEmbedUrl(String(props.videoUrl ?? ''));
+      return (
+        <motion.section {...motionProps} style={sectionColors} className={pyClass}>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
+            <div className={`max-w-2xl space-y-2 ${alignClass === 'text-center' ? 'mx-auto text-center' : ''}`}>
+              {props.eyebrow || interactiveEditorMode ? (
+                <InlineEditableText
+                  as="p"
+                  value={String(props.eyebrow ?? '')}
+                  placeholder="Add eyebrow..."
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ eyebrow: next })}
+                  className="text-xs font-semibold uppercase tracking-[0.2em]"
+                  style={{ color: palette.accent }}
+                />
+              ) : null}
+              <InlineEditableText
+                as="h2"
+                value={String(props.title ?? 'Film & Showcase')}
+                editable={interactiveEditorMode}
+                onCommit={(next) => onUpdateProps({ title: next })}
+                className="text-2xl sm:text-3xl font-semibold tracking-tight"
+                style={{ fontFamily: displayFont }}
+              />
+              {props.subtitle || interactiveEditorMode ? (
+                <InlineEditableText
+                  as="p"
+                  multiline
+                  value={String(props.subtitle ?? '')}
+                  placeholder="Add description..."
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subtitle: next })}
+                  className="text-sm sm:text-base opacity-75"
+                />
+              ) : null}
+            </div>
+            <div
+              className={`overflow-hidden border aspect-video bg-black/5 flex items-center justify-center ${radius}`}
+              style={{ borderColor: `${palette.text}14` }}
+            >
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={String(props.title ?? 'Store Film')}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-2 p-8 text-center opacity-70">
+                  <Play className="h-8 w-8" />
+                  <p className="text-xs font-medium">Set a YouTube or Vimeo link in the inspector.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </motion.section>
+      );
+    }
+
     case 'rich_text':
     default: {
       const paragraphs = Array.isArray(props.paragraphs)
@@ -1300,13 +1709,27 @@ function SectionBlock({
       return (
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
           <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 space-y-4">
-            <h2 className="text-2xl sm:text-3xl font-semibold" style={{ fontFamily: displayFont }}>
-              {String(props.title ?? '')}
-            </h2>
+            <InlineEditableText
+              as="h2"
+              value={String(props.title ?? '')}
+              editable={interactiveEditorMode}
+              onCommit={(next) => onUpdateProps({ title: next })}
+              className="text-2xl sm:text-3xl font-semibold"
+              style={{ fontFamily: displayFont }}
+            />
             {paragraphs.map((p, idx) => (
-              <p key={idx} className="text-base leading-relaxed opacity-80">
-                {p}
-              </p>
+              <InlineEditableText
+                key={idx}
+                as="p"
+                multiline
+                value={p}
+                editable={interactiveEditorMode}
+                onCommit={(next) => {
+                  const nextParas = paragraphs.map((row, j) => (j === idx ? next : row));
+                  onUpdateProps({ paragraphs: nextParas });
+                }}
+                className="text-base leading-relaxed opacity-80"
+              />
             ))}
           </div>
         </motion.section>

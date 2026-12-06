@@ -1,8 +1,12 @@
 import {
   PageBuilderASTSchema,
+  type ElementStyle,
   type PageBuilderAST,
   type PageDefinition,
   type PageSection,
+  type ProductDTO,
+  type SectionElement,
+  type SectionElementType,
   type SectionType,
   type StoreFooter,
   type StoreHeader,
@@ -173,6 +177,208 @@ export const SECTION_LIBRARY_META: SectionLibraryItem[] = [
     description: 'Structured policy, specification, or long-form brand manifesto block.',
     defaultVariant: 'default',
     variants: ['default', 'narrow'],
+  },
+  {
+    type: 'element_canvas',
+    label: 'Free-Form Element Grid',
+    description: 'Compose custom layouts with headings, copy, photos, buttons, feature cards, pricing & dividers.',
+    defaultVariant: 'grid',
+    variants: ['grid', 'split', 'stack'],
+  },
+  {
+    type: 'video_showcase',
+    label: 'Film & Video Showcase',
+    description: 'Embed brand film, product walkthrough, or atelier tour via YouTube or Vimeo.',
+    defaultVariant: 'contained',
+    variants: ['contained', 'split'],
+  },
+];
+
+export type CanvasSelection =
+  | { kind: 'section'; sectionId: string }
+  | { kind: 'element'; sectionId: string; elementId: string }
+  | { kind: 'header' }
+  | { kind: 'footer' }
+  | { kind: 'theme' };
+
+export interface ElementLibraryItem {
+  type: SectionElementType;
+  title: string;
+  description: string;
+}
+
+export const ELEMENT_LIBRARY_META: ElementLibraryItem[] = [
+  { type: 'heading', title: 'Heading', description: 'Section title or statement line with font & color controls' },
+  { type: 'text', title: 'Paragraph Copy', description: 'Editable body text with line-height and alignment controls' },
+  { type: 'button', title: 'Action Button', description: 'Solid, outline, or ghost CTA linked to any storefront page or URL' },
+  { type: 'image', title: 'Photo / Visual', description: 'Click-to-swap photo frame from store uploads, catalog, or library' },
+  { type: 'badge', title: 'Eyebrow Label', description: 'Crisp uppercase category tag or studio callout label' },
+  { type: 'feature_card', title: 'Feature Card', description: 'Title + description tile with customizable border and background' },
+  { type: 'pricing_tier', title: 'Pricing / Service Tier', description: 'Package title, price display, summary, and booking CTA' },
+  { type: 'video_embed', title: 'Video Box', description: 'Embed YouTube or Vimeo walkthrough inside the grid' },
+  { type: 'divider', title: 'Hairline Divider', description: 'Clean architectural horizontal separator' },
+  { type: 'spacer', title: 'Vertical Spacer', description: 'Precision breathing room (px) between blocks' },
+];
+
+export interface ThemePresetSpec {
+  id: string;
+  name: string;
+  note: string;
+  palette: StoreTheme['palette'];
+  displayFont: string;
+  bodyFont: string;
+}
+
+export const STUDIO_THEME_PRESETS: ThemePresetSpec[] = [
+  {
+    id: 'architectural-ivory',
+    name: 'Architectural Ivory',
+    note: 'Warm bone canvas, obsidian charcoal ink, ochre accent',
+    palette: {
+      primary: '#141413',
+      secondary: '#2C2C2A',
+      accent: '#B45309',
+      background: '#FAF9F6',
+      surface: '#FFFFFF',
+      text: '#141413',
+      muted: '#5C5B57',
+    },
+    displayFont: 'Fraunces',
+    bodyFont: 'Plus Jakarta Sans',
+  },
+  {
+    id: 'obsidian-atelier',
+    name: 'Obsidian Atelier',
+    note: 'Gallery stone surface with sharp noir contrast',
+    palette: {
+      primary: '#111827',
+      secondary: '#1F2937',
+      accent: '#9A3412',
+      background: '#F4F3EF',
+      surface: '#FFFFFF',
+      text: '#111827',
+      muted: '#57534E',
+    },
+    displayFont: 'Cormorant Garamond',
+    bodyFont: 'DM Sans',
+  },
+  {
+    id: 'nordic-pine',
+    name: 'Nordic Botanical',
+    note: 'Deep forest primary on crisp mineral parchment',
+    palette: {
+      primary: '#1B4332',
+      secondary: '#2D6A4F',
+      accent: '#B07D4F',
+      background: '#F7F8F5',
+      surface: '#FFFFFF',
+      text: '#16241D',
+      muted: '#52635A',
+    },
+    displayFont: 'Instrument Serif',
+    bodyFont: 'Plus Jakarta Sans',
+  },
+  {
+    id: 'espresso-roastery',
+    name: 'Warm Terracotta',
+    note: 'Roasted espresso tone paired with raw linen',
+    palette: {
+      primary: '#3E2723',
+      secondary: '#5D4037',
+      accent: '#C2410C',
+      background: '#FAF6F1',
+      surface: '#FFFDF9',
+      text: '#231715',
+      muted: '#6D5C54',
+    },
+    displayFont: 'Playfair Display',
+    bodyFont: 'DM Sans',
+  },
+  {
+    id: 'cobalt-studio',
+    name: 'Precision Cobalt',
+    note: 'Clinical studio contrast for hardware & consumer tech',
+    palette: {
+      primary: '#0F172A',
+      secondary: '#1E293B',
+      accent: '#1D4ED8',
+      background: '#F8FAFC',
+      surface: '#FFFFFF',
+      text: '#0F172A',
+      muted: '#475569',
+    },
+    displayFont: 'Space Grotesk',
+    bodyFont: 'Inter',
+  },
+];
+
+export interface CuratedStudioPhoto {
+  id: string;
+  label: string;
+  category: string;
+  url: string;
+}
+
+export const CURATED_STUDIO_PHOTOS: CuratedStudioPhoto[] = [
+  {
+    id: 'apparel-rack',
+    label: 'Minimalist Flagship Apparel Rack',
+    category: 'Apparel & Studio',
+    url: 'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'apparel-editorial',
+    label: 'Tailored Boutiquescape',
+    category: 'Apparel & Studio',
+    url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'audio-studio',
+    label: 'Matte Studio Headphones',
+    category: 'Tech & Hardware',
+    url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'workspace-desk',
+    label: 'Clean Architectural Desk Setup',
+    category: 'Tech & Hardware',
+    url: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'nordic-interior',
+    label: 'Warm Architectural Living Space',
+    category: 'Home & Objects',
+    url: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'ceramic-vessels',
+    label: 'Handcrafted Ceramic Vessels',
+    category: 'Home & Objects',
+    url: 'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'botanical-serum',
+    label: 'Amber Glass Skincare Bottles',
+    category: 'Beauty & Care',
+    url: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'bakery-artisan',
+    label: 'Artisan Sourdough & Pastry Counter',
+    category: 'Dining & Roastery',
+    url: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'coffee-bar',
+    label: 'Specialty Pour-Over Bar',
+    category: 'Dining & Roastery',
+    url: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1400&q=80',
+  },
+  {
+    id: 'leather-atelier',
+    label: 'Crafted Leather & Canvas Bag',
+    category: 'Apparel & Studio',
+    url: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1400&q=80',
   },
 ];
 
@@ -415,6 +621,46 @@ export function createDefaultSectionForType(type: SectionType): PageSection {
         style: { paddingY: 'md', align: 'center' },
         animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
       };
+    case 'element_canvas':
+      return {
+        id,
+        type: 'element_canvas',
+        label: 'Free-Form Element Grid',
+        variant,
+        visible: true,
+        columns: 2,
+        props: {
+          eyebrow: 'Studio Composition',
+          title: 'Modular Editorial Grid',
+          subtitle: 'Mix headings, editorial notes, photos, pricing cards, and actions directly inside this block.',
+        },
+        elements: [
+          createDefaultElementForType('heading'),
+          createDefaultElementForType('image'),
+          createDefaultElementForType('text'),
+          createDefaultElementForType('button'),
+        ],
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 420 },
+      };
+    case 'video_showcase':
+      return {
+        id,
+        type: 'video_showcase',
+        label: 'Film & Video Showcase',
+        variant,
+        visible: true,
+        props: {
+          eyebrow: 'Inside the Studio',
+          title: 'Craftsmanship in Motion',
+          subtitle: 'Share your workshop process, unboxing film, or product walkthrough.',
+          videoUrl: '',
+          ctaLabel: 'Explore Products',
+          ctaHref: '#featured-products',
+        },
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+      };
     case 'rich_text':
     default:
       return {
@@ -621,4 +867,232 @@ export function validateAst(ast: unknown): { ok: true; data: PageBuilderAST } | 
     ok: false,
     error: parsed.error.issues.map((i) => `${i.path.join('.') || 'root'}: ${i.message}`).join('; '),
   };
+}
+
+export function createDefaultElementForType(type: SectionElementType): SectionElement {
+  const id = `el-${type}-${Math.random().toString(36).slice(2, 7)}`;
+  switch (type) {
+    case 'heading':
+      return {
+        id,
+        type,
+        content: 'Architectural craftsmanship built to endure.',
+        style: { fontSizePx: 28, fontWeight: '600', textAlign: 'left' },
+      };
+    case 'text':
+      return {
+        id,
+        type,
+        content: 'Write a crisp product story, material breakdown, sizing note, or studio commitment.',
+        style: { fontSizePx: 15, fontWeight: '400', textAlign: 'left' },
+      };
+    case 'button':
+      return {
+        id,
+        type,
+        content: 'Browse Collection',
+        href: '#featured-products',
+        buttonVariant: 'solid',
+      };
+    case 'image':
+      return {
+        id,
+        type,
+        content: 'Studio editorial photograph',
+        imageUrl: CURATED_STUDIO_PHOTOS[0]!.url,
+        style: { borderRadiusPx: 8 },
+      };
+    case 'badge':
+      return {
+        id,
+        type,
+        content: 'New Capsule · Limited Batch',
+        style: { fontSizePx: 11, fontWeight: '600' },
+      };
+    case 'feature_card':
+      return {
+        id,
+        type,
+        badgeText: '01 · Craftsmanship',
+        content: 'Small-batch materials',
+        subContent: 'Sourced directly from audited mills and finished in our studio with transparent quality checks.',
+        style: { paddingTopPx: 20, paddingBottomPx: 20, paddingXPx: 20, borderWidthPx: 1, borderRadiusPx: 10 },
+      };
+    case 'pricing_tier':
+      return {
+        id,
+        type,
+        badgeText: '$149 / session',
+        content: 'Private Consultation & Fitting',
+        subContent: 'One-on-one session with custom sizing, fabric swatches, and priority turnaround.',
+        href: '#contact',
+        buttonVariant: 'solid',
+        style: { paddingTopPx: 24, paddingBottomPx: 24, paddingXPx: 24, borderWidthPx: 1, borderRadiusPx: 12 },
+      };
+    case 'video_embed':
+      return {
+        id,
+        type,
+        content: 'Studio Walkthrough Film',
+        href: '',
+      };
+    case 'divider':
+      return {
+        id,
+        type,
+        style: { paddingTopPx: 8, paddingBottomPx: 8 },
+      };
+    case 'spacer':
+      return {
+        id,
+        type,
+        spacerHeightPx: 36,
+      };
+  }
+}
+
+export function addElementToSection(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  sectionId: string,
+  element: SectionElement,
+  insertIndex?: number
+): PageBuilderAST {
+  return updateSectionOnPage(ast, pageSlug, sectionId, (sec) => {
+    const list = Array.isArray(sec.elements) ? [...sec.elements] : [];
+    const idx =
+      insertIndex !== undefined ? Math.max(0, Math.min(insertIndex, list.length)) : list.length;
+    list.splice(idx, 0, element);
+    return { ...sec, elements: list };
+  });
+}
+
+export function updateElementInSection(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  sectionId: string,
+  elementId: string,
+  patch: Omit<Partial<SectionElement>, 'style'> & { style?: Partial<ElementStyle> }
+): PageBuilderAST {
+  return updateSectionOnPage(ast, pageSlug, sectionId, (sec) => {
+    const list = Array.isArray(sec.elements) ? sec.elements : [];
+    return {
+      ...sec,
+      elements: list.map((el) =>
+        el.id === elementId
+          ? {
+              ...el,
+              ...patch,
+              style: patch.style ? { ...(el.style ?? {}), ...patch.style } : el.style,
+            }
+          : el
+      ),
+    };
+  });
+}
+
+export function moveElementInSection(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  sectionId: string,
+  elementId: string,
+  direction: 'up' | 'down'
+): PageBuilderAST {
+  return updateSectionOnPage(ast, pageSlug, sectionId, (sec) => {
+    const list = Array.isArray(sec.elements) ? [...sec.elements] : [];
+    const from = list.findIndex((el) => el.id === elementId);
+    if (from < 0) return sec;
+    const to = direction === 'up' ? from - 1 : from + 1;
+    if (to < 0 || to >= list.length) return sec;
+    const [moved] = list.splice(from, 1);
+    if (!moved) return sec;
+    list.splice(to, 0, moved);
+    return { ...sec, elements: list };
+  });
+}
+
+export function duplicateElementInSection(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  sectionId: string,
+  elementId: string
+): { ast: PageBuilderAST; duplicatedId: string | null } {
+  let duplicatedId: string | null = null;
+  const nextAst = updateSectionOnPage(ast, pageSlug, sectionId, (sec) => {
+    const list = Array.isArray(sec.elements) ? [...sec.elements] : [];
+    const idx = list.findIndex((el) => el.id === elementId);
+    if (idx < 0) return sec;
+    const copy = cloneAst(list[idx]!);
+    copy.id = `el-${copy.type}-${Math.random().toString(36).slice(2, 7)}`;
+    duplicatedId = copy.id;
+    list.splice(idx + 1, 0, copy);
+    return { ...sec, elements: list };
+  });
+  return { ast: nextAst, duplicatedId };
+}
+
+export function removeElementFromSection(
+  ast: PageBuilderAST,
+  pageSlug: string,
+  sectionId: string,
+  elementId: string
+): PageBuilderAST {
+  return updateSectionOnPage(ast, pageSlug, sectionId, (sec) => ({
+    ...sec,
+    elements: (sec.elements ?? []).filter((el) => el.id !== elementId),
+  }));
+}
+
+export interface StoreMediaEntry {
+  url: string;
+  label: string;
+  source: 'product' | 'page';
+}
+
+export function extractStoreMediaLibrary(
+  ast: PageBuilderAST,
+  products: ProductDTO[]
+): StoreMediaEntry[] {
+  const seen = new Set<string>();
+  const entries: StoreMediaEntry[] = [];
+
+  const push = (url: unknown, label: string, source: 'product' | 'page') => {
+    if (typeof url !== 'string') return;
+    const clean = url.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    entries.push({ url: clean, label, source });
+  };
+
+  if (ast.header.logoUrl) {
+    push(ast.header.logoUrl, 'Store Logo', 'page');
+  }
+
+  for (const page of ast.pages) {
+    if (page.seo.ogImage) push(page.seo.ogImage, `${page.title} · SEO Cover`, 'page');
+    for (const sec of page.sections) {
+      const p = sec.props as Record<string, unknown>;
+      if (typeof p.imageUrl === 'string') {
+        push(p.imageUrl, `${page.title} · ${sec.label ?? sec.type}`, 'page');
+      }
+      if (Array.isArray(p.images)) {
+        p.images.forEach((img, idx) =>
+          push(img, `${page.title} · Gallery ${idx + 1}`, 'page')
+        );
+      }
+      if (Array.isArray(sec.elements)) {
+        sec.elements.forEach((el) => {
+          if (el.imageUrl) push(el.imageUrl, el.content || `${page.title} · Element Photo`, 'page');
+        });
+      }
+    }
+  }
+
+  for (const prod of products) {
+    prod.images.forEach((img, idx) =>
+      push(img, idx === 0 ? prod.title : `${prod.title} (${idx + 1})`, 'product')
+    );
+  }
+
+  return entries;
 }
