@@ -11,18 +11,36 @@ export const adminReadRoutes = new Hono<AppEnv>();
 
 adminReadRoutes.get('/admin/overview', requireSuperAdmin, async (c) => {
   const admin = createAdminClient(c.env);
-  const [usersRes, storesRes, ordersRes, flaggedProdRevRes, flaggedStoreRevRes, flaggedQnaRes] = await Promise.all([
+  // Every figure is an exact head:true count or a server-side aggregate, so
+  // the overview stays correct at any table size (the previous implementation
+  // fetched up to 1000 store rows / 5000 order rows and silently truncated
+  // activeStores, suspendedStores and totalGmvCents past those caps).
+  const [
+    usersRes,
+    storesTotalRes,
+    storesActiveRes,
+    storesSuspendedRes,
+    ordersRes,
+    gmvRes,
+    flaggedProdRevRes,
+    flaggedStoreRevRes,
+    flaggedQnaRes,
+  ] = await Promise.all([
     admin.from('profiles').select('id', { count: 'exact', head: true }),
-    admin.from('stores').select('status', { count: 'exact' }).limit(1000),
-    admin.from('orders').select('total_cents, status', { count: 'exact' }).limit(5000),
+    admin.from('stores').select('id', { count: 'exact', head: true }),
+    admin.from('stores').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+    admin.from('stores').select('id', { count: 'exact', head: true }).eq('status', 'suspended'),
+    admin.from('orders').select('id', { count: 'exact', head: true }),
+    admin.rpc('admin_gmv_cents'),
     admin.from('product_reviews').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
     admin.from('store_reviews').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
     admin.from('product_qna').select('id', { count: 'exact', head: true }).eq('status', 'flagged'),
   ]);
 
-  const gmvCents = (ordersRes.data ?? [])
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
-    .reduce((sum, o) => sum + Number(o.total_cents ?? 0), 0);
+  if (gmvRes.error) throw new ApiError(500, 'DB_ERROR', gmvRes.error.message);
+
+  // PostgREST may hand the bigint sum back as a number or a numeric string.
+  const gmvCents = Number(gmvRes.data ?? 0) || 0;
 
   const flaggedProductReviewsCount = flaggedProdRevRes.count ?? 0;
   const flaggedStoreReviewsCount = flaggedStoreRevRes.count ?? 0;
@@ -33,15 +51,15 @@ adminReadRoutes.get('/admin/overview', requireSuperAdmin, async (c) => {
     suspendedStoresCount: number;
   } = {
     totalUsers: usersRes.count ?? 0,
-    totalStores: storesRes.count ?? (storesRes.data ?? []).length,
-    activeStores: (storesRes.data ?? []).filter((s) => s.status === 'active').length,
-    totalOrders: ordersRes.count ?? (ordersRes.data ?? []).length,
+    totalStores: storesTotalRes.count ?? 0,
+    activeStores: storesActiveRes.count ?? 0,
+    totalOrders: ordersRes.count ?? 0,
     totalGmvCents: gmvCents,
     flaggedReviewsCount: flaggedProductReviewsCount + flaggedStoreReviewsCount,
     flaggedQnaCount: flaggedQnaRes.count ?? 0,
     flaggedProductReviewsCount,
     flaggedStoreReviewsCount,
-    suspendedStoresCount: (storesRes.data ?? []).filter((s) => s.status === 'suspended').length,
+    suspendedStoresCount: storesSuspendedRes.count ?? 0,
   };
 
   return jsonOk(c, overview);
