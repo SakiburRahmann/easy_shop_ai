@@ -238,11 +238,15 @@ export class WorkersAIProvider implements AIProvider {
           messages,
           max_tokens: 2048,
           temperature: 0.2,
-        })) as { response?: string };
+        })) as WorkersAiChatResponse;
 
-        const text = extractJsonText(result?.response ?? '');
-        if (!text) {
+        const rawText = extractResponseText(result);
+        if (!rawText) {
           throw new AIUnavailableError('Workers AI returned an empty response');
+        }
+        const text = extractJsonText(rawText) ?? rawText.trim();
+        if (!text) {
+          throw new AIUnavailableError('Workers AI returned no usable JSON payload');
         }
         return { text, functionCalls: [], model: this.model };
       } catch (err) {
@@ -272,6 +276,30 @@ export class WorkersAIProvider implements AIProvider {
       return null;
     }
   }
+}
+
+/**
+ * Response shapes seen from Workers AI chat models via the binding: some
+ * models return `{ response: "<text>" }`, while llama-3.3-70b returns the
+ * full OpenAI-style completion (`choices[0].message.content`) plus a
+ * pre-parsed JSON object in `response` when the model replies with pure
+ * JSON. Handle all of them.
+ */
+interface WorkersAiChatResponse {
+  response?: unknown;
+  choices?: Array<{ message?: { content?: string } }>;
+}
+
+export function extractResponseText(result: WorkersAiChatResponse | null | undefined): string | null {
+  if (!result) return null;
+  const content = result.choices?.[0]?.message?.content;
+  if (typeof content === 'string' && content.trim()) return content;
+  if (typeof result.response === 'string' && result.response.trim()) return result.response;
+  if (result.response && typeof result.response === 'object') {
+    // Workers AI parsed the model's JSON reply into an object.
+    return JSON.stringify(result.response);
+  }
+  return null;
 }
 
 /**
