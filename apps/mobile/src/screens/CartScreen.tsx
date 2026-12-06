@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -11,15 +11,19 @@ import {
 } from 'react-native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { CartItemDTO } from '@easyshop/shared';
-import { Calendar, ChevronRight, Trash2 } from 'lucide-react-native';
+import type { CartItemDTO, ProductDTO } from '@easyshop/shared';
+import { Calendar, ChevronRight, Plus, Trash2 } from 'lucide-react-native';
 import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { apiGet } from '../lib/api';
 import {
   calculateAppliedDiscountTotal,
   formatServiceSlot,
+  isDirectMobileUpsellAddEligible,
+  pickMobileCartUpsells,
   sanitizeCartQuantity,
+  selectMobileUpsellSeeds,
 } from '../lib/commerce-helpers';
 import { analyzeCartFulfillment } from '../lib/navigation-helper';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
@@ -34,6 +38,7 @@ export function CartScreen({ navigation }: Props) {
     cart,
     loading,
     appliedPromos,
+    addItem,
     updateQuantity,
     removeItem,
     replaceItemSlot,
@@ -44,6 +49,47 @@ export function CartScreen({ navigation }: Props) {
   const [promoByStore, setPromoByStore] = useState<Record<string, string>>({});
   const [slotModalItem, setSlotModalItem] = useState<CartItemDTO | null>(null);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [busyUpsellId, setBusyUpsellId] = useState<string | null>(null);
+  const [upsellCandidatesByStore, setUpsellCandidatesByStore] = useState<
+    Record<string, ProductDTO[]>
+  >({});
+  const fetchedSeedByStoreRef = useRef<Record<string, string>>({});
+
+  const upsellSeeds = useMemo(() => selectMobileUpsellSeeds(cart.stores), [cart.stores]);
+  const upsellSeedSignature = upsellSeeds
+    .map((s) => `${s.storeId}:${s.seedSlugOrId}`)
+    .join('|');
+
+  useEffect(() => {
+    if (upsellSeeds.length === 0) return;
+    let cancelled = false;
+    for (const seed of upsellSeeds) {
+      if (fetchedSeedByStoreRef.current[seed.storeId] === seed.seedSlugOrId) continue;
+      fetchedSeedByStoreRef.current[seed.storeId] = seed.seedSlugOrId;
+      void apiGet<{ products: ProductDTO[] }>(
+        `/products/${encodeURIComponent(seed.seedSlugOrId)}/related?limit=6`
+      )
+        .then(({ data }) => {
+          if (cancelled) return;
+          setUpsellCandidatesByStore((prev) => ({
+            ...prev,
+            [seed.storeId]: data.products ?? [],
+          }));
+        })
+        .catch(() => {
+          // Non-blocking cart upsells
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upsellSeedSignature]);
+
+  const cartProductIds = useMemo(
+    () => new Set(cart.items.map((item) => item.productId)),
+    [cart.items]
+  );
 
   if (loading && !cart.items.length) return <LoadingView label="Loading cart..." />;
 
@@ -111,6 +157,21 @@ export function CartScreen({ navigation }: Props) {
     }
   }
 
+  async function handleAddUpsell(product: ProductDTO) {
+    if (busyUpsellId) return;
+    setBusyUpsellId(product.id);
+    try {
+      await addItem({ productId: product.id, quantity: 1 });
+    } catch (err) {
+      Alert.alert(
+        'Could not add item',
+        err instanceof Error ? err.message : 'Unable to add recommended product to cart'
+      );
+    } finally {
+      setBusyUpsellId(null);
+    }
+  }
+
   async function validatePromo(storeId: string, subtotalCents: number, currency?: string) {
     const code = (promoByStore[storeId] || '').trim().toUpperCase();
     if (!code) return;
@@ -145,6 +206,12 @@ export function CartScreen({ navigation }: Props) {
           const applied = appliedPromos[group.store.id];
           const storeDiscount = applied ? Math.min(group.subtotalCents, applied.discountCents) : 0;
           const storeEstimatedTotal = Math.max(0, group.totalCents - storeDiscount);
+          const upsells = pickMobileCartUpsells({
+            storeId: group.store.id,
+            cartProductIds,
+            candidates: upsellCandidatesByStore[group.store.id] ?? [],
+            limit: 3,
+          });
 
           return (
             <View key={group.store.id} style={styles.storeGroup}>
@@ -163,6 +230,8 @@ export function CartScreen({ navigation }: Props) {
               {group.items.map((item) => {
                 const slotText = formatServiceSlot(item.serviceSlot);
                 const itemBusy = busyItemId === item.id;
+                const thumbUri = item.product.images[0];
+
                 return (
                   <View key={item.id} style={styles.itemRow}>
                     <TouchableOpacity
@@ -172,14 +241,15 @@ export function CartScreen({ navigation }: Props) {
                         openProductDetail(item.product.slug || item.productId, group.store.slug)
                       }
                     >
-                      <Image
-                        source={{
-                          uri:
-                            item.product.images[0] ||
-                            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80',
-                        }}
-                        style={styles.thumb}
-                      />
+                      {thumbUri ? (
+                        <Image source={{ uri: thumbUri }} style={styles.thumb} />
+                      ) : (
+                        <View style={[styles.thumb, styles.thumbFallback]}>
+                          <Text style={styles.thumbInitial}>
+                            {item.product.title.slice(0, 1).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
                     </TouchableOpacity>
                     <View style={{ flex: 1, gap: 4 }}>
                       <TouchableOpacity
@@ -199,7 +269,6 @@ export function CartScreen({ navigation }: Props) {
                       {item.fulfillmentType !== 'physical' ? (
                         <Text style={styles.itemTag}>{item.fulfillmentType.toUpperCase()}</Text>
                       ) : null}
-
                       {item.fulfillmentType === 'service' && (
                         <TouchableOpacity
                           style={styles.slotPill}
@@ -216,7 +285,6 @@ export function CartScreen({ navigation }: Props) {
                           </Text>
                         </TouchableOpacity>
                       )}
-
                       <Text style={styles.itemPrice}>
                         {formatMoney(item.lineTotalCents, group.store.currency)}
                       </Text>
@@ -288,6 +356,81 @@ export function CartScreen({ navigation }: Props) {
                 </View>
               )}
 
+              {upsells.items.length > 0 && (
+                <View style={styles.upsellBox}>
+                  <Text style={styles.upsellHeading}>
+                    {upsells.sameStoreOnly
+                      ? `Complete your order from ${group.store.name}`
+                      : 'Pairs well with your cart'}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.upsellRail}
+                  >
+                    {upsells.items.map((up) => {
+                      const canAdd = isDirectMobileUpsellAddEligible(up);
+                      const isAdding = busyUpsellId === up.id;
+                      const upThumb = up.images[0];
+                      return (
+                        <View key={up.id} style={styles.upsellCard}>
+                          <TouchableOpacity
+                            style={styles.upsellInfo}
+                            onPress={() =>
+                              openProductDetail(up.slug || up.id, up.storeSlug || group.store.slug)
+                            }
+                          >
+                            {upThumb ? (
+                              <Image source={{ uri: upThumb }} style={styles.upsellThumb} />
+                            ) : (
+                              <View style={[styles.upsellThumb, styles.thumbFallback]}>
+                                <Text style={styles.thumbInitial}>
+                                  {up.title.slice(0, 1).toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.upsellTitle} numberOfLines={2}>
+                                {up.title}
+                              </Text>
+                              <Text style={styles.upsellPrice}>
+                                {formatMoney(up.priceCents, upsells.sameStoreOnly ? group.store.currency : undefined)}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                          {canAdd ? (
+                            <TouchableOpacity
+                              style={[styles.upsellAddBtn, isAdding ? { opacity: 0.55 } : null]}
+                              disabled={Boolean(busyUpsellId)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Add ${up.title} to cart`}
+                              onPress={() => void handleAddUpsell(up)}
+                            >
+                              <Plus size={13} color="#FFFFFF" />
+                              <Text style={styles.upsellAddTxt}>
+                                {isAdding ? 'Adding...' : 'Add'}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <TouchableOpacity
+                              style={styles.upsellViewBtn}
+                              onPress={() =>
+                                openProductDetail(
+                                  up.slug || up.id,
+                                  up.storeSlug || group.store.slug
+                                )
+                              }
+                            >
+                              <Text style={styles.upsellViewTxt}>Book slot</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
               <View style={styles.breakdown}>
                 <Text style={styles.bdText}>
                   Subtotal: {formatMoney(group.subtotalCents, group.store.currency)} · Shipping:{' '}
@@ -306,12 +449,10 @@ export function CartScreen({ navigation }: Props) {
             </View>
           );
         })}
-
         <TouchableOpacity style={styles.ordersLink} onPress={() => navigation.navigate('Orders')}>
           <Text style={styles.ordersLinkText}>View Order History →</Text>
         </TouchableOpacity>
       </ScrollView>
-
       <View style={styles.footer}>
         <View style={styles.totalRow}>
           <View>
@@ -343,7 +484,6 @@ export function CartScreen({ navigation }: Props) {
           />
         )}
       </View>
-
       <ServiceSlotModal
         visible={Boolean(slotModalItem)}
         productSlug={slotModalItem?.product.slug || slotModalItem?.productId || ''}
@@ -397,6 +537,8 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   thumb: { width: 72, height: 72, borderRadius: RADII.md, backgroundColor: COLORS.surfaceAlt },
+  thumbFallback: { alignItems: 'center', justifyContent: 'center' },
+  thumbInitial: { fontSize: 18, fontWeight: '700', color: COLORS.inkMuted },
   itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   itemMeta: { fontSize: 12, color: COLORS.inkMuted },
   itemTag: { fontSize: 10, fontWeight: '700', color: COLORS.primary },
@@ -451,6 +593,59 @@ const styles = StyleSheet.create({
   },
   appliedPromoText: { fontSize: 12, fontWeight: '700', color: COLORS.success },
   removePromoText: { fontSize: 12, fontWeight: '700', color: COLORS.danger },
+  upsellBox: {
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    paddingTop: 10,
+    gap: 8,
+  },
+  upsellHeading: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.inkMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  upsellRail: { gap: 10, paddingRight: 6 },
+  upsellCard: {
+    width: 196,
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    padding: 10,
+    gap: 8,
+    justifyContent: 'space-between',
+  },
+  upsellInfo: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  upsellThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  upsellTitle: { fontSize: 12, fontWeight: '700', color: COLORS.ink },
+  upsellPrice: { fontSize: 12, fontWeight: '600', color: COLORS.inkSoft, marginTop: 2 },
+  upsellAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: COLORS.ink,
+    borderRadius: RADII.sm,
+    paddingVertical: 7,
+  },
+  upsellAddTxt: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+  upsellViewBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.sm,
+    paddingVertical: 6,
+  },
+  upsellViewTxt: { fontSize: 12, fontWeight: '600', color: COLORS.ink },
   breakdown: { borderTopWidth: 1, borderColor: COLORS.border, paddingTop: 8 },
   bdText: { fontSize: 12, color: COLORS.inkMuted },
   ordersLink: { alignItems: 'center', paddingVertical: 10 },
