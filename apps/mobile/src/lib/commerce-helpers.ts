@@ -1,0 +1,324 @@
+import { createDefaultAst, type OrderStatus, type PageBuilderAST } from '@easyshop/shared';
+
+export interface AppliedPromo {
+  code: string;
+  discountCents: number;
+  type?: 'percentage' | 'fixed';
+  value?: number;
+}
+
+export interface ServiceSlotValue {
+  dayOfWeek?: number;
+  date?: string;
+  startTime: string;
+  endTime: string;
+  available: boolean;
+}
+
+export function toDiscountCodesPayload(
+  appliedByStore: Record<string, AppliedPromo>
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [storeId, promo] of Object.entries(appliedByStore)) {
+    const code = promo?.code?.trim().toUpperCase();
+    if (code) out[storeId] = code;
+  }
+  return out;
+}
+
+export function calculateAppliedDiscountTotal(
+  appliedByStore: Record<string, AppliedPromo>,
+  storeGroups: Array<{ store: { id: string }; subtotalCents: number }>
+): number {
+  let sum = 0;
+  for (const group of storeGroups) {
+    const promo = appliedByStore[group.store.id];
+    if (!promo || promo.discountCents <= 0) continue;
+    sum += Math.min(group.subtotalCents, Math.max(0, promo.discountCents));
+  }
+  return sum;
+}
+
+export function prunePromosForStores(
+  prev: Record<string, AppliedPromo>,
+  activeStoreIds: string[]
+): Record<string, AppliedPromo> {
+  const allowed = new Set(activeStoreIds);
+  const next: Record<string, AppliedPromo> = {};
+  for (const [storeId, promo] of Object.entries(prev)) {
+    if (allowed.has(storeId) && promo?.code) {
+      next[storeId] = promo;
+    }
+  }
+  return next;
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function formatServiceSlot(slot: Record<string, unknown> | ServiceSlotValue | null | undefined): string {
+  if (!slot || typeof slot !== 'object') return '';
+  const rec = slot as Record<string, unknown>;
+  const parts: string[] = [];
+  if (typeof rec.date === 'string' && rec.date.trim()) {
+    const dateStr = rec.date.trim();
+    const parsed = new Date(`${dateStr}T12:00:00Z`);
+    if (!Number.isNaN(parsed.getTime())) {
+      parts.push(
+        parsed.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+      );
+    } else {
+      parts.push(dateStr);
+    }
+  } else if (typeof rec.dayOfWeek === 'number' && WEEKDAYS[rec.dayOfWeek]) {
+    parts.push(`${WEEKDAYS[rec.dayOfWeek]}days`);
+  }
+
+  const start = typeof rec.startTime === 'string' ? rec.startTime.trim() : '';
+  const end = typeof rec.endTime === 'string' ? rec.endTime.trim() : '';
+  if (start && end) parts.push(`${start} – ${end}`);
+  else if (start) parts.push(start);
+  return parts.join(' · ');
+}
+
+export function addMinutesToTime(time: string, minutes: number): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!match) return time;
+  const total = (Number(match[1]) * 60 + Number(match[2]) + Math.round(minutes)) % 1440;
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+}
+
+export function todayIsoDate(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function buildCustomServiceSlot(input: {
+  date: string;
+  startTime: string;
+  durationMins?: number;
+}): ServiceSlotValue | null {
+  const date = input.date.trim();
+  const startTime = input.startTime.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(startTime)) return null;
+  const duration = Math.max(15, Math.min(1440, Math.round(input.durationMins ?? 60)));
+  return {
+    date,
+    startTime: startTime.padStart(5, '0'),
+    endTime: addMinutesToTime(startTime, duration),
+    available: true,
+  };
+}
+
+export function isOrderCancellable(status: OrderStatus | string): boolean {
+  return status === 'pending' || status === 'confirmed' || status === 'processing';
+}
+
+export function getSellerNextOrderStatuses(
+  status: OrderStatus | string
+): Array<{ status: 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'; label: string }> {
+  switch (status) {
+    case 'pending':
+      return [
+        { status: 'confirmed', label: 'Confirm' },
+        { status: 'processing', label: 'Process' },
+        { status: 'shipped', label: 'Mark Shipped' },
+        { status: 'cancelled', label: 'Cancel' },
+      ];
+    case 'confirmed':
+      return [
+        { status: 'processing', label: 'Start Processing' },
+        { status: 'shipped', label: 'Mark Shipped' },
+        { status: 'cancelled', label: 'Cancel' },
+      ];
+    case 'processing':
+      return [
+        { status: 'shipped', label: 'Mark Shipped' },
+        { status: 'cancelled', label: 'Cancel' },
+      ];
+    case 'shipped':
+      return [{ status: 'delivered', label: 'Mark Delivered' }];
+    default:
+      return [];
+  }
+}
+
+export interface RawAbandonedCartItemRow {
+  id: string;
+  cart_id?: string | null;
+  quantity?: number | null;
+  created_at?: string | null;
+  products?: {
+    id?: string;
+    title?: string;
+    price_cents?: number;
+  } | null;
+  carts?: {
+    id?: string;
+    user_id?: string | null;
+    nudge_discount_code?: string | null;
+    profiles?: {
+      email?: string | null;
+      full_name?: string | null;
+    } | null;
+  } | null;
+}
+
+export interface GroupedAbandonedCart {
+  cartId: string;
+  customerName: string;
+  customerEmail: string | null;
+  nudgeDiscountCode: string | null;
+  createdAt: string;
+  itemCount: number;
+  totalCents: number;
+  items: Array<{ id: string; title: string; quantity: number; priceCents: number }>;
+}
+
+export function groupAbandonedCarts(rows: RawAbandonedCartItemRow[]): GroupedAbandonedCart[] {
+  const byCart = new Map<string, GroupedAbandonedCart>();
+  for (const row of rows) {
+    const cartId = String(row.cart_id || row.carts?.id || '').trim();
+    if (!cartId) continue;
+
+    const existing = byCart.get(cartId);
+    const qty = Math.max(1, Number(row.quantity ?? 1));
+    const priceCents = Math.max(0, Number(row.products?.price_cents ?? 0));
+    const title = String(row.products?.title ?? 'Cart item');
+    const profile = row.carts?.profiles ?? null;
+
+    if (!existing) {
+      byCart.set(cartId, {
+        cartId,
+        customerName: profile?.full_name?.trim() || profile?.email?.trim() || `Shopper ${cartId.slice(0, 6)}`,
+        customerEmail: profile?.email?.trim() || null,
+        nudgeDiscountCode: row.carts?.nudge_discount_code ?? null,
+        createdAt: String(row.created_at ?? ''),
+        itemCount: qty,
+        totalCents: priceCents * qty,
+        items: [{ id: row.id, title, quantity: qty, priceCents }],
+      });
+    } else {
+      existing.itemCount += qty;
+      existing.totalCents += priceCents * qty;
+      existing.items.push({ id: row.id, title, quantity: qty, priceCents });
+    }
+  }
+  return [...byCart.values()];
+}
+
+export interface MobileStoreTemplate {
+  id: string;
+  name: string;
+  categoryId: string;
+  badge: string;
+  primaryColor: string;
+  accentColor: string;
+  heroSubheadline: string;
+}
+
+export const MOBILE_STORE_TEMPLATES: MobileStoreTemplate[] = [
+  {
+    id: 'minimal-editorial',
+    name: 'Minimal Editorial',
+    categoryId: 'other-general',
+    badge: 'Universal Flagship',
+    primaryColor: '#111827',
+    accentColor: '#0F766E',
+    heroSubheadline: 'Curated essentials crafted with transparent pricing and instant Store AI help.',
+  },
+  {
+    id: 'fashion-atelier',
+    name: 'Atelier Lookbook',
+    categoryId: 'fashion-apparel',
+    badge: 'Fashion & Apparel',
+    primaryColor: '#1C1917',
+    accentColor: '#B45309',
+    heroSubheadline: 'Seasonal silhouettes, tailored fits, and responsibly sourced fabrics.',
+  },
+  {
+    id: 'tech-obsidian',
+    name: 'Obsidian Hardware',
+    categoryId: 'electronics-tech',
+    badge: 'Electronics & Tech',
+    primaryColor: '#0F172A',
+    accentColor: '#2563EB',
+    heroSubheadline: 'Precision-engineered hardware with verified specs and live compatibility guidance.',
+  },
+  {
+    id: 'beauty-botanical',
+    name: 'Botanical Apothecary',
+    categoryId: 'beauty-personal-care',
+    badge: 'Beauty & Care',
+    primaryColor: '#3B2F2F',
+    accentColor: '#BE185D',
+    heroSubheadline: 'Clean formulations designed for daily rituals and glowing skin.',
+  },
+  {
+    id: 'wellness-studio',
+    name: 'Calm Studio Booking',
+    categoryId: 'services-consulting',
+    badge: 'Services & Booking',
+    primaryColor: '#064E3B',
+    accentColor: '#0D9488',
+    heroSubheadline: 'Book tailored 1-on-1 sessions and expert consultations in seconds.',
+  },
+  {
+    id: 'b2b-industrial',
+    name: 'Enterprise Wholesale',
+    categoryId: 'b2b-wholesale',
+    badge: 'B2B & Wholesale',
+    primaryColor: '#1E293B',
+    accentColor: '#EA580C',
+    heroSubheadline: 'Volume-tiered pricing, dedicated quotes, and reliable commercial fulfillment.',
+  },
+  {
+    id: 'digital-creator',
+    name: 'Creator Digital Vault',
+    categoryId: 'digital-media',
+    badge: 'Digital Downloads',
+    primaryColor: '#312E81',
+    accentColor: '#7C3AED',
+    heroSubheadline: 'Instant digital toolkits, templates, and resources delivered upon checkout.',
+  },
+  {
+    id: 'food-artisan',
+    name: 'Artisan Pantry',
+    categoryId: 'food-beverage',
+    badge: 'Food & Beverage',
+    primaryColor: '#431407',
+    accentColor: '#D97706',
+    heroSubheadline: 'Small-batch roasts, pantry staples, and fresh local deliveries.',
+  },
+];
+
+export function getMobileTemplatesForCategory(categoryId?: string | null): MobileStoreTemplate[] {
+  if (!categoryId) return MOBILE_STORE_TEMPLATES;
+  const exact = MOBILE_STORE_TEMPLATES.filter((t) => t.categoryId === categoryId);
+  const rest = MOBILE_STORE_TEMPLATES.filter((t) => t.categoryId !== categoryId);
+  return [...exact, ...rest];
+}
+
+export function buildMobileTemplateAst(input: {
+  templateId: string;
+  storeName: string;
+  tagline?: string;
+}): PageBuilderAST {
+  const tpl =
+    MOBILE_STORE_TEMPLATES.find((t) => t.id === input.templateId) ?? MOBILE_STORE_TEMPLATES[0]!;
+  return createDefaultAst({
+    storeName: input.storeName,
+    tagline: input.tagline?.trim() || tpl.heroSubheadline,
+    primaryColor: tpl.primaryColor,
+    accentColor: tpl.accentColor,
+  });
+}

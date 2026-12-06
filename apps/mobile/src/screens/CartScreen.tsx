@@ -10,20 +10,34 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Trash2 } from 'lucide-react-native';
+import type { CartItemDTO } from '@easyshop/shared';
+import { Calendar, Trash2 } from 'lucide-react-native';
 import type { CartStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { apiPost } from '../lib/api';
+import { calculateAppliedDiscountTotal, formatServiceSlot } from '../lib/commerce-helpers';
+import { analyzeCartFulfillment } from '../lib/navigation-helper';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
+import { ServiceSlotModal } from '../components/ServiceSlotModal';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Cart'>;
 
 export function CartScreen({ navigation }: Props) {
   const { user } = useAuth();
-  const { cart, loading, updateQuantity, removeItem, refreshCart } = useCart();
+  const {
+    cart,
+    loading,
+    appliedPromos,
+    updateQuantity,
+    removeItem,
+    replaceItemSlot,
+    applyPromoCode,
+    removePromoCode,
+    refreshCart,
+  } = useCart();
   const [promoByStore, setPromoByStore] = useState<Record<string, string>>({});
+  const [slotModalItem, setSlotModalItem] = useState<CartItemDTO | null>(null);
 
   if (loading && !cart.items.length) return <LoadingView label="Loading cart..." />;
 
@@ -40,12 +54,17 @@ export function CartScreen({ navigation }: Props) {
     );
   }
 
-  async function validatePromo(storeId: string) {
+  const fulfillment = analyzeCartFulfillment(cart.items);
+  const totalDiscountCents = calculateAppliedDiscountTotal(appliedPromos, cart.stores);
+  const netGrandTotalCents = Math.max(0, cart.totals.totalCents - totalDiscountCents);
+
+  async function validatePromo(storeId: string, subtotalCents: number) {
     const code = (promoByStore[storeId] || '').trim().toUpperCase();
     if (!code) return;
     try {
-      await apiPost('/discounts/validate', { storeId, code });
-      Alert.alert('Promo Valid', `Code ${code} will be applied at checkout.`);
+      const promo = await applyPromoCode(storeId, code, subtotalCents);
+      setPromoByStore((prev) => ({ ...prev, [storeId]: '' }));
+      Alert.alert('Promo Applied', `Saved ${formatMoney(promo.discountCents)} with ${promo.code}.`);
     } catch (err) {
       Alert.alert('Invalid Code', err instanceof Error ? err.message : 'Code unavailable');
     }
@@ -54,85 +73,151 @@ export function CartScreen({ navigation }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        {cart.stores.map((group) => (
-          <View key={group.store.id} style={styles.storeGroup}>
-            <Text style={styles.storeTitle}>{group.store.name}</Text>
-            {group.items.map((item) => (
-              <View key={item.id} style={styles.itemRow}>
-                <Image
-                  source={{
-                    uri:
-                      item.product.images[0] ||
-                      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80',
-                  }}
-                  style={styles.thumb}
-                />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.itemTitle} numberOfLines={2}>
-                    {item.product.title}
-                  </Text>
-                  {item.variant?.title ? (
-                    <Text style={styles.itemMeta}>{item.variant.title}</Text>
-                  ) : null}
-                  {item.fulfillmentType !== 'physical' ? (
-                    <Text style={styles.itemTag}>{item.fulfillmentType.toUpperCase()}</Text>
-                  ) : null}
-                  <Text style={styles.itemPrice}>
-                    {formatMoney(item.lineTotalCents, group.store.currency)}
-                  </Text>
-                  <View style={styles.qtyBar}>
-                    <TouchableOpacity
-                      style={styles.qtyBtn}
-                      onPress={() => void updateQuantity(item.id, Math.max(0, item.quantity - 1))}
-                    >
-                      <Text>−</Text>
-                    </TouchableOpacity>
-                    <Text style={{ fontWeight: '700', minWidth: 20, textAlign: 'center' }}>
-                      {item.quantity}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.qtyBtn}
-                      onPress={() => void updateQuantity(item.id, item.quantity + 1)}
-                    >
-                      <Text>+</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={{ marginLeft: 'auto' }}
-                      onPress={() => void removeItem(item.id)}
-                    >
-                      <Trash2 size={17} color={COLORS.danger} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            ))}
-
-            <View style={styles.promoRow}>
-              <TextInput
-                style={styles.promoInput}
-                placeholder="Promo code"
-                autoCapitalize="characters"
-                value={promoByStore[group.store.id] || ''}
-                onChangeText={(txt) =>
-                  setPromoByStore((prev) => ({ ...prev, [group.store.id]: txt }))
-                }
-              />
-              <TouchableOpacity
-                style={styles.applyBtn}
-                onPress={() => void validatePromo(group.store.id)}
-              >
-                <Text style={styles.applyText}>Apply</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.breakdown}>
-              <Text style={styles.bdText}>
-                Subtotal: {formatMoney(group.subtotalCents, group.store.currency)} · Shipping:{' '}
-                {formatMoney(group.shippingCents, group.store.currency)}
-              </Text>
-            </View>
+        {fulfillment.missingServiceSlotCount > 0 && (
+          <View style={styles.warningCard}>
+            <Text style={styles.warningTitle}>
+              {fulfillment.missingServiceSlotCount} service booking
+              {fulfillment.missingServiceSlotCount === 1 ? ' needs' : 's need'} a time slot
+            </Text>
+            <Text style={styles.warningSub}>
+              Pick a date and time on each service item below before placing your order.
+            </Text>
           </View>
-        ))}
+        )}
+
+        {cart.stores.map((group) => {
+          const applied = appliedPromos[group.store.id];
+          const storeDiscount = applied ? Math.min(group.subtotalCents, applied.discountCents) : 0;
+          const storeEstimatedTotal = Math.max(0, group.totalCents - storeDiscount);
+
+          return (
+            <View key={group.store.id} style={styles.storeGroup}>
+              <Text style={styles.storeTitle}>{group.store.name}</Text>
+              {group.items.map((item) => {
+                const slotText = formatServiceSlot(item.serviceSlot);
+                return (
+                  <View key={item.id} style={styles.itemRow}>
+                    <Image
+                      source={{
+                        uri:
+                          item.product.images[0] ||
+                          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80',
+                      }}
+                      style={styles.thumb}
+                    />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <Text style={styles.itemTitle} numberOfLines={2}>
+                        {item.product.title}
+                      </Text>
+                      {item.variant?.title ? (
+                        <Text style={styles.itemMeta}>{item.variant.title}</Text>
+                      ) : null}
+                      {item.fulfillmentType !== 'physical' ? (
+                        <Text style={styles.itemTag}>{item.fulfillmentType.toUpperCase()}</Text>
+                      ) : null}
+
+                      {item.fulfillmentType === 'service' && (
+                        <TouchableOpacity
+                          style={styles.slotPill}
+                          onPress={() => setSlotModalItem(item)}
+                        >
+                          <Calendar size={12} color={slotText ? COLORS.primary : COLORS.danger} />
+                          <Text
+                            style={[
+                              styles.slotPillTxt,
+                              !slotText ? { color: COLORS.danger } : null,
+                            ]}
+                          >
+                            {slotText ? `${slotText} (Change)` : 'Select booking time *'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      <Text style={styles.itemPrice}>
+                        {formatMoney(item.lineTotalCents, group.store.currency)}
+                      </Text>
+                      <View style={styles.qtyBar}>
+                        <TouchableOpacity
+                          style={styles.qtyBtn}
+                          onPress={() => void updateQuantity(item.id, Math.max(0, item.quantity - 1))}
+                        >
+                          <Text>−</Text>
+                        </TouchableOpacity>
+                        <Text style={{ fontWeight: '700', minWidth: 20, textAlign: 'center' }}>
+                          {item.quantity}
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.qtyBtn}
+                          onPress={() => {
+                            void updateQuantity(item.id, item.quantity + 1).catch((err) => {
+                              Alert.alert(
+                                'Stock limit',
+                                err instanceof Error ? err.message : 'Unable to update quantity'
+                              );
+                            });
+                          }}
+                        >
+                          <Text>+</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{ marginLeft: 'auto' }}
+                          onPress={() => void removeItem(item.id)}
+                        >
+                          <Trash2 size={17} color={COLORS.danger} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+
+              {applied ? (
+                <View style={styles.appliedPromoBar}>
+                  <Text style={styles.appliedPromoText}>
+                    Code {applied.code} applied (−{formatMoney(storeDiscount, group.store.currency)})
+                  </Text>
+                  <TouchableOpacity onPress={() => removePromoCode(group.store.id)}>
+                    <Text style={styles.removePromoText}>Remove</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.promoRow}>
+                  <TextInput
+                    style={styles.promoInput}
+                    placeholder="Promo code"
+                    autoCapitalize="characters"
+                    value={promoByStore[group.store.id] || ''}
+                    onChangeText={(txt) =>
+                      setPromoByStore((prev) => ({ ...prev, [group.store.id]: txt }))
+                    }
+                  />
+                  <TouchableOpacity
+                    style={styles.applyBtn}
+                    onPress={() => void validatePromo(group.store.id, group.subtotalCents)}
+                  >
+                    <Text style={styles.applyText}>Apply</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              <View style={styles.breakdown}>
+                <Text style={styles.bdText}>
+                  Subtotal: {formatMoney(group.subtotalCents, group.store.currency)} · Shipping:{' '}
+                  {formatMoney(group.shippingCents, group.store.currency)}
+                  {storeDiscount > 0
+                    ? ` · Discount: −${formatMoney(storeDiscount, group.store.currency)}`
+                    : ''}
+                  {group.taxCents > 0
+                    ? ` · Tax: ${formatMoney(group.taxCents, group.store.currency)}`
+                    : ''}
+                </Text>
+                <Text style={[styles.bdText, { fontWeight: '700', color: COLORS.ink, marginTop: 2 }]}>
+                  Store Total: {formatMoney(storeEstimatedTotal, group.store.currency)}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
 
         <TouchableOpacity style={styles.ordersLink} onPress={() => navigation.navigate('Orders')}>
           <Text style={styles.ordersLinkText}>View Order History →</Text>
@@ -141,8 +226,15 @@ export function CartScreen({ navigation }: Props) {
 
       <View style={styles.footer}>
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total ({cart.totals.itemCount} items)</Text>
-          <Text style={styles.totalVal}>{formatMoney(cart.totals.totalCents)}</Text>
+          <View>
+            <Text style={styles.totalLabel}>Total ({cart.totals.itemCount} items)</Text>
+            {totalDiscountCents > 0 && (
+              <Text style={styles.savedLabel}>
+                Promo savings: −{formatMoney(totalDiscountCents)}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.totalVal}>{formatMoney(netGrandTotalCents)}</Text>
         </View>
         {!user ? (
           <PrimaryButton
@@ -163,13 +255,35 @@ export function CartScreen({ navigation }: Props) {
           />
         )}
       </View>
+
+      <ServiceSlotModal
+        visible={Boolean(slotModalItem)}
+        productSlug={slotModalItem?.product.slug || slotModalItem?.productId || ''}
+        productTitle={slotModalItem?.product.title || 'Service Booking'}
+        currentSlot={slotModalItem?.serviceSlot ?? null}
+        onClose={() => setSlotModalItem(null)}
+        onConfirm={async (slot) => {
+          if (!slotModalItem) return;
+          await replaceItemSlot(slotModalItem, slot);
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
-  scroll: { padding: 14, paddingBottom: 130, gap: 14 },
+  scroll: { padding: 14, paddingBottom: 145, gap: 14 },
+  warningCard: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: RADII.lg,
+    padding: 12,
+    gap: 4,
+  },
+  warningTitle: { fontSize: 13, fontWeight: '800', color: '#92400E' },
+  warningSub: { fontSize: 12, color: '#92400E' },
   storeGroup: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
@@ -190,6 +304,17 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   itemMeta: { fontSize: 12, color: COLORS.inkMuted },
   itemTag: { fontSize: 10, fontWeight: '700', color: COLORS.primary },
+  slotPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  slotPillTxt: { fontSize: 11, fontWeight: '700', color: COLORS.primary },
   itemPrice: { fontSize: 15, fontWeight: '700', color: COLORS.ink },
   qtyBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   qtyBtn: {
@@ -218,6 +343,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   applyText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
+  appliedPromoBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.successSoft,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  appliedPromoText: { fontSize: 12, fontWeight: '700', color: COLORS.success },
+  removePromoText: { fontSize: 12, fontWeight: '700', color: COLORS.danger },
   breakdown: { borderTopWidth: 1, borderColor: COLORS.border, paddingTop: 8 },
   bdText: { fontSize: 12, color: COLORS.inkMuted },
   ordersLink: { alignItems: 'center', paddingVertical: 10 },
@@ -235,5 +371,6 @@ const styles = StyleSheet.create({
   },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   totalLabel: { fontSize: 14, fontWeight: '600', color: COLORS.inkSoft },
+  savedLabel: { fontSize: 11, fontWeight: '700', color: COLORS.success },
   totalVal: { fontSize: 20, fontWeight: '800', color: COLORS.ink },
 });

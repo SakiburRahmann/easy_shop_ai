@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import {
   BUSINESS_TAXONOMY,
-  createDefaultAst,
   type ChatConversationDTO,
   type ChatMessageDTO,
   type OrderDTO,
@@ -20,12 +19,41 @@ import {
   type SellerAIResponse,
   type StoreDTO,
 } from '@easyshop/shared';
-import { apiGet, apiPatch, apiPost, apiPut, WEB_APP_URL } from '../lib/api';
+import { WEB_APP_URL, apiGet, apiPatch, apiPost, apiPut } from '../lib/api';
+import {
+  buildMobileTemplateAst,
+  getMobileTemplatesForCategory,
+  getSellerNextOrderStatuses,
+  groupAbandonedCarts,
+  type RawAbandonedCartItemRow,
+} from '../lib/commerce-helpers';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
 
 type SellerTab = 'home' | 'products' | 'orders' | 'chats' | 'discounts' | 'ai' | 'store';
+
+interface SellerReturnRow {
+  id: string;
+  order_id: string;
+  status: string;
+  reason: string;
+  refund_cents?: number | null;
+  orders?: { order_number?: string; total_cents?: number } | null;
+}
+
+interface SellerQuoteRow {
+  id: string;
+  status: string;
+  customer_name: string;
+  customer_email: string;
+  quantity: number;
+  target_price_cents?: number | null;
+  quoted_unit_cents?: number | null;
+  notes?: string | null;
+  seller_response?: string | null;
+  products?: { title?: string; slug?: string } | null;
+}
 
 export function SellerDashboardScreen() {
   const { ownedStores, refreshProfile } = useAuth();
@@ -36,7 +64,9 @@ export function SellerDashboardScreen() {
   const [overview, setOverview] = useState<Record<string, any> | null>(null);
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [orders, setOrders] = useState<OrderDTO[]>([]);
-  const [abandonedCarts, setAbandonedCarts] = useState<any[]>([]);
+  const [returnsList, setReturnsList] = useState<SellerReturnRow[]>([]);
+  const [quotesList, setQuotesList] = useState<SellerQuoteRow[]>([]);
+  const [abandonedCartRows, setAbandonedCartRows] = useState<RawAbandonedCartItemRow[]>([]);
   const [chats, setChats] = useState<ChatConversationDTO[]>([]);
   const [activeChat, setActiveChat] = useState<{
     conversation: ChatConversationDTO;
@@ -46,6 +76,12 @@ export function SellerDashboardScreen() {
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [leads, setLeads] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Order / Quote / Nudge inputs
+  const [trackingByOrder, setTrackingByOrder] = useState<Record<string, string>>({});
+  const [quotePriceById, setQuotePriceById] = useState<Record<string, string>>({});
+  const [quoteNoteById, setQuoteNoteById] = useState<Record<string, string>>({});
+  const [nudgeCodeByCart, setNudgeCodeByCart] = useState<Record<string, string>>({});
 
   // Create Store Modal
   const [createStoreOpen, setCreateStoreOpen] = useState(ownedStores.length === 0);
@@ -68,6 +104,9 @@ export function SellerDashboardScreen() {
   const [aiLog, setAiLog] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
 
+  // Storefront Template Selection
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('minimal-editorial');
+
   const loadStores = useCallback(async () => {
     try {
       const { data } = await apiGet<StoreDTO[]>('/seller/stores');
@@ -86,11 +125,13 @@ export function SellerDashboardScreen() {
     if (!activeStoreId) return;
     setLoading(true);
     try {
-      const [ov, pr, or, ab, ch, di, cu] = await Promise.allSettled([
+      const [ov, pr, or, ret, qu, ab, ch, di, cu] = await Promise.allSettled([
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/overview`),
         apiGet<ProductDTO[]>(`/seller/stores/${activeStoreId}/products`),
         apiGet<OrderDTO[]>(`/seller/stores/${activeStoreId}/orders`),
-        apiGet<any[]>(`/seller/stores/${activeStoreId}/abandoned-carts`),
+        apiGet<SellerReturnRow[]>(`/seller/stores/${activeStoreId}/returns`),
+        apiGet<SellerQuoteRow[]>(`/seller/stores/${activeStoreId}/quotes`),
+        apiGet<RawAbandonedCartItemRow[]>(`/seller/stores/${activeStoreId}/abandoned-carts`),
         apiGet<ChatConversationDTO[]>(`/seller/stores/${activeStoreId}/chats`),
         apiGet<any[]>(`/seller/stores/${activeStoreId}/discounts`),
         apiGet<{ leads?: any[] }>(`/seller/stores/${activeStoreId}/customers`),
@@ -98,7 +139,9 @@ export function SellerDashboardScreen() {
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
       if (pr.status === 'fulfilled') setProducts(pr.value.data ?? []);
       if (or.status === 'fulfilled') setOrders(or.value.data ?? []);
-      if (ab.status === 'fulfilled') setAbandonedCarts(ab.value.data ?? []);
+      if (ret.status === 'fulfilled') setReturnsList(ret.value.data ?? []);
+      if (qu.status === 'fulfilled') setQuotesList(qu.value.data ?? []);
+      if (ab.status === 'fulfilled') setAbandonedCartRows(ab.value.data ?? []);
       if (ch.status === 'fulfilled') setChats(ch.value.data ?? []);
       if (di.status === 'fulfilled') setDiscounts(di.value.data ?? []);
       if (cu.status === 'fulfilled') setLeads(cu.value.data?.leads ?? []);
@@ -112,6 +155,16 @@ export function SellerDashboardScreen() {
   }, [loadStoreData]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
+  const templatesForStore = getMobileTemplatesForCategory(activeStore?.categoryId);
+
+  useEffect(() => {
+    const recommended = getMobileTemplatesForCategory(activeStore?.categoryId)[0];
+    if (recommended) {
+      setSelectedTemplateId(recommended.id);
+    }
+  }, [activeStore?.id, activeStore?.categoryId]);
+
+  const groupedAbandoned = groupAbandonedCarts(abandonedCartRows);
 
   async function handleCreateStore() {
     const cat = BUSINESS_TAXONOMY[newCatIdx] ?? BUSINESS_TAXONOMY[0];
@@ -126,6 +179,7 @@ export function SellerDashboardScreen() {
       Alert.alert('Invalid store', 'Enter a store name and valid slug.');
       return;
     }
+    const recommendedTpl = getMobileTemplatesForCategory(cat.id)[0]?.id ?? 'minimal-editorial';
     try {
       const { data } = await apiPost<{ store: StoreDTO }>('/stores', {
         name: newStoreName.trim(),
@@ -134,7 +188,7 @@ export function SellerDashboardScreen() {
         description: `Curated ${sub.name} storefront powered by EasyShop AI.`,
         categoryId: cat.id,
         subcategoryId: sub.id,
-        templateId: 'minimal-editorial',
+        templateId: recommendedTpl,
         currency: 'USD',
       });
       setCreateStoreOpen(false);
@@ -176,6 +230,78 @@ export function SellerDashboardScreen() {
     }
   }
 
+  async function handleUpdateOrderStatus(
+    orderId: string,
+    status: 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  ) {
+    if (!activeStore) return;
+    try {
+      const customTracking = (trackingByOrder[orderId] || '').trim();
+      await apiPatch(`/seller/stores/${activeStore.id}/orders/${orderId}/status`, {
+        status,
+        trackingNumber:
+          status === 'shipped'
+            ? customTracking || `TRK-${Date.now().toString(36).toUpperCase()}`
+            : undefined,
+      });
+      await loadStoreData();
+      Alert.alert('Order Updated', `Order status changed to ${status}.`);
+    } catch (err) {
+      Alert.alert('Update Failed', err instanceof Error ? err.message : 'Unable to update order');
+    }
+  }
+
+  async function handleResolveReturn(returnId: string, status: 'approved' | 'rejected' | 'refunded') {
+    if (!activeStore) return;
+    try {
+      await apiPatch(`/seller/stores/${activeStore.id}/returns/${returnId}`, {
+        status,
+        sellerNote: `Marked ${status} from Seller Studio Mobile`,
+      });
+      await loadStoreData();
+      Alert.alert('Return Updated', `Return request marked ${status}.`);
+    } catch (err) {
+      Alert.alert('Return Error', err instanceof Error ? err.message : 'Unable to resolve return');
+    }
+  }
+
+  async function handleRespondQuote(quote: SellerQuoteRow, status: 'quoted' | 'declined') {
+    if (!activeStore) return;
+    try {
+      const rawPrice = quotePriceById[quote.id];
+      const quotedUnitCents =
+        status === 'quoted' && rawPrice && rawPrice.trim()
+          ? Math.max(0, Math.round(parseFloat(rawPrice) * 100))
+          : quote.target_price_cents ?? undefined;
+      await apiPatch(`/seller/stores/${activeStore.id}/quotes/${quote.id}`, {
+        status,
+        quotedUnitCents,
+        sellerResponse:
+          (quoteNoteById[quote.id] || '').trim() ||
+          (status === 'quoted' ? 'Custom wholesale pricing offered.' : 'Unable to fulfill at this target.'),
+      });
+      await loadStoreData();
+      Alert.alert('Quote Updated', `Quote marked ${status}.`);
+    } catch (err) {
+      Alert.alert('Quote Error', err instanceof Error ? err.message : 'Unable to update quote');
+    }
+  }
+
+  async function handleNudgeCart(cartId: string) {
+    if (!activeStore) return;
+    try {
+      const code = (nudgeCodeByCart[cartId] || '').trim().toUpperCase();
+      await apiPost(`/seller/stores/${activeStore.id}/abandoned-carts/${cartId}/nudge`, {
+        ...(code ? { discountCode: code } : {}),
+        message: 'Your items are still reserved in your cart!',
+      });
+      await loadStoreData();
+      Alert.alert('Nudge Sent', 'Shopper notified.');
+    } catch (err) {
+      Alert.alert('Nudge Failed', err instanceof Error ? err.message : 'Unable to notify shopper');
+    }
+  }
+
   async function handleCreateDiscount() {
     if (!activeStoreId || !discCode.trim()) return;
     try {
@@ -196,10 +322,14 @@ export function SellerDashboardScreen() {
 
   async function openConversation(convId: string) {
     if (!activeStoreId) return;
-    const { data } = await apiGet<{ conversation: ChatConversationDTO; messages: ChatMessageDTO[] }>(
-      `/seller/stores/${activeStoreId}/chats/${convId}`
-    );
-    setActiveChat(data);
+    try {
+      const { data } = await apiGet<{ conversation: ChatConversationDTO; messages: ChatMessageDTO[] }>(
+        `/seller/stores/${activeStoreId}/chats/${convId}`
+      );
+      setActiveChat(data);
+    } catch (err) {
+      Alert.alert('Chat Error', err instanceof Error ? err.message : 'Unable to load conversation');
+    }
   }
 
   async function toggleHandoff(conv: ChatConversationDTO) {
@@ -208,18 +338,26 @@ export function SellerDashboardScreen() {
       conv.mode === 'human'
         ? `/seller/stores/${activeStoreId}/chats/${conv.id}/resume-ai`
         : `/seller/stores/${activeStoreId}/chats/${conv.id}/takeover`;
-    await apiPost(path);
-    await openConversation(conv.id);
-    await loadStoreData();
+    try {
+      await apiPost(path);
+      await openConversation(conv.id);
+      await loadStoreData();
+    } catch (err) {
+      Alert.alert('Chat Error', err instanceof Error ? err.message : 'Unable to switch chat mode');
+    }
   }
 
   async function sendSellerReply(convId: string) {
     if (!activeStoreId || !replyText.trim()) return;
-    await apiPost(`/seller/stores/${activeStoreId}/chats/${convId}/reply`, {
-      content: replyText.trim(),
-    });
-    setReplyText('');
-    await openConversation(convId);
+    try {
+      await apiPost(`/seller/stores/${activeStoreId}/chats/${convId}/reply`, {
+        content: replyText.trim(),
+      });
+      setReplyText('');
+      await openConversation(convId);
+    } catch (err) {
+      Alert.alert('Reply Failed', err instanceof Error ? err.message : 'Unable to send reply');
+    }
   }
 
   async function runSellerAI() {
@@ -244,15 +382,23 @@ export function SellerDashboardScreen() {
     }
   }
 
-  async function publishDefaultAst() {
+  async function publishTemplateAst() {
     if (!activeStore) return;
-    const ast = createDefaultAst({ storeName: activeStore.name, tagline: activeStore.tagline || activeStore.description });
-    await apiPut(`/seller/stores/${activeStore.id}/website`, {
-      templateId: 'minimal-editorial',
-      draftAst: ast,
-      publish: true,
-    });
-    Alert.alert('Published', `Live storefront updated at ${WEB_APP_URL}/store/${activeStore.slug}`);
+    try {
+      const ast = buildMobileTemplateAst({
+        templateId: selectedTemplateId,
+        storeName: activeStore.name,
+        tagline: activeStore.tagline || activeStore.description,
+      });
+      await apiPut(`/seller/stores/${activeStore.id}/website`, {
+        templateId: selectedTemplateId,
+        draftAst: ast,
+        publish: true,
+      });
+      Alert.alert('Published', `Live storefront updated at ${WEB_APP_URL}/store/${activeStore.slug}`);
+    } catch (err) {
+      Alert.alert('Publish Failed', err instanceof Error ? err.message : 'Unable to publish storefront');
+    }
   }
 
   const selCat = BUSINESS_TAXONOMY[newCatIdx] ?? BUSINESS_TAXONOMY[0];
@@ -308,6 +454,10 @@ export function SellerDashboardScreen() {
               <Text style={styles.title}>{activeStore.name} Overview</Text>
               <Text style={styles.muted}>
                 Orders: {orders.length} · Products: {products.length} · Active Chats: {chats.length}
+              </Text>
+              <Text style={styles.muted}>
+                Returns: {returnsList.length} · B2B Quotes: {quotesList.length} · Abandoned Carts:{' '}
+                {groupedAbandoned.length}
               </Text>
               <Text style={styles.muted}>
                 GMV: {formatMoney(overview?.kpis?.totalRevenueCents ?? overview?.revenueCents ?? 0)} · Live Visitors:{' '}
@@ -373,44 +523,204 @@ export function SellerDashboardScreen() {
 
           {tab === 'orders' && (
             <View style={{ gap: 12 }}>
-              {orders.map((o) => (
-                <View key={o.id} style={styles.card}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontWeight: '700' }}>#{o.orderNumber}</Text>
-                    <Badge label={o.status} tone="primary" />
-                  </View>
-                  <Text style={styles.muted}>{formatMoney(o.totalCents)}</Text>
-                  {o.status === 'pending' && (
-                    <PrimaryButton
-                      label="Mark Shipped"
-                      variant="outline"
-                      onPress={async () => {
-                        await apiPatch(`/seller/stores/${activeStore.id}/orders/${o.id}/status`, {
-                          status: 'shipped',
-                          trackingNumber: `TRK-${Date.now().toString(36).toUpperCase()}`,
-                        });
-                        await loadStoreData();
-                      }}
-                    />
-                  )}
-                </View>
-              ))}
-              {abandonedCarts.length > 0 && (
+              {orders.length === 0 && (
                 <View style={styles.card}>
-                  <Text style={styles.title}>Abandoned Carts ({abandonedCarts.length})</Text>
-                  {abandonedCarts.map((ac) => (
-                    <View key={ac.id} style={styles.subRow}>
-                      <Text style={styles.muted}>Cart {ac.id.slice(0, 8)}...</Text>
-                      <TouchableOpacity
-                        onPress={async () => {
-                          await apiPost(
-                            `/seller/stores/${activeStore.id}/abandoned-carts/${ac.id}/nudge`
-                          );
-                          Alert.alert('Nudge Sent', 'Shopper notified.');
-                        }}
-                      >
-                        <Text style={{ color: COLORS.primary, fontWeight: '700' }}>Send Nudge</Text>
-                      </TouchableOpacity>
+                  <Text style={styles.muted}>No store orders yet.</Text>
+                </View>
+              )}
+              {orders.map((o) => {
+                const nextActions = getSellerNextOrderStatuses(o.status);
+                const canShip = nextActions.some((a) => a.status === 'shipped');
+                return (
+                  <View key={o.id} style={styles.card}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontWeight: '700' }}>#{o.orderNumber}</Text>
+                      <Badge label={o.status} tone="primary" />
+                    </View>
+                    <Text style={styles.muted}>
+                      {formatMoney(o.totalCents)} · {o.paymentMethod} ({o.paymentStatus})
+                    </Text>
+                    {o.trackingNumber ? (
+                      <Text style={styles.muted}>Tracking: {o.trackingNumber}</Text>
+                    ) : null}
+                    {canShip && (
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Optional tracking number before shipping"
+                        value={trackingByOrder[o.id] || ''}
+                        onChangeText={(txt) =>
+                          setTrackingByOrder((prev) => ({ ...prev, [o.id]: txt }))
+                        }
+                      />
+                    )}
+                    {nextActions.length > 0 && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {nextActions.map((act) => (
+                          <TouchableOpacity
+                            key={act.status}
+                            style={[
+                              styles.actionChip,
+                              act.status === 'cancelled' ? styles.dangerChip : null,
+                            ]}
+                            onPress={() => void handleUpdateOrderStatus(o.id, act.status)}
+                          >
+                            <Text
+                              style={[
+                                styles.actionChipTxt,
+                                act.status === 'cancelled' ? { color: COLORS.danger } : null,
+                              ]}
+                            >
+                              {act.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
+              {returnsList.length > 0 && (
+                <View style={styles.card}>
+                  <Text style={styles.title}>Returns &amp; Refunds ({returnsList.length})</Text>
+                  {returnsList.map((ret) => (
+                    <View key={ret.id} style={styles.nestedRow}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontWeight: '700' }}>
+                          #{ret.orders?.order_number || ret.order_id.slice(0, 8)}
+                        </Text>
+                        <Badge
+                          label={ret.status}
+                          tone={
+                            ret.status === 'refunded' || ret.status === 'approved'
+                              ? 'success'
+                              : ret.status === 'rejected'
+                                ? 'danger'
+                                : 'primary'
+                          }
+                        />
+                      </View>
+                      <Text style={styles.muted}>{ret.reason}</Text>
+                      {(ret.status === 'requested' || ret.status === 'approved') && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                          {ret.status === 'requested' && (
+                            <TouchableOpacity
+                              style={styles.actionChip}
+                              onPress={() => void handleResolveReturn(ret.id, 'approved')}
+                            >
+                              <Text style={styles.actionChipTxt}>Approve</Text>
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={styles.actionChip}
+                            onPress={() => void handleResolveReturn(ret.id, 'refunded')}
+                          >
+                            <Text style={styles.actionChipTxt}>Refund &amp; Restock</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={[styles.actionChip, styles.dangerChip]}
+                            onPress={() => void handleResolveReturn(ret.id, 'rejected')}
+                          >
+                            <Text style={[styles.actionChipTxt, { color: COLORS.danger }]}>Reject</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {quotesList.length > 0 && (
+                <View style={styles.card}>
+                  <Text style={styles.title}>B2B Quote Requests ({quotesList.length})</Text>
+                  {quotesList.map((q) => (
+                    <View key={q.id} style={styles.nestedRow}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontWeight: '700' }}>
+                          {q.products?.title || 'Wholesale Inquiry'} ({q.quantity}x)
+                        </Text>
+                        <Badge label={q.status} tone="primary" />
+                      </View>
+                      <Text style={styles.muted}>
+                        {q.customer_name} ({q.customer_email})
+                        {typeof q.target_price_cents === 'number'
+                          ? ` · Target ${formatMoney(q.target_price_cents)}/unit`
+                          : ''}
+                      </Text>
+                      {q.notes ? <Text style={styles.muted}>{q.notes}</Text> : null}
+                      {q.status === 'open' || q.status === 'pending' ? (
+                        <View style={{ gap: 6 }}>
+                          <TextInput
+                            style={styles.input}
+                            placeholder="Quoted unit price (USD)"
+                            keyboardType="decimal-pad"
+                            value={quotePriceById[q.id] || ''}
+                            onChangeText={(txt) =>
+                              setQuotePriceById((prev) => ({ ...prev, [q.id]: txt }))
+                            }
+                          />
+                          <TextInput
+                            style={styles.input}
+                            placeholder="Seller response note"
+                            value={quoteNoteById[q.id] || ''}
+                            onChangeText={(txt) =>
+                              setQuoteNoteById((prev) => ({ ...prev, [q.id]: txt }))
+                            }
+                          />
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            <TouchableOpacity
+                              style={styles.actionChip}
+                              onPress={() => void handleRespondQuote(q, 'quoted')}
+                            >
+                              <Text style={styles.actionChipTxt}>Send Quote</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.actionChip, styles.dangerChip]}
+                              onPress={() => void handleRespondQuote(q, 'declined')}
+                            >
+                              <Text style={[styles.actionChipTxt, { color: COLORS.danger }]}>
+                                Decline
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ) : null}
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {groupedAbandoned.length > 0 && (
+                <View style={styles.card}>
+                  <Text style={styles.title}>Abandoned Carts ({groupedAbandoned.length})</Text>
+                  {groupedAbandoned.map((ac) => (
+                    <View key={ac.cartId} style={styles.nestedRow}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontWeight: '700' }}>{ac.customerName}</Text>
+                        <Text style={styles.muted}>
+                          {ac.itemCount} items · {formatMoney(ac.totalCents)}
+                        </Text>
+                      </View>
+                      <Text style={styles.muted} numberOfLines={2}>
+                        {ac.items.map((it) => `${it.title} ×${it.quantity}`).join(', ')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                        <TextInput
+                          style={[styles.input, { flex: 1 }]}
+                          placeholder="Optional promo code (e.g. SAVE10)"
+                          autoCapitalize="characters"
+                          value={nudgeCodeByCart[ac.cartId] ?? ac.nudgeDiscountCode ?? ''}
+                          onChangeText={(txt) =>
+                            setNudgeCodeByCart((prev) => ({ ...prev, [ac.cartId]: txt }))
+                          }
+                        />
+                        <TouchableOpacity
+                          style={styles.actionChip}
+                          onPress={() => void handleNudgeCart(ac.cartId)}
+                        >
+                          <Text style={styles.actionChipTxt}>Send Nudge</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   ))}
                 </View>
@@ -539,13 +849,36 @@ export function SellerDashboardScreen() {
 
           {tab === 'store' && (
             <View style={styles.card}>
-              <Text style={styles.title}>Online Storefront &amp; Publish</Text>
+              <Text style={styles.title}>Online Storefront &amp; Templates</Text>
               <Text style={styles.muted}>
                 Shareable URL: {WEB_APP_URL}/store/{activeStore.slug}
               </Text>
+              <Text style={{ fontWeight: '700', marginTop: 4 }}>Choose Storefront Template</Text>
+              <View style={{ gap: 8 }}>
+                {templatesForStore.map((tpl) => {
+                  const active = selectedTemplateId === tpl.id;
+                  return (
+                    <TouchableOpacity
+                      key={tpl.id}
+                      style={[styles.tplCard, active ? styles.tplCardActive : null]}
+                      onPress={() => setSelectedTemplateId(tpl.id)}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View style={[styles.swatch, { backgroundColor: tpl.primaryColor }]} />
+                        <View style={[styles.swatch, { backgroundColor: tpl.accentColor }]} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontWeight: '700', color: COLORS.ink }}>{tpl.name}</Text>
+                          <Text style={{ fontSize: 11, color: COLORS.inkMuted }}>{tpl.badge}</Text>
+                        </View>
+                        {active ? <Badge label="Selected" tone="primary" /> : null}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
               <PrimaryButton
-                label="Publish Storefront AST Now"
-                onPress={() => void publishDefaultAst()}
+                label="Publish Storefront Template"
+                onPress={() => void publishTemplateAst()}
               />
             </View>
           )}
@@ -649,6 +982,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
+  nestedRow: {
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    paddingTop: 10,
+    gap: 6,
+  },
   title: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
   muted: { fontSize: 13, color: COLORS.inkSoft },
   input: {
@@ -660,6 +999,16 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     fontSize: 14,
   },
+  actionChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADII.md,
+    backgroundColor: COLORS.primarySoft,
+  },
+  dangerChip: {
+    backgroundColor: '#FEE2E2',
+  },
+  actionChipTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
   shareBtn: {
     marginTop: 4,
     padding: 10,
@@ -667,5 +1016,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   shareTxt: { color: COLORS.primary, fontWeight: '700', fontSize: 12 },
-  subRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
+  tplCard: {
+    padding: 10,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  tplCardActive: {
+    borderColor: COLORS.ink,
+    backgroundColor: COLORS.surface,
+  },
+  swatch: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
 });

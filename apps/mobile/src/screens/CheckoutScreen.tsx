@@ -9,20 +9,34 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { OrderDTO } from '@easyshop/shared';
+import type { CartItemDTO, OrderDTO } from '@easyshop/shared';
 import type { CartStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { apiPost, createIdempotencyKey } from '../lib/api';
+import {
+  calculateAppliedDiscountTotal,
+  formatServiceSlot,
+  toDiscountCodesPayload,
+} from '../lib/commerce-helpers';
 import { analyzeCartFulfillment } from '../lib/navigation-helper';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { PrimaryButton } from '../components/UIKit';
+import { ServiceSlotModal } from '../components/ServiceSlotModal';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Checkout'>;
 
 export function CheckoutScreen({ navigation }: Props) {
   const { profile } = useAuth();
-  const { cart, refreshCart } = useCart();
+  const {
+    cart,
+    appliedPromos,
+    applyPromoCode,
+    removePromoCode,
+    clearAppliedPromos,
+    replaceItemSlot,
+    refreshCart,
+  } = useCart();
   const fulfillment = analyzeCartFulfillment(cart.items);
 
   const saved0 = profile?.savedAddresses?.[0];
@@ -36,9 +50,37 @@ export function CheckoutScreen({ navigation }: Props) {
   const [country, setCountry] = useState(saved0?.country || 'US');
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'simulated_card'>('cod');
   const [notes, setNotes] = useState('');
+  const [promoInputs, setPromoInputs] = useState<Record<string, string>>({});
+  const [slotModalItem, setSlotModalItem] = useState<CartItemDTO | null>(null);
   const [placing, setPlacing] = useState(false);
 
+  const missingServiceItems = cart.items.filter(
+    (item) => item.fulfillmentType === 'service' && !formatServiceSlot(item.serviceSlot)
+  );
+  const totalDiscountCents = calculateAppliedDiscountTotal(appliedPromos, cart.stores);
+  const netGrandTotalCents = Math.max(0, cart.totals.totalCents - totalDiscountCents);
+
+  async function handleApplyStorePromo(storeId: string, subtotalCents: number) {
+    const code = (promoInputs[storeId] || '').trim().toUpperCase();
+    if (!code) return;
+    try {
+      const promo = await applyPromoCode(storeId, code, subtotalCents);
+      setPromoInputs((prev) => ({ ...prev, [storeId]: '' }));
+      Alert.alert('Promo Applied', `${promo.code} saved ${formatMoney(promo.discountCents)}.`);
+    } catch (err) {
+      Alert.alert('Invalid Promo Code', err instanceof Error ? err.message : 'Code ineligible');
+    }
+  }
+
   async function placeOrder() {
+    if (fulfillment.missingServiceSlotCount > 0 || missingServiceItems.length > 0) {
+      Alert.alert(
+        'Booking Time Required',
+        'Please select a date and time for every bookable service item before placing your order.'
+      );
+      return;
+    }
+
     if (fulfillment.requiresShippingAddress) {
       if (!recipientName.trim() || !phone.trim() || !line1.trim() || !city.trim() || !postalCode.trim()) {
         Alert.alert('Shipping Address Required', 'Please fill out all shipping fields.');
@@ -63,10 +105,11 @@ export function CheckoutScreen({ navigation }: Props) {
               isDefault: false,
             }
           : undefined,
-        discountCodesByStore: {},
+        discountCodesByStore: toDiscountCodesPayload(appliedPromos),
         notes: notes.trim() || undefined,
       });
 
+      clearAppliedPromos();
       await refreshCart();
       Alert.alert(
         'Order Confirmed',
@@ -82,6 +125,28 @@ export function CheckoutScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
+      {missingServiceItems.length > 0 && (
+        <View style={styles.warningCard}>
+          <Text style={styles.warningTitle}>Service Booking Time Needed</Text>
+          <Text style={styles.warningSub}>
+            Select a date and time for each service below before confirming checkout.
+          </Text>
+          {missingServiceItems.map((item) => (
+            <View key={item.id} style={styles.slotFixRow}>
+              <Text style={styles.slotFixTitle} numberOfLines={1}>
+                {item.product.title}
+              </Text>
+              <TouchableOpacity
+                style={styles.slotFixBtn}
+                onPress={() => setSlotModalItem(item)}
+              >
+                <Text style={styles.slotFixBtnTxt}>Choose Time</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      )}
+
       {fulfillment.requiresShippingAddress ? (
         <View style={styles.card}>
           <Text style={styles.title}>Shipping Address</Text>
@@ -156,12 +221,62 @@ export function CheckoutScreen({ navigation }: Props) {
         />
       </View>
 
+      {cart.stores.length > 0 && (
+        <View style={styles.card}>
+          <Text style={styles.title}>Promo Codes by Store</Text>
+          {cart.stores.map((group) => {
+            const promo = appliedPromos[group.store.id];
+            return (
+              <View key={group.store.id} style={{ gap: 6 }}>
+                <Text style={styles.storeLabel}>{group.store.name}</Text>
+                {promo ? (
+                  <View style={styles.appliedPromoBar}>
+                    <Text style={styles.appliedPromoText}>
+                      {promo.code} (−{formatMoney(Math.min(group.subtotalCents, promo.discountCents), group.store.currency)})
+                    </Text>
+                    <TouchableOpacity onPress={() => removePromoCode(group.store.id)}>
+                      <Text style={styles.removePromoText}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      placeholder="Enter promo code"
+                      autoCapitalize="characters"
+                      value={promoInputs[group.store.id] || ''}
+                      onChangeText={(txt) =>
+                        setPromoInputs((prev) => ({ ...prev, [group.store.id]: txt }))
+                      }
+                    />
+                    <TouchableOpacity
+                      style={styles.applyBtn}
+                      onPress={() => void handleApplyStorePromo(group.store.id, group.subtotalCents)}
+                    >
+                      <Text style={styles.applyTxt}>Apply</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+
       <View style={styles.card}>
         <Text style={styles.title}>Order Summary</Text>
         <View style={styles.row}>
           <Text style={styles.muted}>Subtotal</Text>
           <Text style={styles.val}>{formatMoney(cart.totals.subtotalCents)}</Text>
         </View>
+        {totalDiscountCents > 0 && (
+          <View style={styles.row}>
+            <Text style={[styles.muted, { color: COLORS.success }]}>Promo Discount</Text>
+            <Text style={[styles.val, { color: COLORS.success }]}>
+              −{formatMoney(totalDiscountCents)}
+            </Text>
+          </View>
+        )}
         <View style={styles.row}>
           <Text style={styles.muted}>Shipping</Text>
           <Text style={styles.val}>{formatMoney(cart.totals.shippingCents)}</Text>
@@ -172,15 +287,27 @@ export function CheckoutScreen({ navigation }: Props) {
         </View>
         <View style={[styles.row, { borderTopWidth: 1, borderColor: COLORS.border, paddingTop: 8 }]}>
           <Text style={styles.title}>Total</Text>
-          <Text style={styles.title}>{formatMoney(cart.totals.totalCents)}</Text>
+          <Text style={styles.title}>{formatMoney(netGrandTotalCents)}</Text>
         </View>
       </View>
 
       <PrimaryButton
-        label={`Confirm Order · ${formatMoney(cart.totals.totalCents)}`}
+        label={`Confirm Order · ${formatMoney(netGrandTotalCents)}`}
         variant="secondary"
         loading={placing}
         onPress={() => void placeOrder()}
+      />
+
+      <ServiceSlotModal
+        visible={Boolean(slotModalItem)}
+        productSlug={slotModalItem?.product.slug || slotModalItem?.productId || ''}
+        productTitle={slotModalItem?.product.title || 'Service Booking'}
+        currentSlot={slotModalItem?.serviceSlot ?? null}
+        onClose={() => setSlotModalItem(null)}
+        onConfirm={async (slot) => {
+          if (!slotModalItem) return;
+          await replaceItemSlot(slotModalItem, slot);
+        }}
       />
     </ScrollView>
   );
@@ -189,6 +316,34 @@ export function CheckoutScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { padding: 14, gap: 14, paddingBottom: 40 },
+  warningCard: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: RADII.lg,
+    padding: 14,
+    gap: 8,
+  },
+  warningTitle: { fontSize: 15, fontWeight: '800', color: '#92400E' },
+  warningSub: { fontSize: 12, color: '#92400E' },
+  slotFixRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADII.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  slotFixTitle: { flex: 1, fontSize: 13, fontWeight: '700', color: COLORS.ink },
+  slotFixBtn: {
+    backgroundColor: COLORS.ink,
+    borderRadius: RADII.md,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  slotFixBtnTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
@@ -198,6 +353,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
+  storeLabel: { fontSize: 13, fontWeight: '700', color: COLORS.inkSoft },
   muted: { fontSize: 13, color: COLORS.inkMuted, lineHeight: 19 },
   val: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -210,6 +366,24 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
   },
+  applyBtn: {
+    backgroundColor: COLORS.ink,
+    borderRadius: RADII.md,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  applyTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  appliedPromoBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.successSoft,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  appliedPromoText: { fontSize: 12, fontWeight: '700', color: COLORS.success },
+  removePromoText: { fontSize: 12, fontWeight: '700', color: COLORS.danger },
   addrChip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
