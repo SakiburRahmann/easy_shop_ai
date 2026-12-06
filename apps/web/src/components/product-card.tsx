@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeftRight, Check, ShoppingBag } from 'lucide-react';
 import { Badge, Card, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
+import { thumbnailUrl } from '@/lib/img-variants';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
@@ -80,12 +81,13 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           {image && !imgFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={image}
+              src={thumbnailUrl(image, 640)}
               alt={product.title}
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <div
