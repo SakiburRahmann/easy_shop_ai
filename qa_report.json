@@ -1,0 +1,242 @@
+[
+ {
+  "area": "marketplace",
+  "name": "GET /products",
+  "ok": true,
+  "detail": "n=6"
+ },
+ {
+  "area": "marketplace",
+  "name": "search q=headphones",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "marketplace",
+  "name": "PDP detail (product+store+variants)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "marketplace",
+  "name": "PDP cross-sell (Frequently bought together)",
+  "ok": true,
+  "detail": "n=1"
+ },
+ {
+  "area": "marketplace",
+  "name": "home rails",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "marketplace",
+  "name": "compare 2 products (ids=)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "marketplace",
+  "name": "GET /stores directory",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "marketplace",
+  "name": "store profile",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "auth",
+  "name": "password login",
+  "ok": true,
+  "detail": "fdd2c72a"
+ },
+ {
+  "area": "auth-recovery",
+  "name": "admin creates an unconfirmed row",
+  "ok": true,
+  "detail": "df0f5f65"
+ },
+ {
+  "area": "auth-recovery",
+  "name": "password sign-in refused while unconfirmed",
+  "ok": true,
+  "detail": "status=400"
+ },
+ {
+  "area": "auth-recovery",
+  "name": "sign-up adopts the abandoned row (201)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "auth-recovery",
+  "name": "sign-in works with the adopted password",
+  "ok": true,
+  "detail": "status=200"
+ },
+ {
+  "area": "auth-recovery",
+  "name": "cleanup removes the QA user",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "cart",
+  "name": "guest add to cart",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "cart",
+  "name": "server-authoritative subtotal",
+  "ok": true,
+  "detail": "totals={'itemCount': 2, 'subtotalCents': 9600, 'discountCents': 0, 'shippingCents': 800, 'taxCents': 480, 'totalCents': 10880}"
+ },
+ {
+  "area": "cart",
+  "name": "stock guard rejects absurd qty",
+  "ok": true,
+  "detail": "status=400"
+ },
+ {
+  "area": "cart",
+  "name": "guest cart view",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "cart",
+  "name": "guest->auth merge",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "checkout",
+  "name": "COD checkout creates orders",
+  "ok": true,
+  "detail": "orders=1"
+ },
+ {
+  "area": "checkout",
+  "name": "idempotency replay returns same orders",
+  "ok": true,
+  "detail": "n1=1 n2=1"
+ },
+ {
+  "area": "checkout",
+  "name": "stock decremented once",
+  "ok": false,
+  "detail": "before=75 after=75"
+ },
+ {
+  "area": "orders",
+  "name": "order history lists order",
+  "ok": true,
+  "detail": "n=2"
+ },
+ {
+  "area": "orders",
+  "name": "cancel before shipment",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "orders",
+  "name": "restock after cancel",
+  "ok": false,
+  "detail": "stock=77"
+ },
+ {
+  "area": "engagement",
+  "name": "product review create",
+  "ok": true,
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"07ac17ff-be76-4561-b68a-38dc3b75af09\", \"product_id\": \"22222222-2222-4222-8222-22"
+ },
+ {
+  "area": "engagement",
+  "name": "product Q&A create",
+  "ok": true,
+  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"a1f2e1db-dc3e-4f22-8831-b1395f41d13e\", \"product_id\": \"22222222-2222-4222-8222-"
+ },
+ {
+  "area": "engagement",
+  "name": "wishlist add",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "engagement",
+  "name": "wishlist list",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "engagement",
+  "name": "store follow",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "engagement",
+  "name": "store review create",
+  "ok": true,
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"e02c951c-a906-4170-b83c-75b09aa42623\", \"store_id\": \"11111111-1111-4111-8111-1111"
+ },
+ {
+  "area": "leads",
+  "name": "lead form submit",
+  "ok": true,
+  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"d37a3526-c17c-49ba-bbc8-8b6533c4a239\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
+ },
+ {
+  "area": "analytics",
+  "name": "track event",
+  "ok": true,
+  "detail": "{\"ok\": true, \"data\": {\"tracked\": true}}"
+ },
+ {
+  "area": "chat",
+  "name": "open chat thread",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "chat",
+  "name": "send message -> Store AI",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "ai",
+  "name": "Platform AI text query",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "seller",
+  "name": "create store",
+  "ok": true,
+  "detail": "qa-e2e-shop-62e7c7"
+ },
+ {
+  "area": "seller",
+  "name": "create product",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "seller",
+  "name": "store overview KPIs",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "area": "admin",
+  "name": "non-admin rejected",
+  "ok": true,
+  "detail": "status=403"
+ }
+]
