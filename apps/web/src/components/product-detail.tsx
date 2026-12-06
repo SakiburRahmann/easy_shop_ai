@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, Heart } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
@@ -26,6 +26,9 @@ export interface PdpReview {
   body: string;
   customerName?: string;
   createdAt: string;
+  helpfulCount?: number;
+  notHelpfulCount?: number;
+  userVote?: 1 | -1 | null;
 }
 
 export interface PdpQuestion {
@@ -38,7 +41,7 @@ export interface PdpQuestion {
 }
 
 export interface PdpPayload {
-  store: { id: string; slug: string; name: string; ratingAvg: number; ratingCount: number } | null;
+  store: { id: string; slug: string; name: string; ratingAvg: number; ratingCount: number; currency?: string } | null;
   variants: NonNullable<ProductDTO['variants']>;
   reviews: PdpReview[];
   questions: PdpQuestion[];
@@ -97,6 +100,8 @@ export function ProductDetail({
   const [qText, setQText] = useState('');
   const [qBusy, setQBusy] = useState(false);
   const [qMsg, setQMsg] = useState<string | null>(null);
+  const [voteBusyId, setVoteBusyId] = useState<string | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
 
   useEffect(() => {
     setReviews(payload.reviews);
@@ -119,6 +124,7 @@ export function ProductDetail({
   }, [user, product.id]);
 
   const selectedVariant = payload.variants.find((v) => v.id === selectedVariantId) ?? null;
+  const storeCurrency = payload.store?.currency ?? product.storeCurrency ?? 'USD';
   const effectivePriceCents = selectedVariant ? selectedVariant.priceCents : product.priceCents;
   const activeStockQty = resolveActiveStockQty(product, selectedVariant);
   const purchaseCheck = isProductPurchasable(product, selectedVariant, slot);
@@ -252,6 +258,44 @@ export function ProductDetail({
       setRevMsg(err instanceof Error ? err.message : 'Could not publish review.');
     } finally {
       setRevBusy(false);
+    }
+  }
+
+  async function toggleReviewVote(reviewId: string, desired: 1 | -1) {
+    if (!user) {
+      router.push('/login?next=' + encodeURIComponent(`/product/${product.slug}`));
+      return;
+    }
+    if (voteBusyId) return;
+    const target = reviews.find((r) => r.id === reviewId);
+    if (!target) return;
+    const prevVote = target.userVote ?? null;
+    const nextVote: 1 | -1 | null = prevVote === desired ? null : desired;
+    setVoteError(null);
+    setVoteBusyId(reviewId);
+    setReviews((curr) =>
+      curr.map((r) => {
+        if (r.id !== reviewId) return r;
+        let helpful = r.helpfulCount ?? 0;
+        let notHelpful = r.notHelpfulCount ?? 0;
+        if (prevVote === 1) helpful = Math.max(0, helpful - 1);
+        if (prevVote === -1) notHelpful = Math.max(0, notHelpful - 1);
+        if (nextVote === 1) helpful += 1;
+        if (nextVote === -1) notHelpful += 1;
+        return { ...r, helpfulCount: helpful, notHelpfulCount: notHelpful, userVote: nextVote };
+      })
+    );
+    try {
+      if (nextVote === null) {
+        await apiDelete(`/products/${product.id}/reviews/${reviewId}/votes`);
+      } else {
+        await apiPost(`/products/${product.id}/reviews/${reviewId}/votes`, { vote: nextVote });
+      }
+    } catch (err) {
+      setReviews((curr) => curr.map((r) => (r.id === reviewId ? target : r)));
+      setVoteError(err instanceof Error ? err.message : 'Could not record review vote.');
+    } finally {
+      setVoteBusyId(null);
     }
   }
 
@@ -397,13 +441,13 @@ export function ProductDetail({
           )}
 
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-3xl font-bold text-zinc-900">
-              {formatCents(effectiveUnitPriceCents())}
+            <span className="text-3xl font-bold text-zinc-900 tabular-nums">
+              {formatCents(effectiveUnitPriceCents(), storeCurrency)}
             </span>
             {product.compareAtPriceCents !== null &&
               product.compareAtPriceCents > product.priceCents && (
-                <span className="text-lg text-zinc-400 line-through">
-                  {formatCents(product.compareAtPriceCents)}
+                <span className="text-lg text-zinc-400 line-through tabular-nums">
+                  {formatCents(product.compareAtPriceCents, storeCurrency)}
                 </span>
               )}
           </div>
@@ -417,7 +461,7 @@ export function ProductDetail({
                   .sort((a, b) => a.minQty - b.minQty)
                   .map((t) => (
                     <li key={t.minQty}>
-                      Buy {t.minQty}+ units for <strong>{formatCents(t.unitPriceCents)}</strong> each
+                      Buy {t.minQty}+ units for <strong className="tabular-nums">{formatCents(t.unitPriceCents, storeCurrency)}</strong> each
                     </li>
                   ))}
               </ul>
@@ -428,6 +472,7 @@ export function ProductDetail({
             <VariantGroups
               variants={payload.variants}
               selectedId={selectedVariantId}
+              currency={storeCurrency}
               onSelect={handleSelectVariant}
             />
           )}
@@ -745,21 +790,72 @@ export function ProductDetail({
                   description="Be the first to review this product."
                 />
               ) : (
-                <ul className="divide-y divide-zinc-200">
-                  {reviews.map((r) => (
-                    <li key={r.id} className="py-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-zinc-900">
-                          {r.customerName ?? 'Verified buyer'}
-                        </span>
-                        <span className="text-xs text-zinc-400">{formatDate(r.createdAt)}</span>
-                      </div>
-                      <StarRating rating={r.rating} />
-                      {r.title && <p className="mt-1 text-sm font-medium text-zinc-800">{r.title}</p>}
-                      <p className="mt-1 text-sm text-zinc-600">{r.body}</p>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  {voteError && (
+                    <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+                      {voteError}
+                    </p>
+                  )}
+                  <ul className="divide-y divide-zinc-200">
+                  {reviews.map((r) => {
+                    const helpfulCount = r.helpfulCount ?? 0;
+                    const notHelpfulCount = r.notHelpfulCount ?? 0;
+                    return (
+                      <li key={r.id} className="py-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-zinc-900">
+                            {r.customerName ?? 'Verified buyer'}
+                          </span>
+                          <span className="text-xs text-zinc-400">{formatDate(r.createdAt)}</span>
+                        </div>
+                        <StarRating rating={r.rating} />
+                        {r.title && <p className="mt-1 text-sm font-medium text-zinc-800">{r.title}</p>}
+                        <p className="mt-1 text-sm text-zinc-600">{r.body}</p>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+                          {helpfulCount > 0 && (
+                            <span className="tabular-nums">
+                              {helpfulCount} {helpfulCount === 1 ? 'person' : 'people'} found this helpful
+                            </span>
+                          )}
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={voteBusyId === r.id}
+                              aria-pressed={r.userVote === 1}
+                              onClick={() => void toggleReviewVote(r.id, 1)}
+                              className={cx(
+                                'inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                                r.userVote === 1
+                                  ? 'border-ink bg-ink text-white'
+                                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400',
+                              )}
+                            >
+                              <ThumbsUp className="h-3.5 w-3.5" aria-hidden />
+                              Helpful <span className="tabular-nums">({helpfulCount})</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={voteBusyId === r.id}
+                              aria-pressed={r.userVote === -1}
+                              onClick={() => void toggleReviewVote(r.id, -1)}
+                              className={cx(
+                                'inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
+                                r.userVote === -1
+                                  ? 'border-ink bg-ink text-white'
+                                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400',
+                              )}
+                            >
+                              <ThumbsDown className="h-3.5 w-3.5" aria-hidden />
+                              <span className="sr-only">Not helpful</span>
+                              <span className="tabular-nums">({notHelpfulCount})</span>
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                  </ul>
+                </>
               )}
             </div>
           )}
@@ -819,10 +915,12 @@ export function ProductDetail({
 function VariantGroups({
   variants,
   selectedId,
+  currency,
   onSelect,
 }: {
   variants: NonNullable<ProductDTO['variants']>;
   selectedId: string | null;
+  currency: string;
   onSelect: (id: string) => void;
 }) {
   const keys = [...new Set(variants.flatMap((v) => Object.keys(v.options)))];
@@ -860,9 +958,9 @@ function VariantGroups({
                     {candidate &&
                       variants[0] &&
                       candidate.priceCents !== variants[0].priceCents && (
-                        <span className="ml-1 text-xs text-zinc-500">
+                        <span className="ml-1 text-xs text-zinc-500 tabular-nums">
                           {candidate.priceCents > variants[0].priceCents ? '+' : ''}
-                          {formatCents(candidate.priceCents - variants[0].priceCents)}
+                          {formatCents(candidate.priceCents - variants[0].priceCents, currency)}
                         </span>
                       )}
                   </button>

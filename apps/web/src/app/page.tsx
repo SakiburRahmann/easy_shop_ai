@@ -87,6 +87,7 @@ const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
 export default function HomePage() {
   const { user } = useAuth();
   const [home, setHome] = useState<HomePayload | null>(null);
+  const [recentlyViewed, setRecentlyViewed] = useState<ProductDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
 
@@ -110,6 +111,7 @@ export default function HomePage() {
   useEffect(() => {
     if (!user) {
       setFollowedIds(new Set());
+      setRecentlyViewed([]);
       return;
     }
     let cancelled = false;
@@ -117,6 +119,13 @@ export default function HomePage() {
       .then(({ data }) => {
         if (!cancelled) {
           setFollowedIds(new Set((data.stores ?? []).map((s) => s.id)));
+        }
+      })
+      .catch(() => {});
+    apiGet<{ products: ProductDTO[] }>('/me/recently-viewed?limit=8')
+      .then(({ data }) => {
+        if (!cancelled) {
+          setRecentlyViewed(data.products ?? []);
         }
       })
       .catch(() => {});
@@ -136,7 +145,7 @@ export default function HomePage() {
       <section className="rise-in overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
         <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-zinc-200">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300">
               Multi-store marketplace &amp; storefront studio
             </p>
             <h1 className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
@@ -149,19 +158,19 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/search"
-                className="rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
+                className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
               >
                 Start shopping
               </Link>
               <Link
                 href="/stores"
-                className="rounded-full border border-white/35 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="rounded-lg border border-white/35 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
                 Browse all stores
               </Link>
               <Link
                 href="/seller"
-                className="rounded-full border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+                className="rounded-lg border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
               >
                 Seller Studio
               </Link>
@@ -184,7 +193,7 @@ export default function HomePage() {
               />
               <div className="flex items-center justify-between bg-black/60 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
                 <span>Physical · Digital · Bookable Services</span>
-                <span className="font-semibold text-white">13 Categories</span>
+                <span className="font-semibold text-white tabular-nums">{BUSINESS_TAXONOMY.length} Categories</span>
               </div>
             </div>
           </div>
@@ -212,14 +221,14 @@ export default function HomePage() {
                 href={`/search?categoryId=${cat.id}`}
                 className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
               >
-                <span className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-accent">
                   {cat.name}
                 </span>
                 {count > 0 && (
-                  <span className="mt-1 text-[11px] text-zinc-400">
+                  <span className="mt-1 text-[11px] text-zinc-400 tabular-nums">
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}
@@ -237,6 +246,16 @@ export default function HomePage() {
           <ProductRail id="trending" title="Trending now" products={home.trendingProducts} emptyHint="No trending products yet — check back soon." />
           <ProductRail id="best" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
           <ProductRail id="new" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
+          {recentlyViewed.length > 0 && (
+            <ProductRail
+              id="recent"
+              title="Recently viewed"
+              products={recentlyViewed}
+              emptyHint=""
+              seeAllHref="/search"
+              seeAllLabel="Browse catalog →"
+            />
+          )}
 
           <section aria-labelledby="stores-heading">
             <div className="mb-4 flex items-center justify-between">
@@ -284,7 +303,7 @@ export default function HomePage() {
         </p>
         <Link
           href="/sell"
-          className="mt-6 inline-block rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
+          className="mt-6 inline-block rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
         >
           Become a seller
         </Link>
@@ -298,11 +317,15 @@ function ProductRail({
   title,
   products,
   emptyHint,
+  seeAllHref,
+  seeAllLabel,
 }: {
   id: string;
   title: string;
   products: ProductDTO[];
   emptyHint: string;
+  seeAllHref?: string;
+  seeAllLabel?: string;
 }) {
   return (
     <section aria-labelledby={`${id}-heading`}>
@@ -311,10 +334,13 @@ function ProductRail({
           {title}
         </h2>
         <Link
-          href={`/search?sort=${id === 'trending' ? 'relevance' : id === 'new' ? 'newest' : 'best_selling'}`}
+          href={
+            seeAllHref ??
+            `/search?sort=${id === 'trending' ? 'relevance' : id === 'new' ? 'newest' : 'best_selling'}`
+          }
           className="text-sm font-medium text-accent hover:text-accent-strong"
         >
-          See all →
+          {seeAllLabel ?? 'See all →'}
         </Link>
       </div>
       {products.length === 0 ? (

@@ -147,8 +147,8 @@ function DirectoryInner() {
                 href={buildHref({ sort: s.value, page: '' })}
                 className={
                   active
-                    ? 'rounded-full bg-ink px-4 py-2 text-sm font-medium text-white'
-                    : 'rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
+                    ? 'rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white'
+                    : 'rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
                 }
               >
                 {s.label}
@@ -201,8 +201,8 @@ function DirectoryInner() {
           href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
           className={
             !activeCategoryId
-              ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-              : 'rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
+              ? 'rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
+              : 'rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
           }
         >
           All
@@ -215,8 +215,8 @@ function DirectoryInner() {
               href={buildHref({ categoryId: c.id, subcategoryId: '', page: '' })}
               className={
                 active
-                  ? 'rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
+                  ? 'rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
+                  : 'rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
               }
             >
               {c.name}

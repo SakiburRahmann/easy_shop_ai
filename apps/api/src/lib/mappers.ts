@@ -60,7 +60,13 @@ export function mapProductRow(
   return {
     id: String(row.id),
     storeId: String(row.store_id),
-    ...(storeRel ? { storeName: String(storeRel.name), storeSlug: String(storeRel.slug) } : {}),
+    ...(storeRel
+      ? {
+          storeName: String(storeRel.name),
+          storeSlug: String(storeRel.slug),
+          ...(storeRel.currency ? { storeCurrency: String(storeRel.currency) } : {}),
+        }
+      : {}),
     slug: String(row.slug),
     title: String(row.title),
     subtitle: String(row.subtitle ?? ''),

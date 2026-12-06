@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
+import { Heart, Scale, Star, Store as StoreIcon, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import {
   resolveUnitPriceCents,
   type ProductDTO,
@@ -19,7 +19,7 @@ import {
   type StoreDTO,
 } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
-import { apiGet, apiPost } from '../lib/api';
+import { apiDelete, apiGet, apiPost } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { buildCustomServiceSlot, formatServiceSlot, todayIsoDate } from '../lib/commerce-helpers';
@@ -40,6 +40,9 @@ interface ReviewRow {
   title: string;
   body: string;
   createdAt: string;
+  helpfulCount?: number;
+  notHelpfulCount?: number;
+  userVote?: 1 | -1 | null;
 }
 
 interface QnaRow {
@@ -77,6 +80,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
 
   const [reviewText, setReviewText] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
+  const [voteBusyId, setVoteBusyId] = useState<string | null>(null);
   const [questionText, setQuestionText] = useState('');
   const [quoteModal, setQuoteModal] = useState(false);
   const [quoteQty, setQuoteQty] = useState('25');
@@ -174,6 +178,45 @@ export function ProductDetailScreen({ route, navigation }: Props) {
       await load();
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not submit review');
+    }
+  }
+
+  async function handleVoteReview(reviewId: string, desired: 1 | -1) {
+    if (!user) {
+      Alert.alert('Sign in required', 'Sign in on the Account tab to vote on reviews.');
+      return;
+    }
+    if (voteBusyId || !detail) return;
+    const prevReviews = detail.reviews;
+    const target = prevReviews.find((r) => r.id === reviewId);
+    if (!target) return;
+    const prevVote = target.userVote ?? null;
+    const nextVote: 1 | -1 | null = prevVote === desired ? null : desired;
+    setVoteBusyId(reviewId);
+    setDetail({
+      ...detail,
+      reviews: prevReviews.map((r) => {
+        if (r.id !== reviewId) return r;
+        let helpful = r.helpfulCount ?? 0;
+        let notHelpful = r.notHelpfulCount ?? 0;
+        if (prevVote === 1) helpful = Math.max(0, helpful - 1);
+        if (prevVote === -1) notHelpful = Math.max(0, notHelpful - 1);
+        if (nextVote === 1) helpful += 1;
+        if (nextVote === -1) notHelpful += 1;
+        return { ...r, helpfulCount: helpful, notHelpfulCount: notHelpful, userVote: nextVote };
+      }),
+    });
+    try {
+      if (nextVote === null) {
+        await apiDelete(`/products/${product.id}/reviews/${reviewId}/votes`);
+      } else {
+        await apiPost(`/products/${product.id}/reviews/${reviewId}/votes`, { vote: nextVote });
+      }
+    } catch (err) {
+      setDetail({ ...detail, reviews: prevReviews });
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not update vote');
+    } finally {
+      setVoteBusyId(null);
     }
   }
 
@@ -448,14 +491,40 @@ export function ProductDetailScreen({ route, navigation }: Props) {
 
           <View style={styles.block}>
             <Text style={styles.blockTitle}>Customer Reviews ({reviews.length})</Text>
-            {reviews.map((r) => (
-              <View key={r.id} style={styles.cardRow}>
-                <Text style={styles.bold}>
-                  {r.rating}/5 {r.title}
-                </Text>
-                <Text style={styles.muted}>{r.body}</Text>
-              </View>
-            ))}
+            {reviews.map((r) => {
+              const helpful = r.helpfulCount ?? 0;
+              const notHelpful = r.notHelpfulCount ?? 0;
+              return (
+                <View key={r.id} style={styles.cardRow}>
+                  <Text style={styles.bold}>
+                    {r.rating}/5 {r.title}
+                  </Text>
+                  <Text style={styles.muted}>{r.body}</Text>
+                  <View style={styles.voteRow}>
+                    <TouchableOpacity
+                      disabled={voteBusyId === r.id}
+                      style={[styles.voteBtn, r.userVote === 1 ? styles.voteBtnActive : null]}
+                      onPress={() => void handleVoteReview(r.id, 1)}
+                    >
+                      <ThumbsUp size={13} color={r.userVote === 1 ? '#FFFFFF' : COLORS.inkMuted} />
+                      <Text style={[styles.voteBtnText, r.userVote === 1 ? styles.voteBtnTextActive : null]}>
+                        Helpful ({helpful})
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      disabled={voteBusyId === r.id}
+                      style={[styles.voteBtn, r.userVote === -1 ? styles.voteBtnActive : null]}
+                      onPress={() => void handleVoteReview(r.id, -1)}
+                    >
+                      <ThumbsDown size={13} color={r.userVote === -1 ? '#FFFFFF' : COLORS.inkMuted} />
+                      <Text style={[styles.voteBtnText, r.userVote === -1 ? styles.voteBtnTextActive : null]}>
+                        ({notHelpful})
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
             <View style={{ gap: 8, marginTop: 8 }}>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -675,6 +744,21 @@ const styles = StyleSheet.create({
   },
   bold: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
   muted: { fontSize: 13, color: COLORS.inkSoft },
+  voteRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  voteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  voteBtnActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  voteBtnText: { fontSize: 12, fontWeight: '600', color: COLORS.inkMuted },
+  voteBtnTextActive: { color: '#FFFFFF' },
   input: {
     backgroundColor: COLORS.bg,
     borderWidth: 1,

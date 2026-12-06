@@ -141,6 +141,7 @@ export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
   categoryId: z.string().optional(),
   subcategoryId: z.string().optional(),
   storeId: z.string().uuid().optional(),
+  brand: z.string().max(100).optional(),
   fulfillmentType: z.enum(['physical', 'digital', 'service']).optional(),
   minPriceCents: z.coerce.number().int().nonnegative().optional(),
   maxPriceCents: z.coerce.number().int().nonnegative().optional(),
