@@ -5,6 +5,10 @@ import {
   analyzeCartFulfillment,
   getVisibleSectionsForPage,
   mapPlatformActionToMobileTarget,
+  parseNotificationLink,
+  removeSavedAddressByIndex,
+  setDefaultSavedAddressByIndex,
+  validatePasswordChange,
 } from './navigation-helper.js';
 
 test('mapPlatformActionToMobileTarget maps navigation actions deterministically', () => {
@@ -108,4 +112,51 @@ test('analyzeCartFulfillment distinguishes physical, digital, and service slot r
   ]);
   assert.equal(mixed.hasServiceItems, true);
   assert.equal(mixed.missingServiceSlotCount, 1);
+});
+
+test('parseNotificationLink routes internal and EasyShop URLs while rejecting external/unsafe links', () => {
+  assert.deepEqual(parseNotificationLink('/orders/ord-123'), {
+    tab: 'AccountTab',
+    screen: 'OrderDetail',
+    params: { orderId: 'ord-123' },
+  });
+  assert.deepEqual(parseNotificationLink('https://easyshopai.pages.dev/store/atelier-kuro'), {
+    tab: 'StoresTab',
+    screen: 'Storefront',
+    params: { slug: 'atelier-kuro' },
+  });
+  assert.deepEqual(parseNotificationLink('/seller?tab=chats&storeId=st-1'), {
+    tab: 'AccountTab',
+    screen: 'SellerDashboard',
+    params: { initialStoreId: 'st-1' },
+  });
+  assert.deepEqual(parseNotificationLink('/product/wool-coat'), {
+    tab: 'MarketplaceTab',
+    screen: 'ProductDetail',
+    params: { idOrSlug: 'wool-coat' },
+  });
+  assert.equal(parseNotificationLink('https://evil.example/store/foo'), null);
+  assert.equal(parseNotificationLink('javascript:alert(1)'), null);
+  assert.equal(parseNotificationLink(null), null);
+});
+
+test('saved address helpers reassign default cleanly on remove or set-default', () => {
+  const initial = [
+    { label: 'Home', isDefault: true },
+    { label: 'Work', isDefault: false },
+  ];
+  const afterRemove = removeSavedAddressByIndex(initial, 0);
+  assert.equal(afterRemove.length, 1);
+  assert.equal(afterRemove[0]?.label, 'Work');
+  assert.equal(afterRemove[0]?.isDefault, true);
+
+  const afterSetDefault = setDefaultSavedAddressByIndex(initial, 1);
+  assert.equal(afterSetDefault[0]?.isDefault, false);
+  assert.equal(afterSetDefault[1]?.isDefault, true);
+});
+
+test('validatePasswordChange checks length and confirmation match', () => {
+  assert.ok(validatePasswordChange('short', 'short'));
+  assert.ok(validatePasswordChange('validpass1', 'validpass2'));
+  assert.equal(validatePasswordChange('validpass1', 'validpass1'), null);
 });

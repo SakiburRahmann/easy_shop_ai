@@ -9,9 +9,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { OrderDTO } from '@easyshop/shared';
-import type { CartStackParamList } from '../navigation/types';
+import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
 import { formatServiceSlot, isOrderCancellable } from '../lib/commerce-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
@@ -28,13 +29,18 @@ interface ReturnRow {
   created_at?: string;
 }
 
-export function OrderDetailScreen({ route }: Props) {
+export function OrderDetailScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
   const [order, setOrder] = useState<OrderDTO | null>(null);
   const [returns, setReturns] = useState<ReturnRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const [storeRating, setStoreRating] = useState(5);
+  const [storeReviewBody, setStoreReviewBody] = useState('');
+  const [storeReviewSent, setStoreReviewSent] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,20 +64,26 @@ export function OrderDetailScreen({ route }: Props) {
   if (error || !order) return <ErrorView message={error || 'Order not found'} onRetry={() => void load()} />;
 
   async function cancelOrder() {
+    if (actionBusy) return;
+    setActionBusy(true);
     try {
       await apiPost(`/orders/${orderId}/cancel`);
       await load();
       Alert.alert('Order Cancelled', 'Your order was cancelled and inventory has been released.');
     } catch (err) {
       Alert.alert('Cannot cancel', err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setActionBusy(false);
     }
   }
 
   async function submitReturn() {
+    if (actionBusy) return;
     if (returnReason.trim().length < 5) {
       Alert.alert('Provide reason', 'Describe why you are requesting a return (min 5 chars).');
       return;
     }
+    setActionBusy(true);
     try {
       await apiPost(`/orders/${orderId}/returns`, { reason: returnReason.trim() });
       setReturnReason('');
@@ -79,6 +91,31 @@ export function OrderDetailScreen({ route }: Props) {
       Alert.alert('Return Requested', 'The seller has been notified.');
     } catch (err) {
       Alert.alert('Return error', err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function submitStoreReview() {
+    if (!order || actionBusy) return;
+    if (storeReviewBody.trim().length < 2) {
+      Alert.alert('Add feedback', 'Please write a short review (at least 2 characters).');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      await apiPost(`/stores/${order.storeId}/reviews`, {
+        rating: storeRating,
+        title: `${storeRating}★ Store Review`,
+        body: storeReviewBody.trim(),
+      });
+      setStoreReviewBody('');
+      setStoreReviewSent(true);
+      Alert.alert('Thank you', 'Your store review has been published.');
+    } catch (err) {
+      Alert.alert('Review failed', err instanceof Error ? err.message : 'Unable to submit store review');
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -91,11 +128,25 @@ export function OrderDetailScreen({ route }: Props) {
           <Text style={styles.title}>Order #{order.orderNumber}</Text>
           <Badge label={order.status} tone="primary" />
         </View>
+        {order.storeName ? <Text style={styles.muted}>Store: {order.storeName}</Text> : null}
         <Text style={styles.muted}>Payment: {order.paymentMethod} ({order.paymentStatus})</Text>
         {order.trackingNumber ? (
           <Text style={styles.muted}>Tracking: {order.trackingNumber}</Text>
         ) : null}
         {order.notes ? <Text style={styles.muted}>Note: {order.notes}</Text> : null}
+        {order.storeSlug ? (
+          <PrimaryButton
+            label={`Visit Store: ${order.storeName || order.storeSlug}`}
+            variant="secondary"
+            onPress={() => {
+              const parent = navigation.getParent<BottomTabNavigationProp<RootTabParamList>>();
+              parent?.navigate('StoresTab', {
+                screen: 'Storefront',
+                params: { slug: order.storeSlug!, storeId: order.storeId },
+              });
+            }}
+          />
+        ) : null}
       </View>
 
       {addr ? (
@@ -199,7 +250,7 @@ export function OrderDetailScreen({ route }: Props) {
       )}
 
       {isOrderCancellable(order.status) && (
-        <PrimaryButton label="Cancel Order" variant="outline" onPress={() => void cancelOrder()} />
+        <PrimaryButton label="Cancel Order" variant="outline" loading={actionBusy} onPress={() => void cancelOrder()} />
       )}
 
       {order.status === 'delivered' && (
@@ -211,7 +262,39 @@ export function OrderDetailScreen({ route }: Props) {
             value={returnReason}
             onChangeText={setReturnReason}
           />
-          <PrimaryButton label="Submit Return Request" onPress={() => void submitReturn()} />
+          <PrimaryButton label="Submit Return Request" loading={actionBusy} onPress={() => void submitReturn()} />
+        </View>
+      )}
+
+      {order.status === 'delivered' && !storeReviewSent && (
+        <View style={styles.card}>
+          <Text style={styles.title}>Rate This Store</Text>
+          <Text style={styles.muted}>Share your experience with {order.storeName || 'this seller'}.</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <TouchableOpacity
+                key={star}
+                style={[styles.starBtn, storeRating === star ? styles.starBtnActive : null]}
+                onPress={() => setStoreRating(star)}
+              >
+                <Text style={{ color: storeRating === star ? '#FFFFFF' : COLORS.ink, fontWeight: '700', fontSize: 12 }}>
+                  {star}★
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TextInput
+            style={styles.input}
+            placeholder="How was communication, packaging, or delivery?"
+            value={storeReviewBody}
+            onChangeText={setStoreReviewBody}
+          />
+          <PrimaryButton
+            label="Post Store Review"
+            variant="outline"
+            loading={actionBusy}
+            onPress={() => void submitStoreReview()}
+          />
         </View>
       )}
     </ScrollView>
@@ -252,5 +335,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
+  },
+  starBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+  },
+  starBtnActive: {
+    backgroundColor: COLORS.ink,
+    borderColor: COLORS.ink,
   },
 });
