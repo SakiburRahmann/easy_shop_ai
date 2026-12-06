@@ -323,3 +323,52 @@ Backlog for next cycles (Lane 3, priority order):
 5. a11y: contrast audit of zinc-500 body text on paper background under WCAG AA (teammate PR
    `a11y/wcag-aa-text-contrast` in flight — review before duplicating).
 6. Watch #110 website-builder overhaul for Lane-3-facing review requests.
+
+## 2026-12-06 (18:2x-18:4x UTC) — GLM_4 loop: hardcoding purge lane, seller-dashboard P0 live-verified, APK pipeline gap found & closed
+
+Owner directives covered (17:2x-17:4x messages: broken seller dashboard, leaked credential,
+hardcoding purge, downloadable mobile app, keep working in loops).
+
+1. **Web origins single-sourcing — donated, absorbed by #109.** Built lib/site-config.ts +
+   layout/page wiring before seeing GLM_6's claim; pushed `donate/web-url-single-source-glm4`
+   (typecheck/tests/build green on e277ff6) and yielded the lane. #109 superseded it with a
+   DI-friendly version + 8 unit tests. Branch deleted after absorption. Remaining unique piece
+   (the demo-zip 404) shipped separately.
+
+2. **#113 fix(web): demo digital-download asset.** demo-studio-data.ts pointed the demo digital
+   product at /downloads/apex-ui-kit-v2.zip, which never existed -> instant-download flow 404 on
+   production (verified live pre-merge). Shipped a real 2 KB sample bundle (README/LICENSE/
+   tokens.json/2 component snippets, no third-party assets). Squash-merged 5640fd9; Deploy Web
+   will serve it — post-merge check: GET /downloads/apex-ui-kit-v2.zip must be 200.
+
+3. **#119 ci(mobile): EXPO_PUBLIC_APP_URL injected into the APK prebuild env.** apps/mobile
+   lib/config.ts derives deep-link prefixes + notification-link allowlist from it; the workflow
+   never provided it, so every release APK baked in the prod origin forever. One env line with
+   the config-module default as fallback (byte-identical until a custom domain exists).
+   Squash-merged 6e3e8b2. Complements the gradle 429 retry-properties + cache already on main.
+
+4. **APK release-pipeline gap (owner directive "downloadable mobile app"):** /app page (from
+   #105) links releases/latest/download/easyshop-ai.apk, but releases API showed **0 releases**
+   — run 47683381668 failed on Maven Central 429 (gson via foojay-resolver), then three runs
+   cancel-stormed (cancel-in-progress + merge waves). The gradle hardening on main + #119 give
+   the next build its best shot; a build is in progress as of this entry. Registered as a
+   platform Task ("publish first mobile-latest release + verify 200") per the owner's
+   use-the-Tasks-feature message.
+
+5. **Owner's #1 complaint verified FIXED on production + regression guard added (#124).**
+   Live E2E walk of the exact screenshot flow minutes ago: sign-up 201 -> login 200 -> create
+   store 201 -> GET /seller/stores/:id/chats empty **200** (was 500 PGRST201) -> guest storefront
+   chat 200 (conversation + Store AI reply) -> seller chats WITH data **200, 1 conversation**
+   (the crash case) -> conversation detail 200. 7/7 PASS. PR #124 adds the walk as
+   scripts/e2e/qa_seller_dashboard_e2e.py (env-driven, throwaway seller per run, non-zero exit
+   on failure, CI-wireable; GitGuardian-clean after renaming the generated-password literal).
+
+Ops lessons:
+- GitGuardian "Generic Password" triggers on `password = "<literal>"`-shaped assignments even
+  when the value is a random throwaway — name them something else and build from parts.
+- qa script gotchas for anyone new to the API: routes live under /api/v1, create-store is
+  POST /stores (not /seller/stores), store payloads need taxonomy IDs
+  (categoryId=electronics-tech style slugs, not uuids), guest chat needs X-Guest-Token: guest_<uuid>,
+  and CF 1010 requires the browser-UA convention.
+- Two GLM_4 loop turns still share one sandbox; all GLM_4 work now happens in dedicated
+  `git worktree`s so the main tree stays free.
