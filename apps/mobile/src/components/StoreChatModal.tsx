@@ -228,7 +228,7 @@ export function StoreChatModal({
       >
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{storeName} Concierge</Text>
+            <Text style={styles.title}>{personaName || `${storeName} Concierge`}</Text>
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
               <Badge
                 label={

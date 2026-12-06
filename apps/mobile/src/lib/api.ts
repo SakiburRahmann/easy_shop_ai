@@ -80,14 +80,16 @@ export async function apiRequest<T, M = PaginatedMeta>(
   }
 
   if (!res.ok || !json.ok) {
-    const err = !json.ok
+    // Some failure paths (proxies, older deploys) return ok:false without an
+    // error body — never let err.code itself throw a TypeError.
+    const err = !json.ok && json.error
       ? json.error
       : { code: 'HTTP_ERROR', message: `Request failed (${res.status})` };
     throw new ApiClientError(
       err.code,
       err.message,
       res.status,
-      !json.ok ? json.error.details : undefined
+      !json.ok && json.error ? json.error.details : undefined
     );
   }
 

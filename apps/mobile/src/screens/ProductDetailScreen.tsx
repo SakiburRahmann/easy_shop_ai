@@ -20,6 +20,7 @@ import {
 } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiDelete, apiGet, apiPost } from '../lib/api';
+import { trackStoreEvent } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { buildCustomServiceSlot, formatServiceSlot, todayIsoDate } from '../lib/commerce-helpers';
@@ -39,6 +40,7 @@ interface ReviewRow {
   rating: number;
   title: string;
   body: string;
+  authorName?: string;
   createdAt: string;
   helpfulCount?: number;
   notHelpfulCount?: number;
@@ -96,6 +98,15 @@ export function ProductDetailScreen({ route, navigation }: Props) {
       setDetail(data);
       const defVar = data.variants.find((v) => v.isDefault) || data.variants[0];
       setSelectedVariantId(defVar?.id ?? null);
+      // Feeds the seller's traffic analytics and, for signed-in shoppers, the
+      // "recently viewed" rail (GET /me/recently-viewed reads product_view rows).
+      void trackStoreEvent({
+        storeId: data.store.id,
+        eventType: 'product_view',
+        productId: data.product.id,
+        path: `/product/${data.product.slug || idOrSlug}`,
+        metadata: { source: 'mobile_pdp', slug: idOrSlug },
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load product');
     } finally {
@@ -500,6 +511,11 @@ export function ProductDetailScreen({ route, navigation }: Props) {
                     {r.rating}/5 {r.title}
                   </Text>
                   <Text style={styles.muted}>{r.body}</Text>
+                  {r.authorName ? (
+                    <Text style={[styles.muted, { fontSize: 11, marginTop: 2 }]}>
+                      {r.authorName} · {r.createdAt.slice(0, 10)}
+                    </Text>
+                  ) : null}
                   <View style={styles.voteRow}>
                     <TouchableOpacity
                       disabled={voteBusyId === r.id}

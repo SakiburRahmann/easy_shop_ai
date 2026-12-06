@@ -14,7 +14,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { OrderDTO } from '@easyshop/shared';
 import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
-import { formatServiceSlot, isOrderCancellable } from '../lib/commerce-helpers';
+import { buildOrderTimeline, formatServiceSlot, isOrderCancellable } from '../lib/commerce-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
 
@@ -29,10 +29,19 @@ interface ReturnRow {
   created_at?: string;
 }
 
+interface StatusEventRow {
+  id: string;
+  fromStatus: string | null;
+  toStatus: string;
+  note: string;
+  createdAt: string;
+}
+
 export function OrderDetailScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
   const [order, setOrder] = useState<OrderDTO | null>(null);
   const [returns, setReturns] = useState<ReturnRow[]>([]);
+  const [statusHistory, setStatusHistory] = useState<StatusEventRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState('');
@@ -46,9 +55,14 @@ export function OrderDetailScreen({ route, navigation }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const { data } = await apiGet<{ order: OrderDTO; returns?: ReturnRow[] }>(`/orders/${orderId}`);
+      const { data } = await apiGet<{
+        order: OrderDTO;
+        returns?: ReturnRow[];
+        statusHistory?: StatusEventRow[];
+      }>(`/orders/${orderId}`);
       setOrder(data.order);
       setReturns(data.returns ?? []);
+      setStatusHistory(data.statusHistory ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load order');
     } finally {
@@ -120,6 +134,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
   }
 
   const addr = order.shippingAddress as Record<string, unknown> | null;
+  const timeline = buildOrderTimeline(statusHistory, order.status);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
@@ -147,6 +162,31 @@ export function OrderDetailScreen({ route, navigation }: Props) {
             }}
           />
         ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.title}>Status Timeline</Text>
+        {timeline.map((entry, idx) => (
+          <View key={entry.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                marginTop: 5,
+                backgroundColor:
+                  idx === timeline.length - 1 ? COLORS.accent : COLORS.inkMuted,
+              }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemTitle}>{entry.label}</Text>
+              {entry.detail ? <Text style={styles.muted}>{entry.detail}</Text> : null}
+              {entry.createdAt ? (
+                <Text style={[styles.muted, { fontSize: 11 }]}>{entry.createdAt.slice(0, 16).replace('T', ' ')}</Text>
+              ) : null}
+            </View>
+          </View>
+        ))}
       </View>
 
       {addr ? (

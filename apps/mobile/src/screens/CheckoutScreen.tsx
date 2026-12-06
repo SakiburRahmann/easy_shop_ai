@@ -14,6 +14,7 @@ import type { CartStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { apiPost, createIdempotencyKey } from '../lib/api';
+import { trackStoreEvent } from '../lib/analytics';
 import {
   calculateAppliedDiscountTotal,
   computeCartSignature,
@@ -139,6 +140,17 @@ export function CheckoutScreen({ navigation }: Props) {
     }
 
     setPlacing(true);
+    // Funnel parity with web: the seller dashboard's conversion metrics are
+    // driven by checkout_start events; mobile used to skip this step entirely.
+    const primaryStoreId = cart.stores[0]?.store.id;
+    if (primaryStoreId) {
+      void trackStoreEvent({
+        storeId: primaryStoreId,
+        eventType: 'checkout_start',
+        path: '/checkout',
+        metadata: { itemCount: cart.totals.itemCount, storeGroups: cart.stores.length },
+      });
+    }
     try {
       const { data } = await apiPost<{ orders: OrderDTO[] }>('/checkout', {
         idempotencyKey: idempotencyKeyRef.current.key,
