@@ -44,11 +44,11 @@ export function SiteHeader() {
         </button>
 
         <Link href="/" className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight whitespace-nowrap">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-black text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-sm font-black text-white">
             ES
           </span>
           <span className="hidden sm:inline">
-            EasyShop<span className="text-indigo-600">AI</span>
+            EasyShop<span className="text-accent">AI</span>
           </span>
         </Link>
 
@@ -71,7 +71,7 @@ export function SiteHeader() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search products, stores, categories…"
-              className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none focus:border-indigo-500 focus:bg-white"
+              className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
               aria-label="Search the marketplace"
             />
             <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-400" aria-hidden />
@@ -82,7 +82,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
-            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 text-sm font-medium text-white shadow-sm transition-shadow hover:shadow-md"
+            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-3.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
             title="Ask the Platform AI assistant"
           >
             <Sparkles className="h-4 w-4" aria-hidden />
@@ -98,7 +98,7 @@ export function SiteHeader() {
           >
             <ShoppingCart className="h-5 w-5" aria-hidden />
             {totalItems > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-xs font-bold text-white">
+              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold text-white">
                 {totalItems > 99 ? '99+' : totalItems}
               </span>
             )}
@@ -126,7 +126,7 @@ export function SiteHeader() {
               {profile && profile.role !== 'customer' ? (
                 <Link
                   href="/seller"
-                  className="hidden whitespace-nowrap shrink-0 rounded-lg border border-indigo-200 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 sm:block"
+                  className="hidden whitespace-nowrap shrink-0 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 sm:block"
                 >
                   Seller Studio
                 </Link>
@@ -173,7 +173,7 @@ export function SiteHeader() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search products, stores, categories…"
-                className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none focus:border-indigo-500"
+                className="h-10 w-full rounded-full border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                 aria-label="Mobile search"
               />
               <Search className="absolute top-2.5 left-3.5 h-5 w-5 text-zinc-400" aria-hidden />
@@ -201,7 +201,7 @@ export function SiteHeader() {
                 <Link href="/account" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
                   Account
                 </Link>
-                <Link href="/seller" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50">
+                <Link href="/seller" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
                   Seller Studio
                 </Link>
               </>
