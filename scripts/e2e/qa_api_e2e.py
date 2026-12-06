@@ -247,6 +247,14 @@ IDEmp = str(uuid.uuid4())
 address = {"label": "Home", "recipientName": "QA Runner", "phone": "+8801700000000", "line1": "12 Test Street",
            "city": "Dhaka", "postalCode": "1200", "country": "Bangladesh", "isDefault": True}
 if TOKEN and p0:
+    # Fresh stock baseline read IMMEDIATELY before checkout. Another QA run
+    # (CI dispatch or a teammate) can interleave with ours and mutate the
+    # shared seeded product's stock; asserting against the section-1 snapshot
+    # produced false failures on concurrent runs (observed 2026-12-06).
+    st, d = req("GET", f"/products/{p0['slug']}")
+    prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
+    stock_baseline = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
+
     st, d = req("POST", "/checkout", {"idempotencyKey": IDEmp, "paymentMethod": "cod",
                                       "shippingAddress": address}, token=TOKEN)
     ok1 = ok_shape(d)
@@ -261,11 +269,13 @@ if TOKEN and p0:
     same = ok2 and [o["id"] for o in orders2] == [o["id"] for o in orders1]
     record("checkout", "idempotency replay returns same orders", same, f"n1={len(orders1)} n2={len(orders2)}")
 
-    # stock was decremented exactly once (on this run's own product)
+    # Stock was decremented exactly once (on this run's own isolated product),
+    # measured as a delta against the fresh baseline taken after the cart add
+    # (race-resilient against concurrent QA runs and null-safe on API errors).
     st, d = req("GET", f"/products/{stock_target_slug}")
     prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
     stock_now = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-    record("checkout", "stock decremented once", stock_now is not None and stock_now == stock_baseline - 2,
+    record("checkout", "stock decremented once", stock_baseline is not None and stock_now == stock_baseline - 2,
            f"before={stock_baseline} after={stock_now}")
 
     # order appears in history
@@ -275,7 +285,8 @@ if TOKEN and p0:
     record("orders", "order history lists order", isinstance(order_list, list) and len(order_list) >= 1,
            json.dumps(d)[:200] if not ok_shape(d) else f"n={len(order_list)}")
 
-    # cancel + restock
+    # cancel + restock: cancel must return exactly the reserved quantity,
+    # i.e. stock goes back to the fresh pre-checkout baseline.
     if orders1:
         oid = orders1[0]["id"]
         st, d = req("POST", f"/orders/{oid}/cancel", {}, token=TOKEN)
@@ -283,7 +294,7 @@ if TOKEN and p0:
         st, d = req("GET", f"/products/{stock_target_slug}")
         prod_dto = d.get("data", {}).get("product") if ok_shape(d) else None
         stock_after_cancel = prod_dto.get("stockQty") if isinstance(prod_dto, dict) else None
-        record("orders", "restock after cancel", stock_after_cancel == stock_baseline,
+        record("orders", "restock after cancel", stock_baseline is not None and stock_after_cancel == stock_baseline,
                f"stock={stock_after_cancel}")
 
     # simulated card + discount flow on a fresh cart item
