@@ -35,3 +35,11 @@ test('canUpdateUserRole blocks self-demotion from super_admin', () => {
   assert.equal(canUpdateUserRole('u1', 'u1', 'super_admin'), true);
   assert.equal(canUpdateUserRole('u1', 'u2', 'customer'), true);
 });
+import { sanitizeSearchFilterTerm } from './admin-policy.js';
+
+test('sanitizeSearchFilterTerm strips PostgREST filter operators and wildcards', () => {
+  assert.equal(sanitizeSearchFilterTerm(undefined), '');
+  assert.equal(sanitizeSearchFilterTerm('   '), '');
+  assert.equal(sanitizeSearchFilterTerm('atelier,name.ilike.*'), 'atelier name.ilike.');
+  assert.equal(sanitizeSearchFilterTerm('100% wool (organic)_knit'), '100 wool organic knit');
+});
