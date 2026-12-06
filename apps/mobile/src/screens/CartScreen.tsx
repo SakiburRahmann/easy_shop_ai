@@ -9,13 +9,18 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { CartItemDTO } from '@easyshop/shared';
-import { Calendar, Trash2 } from 'lucide-react-native';
-import type { CartStackParamList } from '../navigation/types';
+import { Calendar, ChevronRight, Trash2 } from 'lucide-react-native';
+import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { calculateAppliedDiscountTotal, formatServiceSlot } from '../lib/commerce-helpers';
+import {
+  calculateAppliedDiscountTotal,
+  formatServiceSlot,
+  sanitizeCartQuantity,
+} from '../lib/commerce-helpers';
 import { analyzeCartFulfillment } from '../lib/navigation-helper';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
@@ -38,6 +43,7 @@ export function CartScreen({ navigation }: Props) {
   } = useCart();
   const [promoByStore, setPromoByStore] = useState<Record<string, string>>({});
   const [slotModalItem, setSlotModalItem] = useState<CartItemDTO | null>(null);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
 
   if (loading && !cart.items.length) return <LoadingView label="Loading cart..." />;
 
@@ -58,13 +64,63 @@ export function CartScreen({ navigation }: Props) {
   const totalDiscountCents = calculateAppliedDiscountTotal(appliedPromos, cart.stores);
   const netGrandTotalCents = Math.max(0, cart.totals.totalCents - totalDiscountCents);
 
-  async function validatePromo(storeId: string, subtotalCents: number) {
+  function openStorefront(slug: string, storeId: string) {
+    const root = navigation.getParent<BottomTabNavigationProp<RootTabParamList>>();
+    root?.navigate('StoresTab', {
+      screen: 'Storefront',
+      params: { slug, storeId },
+    });
+  }
+
+  function openProductDetail(idOrSlug: string, storeSlug?: string) {
+    const root = navigation.getParent<BottomTabNavigationProp<RootTabParamList>>();
+    root?.navigate('MarketplaceTab', {
+      screen: 'ProductDetail',
+      params: { idOrSlug, storeSlug },
+    });
+  }
+
+  async function handleQuantityChange(item: CartItemDTO, nextQty: number) {
+    if (busyItemId === item.id) return;
+    const safeQty = sanitizeCartQuantity(nextQty);
+    setBusyItemId(item.id);
+    try {
+      await updateQuantity(item.id, safeQty);
+    } catch (err) {
+      Alert.alert(
+        safeQty > item.quantity ? 'Stock limit' : 'Update failed',
+        err instanceof Error ? err.message : 'Unable to update quantity'
+      );
+    } finally {
+      setBusyItemId((prev) => (prev === item.id ? null : prev));
+    }
+  }
+
+  async function handleRemoveItem(item: CartItemDTO) {
+    if (busyItemId === item.id) return;
+    setBusyItemId(item.id);
+    try {
+      await removeItem(item.id);
+    } catch (err) {
+      Alert.alert(
+        'Remove failed',
+        err instanceof Error ? err.message : 'Unable to remove item from cart'
+      );
+    } finally {
+      setBusyItemId((prev) => (prev === item.id ? null : prev));
+    }
+  }
+
+  async function validatePromo(storeId: string, subtotalCents: number, currency?: string) {
     const code = (promoByStore[storeId] || '').trim().toUpperCase();
     if (!code) return;
     try {
       const promo = await applyPromoCode(storeId, code, subtotalCents);
       setPromoByStore((prev) => ({ ...prev, [storeId]: '' }));
-      Alert.alert('Promo Applied', `Saved ${formatMoney(promo.discountCents)} with ${promo.code}.`);
+      Alert.alert(
+        'Promo Applied',
+        `Saved ${formatMoney(promo.discountCents, currency)} with ${promo.code}.`
+      );
     } catch (err) {
       Alert.alert('Invalid Code', err instanceof Error ? err.message : 'Code unavailable');
     }
@@ -92,23 +148,51 @@ export function CartScreen({ navigation }: Props) {
 
           return (
             <View key={group.store.id} style={styles.storeGroup}>
-              <Text style={styles.storeTitle}>{group.store.name}</Text>
+              <TouchableOpacity
+                style={styles.storeHeaderBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Visit ${group.store.name} storefront`}
+                onPress={() => openStorefront(group.store.slug || group.store.id, group.store.id)}
+              >
+                <Text style={styles.storeTitle}>{group.store.name}</Text>
+                <View style={styles.storeVisitPill}>
+                  <Text style={styles.storeVisitTxt}>Visit Store</Text>
+                  <ChevronRight size={13} color={COLORS.primary} />
+                </View>
+              </TouchableOpacity>
               {group.items.map((item) => {
                 const slotText = formatServiceSlot(item.serviceSlot);
+                const itemBusy = busyItemId === item.id;
                 return (
                   <View key={item.id} style={styles.itemRow}>
-                    <Image
-                      source={{
-                        uri:
-                          item.product.images[0] ||
-                          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80',
-                      }}
-                      style={styles.thumb}
-                    />
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${item.product.title}`}
+                      onPress={() =>
+                        openProductDetail(item.product.slug || item.productId, group.store.slug)
+                      }
+                    >
+                      <Image
+                        source={{
+                          uri:
+                            item.product.images[0] ||
+                            'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=400&q=80',
+                        }}
+                        style={styles.thumb}
+                      />
+                    </TouchableOpacity>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={styles.itemTitle} numberOfLines={2}>
-                        {item.product.title}
-                      </Text>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${item.product.title} details`}
+                        onPress={() =>
+                          openProductDetail(item.product.slug || item.productId, group.store.slug)
+                        }
+                      >
+                        <Text style={styles.itemTitle} numberOfLines={2}>
+                          {item.product.title}
+                        </Text>
+                      </TouchableOpacity>
                       {item.variant?.title ? (
                         <Text style={styles.itemMeta}>{item.variant.title}</Text>
                       ) : null}
@@ -138,8 +222,11 @@ export function CartScreen({ navigation }: Props) {
                       </Text>
                       <View style={styles.qtyBar}>
                         <TouchableOpacity
-                          style={styles.qtyBtn}
-                          onPress={() => void updateQuantity(item.id, Math.max(0, item.quantity - 1))}
+                          style={[styles.qtyBtn, itemBusy ? styles.qtyBtnDisabled : null]}
+                          disabled={itemBusy}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Decrease quantity of ${item.product.title}`}
+                          onPress={() => void handleQuantityChange(item, item.quantity - 1)}
                         >
                           <Text>−</Text>
                         </TouchableOpacity>
@@ -147,21 +234,20 @@ export function CartScreen({ navigation }: Props) {
                           {item.quantity}
                         </Text>
                         <TouchableOpacity
-                          style={styles.qtyBtn}
-                          onPress={() => {
-                            void updateQuantity(item.id, item.quantity + 1).catch((err) => {
-                              Alert.alert(
-                                'Stock limit',
-                                err instanceof Error ? err.message : 'Unable to update quantity'
-                              );
-                            });
-                          }}
+                          style={[styles.qtyBtn, itemBusy ? styles.qtyBtnDisabled : null]}
+                          disabled={itemBusy}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Increase quantity of ${item.product.title}`}
+                          onPress={() => void handleQuantityChange(item, item.quantity + 1)}
                         >
                           <Text>+</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          style={{ marginLeft: 'auto' }}
-                          onPress={() => void removeItem(item.id)}
+                          style={{ marginLeft: 'auto', opacity: itemBusy ? 0.45 : 1 }}
+                          disabled={itemBusy}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${item.product.title} from cart`}
+                          onPress={() => void handleRemoveItem(item)}
                         >
                           <Trash2 size={17} color={COLORS.danger} />
                         </TouchableOpacity>
@@ -193,7 +279,9 @@ export function CartScreen({ navigation }: Props) {
                   />
                   <TouchableOpacity
                     style={styles.applyBtn}
-                    onPress={() => void validatePromo(group.store.id, group.subtotalCents)}
+                    onPress={() =>
+                      void validatePromo(group.store.id, group.subtotalCents, group.store.currency)
+                    }
                   >
                     <Text style={styles.applyText}>Apply</Text>
                   </TouchableOpacity>
@@ -241,7 +329,7 @@ export function CartScreen({ navigation }: Props) {
             label="Sign In to Checkout (Cart Preserved)"
             variant="secondary"
             onPress={() => {
-              const root = navigation.getParent();
+              const root = navigation.getParent<BottomTabNavigationProp<RootTabParamList>>();
               root?.navigate('AccountTab');
             }}
           />
@@ -292,7 +380,15 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
-  storeTitle: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
+  storeHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  storeTitle: { fontSize: 16, fontWeight: '800', color: COLORS.ink, flex: 1 },
+  storeVisitPill: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  storeVisitTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
   itemRow: {
     flexDirection: 'row',
     gap: 12,
@@ -325,6 +421,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  qtyBtnDisabled: { opacity: 0.45 },
   promoRow: { flexDirection: 'row', gap: 8 },
   promoInput: {
     flex: 1,

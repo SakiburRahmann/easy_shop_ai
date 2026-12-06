@@ -322,3 +322,36 @@ export function buildMobileTemplateAst(input: {
     accentColor: tpl.accentColor,
   });
 }
+
+export function pickDefaultSavedAddress<T extends { isDefault?: boolean; id?: string; label?: string }>(
+  addresses: T[] | null | undefined
+): T | undefined {
+  if (!Array.isArray(addresses) || addresses.length === 0) return undefined;
+  return addresses.find((addr) => addr.isDefault === true) ?? addresses[0];
+}
+
+export function sanitizeCartQuantity(nextQty: number): number {
+  if (!Number.isFinite(nextQty)) return 0;
+  return Math.max(0, Math.floor(nextQty));
+}
+
+export function computeCartSignature(
+  items: Array<{
+    id?: string;
+    productId: string;
+    variantId?: string | null;
+    quantity: number;
+    serviceSlot?: Record<string, unknown> | null;
+  }>
+): string {
+  if (!Array.isArray(items) || items.length === 0) return 'empty';
+  return items
+    .map((item) => {
+      const slot = item.serviceSlot
+        ? `${String(item.serviceSlot.date ?? '')}:${String(item.serviceSlot.startTime ?? '')}-${String(item.serviceSlot.endTime ?? '')}`
+        : '';
+      return `${item.productId}|${item.variantId ?? ''}|${item.quantity}|${slot}`;
+    })
+    .sort()
+    .join(';');
+}
