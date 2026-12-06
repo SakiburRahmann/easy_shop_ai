@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Bot,
@@ -46,7 +47,9 @@ export function StoreChatWidget({
   onAddToCart,
   demoMode = false,
 }: StoreChatWidgetProps) {
+  const router = useRouter();
   const { user } = useAuth();
+  const [actionBusyKey, setActionBusyKey] = useState<string | null>(null);
   const [conversation, setConversation] = useState<ChatConversationDTO | null>(null);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
   const [draft, setDraft] = useState('');
@@ -207,21 +210,38 @@ export function StoreChatWidget({
 
   const handleConfirmAction = async (msgId: string, actionIdx: number, action: SuggestedAction) => {
     const key = `${msgId}-${actionIdx}`;
+    if (actionBusyKey === key || confirmedActions[key]) return;
     if (action.type === 'prepare_add_to_cart' && action.payload?.productId && onAddToCart) {
       const prod = products.find((p) => p.id === action.payload?.productId);
       if (prod) {
-        await onAddToCart(prod);
-        setConfirmedActions((prev) => ({ ...prev, [key]: true }));
+        setActionBusyKey(key);
+        try {
+          await onAddToCart(prod);
+          setConfirmedActions((prev) => ({ ...prev, [key]: true }));
+        } finally {
+          setActionBusyKey(null);
+        }
         return;
       }
     }
     if (action.type === 'request_human_handoff') {
-      await handleSend({ overrideText: 'Please connect me with a human store owner.', requestHuman: true });
-      setConfirmedActions((prev) => ({ ...prev, [key]: true }));
+      setActionBusyKey(key);
+      try {
+        await handleSend({ overrideText: 'Please connect me with a human store owner.', requestHuman: true });
+        setConfirmedActions((prev) => ({ ...prev, [key]: true }));
+      } finally {
+        setActionBusyKey(null);
+      }
       return;
     }
-    if (action.type === 'view_product' && action.payload?.slug) {
-      window.location.href = `/product/${String(action.payload.slug)}`;
+    if (action.type === 'view_product') {
+      const targetSlug =
+        typeof action.payload?.slug === 'string' && action.payload.slug.trim()
+          ? action.payload.slug.trim()
+          : products.find((p) => p.id === action.payload?.productId)?.slug;
+      if (targetSlug) {
+        router.push(`/product/${encodeURIComponent(targetSlug)}`);
+      }
     }
   };
 
@@ -312,7 +332,7 @@ export function StoreChatWidget({
                       key={msg.id}
                       className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}
                     >
-                      <span className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                      <span className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-600">
                         {msg.senderRole === 'customer'
                           ? 'You'
                           : msg.senderRole === 'seller'
@@ -339,7 +359,7 @@ export function StoreChatWidget({
                                 <button
                                   key={idx}
                                   type="button"
-                                  disabled={confirmed}
+                                  disabled={confirmed || actionBusyKey === `${msg.id}-${idx}`}
                                   onClick={() => handleConfirmAction(msg.id, idx, act)}
                                   className="flex w-full items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-60 cursor-pointer"
                                 >
@@ -369,7 +389,7 @@ export function StoreChatWidget({
               </div>
 
               {chatError ? (
-                <div className="bg-rose-50 px-4 py-1.5 text-xs text-rose-700 border-t border-rose-200">
+                <div role="alert" className="bg-rose-50 px-4 py-1.5 text-xs text-rose-700 border-t border-rose-200">
                   {chatError}
                 </div>
               ) : null}
