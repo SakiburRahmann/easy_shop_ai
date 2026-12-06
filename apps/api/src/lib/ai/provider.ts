@@ -1,5 +1,12 @@
 import { GoogleGenAI, type FunctionDeclaration, type Schema } from '@google/genai';
 import type { Env } from '../types.js';
+import {
+  GoogleModelCooldownTracker,
+  buildGoogleGeneratePayload,
+  buildGoogleModelChain,
+  classifyGoogleApiError,
+  cooldownMsForGoogleError,
+} from './google-models.js';
 
 export class AIUnavailableError extends Error {
   readonly code: string;
@@ -34,22 +41,34 @@ export interface AIProvider {
   generateEmbedding?(text: string): Promise<number[] | null>;
 }
 
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+export interface GeminiProviderOptions {
+  cooldownTracker?: GoogleModelCooldownTracker;
+  generateContent?: (params: {
+    model: string;
+    contents: unknown;
+    config: Record<string, unknown>;
+  }) => Promise<{
+    text?: string;
+    functionCalls?: Array<{ id?: string; name?: string; args?: unknown }>;
+  }>;
 }
+
+const defaultGoogleCooldownTracker = new GoogleModelCooldownTracker();
 
 export class GeminiProvider implements AIProvider {
   readonly name = 'gemini';
   private readonly apiKey: string | undefined;
-  private readonly model: string;
+  private readonly modelChain: string[];
   private readonly workersAi?: Env['AI'];
+  private readonly cooldownTracker: GoogleModelCooldownTracker;
+  private readonly generateContentFn?: GeminiProviderOptions['generateContent'];
 
-  constructor(env: Env) {
+  constructor(env: Env, options: GeminiProviderOptions = {}) {
     this.apiKey = env.GEMINI_API_KEY;
-    this.model = env.GEMINI_MODEL || DEFAULT_MODEL;
+    this.modelChain = buildGoogleModelChain(env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODELS);
     this.workersAi = env.AI;
+    this.cooldownTracker = options.cooldownTracker ?? defaultGoogleCooldownTracker;
+    this.generateContentFn = options.generateContent;
   }
 
   private getClient(): GoogleGenAI {
@@ -87,80 +106,82 @@ export class GeminiProvider implements AIProvider {
     }
   }
 
-  private async invoke(input: AIGenerateInput): Promise<AIGenerateResult> {
-    const ai = this.getClient();
-
-    const contents: Array<{
-      role: 'user' | 'model';
-      parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }>;
-    }> = [];
-
-    if (input.history && input.history.length > 0) {
-      for (const turn of input.history.slice(-12)) {
-        contents.push({
-          role: turn.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: turn.content }],
+  private async callModel(
+    ai: GoogleGenAI | null,
+    model: string,
+    input: AIGenerateInput,
+    forceInlineSystem = false
+  ): Promise<AIGenerateResult> {
+    const payload = buildGoogleGeneratePayload(model, input, { forceInlineSystem });
+    const response = this.generateContentFn
+      ? await this.generateContentFn({
+          model,
+          contents: payload.contents,
+          config: payload.config,
+        })
+      : await ai!.models.generateContent({
+          model,
+          contents: payload.contents,
+          config: payload.config,
         });
-      }
-    }
 
-    const userParts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
-    if (input.imageBase64) {
-      const cleanedBase64 = input.imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
-      userParts.push({
-        inlineData: {
-          mimeType: input.imageMimeType || 'image/jpeg',
-          data: cleanedBase64,
-        },
-      });
-    }
-    userParts.push({ text: input.prompt });
-    contents.push({ role: 'user', parts: userParts });
+    const calls = (response.functionCalls ?? []).map((fc) => ({
+      id: fc.id,
+      name: fc.name ?? '',
+      args: (fc.args && typeof fc.args === 'object' ? fc.args : {}) as Record<string, unknown>,
+    }));
 
-    const config: Record<string, unknown> = {
-      systemInstruction: input.systemInstruction,
+    const rawText = (response.text ?? '').trim();
+    const cleanedText =
+      input.responseSchema && rawText
+        ? (extractJsonText(rawText) ?? rawText)
+        : rawText;
+
+    return {
+      text: cleanedText,
+      functionCalls: calls,
+      model,
     };
-    if (input.responseSchema) {
-      config.responseMimeType = 'application/json';
-      config.responseSchema = input.responseSchema;
-    }
-    if (input.tools && input.tools.length > 0) {
-      config.tools = [{ functionDeclarations: input.tools }];
-    }
+  }
+
+  private async invoke(input: AIGenerateInput): Promise<AIGenerateResult> {
+    const ai = this.generateContentFn ? null : this.getClient();
+    const candidates = this.cooldownTracker.pickCandidates(this.modelChain);
 
     let lastErr: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (const model of candidates) {
       try {
-        const response = await ai.models.generateContent({
-          model: this.model,
-          contents,
-          config,
-        });
-
-        const calls = (response.functionCalls ?? []).map((fc) => ({
-          id: fc.id,
-          name: fc.name ?? '',
-          args: (fc.args && typeof fc.args === 'object' ? fc.args : {}) as Record<string, unknown>,
-        }));
-
-        return {
-          text: (response.text ?? '').trim(),
-          functionCalls: calls,
-          model: this.model,
-        };
+        return await this.callModel(ai, model, input, false);
       } catch (err) {
-        lastErr = err;
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('FAILED_PRECONDITION') || msg.includes('API_KEY_INVALID') || msg.includes('403')) {
+        const kind = classifyGoogleApiError(err);
+
+        // Edge region blocks and invalid API keys fail across all Google AI Studio models;
+        // abort immediately so ResilientAIProvider switches cleanly to Workers AI.
+        if (kind === 'global_unavailable') {
           throw new AIUnavailableError(
             'AI service is temporarily unavailable in this edge region. Please try again shortly.'
           );
         }
-        if (attempt < 2 && (msg.includes('429') || msg.includes('503') || msg.includes('RESOURCE_EXHAUSTED'))) {
-          await sleep(250 * Math.pow(2, attempt));
-          continue;
+
+        // If a model rejects native systemInstruction or JSON mode, retry once with inline prompts.
+        if (kind === 'unsupported_feature') {
+          try {
+            return await this.callModel(ai, model, input, true);
+          } catch (retryErr) {
+            lastErr = retryErr;
+            const retryKind = classifyGoogleApiError(retryErr);
+            if (retryKind === 'global_unavailable') {
+              throw new AIUnavailableError(
+                'AI service is temporarily unavailable in this edge region. Please try again shortly.'
+              );
+            }
+            this.cooldownTracker.markFailed(model, cooldownMsForGoogleError(retryKind));
+            continue;
+          }
         }
-        break;
+
+        lastErr = err;
+        this.cooldownTracker.markFailed(model, cooldownMsForGoogleError(kind));
       }
     }
 
