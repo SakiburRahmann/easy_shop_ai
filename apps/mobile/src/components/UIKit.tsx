@@ -280,7 +280,7 @@ export function StoreCard({
               {store.name}
             </Text>
             <Text style={styles.storeMeta} numberOfLines={1}>
-              {store.ratingAvg.toFixed(1)} ★ · {store.productCount} items · {store.followerCount} followers
+              {store.ratingAvg.toFixed(1)} / 5 · {store.productCount} items · {store.followerCount} followers
             </Text>
           </View>
           {onToggleFollow && (
