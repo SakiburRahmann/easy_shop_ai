@@ -181,3 +181,78 @@ test('ResilientAIProvider routes image-less multimodal calls through the structu
   );
   assert.deepEqual(calls, ['primary-multimodal']);
 });
+
+test('WorkersAIProvider.captionImage describes a photo via the vision binding', async () => {
+  const calls: Array<{ model: string; input: Record<string, unknown> }> = [];
+  const provider = new WorkersAIProvider({
+    AI: {
+      run: async (model: string, input: Record<string, unknown>) => {
+        calls.push({ model, input });
+        return { response: '  A red suede running shoe with white soles.  ' };
+      },
+    },
+  } as unknown as Env);
+
+  const caption = await provider.captionImage('aGk=', 'image/png');
+  assert.equal(caption, 'A red suede running shoe with white soles.');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.model, /llama-3\.2-11b-vision-instruct/);
+  const content = (calls[0]!.input.messages as Array<{ content: Array<{ type: string }> }>)[0]!.content;
+  assert.deepEqual(content.map((c) => c.type), ['text', 'image_url']);
+});
+
+test('captionImage degrades to null when the binding fails (keyword fallback kept)', async () => {
+  const provider = new WorkersAIProvider({
+    AI: {
+      run: async () => {
+        throw new Error('vision model down');
+      },
+    },
+  } as unknown as Env);
+  assert.equal(await provider.captionImage('aGk='), null);
+  assert.equal(await provider.captionImage('aGk='), null);
+  const noBinding = new WorkersAIProvider({} as unknown as Env);
+  assert.equal(await noBinding.captionImage('aGk='), null);
+});
+
+test('image search flows through caption -> structured text path when Gemini is unavailable', async () => {
+  const structuredInputs: Array<{ messages?: Array<{ role: string; content: string }> }> = [];
+  const fallbackEnv = {
+    AI: {
+      run: async (model: string, input: Record<string, unknown>) => {
+        if (model.includes('vision')) {
+          return { response: 'A bright red cotton t-shirt on a hanger.' };
+        }
+        structuredInputs.push(input as { messages?: Array<{ role: string; content: string }> });
+        return {
+          choices: [{ message: { content: '{"reply":"Found red t-shirts","searchQuery":"red t-shirt"}' } }],
+        };
+      },
+    },
+  };
+  const primary = fakeProvider(async () => {
+    throw new AIUnavailableError('region blocked');
+  }, 'primary');
+  const resilient = new ResilientAIProvider(primary, new WorkersAIProvider(fallbackEnv as unknown as Env));
+
+  const res = await resilient.generateMultimodal(makeInput({ imageBase64: 'aGk=', imageMimeType: 'image/png' }));
+  assert.match(res.text, /Found red t-shirts/);
+  assert.equal(structuredInputs.length, 1);
+  const lastMessage = structuredInputs[0]!.messages?.at(-1)?.content ?? '';
+  assert.match(lastMessage, /Vision description of the photo: "A bright red cotton t-shirt/);
+  assert.match(lastMessage, /product photo/);
+});
+
+test('image search without a capable fallback rethrows the primary error', async () => {
+  const primary = fakeProvider(async () => {
+    throw new AIUnavailableError('region blocked');
+  }, 'primary');
+  const resilient = new ResilientAIProvider(
+    primary,
+    fakeProvider(async () => ({ text: '{}', functionCalls: [], model: 'fb' }), 'fallback')
+  );
+  await assert.rejects(
+    () => resilient.generateMultimodal(makeInput({ imageBase64: 'aGk=' })),
+    (err: unknown) => err instanceof AIUnavailableError && err.message === 'region blocked'
+  );
+});
