@@ -490,7 +490,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
 
     const { data: candidates, error } = await admin
       .from('products')
-      .select('*, stores(name, slug, currency)')
+      .select('*, stores(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
       .neq('id', sourceId)
       .or(`store_id.eq.${storeId},category_id.eq.${categoryId}`)
@@ -528,7 +528,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
       const excluded = new Set([sourceId, ...picked.map((p) => String(p.row.id))]);
       const { data: filler, error: fillerError } = await admin
         .from('products')
-        .select('*, stores(name, slug, currency)')
+        .select('*, stores(name, slug, currency), product_variants(*)')
         .eq('status', 'active')
         .order('is_featured', { ascending: false })
         .order('sales_count', { ascending: false })
@@ -593,7 +593,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .limit(25),
     admin
       .from('products')
-      .select('*, stores(name, slug, currency)')
+      .select('*, stores(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
       .neq('id', productId)
       .or(`store_id.eq.${storeId},category_id.eq.${String(row.category_id)}`)

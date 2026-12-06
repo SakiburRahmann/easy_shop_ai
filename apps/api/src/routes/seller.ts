@@ -184,6 +184,25 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   return jsonOk(c, mapStoreRow(data));
 });
 
+sellerRoutes.delete('/seller/stores/:storeId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { error: productsError } = await admin
+    .from('products')
+    .update({ status: 'archived' })
+    .eq('store_id', storeId);
+  if (productsError) throw new ApiError(500, 'DB_ERROR', productsError.message);
+  const { data, error } = await admin
+    .from('stores')
+    .update({ status: 'archived', is_featured: false })
+    .eq('id', storeId)
+    .select('*')
+    .single();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, { store: mapStoreRow(data), archived: true });
+});
+
 sellerRoutes.get('/seller/stores/:storeId/overview', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   const store = await assertStoreOwner(c, storeId);

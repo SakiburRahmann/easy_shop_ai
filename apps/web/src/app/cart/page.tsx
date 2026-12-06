@@ -17,6 +17,7 @@ import {
   type PromoDiscountState,
 } from '@/features/commerce/cart-discounts';
 import {
+  hasSelectableVariants,
   isDirectUpsellAddEligible,
   pickStoreCartUpsells,
   selectUpsellSeedsByStore,
@@ -215,7 +216,7 @@ function CartView() {
         <LoadingBlock label="Loading your cart" rows={3} />
       ) : isEmpty ? (
         <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
-          <ShoppingBag className="mx-auto h-10 w-10 text-stone-400" />
+          <ShoppingBag className="mx-auto h-10 w-10 text-stone-500" />
           <h2 className="mt-4 font-serif text-2xl text-stone-950">Your cart is empty</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
             Browse the stores on EasyShop AI, or search the marketplace for something you love.
@@ -236,7 +237,7 @@ function CartView() {
           </div>
         </div>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid gap-8 pb-24 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-8">
           <div className="space-y-6">
             {error ? <ErrorState message={error} /> : null}
             {cart.stores.map((group) => {
@@ -321,7 +322,7 @@ function CartView() {
                         Promo code for {group.store.name}
                       </label>
                       <div className="relative min-w-[11rem] flex-1">
-                        <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+                        <Tag className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500" />
                         <Input
                           id={`promo-${group.store.id}`}
                           value={codes[group.store.id] ?? ''}
@@ -418,9 +419,14 @@ function CartView() {
                               ) : (
                                 <Link
                                   href={`/product/${prod.slug}`}
+                                  aria-label={
+                                    hasSelectableVariants(prod)
+                                      ? `Choose options for ${prod.title}`
+                                      : `View ${prod.title}`
+                                  }
                                   className="inline-flex h-8 shrink-0 items-center rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-900 hover:border-stone-900"
                                 >
-                                  View
+                                  {hasSelectableVariants(prod) ? 'Options' : 'View'}
                                 </Link>
                               )}
                             </div>

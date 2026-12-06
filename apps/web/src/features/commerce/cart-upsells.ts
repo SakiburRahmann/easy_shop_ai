@@ -28,8 +28,16 @@ export function isUpsellProductAvailable(product: ProductDTO): boolean {
   return true;
 }
 
+export function hasSelectableVariants(product: ProductDTO): boolean {
+  return (product.variants?.length ?? 0) > 0;
+}
+
 export function isDirectUpsellAddEligible(product: ProductDTO): boolean {
-  return isUpsellProductAvailable(product) && product.fulfillmentType !== 'service';
+  return (
+    isUpsellProductAvailable(product) &&
+    product.fulfillmentType !== 'service' &&
+    !hasSelectableVariants(product)
+  );
 }
 
 export function pickStoreCartUpsells(input: {
