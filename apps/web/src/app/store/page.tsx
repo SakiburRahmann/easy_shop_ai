@@ -220,7 +220,9 @@ function StorefrontViewInner() {
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer"
+          className={`fixed bottom-5 right-5 z-40 ${
+            ast.header.showChat ? 'hidden md:inline-flex' : 'inline-flex'
+          } items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer`}
           style={{ backgroundColor: ast.theme.palette.accent }}
         >
           <MessageSquare className="h-4 w-4" />
