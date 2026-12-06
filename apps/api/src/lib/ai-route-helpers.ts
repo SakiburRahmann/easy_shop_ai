@@ -7,6 +7,40 @@ export interface NormalizedAiDiscount {
 }
 
 /**
+ * Convert a single-quoted pseudo-JSON object into strict JSON. Small chat
+ * models (Llama 3.3 on Workers AI) frequently answer `{'reply': '...'}`,
+ * which JSON.parse rejects. Quote-only state machine: flips `'` outside
+ * double-quoted spans and escapes raw newlines inside single-quoted strings;
+ * returns null when quotes end unbalanced so the caller keeps its fallback
+ * behavior instead of receiving corrupted data.
+ */
+export function normalizeAiQuotes(src: string): string | null {
+  let out = '';
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    const prev = i > 0 ? src[i - 1] : '';
+    if (ch === '"' && prev !== '\\') {
+      inDouble = !inDouble;
+      out += ch;
+      continue;
+    }
+    if (ch === "'" && !inDouble && prev !== '\\') {
+      inSingle = !inSingle;
+      out += '"';
+      continue;
+    }
+    if (inSingle && ch === '\n') {
+      out += '\\n';
+      continue;
+    }
+    out += ch;
+  }
+  return inSingle || inDouble ? null : out;
+}
+
+/**
  * Parses an AI JSON payload even if a fallback model wrapped it in markdown
  * fences or prefixed explanatory prose. Returns null if no valid JSON object
  * can be extracted.
@@ -33,13 +67,21 @@ export function parseStructuredAiJson(rawText: string | null | undefined): Recor
     }
   };
 
-  const direct = tryParse(cleaned);
+  const parseSpan = (candidate: string): Record<string, unknown> | null => {
+    const direct = tryParse(candidate);
+    if (direct) return direct;
+    // Small models often emit single-quoted pseudo-JSON; retry normalized.
+    const normalized = normalizeAiQuotes(candidate);
+    return normalized ? tryParse(normalized) : null;
+  };
+
+  const direct = parseSpan(cleaned);
   if (direct) return direct;
 
   const firstBrace = cleaned.indexOf('{');
   const lastBrace = cleaned.lastIndexOf('}');
   if (firstBrace >= 0 && lastBrace > firstBrace) {
-    return tryParse(cleaned.slice(firstBrace, lastBrace + 1));
+    return parseSpan(cleaned.slice(firstBrace, lastBrace + 1));
   }
   return null;
 }

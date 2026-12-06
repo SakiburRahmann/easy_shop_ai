@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildSafeProductSlug,
   normalizeAiDiscountInput,
+  normalizeAiQuotes,
   parseStructuredAiJson,
 } from './ai-route-helpers.js';
 
@@ -66,4 +67,32 @@ test('normalizeAiDiscountInput clamps percentage bounds and sanitizes code', () 
   );
 
   assert.equal(normalizeAiDiscountInput({ code: 'X', value: 10 }), null);
+});
+
+test('parseStructuredAiJson recovers single-quoted pseudo-JSON from small models', () => {
+  // Live-verified Llama 3.3 output shape (Workers AI, 2026-12-06).
+  assert.deepEqual(
+    parseStructuredAiJson(
+      "{'reply': 'Here are some gift ideas for a friend who loves cooking', 'searchQuery': 'cooking gift'}"
+    ),
+    { reply: 'Here are some gift ideas for a friend who loves cooking', searchQuery: 'cooking gift' }
+  );
+
+  assert.deepEqual(
+    parseStructuredAiJson("Sure! ```json\n{'reply': 'ok', 'escalated': false}\n```"),
+    { reply: 'ok', escalated: false }
+  );
+
+  // Raw newlines inside single-quoted strings must survive as escaped \n.
+  assert.deepEqual(parseStructuredAiJson("{'reply': 'line one\nline two'}"), { reply: 'line one\nline two' });
+});
+
+test('normalizeAiQuotes stays balanced or gives up cleanly', () => {
+  assert.equal(normalizeAiQuotes("{'a': 'b'}"), '{"a": "b"}');
+  // Already-strict JSON passes through untouched.
+  assert.equal(normalizeAiQuotes('{"a": "b"}'), '{"a": "b"}');
+  // Unbalanced input returns null instead of corrupting the payload.
+  assert.equal(normalizeAiQuotes("{'a': 'b"), null);
+  // Apostrophes inside double-quoted spans are left alone.
+  assert.equal(normalizeAiQuotes(`{"reply": "the seller's shop"}`), `{"reply": "the seller's shop"}`);
 });
