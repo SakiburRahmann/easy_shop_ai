@@ -1,0 +1,7 @@
+# Local dev values for wrangler dev — copy to .dev.vars (gitignored, NEVER commit).
+# Values for production are synced by .github/workflows/deploy-api.yml from GitHub repo secrets.
+SUPABASE_URL="https://YOUR_PROJECT_REF.supabase.co"
+SUPABASE_ANON_KEY="eyJ...your-anon-key"
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_your-key"
+SUPABASE_SECRET_KEY="sb_secret_your-key"
+GEMINI_API_KEY="your-gemini-api-key"

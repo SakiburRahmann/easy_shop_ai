@@ -8,6 +8,7 @@ node_modules/
 .env.*.local
 .dev.vars
 .dev.vars.*
+!.dev.vars.example
 *.pem
 *.key
 *.keystore
