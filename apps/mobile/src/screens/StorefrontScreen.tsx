@@ -122,7 +122,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
     try {
       await apiPost(`/stores/${store.id}/reviews`, {
         rating: reviewRating,
-        title: `${reviewRating}★ Store Review`,
+        title: `Store Review (${reviewRating}/5)`,
         body: reviewBody.trim(),
       });
       setReviewBody('');
@@ -141,7 +141,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.storeName}>{store.name}</Text>
             <Text style={styles.storeMeta}>
-              {store.ratingAvg.toFixed(1)} ★ ({store.ratingCount}) · {store.followerCount} followers
+              {store.ratingAvg.toFixed(1)} / 5 ({store.ratingCount}) · {store.followerCount} followers
             </Text>
           </View>
           {user && (
@@ -172,7 +172,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           {reviews.map((r) => (
             <View key={r.id} style={styles.reviewCard}>
               <Text style={{ fontWeight: '700', fontSize: 13 }}>
-                {'★'.repeat(r.rating)} {r.title}
+                {r.rating}/5 {r.title}
               </Text>
               <Text style={{ fontSize: 13, color: COLORS.inkSoft, marginTop: 2 }}>{r.body}</Text>
             </View>
@@ -184,7 +184,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
                 style={[styles.starBtn, reviewRating === s ? styles.followBtnActive : null]}
                 onPress={() => setReviewRating(s)}
               >
-                <Text style={{ color: reviewRating === s ? '#FFFFFF' : COLORS.ink }}>{s}★</Text>
+                <Text style={{ color: reviewRating === s ? '#FFFFFF' : COLORS.ink }}>{s}</Text>
               </TouchableOpacity>
             ))}
           </View>
