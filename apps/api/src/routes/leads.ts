@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { SubmitLeadFormSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { capMetadata } from '../lib/security.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { analyticsTrackLimiter, leadsLimiter } from '../middleware/limiters.js';
@@ -88,7 +89,7 @@ leadsRoutes.post('/analytics/track', analyticsTrackLimiter.middleware, async (c)
     event_type: body.eventType,
     path: body.path,
     product_id: body.productId ?? null,
-    metadata: body.metadata,
+    metadata: capMetadata(body.metadata),
   });
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   return jsonOk(c, { tracked: true }, 201);

@@ -23,6 +23,7 @@ import {
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { discountValidateLimiter } from '../middleware/limiters.js';
 import type { AppEnv, Env } from '../lib/types.js';
 
 export const cartRoutes = new Hono<AppEnv>();
@@ -506,7 +507,7 @@ const ValidateDiscountSchema = z.object({
   subtotalCents: z.number().int().nonnegative(),
 });
 
-cartRoutes.post('/discounts/validate', async (c) => {
+cartRoutes.post('/discounts/validate', discountValidateLimiter.middleware, async (c) => {
   const body = await parseJsonBody(c, ValidateDiscountSchema);
   const code = body.code.trim().toUpperCase();
   const admin = createAdminClient(c.env);
