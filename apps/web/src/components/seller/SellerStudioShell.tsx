@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -8,6 +8,8 @@ import {
   Bot,
   Box,
   CheckCircle2,
+  Eye,
+  EyeOff,
   ExternalLink,
   FileText,
   Globe,
@@ -25,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
+import { isEmailExistsError, mapAuthError, normalizeAuthEmail, validateSignInInput, validateSignUpInput } from '@/lib/auth-utils';
 import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib/demo-studio-data';
 import { formatMoneyCents, sellerApi } from '@/lib/studio-api';
 import { CreateStoreWizard } from './CreateStoreWizard';
@@ -89,12 +92,16 @@ export function SellerStudioShell({
   initialTab?: SellerTab;
   demoMode?: boolean;
 }) {
-  const { user, loading: authLoading, signIn, signUp } = useAuth();
+  const { user, loading: authLoading, signIn, signUp, resetPassword } = useAuth();
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
   const [isSignup, setIsSignup] = useState(false);
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const authInFlightRef = useRef(false);
 
   const [stores, setStores] = useState<StoreDTO[]>(demoMode ? DEMO_STORES : []);
   const [activeStoreId, setActiveStoreId] = useState<string>(
@@ -226,11 +233,58 @@ export function SellerStudioShell({
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authInFlightRef.current) return;
     setAuthError(null);
-    const res = isSignup
-      ? await signUp(authEmail.trim(), authPassword, authName.trim() || 'Merchant')
-      : await signIn(authEmail.trim(), authPassword);
-    if (res.error) setAuthError(res.error);
+    setAuthNotice(null);
+
+    const validationError = isSignup
+      ? validateSignUpInput({
+          email: authEmail,
+          password: authPassword,
+          fullName: authName,
+          minNameLength: 2,
+        })
+      : validateSignInInput(authEmail, authPassword);
+    if (validationError) {
+      setAuthError(validationError);
+      return;
+    }
+
+    authInFlightRef.current = true;
+    setAuthBusy(true);
+    try {
+      const res = isSignup
+        ? await signUp(authEmail, authPassword, authName)
+        : await signIn(authEmail, authPassword);
+      if (res.error) setAuthError(mapAuthError(res.error));
+    } finally {
+      authInFlightRef.current = false;
+      setAuthBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (authInFlightRef.current) return;
+    const cleanEmail = normalizeAuthEmail(authEmail);
+    if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
+      setAuthError('Enter your email address first, then click "Forgot password?".');
+      return;
+    }
+    authInFlightRef.current = true;
+    setAuthBusy(true);
+    setAuthError(null);
+    setAuthNotice(null);
+    try {
+      const res = await resetPassword(cleanEmail);
+      if (res.error) {
+        setAuthError(mapAuthError(res.error));
+      } else {
+        setAuthNotice(`If an account exists for ${cleanEmail}, a reset link has been sent.`);
+      }
+    } finally {
+      authInFlightRef.current = false;
+      setAuthBusy(false);
+    }
   };
 
   if (authLoading && !demoMode) {
@@ -260,53 +314,104 @@ export function SellerStudioShell({
           <div className="flex rounded-xl border border-stone-200 p-1 text-xs font-medium">
             <button
               type="button"
-              onClick={() => setIsSignup(false)}
+              onClick={() => { setIsSignup(false); setAuthError(null); setAuthNotice(null); }}
               className={`flex-1 rounded-lg py-2 ${!isSignup ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
             >
               Sign In
             </button>
             <button
               type="button"
-              onClick={() => setIsSignup(true)}
+              onClick={() => { setIsSignup(true); setAuthError(null); setAuthNotice(null); }}
               className={`flex-1 rounded-lg py-2 ${isSignup ? 'bg-stone-900 text-white' : 'text-stone-600'}`}
             >
               Create Account
             </button>
           </div>
 
-          <form onSubmit={handleAuth} className="space-y-3">
+          <form onSubmit={handleAuth} className="space-y-3" noValidate>
             {isSignup ? (
               <input
                 required
+                autoComplete="name"
                 value={authName}
                 onChange={(e) => setAuthName(e.target.value)}
-                placeholder="Merchant Name"
-                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none"
+                placeholder="Merchant or full name"
+                className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
               />
             ) : null}
             <input
               required
               type="email"
+              autoComplete="email"
               value={authEmail}
               onChange={(e) => setAuthEmail(e.target.value)}
               placeholder="Email address"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
             />
-            <input
-              required
-              type="password"
-              value={authPassword}
-              onChange={(e) => setAuthPassword(e.target.value)}
-              placeholder="Password"
-              className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none"
-            />
-            {authError ? <p className="text-xs text-rose-600">{authError}</p> : null}
+            <div className="relative">
+              <input
+                required
+                type={showAuthPassword ? 'text' : 'password'}
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder={isSignup ? 'Password (at least 8 characters)' : 'Password'}
+                className="w-full rounded-xl border border-stone-300 pr-10 pl-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+              />
+              <button
+                type="button"
+                onClick={() => setShowAuthPassword((prev) => !prev)}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-stone-400 hover:text-stone-700"
+                aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
+              >
+                {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {authError ? (
+              <div className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+                <p>{authError}</p>
+                {isSignup && isEmailExistsError(authError) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignup(false);
+                      setAuthError(null);
+                    }}
+                    className="mt-1 font-semibold underline underline-offset-2"
+                  >
+                    Switch to Sign In →
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {authNotice ? (
+              <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{authNotice}</p>
+            ) : null}
             <button
               type="submit"
-              className="w-full rounded-xl bg-stone-950 py-3 text-sm font-semibold text-white hover:bg-stone-800 cursor-pointer"
+              disabled={authBusy}
+              className="w-full rounded-xl bg-stone-950 py-3 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
             >
-              {isSignup ? 'Create Seller Account' : 'Enter Seller Studio'}
+              {authBusy
+                ? isSignup
+                  ? 'Creating seller account…'
+                  : 'Signing in…'
+                : isSignup
+                  ? 'Create Seller Account'
+                  : 'Enter Seller Studio'}
             </button>
+            {!isSignup ? (
+              <div className="text-center">
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleForgotPassword()}
+                  className="text-xs font-medium text-stone-500 hover:text-stone-900 disabled:opacity-50"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            ) : null}
           </form>
 
           <div className="border-t border-stone-100 pt-4 flex items-center justify-between text-xs">

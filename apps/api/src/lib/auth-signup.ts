@@ -1,0 +1,78 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { ApiError } from './errors.js';
+
+export const SignUpPayloadSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address.').max(200),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters.')
+    .max(72, 'Password must be 72 characters or fewer.'),
+  fullName: z.string().trim().min(1, 'Full name is required.').max(120),
+});
+
+export type SignUpPayload = z.infer<typeof SignUpPayloadSchema>;
+
+export interface AuthUserSnapshot {
+  id: string;
+  email?: string | null;
+  email_confirmed_at?: string | null;
+  last_sign_in_at?: string | null;
+  user_metadata?: Record<string, unknown> | null;
+}
+
+export function isDuplicateEmailErrorMessage(msg: string): boolean {
+  return /already (been )?registered|already exists|duplicate|email_exists/i.test(msg);
+}
+
+export function canRecoverUnconfirmedUser(user: AuthUserSnapshot | null | undefined): user is AuthUserSnapshot {
+  if (!user) return false;
+  return !user.email_confirmed_at && !user.last_sign_in_at;
+}
+
+export function mapAdminCreateUserError(msg: string): ApiError {
+  if (isDuplicateEmailErrorMessage(msg)) {
+    return new ApiError(
+      409,
+      'EMAIL_EXISTS',
+      'An account with this email already exists. Please sign in or reset your password.'
+    );
+  }
+  if (/email_address_invalid|invalid email/i.test(msg)) {
+    return new ApiError(
+      400,
+      'EMAIL_INVALID',
+      'This email address is not accepted. Please use a standard email domain.'
+    );
+  }
+  if (/password/i.test(msg)) {
+    return new ApiError(400, 'VALIDATION_ERROR', 'Password must be between 8 and 72 characters.');
+  }
+  if (/rate.?limit|too many/i.test(msg)) {
+    return new ApiError(429, 'RATE_LIMITED', 'Too many sign-up attempts. Please try again in a few minutes.');
+  }
+  return new ApiError(502, 'SIGNUP_FAILED', `Sign-up is temporarily unavailable: ${msg}`);
+}
+
+export async function findAuthUserByEmail(
+  admin: SupabaseClient,
+  email: string
+): Promise<AuthUserSnapshot | null> {
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 5; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !data?.users?.length) break;
+    const match = data.users.find((u) => (u.email ?? '').trim().toLowerCase() === target);
+    if (match) {
+      return {
+        id: match.id,
+        email: match.email,
+        email_confirmed_at: match.email_confirmed_at,
+        last_sign_in_at: match.last_sign_in_at,
+        user_metadata: match.user_metadata,
+      };
+    }
+    if (data.users.length < 200) break;
+  }
+  return null;
+}

@@ -5,6 +5,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Bot,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Lock,
   MessageSquare,
   Send,
@@ -14,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { ChatConversationDTO, ChatMessageDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
+import { isEmailExistsError, mapAuthError, validateSignInInput, validateSignUpInput } from '@/lib/auth-utils';
 import {
   fetchCustomerStoreChat,
   sendCustomerStoreChatMessage,
@@ -51,8 +54,10 @@ export function StoreChatWidget({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const authInFlightRef = useRef(false);
 
   const [conversation, setConversation] = useState<ChatConversationDTO | null>(null);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
@@ -148,17 +153,30 @@ export function StoreChatWidget({
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authInFlightRef.current) return;
     setAuthError(null);
+
+    const validationError =
+      authMode === 'signin'
+        ? validateSignInInput(email, password)
+        : validateSignUpInput({ email, password, fullName, minNameLength: 2 });
+    if (validationError) {
+      setAuthError(validationError);
+      return;
+    }
+
+    authInFlightRef.current = true;
     setAuthLoading(true);
     try {
       const res =
         authMode === 'signin'
-          ? await signIn(email.trim(), password)
-          : await signUp(email.trim(), password, fullName.trim() || 'Shopper');
+          ? await signIn(email, password)
+          : await signUp(email, password, fullName);
       if (res.error) {
-        setAuthError(res.error);
+        setAuthError(mapAuthError(res.error));
       }
     } finally {
+      authInFlightRef.current = false;
       setAuthLoading(false);
     }
   };
@@ -310,7 +328,7 @@ export function StoreChatWidget({
                 <div className="flex rounded-lg border border-stone-200 p-0.5 text-xs font-medium">
                   <button
                     type="button"
-                    onClick={() => setAuthMode('signin')}
+                    onClick={() => { setAuthMode('signin'); setAuthError(null); }}
                     className={`flex-1 rounded-md py-1.5 ${
                       authMode === 'signin' ? 'bg-stone-900 text-white' : 'text-stone-600'
                     }`}
@@ -319,7 +337,7 @@ export function StoreChatWidget({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAuthMode('signup')}
+                    onClick={() => { setAuthMode('signup'); setAuthError(null); }}
                     className={`flex-1 rounded-md py-1.5 ${
                       authMode === 'signup' ? 'bg-stone-900 text-white' : 'text-stone-600'
                     }`}
@@ -328,10 +346,11 @@ export function StoreChatWidget({
                   </button>
                 </div>
 
-                <form onSubmit={handleAuthSubmit} className="space-y-3">
+                <form onSubmit={handleAuthSubmit} className="space-y-3" noValidate>
                   {authMode === 'signup' ? (
                     <input
                       required
+                      autoComplete="name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Full name"
@@ -341,20 +360,48 @@ export function StoreChatWidget({
                   <input
                     required
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Email address"
                     className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
                   />
-                  <input
-                    required
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password (min 6 chars)"
-                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-stone-900"
-                  />
-                  {authError ? <p className="text-xs text-rose-600">{authError}</p> : null}
+                  <div className="relative">
+                    <input
+                      required
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={authMode === 'signup' ? 'Password (min 8 chars)' : 'Password'}
+                      className="w-full rounded-lg border border-stone-300 pr-9 pl-3 py-2 text-sm outline-none focus:border-stone-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-stone-400 hover:text-stone-700"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {authError ? (
+                    <div className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700" role="alert">
+                      <p>{authError}</p>
+                      {authMode === 'signup' && isEmailExistsError(authError) ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('signin');
+                            setAuthError(null);
+                          }}
+                          className="mt-1 font-semibold underline underline-offset-2"
+                        >
+                          Switch to Sign In →
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <button
                     type="submit"
                     disabled={authLoading}
