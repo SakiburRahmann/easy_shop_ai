@@ -21,11 +21,19 @@ import { EmptyView, ErrorView, LoadingView, StoreCard } from '../components/UIKi
 
 type Props = NativeStackScreenProps<StoresStackParamList, 'StoresDirectory'>;
 
+const MIN_RATINGS = [
+  { label: 'Any Rating', value: undefined },
+  { label: '4.0★+', value: 4 },
+  { label: '4.5★+', value: 4.5 },
+] as const;
+
 export function StoresDirectoryScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const { followedStoreIds, toggleFollowStore } = useCart();
   const [q, setQ] = useState(route.params?.q ?? '');
   const [categoryId, setCategoryId] = useState<string | undefined>(route.params?.categoryId);
+  const [subcategoryId, setSubcategoryId] = useState<string | undefined>(undefined);
+  const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [sort, setSort] = useState<string>(route.params?.sort ?? 'featured');
   const [stores, setStores] = useState<StoreDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,9 +42,14 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     if (route.params?.q !== undefined) setQ(route.params.q);
-    if (route.params?.categoryId !== undefined) setCategoryId(route.params.categoryId);
+    if (route.params?.categoryId !== undefined) {
+      setCategoryId(route.params.categoryId);
+      setSubcategoryId(undefined);
+    }
     if (route.params?.sort !== undefined) setSort(route.params.sort);
   }, [route.params]);
+
+  const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === categoryId);
 
   const loadStores = useCallback(
     async (isRefresh = false) => {
@@ -47,6 +60,8 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
         const params = new URLSearchParams();
         if (q.trim()) params.set('q', q.trim());
         if (categoryId) params.set('categoryId', categoryId);
+        if (subcategoryId) params.set('subcategoryId', subcategoryId);
+        if (minRating != null) params.set('minRating', String(minRating));
         params.set('sort', sort);
         params.set('limit', '30');
         const { data } = await apiGet<StoreDTO[]>(`/stores?${params.toString()}`);
@@ -58,7 +73,7 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
         setRefreshing(false);
       }
     },
-    [q, categoryId, sort]
+    [q, categoryId, subcategoryId, minRating, sort]
   );
 
   useEffect(() => {
@@ -90,11 +105,28 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
               </Text>
             </TouchableOpacity>
           ))}
+          {MIN_RATINGS.map((mr) => {
+            const active = minRating === mr.value;
+            return (
+              <TouchableOpacity
+                key={mr.label}
+                style={[styles.chip, active ? styles.chipActive : null]}
+                onPress={() => setMinRating(mr.value)}
+              >
+                <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
+                  {mr.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           <TouchableOpacity
             style={[styles.chip, !categoryId ? styles.chipActive : null]}
-            onPress={() => setCategoryId(undefined)}
+            onPress={() => {
+              setCategoryId(undefined);
+              setSubcategoryId(undefined);
+            }}
           >
             <Text style={[styles.chipText, !categoryId ? { color: '#FFFFFF' } : null]}>All Verticals</Text>
           </TouchableOpacity>
@@ -102,7 +134,10 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
             <TouchableOpacity
               key={c.id}
               style={[styles.chip, categoryId === c.id ? styles.chipActive : null]}
-              onPress={() => setCategoryId(categoryId === c.id ? undefined : c.id)}
+              onPress={() => {
+                setCategoryId(categoryId === c.id ? undefined : c.id);
+                setSubcategoryId(undefined);
+              }}
             >
               <Text style={[styles.chipText, categoryId === c.id ? { color: '#FFFFFF' } : null]}>
                 {c.name}
@@ -110,6 +145,29 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
             </TouchableOpacity>
           ))}
         </ScrollView>
+        {activeCategory && activeCategory.subcategories.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+            <TouchableOpacity
+              style={[styles.chip, !subcategoryId ? styles.chipActive : null]}
+              onPress={() => setSubcategoryId(undefined)}
+            >
+              <Text style={[styles.chipText, !subcategoryId ? { color: '#FFFFFF' } : null]}>
+                All Subcategories
+              </Text>
+            </TouchableOpacity>
+            {activeCategory.subcategories.map((sub) => (
+              <TouchableOpacity
+                key={sub.id}
+                style={[styles.chip, subcategoryId === sub.id ? styles.chipActive : null]}
+                onPress={() => setSubcategoryId(subcategoryId === sub.id ? undefined : sub.id)}
+              >
+                <Text style={[styles.chipText, subcategoryId === sub.id ? { color: '#FFFFFF' } : null]}>
+                  {sub.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       {loading && !stores.length ? (
@@ -127,11 +185,13 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
           ListEmptyComponent={
             <EmptyView
               title="No stores found"
-              subtitle="Try another category or search term."
+              subtitle="Try another category, rating filter, or search term."
               actionLabel="Reset"
               onAction={() => {
                 setQ('');
                 setCategoryId(undefined);
+                setSubcategoryId(undefined);
+                setMinRating(undefined);
               }}
             />
           }

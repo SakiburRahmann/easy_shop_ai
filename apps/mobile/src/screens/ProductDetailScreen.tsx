@@ -46,7 +46,8 @@ interface QnaRow {
   id: string;
   question: string;
   answer: string | null;
-  status: string;
+  answeredBy?: string | null;
+  status?: string;
 }
 
 interface ProductDetailPayload {
@@ -424,9 +425,14 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             {qna.map((item) => (
               <View key={item.id} style={styles.cardRow}>
                 <Text style={styles.bold}>Q: {item.question}</Text>
-                <Text style={styles.muted}>
-                  {item.answer ? `A: ${item.answer}` : 'Awaiting seller/Store AI answer'}
-                </Text>
+                {item.answer ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                    <Badge label={item.answeredBy === 'ai' ? 'Store AI' : 'Seller'} />
+                    <Text style={styles.muted}>{item.answer}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.muted}>Awaiting seller / Store AI answer</Text>
+                )}
               </View>
             ))}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>

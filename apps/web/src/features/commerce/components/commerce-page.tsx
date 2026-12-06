@@ -39,6 +39,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
 
   return (
     <div className="pt-4">
+      {links.length > 1 ? (
       <nav
         className="flex flex-wrap items-center gap-1.5 border-b border-stone-200 pb-3"
         aria-label="Commerce"
@@ -66,6 +67,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+      ) : null}
       <PageContainer>{children}</PageContainer>
     </div>
   );
