@@ -66,7 +66,7 @@ export default function AccountPage() {
           action={
             <Link
               href="/login?next=/account"
-              className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+              className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
             >
               Sign in
             </Link>
@@ -84,7 +84,7 @@ export default function AccountPage() {
       <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
         {profile?.email}
         {profile?.role === 'super_admin' && <Badge tone="red">Admin</Badge>}
-        {profile?.role === 'seller' && <Badge tone="indigo">Seller</Badge>}
+        {profile?.role === 'seller' && <Badge tone="slate">Seller</Badge>}
       </p>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -93,21 +93,21 @@ export default function AccountPage() {
             <Card className="h-full p-5">
               <h2 className="text-base font-semibold text-zinc-900">{l.title}</h2>
               <p className="mt-1.5 text-sm text-zinc-500">{l.body}</p>
-              <p className="mt-3 text-sm font-medium text-indigo-600">Open →</p>
+              <p className="mt-3 text-sm font-medium text-accent">Open →</p>
             </Card>
           </Link>
         ))}
       </div>
 
       {(profile?.role === 'seller' || profile?.role === 'super_admin') && (
-        <div className="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 px-6 py-8 text-center">
+        <div className="mt-8 rounded-2xl border border-zinc-200 bg-white px-6 py-8 text-center">
           <h2 className="text-lg font-bold text-zinc-900">You&apos;re a seller</h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-zinc-600">
             Manage your stores, products, chats, and storefront in the Seller Studio.
           </p>
           <Link
             href="/seller"
-            className="mt-4 inline-block rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="mt-4 inline-block rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white hover:bg-ink-strong"
           >
             Open Seller Studio
           </Link>

@@ -436,7 +436,7 @@ export function StorefrontRenderer({
               className={`relative group transition-all ${
                 interactiveEditorMode ? 'cursor-pointer' : ''
               } ${!section.visible && interactiveEditorMode ? 'opacity-40 grayscale' : ''} ${
-                isSelected ? 'ring-2 ring-inset ring-indigo-500' : interactiveEditorMode ? 'hover:ring-1 hover:ring-inset hover:ring-indigo-300' : ''
+                isSelected ? 'ring-2 ring-inset ring-accent' : interactiveEditorMode ? 'hover:ring-1 hover:ring-inset hover:ring-accent/40' : ''
               }`}
             >
               {interactiveEditorMode ? (

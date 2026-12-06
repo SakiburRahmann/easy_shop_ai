@@ -12,7 +12,7 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
       <p className="mt-1 text-xs text-zinc-400">{error.message}</p>
       <button
         onClick={reset}
-        className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+        className="mt-6 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
       >
         Try again
       </button>

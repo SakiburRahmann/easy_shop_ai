@@ -286,7 +286,7 @@ export function ChatsModule({
                             ? 'border border-stone-200 bg-white text-stone-900'
                             : m.senderRole === 'seller'
                               ? 'bg-stone-900 text-white'
-                              : 'border border-indigo-200 bg-indigo-50 text-indigo-950'
+                              : 'border border-zinc-200 bg-zinc-50 text-zinc-800'
                         }`}
                       >
                         {m.content}

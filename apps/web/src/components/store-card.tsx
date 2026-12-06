@@ -89,7 +89,7 @@ export function StoreCard({
         <div className="flex items-start justify-between gap-2">
           <Link
             href={`/store/${store.slug}`}
-            className="text-sm font-semibold text-zinc-900 hover:text-indigo-700"
+            className="text-sm font-semibold text-zinc-900 hover:text-accent"
           >
             {store.name}
           </Link>
@@ -135,7 +135,7 @@ export function StoreCard({
         <div className="mt-3 flex gap-2">
           <Link
             href={`/store/${store.slug}`}
-            className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-indigo-700"
+            className="flex-1 rounded-lg bg-ink px-3 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-ink-strong"
           >
             Visit Store
           </Link>
@@ -200,7 +200,7 @@ function FollowButton({
       className={cx(
         'rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap',
         following
-          ? 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+          ? 'border-accent-border bg-accent-soft text-accent hover:bg-accent-border/40'
           : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50',
       )}
       title={following ? 'Unfollow store' : 'Follow store'}

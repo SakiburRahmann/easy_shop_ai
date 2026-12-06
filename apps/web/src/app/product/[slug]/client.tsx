@@ -134,7 +134,7 @@ function ProductPageInner() {
   if (notFound) {
     return (
       <div className="py-16 text-center">
-        <p className="text-4xl font-black text-indigo-600">404</p>
+        <p className="text-4xl font-black text-ink">404</p>
         <h1 className="mt-3 text-xl font-bold text-zinc-900">Product not found</h1>
         <p className="mt-2 text-sm text-zinc-500">It may have been removed or the link is wrong.</p>
       </div>

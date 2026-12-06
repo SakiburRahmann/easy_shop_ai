@@ -368,7 +368,7 @@ export function ProductDetail({
         <div>
           <div className="flex items-center gap-2">
             {product.fulfillmentType !== 'physical' && (
-              <Badge tone="indigo">{fulfillmentLabel(product.fulfillmentType)}</Badge>
+              <Badge tone="slate">{fulfillmentLabel(product.fulfillmentType)}</Badge>
             )}
             {product.trackInventory && activeStockQty === 0 && <Badge tone="red">Out of stock</Badge>}
           </div>
@@ -796,7 +796,7 @@ export function ProductDetail({
                       <p className="text-sm font-medium text-zinc-900">Q: {q.question}</p>
                       {q.answer ? (
                         <p className="mt-1.5 text-sm text-zinc-600">
-                          <Badge tone={q.answeredByAi ? 'indigo' : 'green'} className="mr-2">
+                          <Badge tone={q.answeredByAi ? 'slate' : 'green'} className="mr-2">
                             {q.answeredByAi ? 'Store AI' : 'Seller'}
                           </Badge>
                           {q.answer}

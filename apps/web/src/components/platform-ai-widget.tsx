@@ -244,7 +244,7 @@ export function PlatformAiWidget() {
                   key={s}
                   type="button"
                   onClick={() => void send(s)}
-                  className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-left text-xs text-indigo-700 hover:bg-indigo-100"
+                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-left text-xs text-zinc-700 hover:bg-accent-soft hover:text-accent-strong"
                 >
                   {s}
                 </button>
@@ -259,7 +259,7 @@ export function PlatformAiWidget() {
               className={cx(
                 'max-w-[88%] rounded-2xl px-3 py-2 text-sm',
                 turn.role === 'user'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-ink text-white'
                   : 'border border-zinc-200 bg-white text-zinc-800 shadow-sm',
               )}
             >
@@ -281,7 +281,7 @@ export function PlatformAiWidget() {
                     onClick={() => void confirmAddToCart(i, turn.pendingAdd!)}
                     className={cx(
                       'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
-                      turn.addedConfirmed ? 'bg-emerald-600' : 'bg-indigo-600 hover:bg-indigo-700',
+                      turn.addedConfirmed ? 'bg-emerald-600' : 'bg-ink hover:bg-ink-strong',
                     )}
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden />
@@ -297,7 +297,7 @@ export function PlatformAiWidget() {
                   <Link
                     key={p.id}
                     href={`/product/${p.slug}`}
-                    className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-sm transition hover:border-indigo-300"
+                    className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-sm transition hover:border-accent/40"
                   >
                     {p.images[0] ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -372,7 +372,7 @@ export function PlatformAiWidget() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask me anything — or tell me what to find…"
-          className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-indigo-500"
+          className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-accent"
           aria-label="Message the AI assistant"
         />
         <Button size="sm" type="submit" disabled={busy || (!input.trim() && !imageData)}>

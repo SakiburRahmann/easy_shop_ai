@@ -137,7 +137,7 @@ export function NotificationBell() {
       >
         <Bell className="h-5 w-5" aria-hidden />
         {badgeText ? (
-          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-xs font-bold text-white">
+          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold text-white">
             {badgeText}
           </span>
         ) : null}
@@ -158,7 +158,7 @@ export function NotificationBell() {
                 type="button"
                 disabled={markingAll}
                 onClick={() => void handleMarkAll()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-strong disabled:opacity-50"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden />
                 Mark all read
@@ -181,12 +181,12 @@ export function NotificationBell() {
                       type="button"
                       onClick={() => void handleSelect(entry)}
                       className={`flex w-full items-start gap-2.5 px-4 py-3 text-left transition hover:bg-zinc-50 ${
-                        entry.isRead ? '' : 'bg-indigo-50/40'
+                        entry.isRead ? '' : 'bg-accent-soft/60'
                       }`}
                     >
                       <span
                         className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                          entry.isRead ? 'bg-transparent' : 'bg-indigo-600'
+                          entry.isRead ? 'bg-transparent' : 'bg-accent'
                         }`}
                         aria-hidden
                       />
@@ -210,7 +210,7 @@ export function NotificationBell() {
             <Link
               href="/account/notifications"
               onClick={() => setOpen(false)}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+              className="text-xs font-semibold text-accent hover:text-accent-strong"
             >
               View all notifications →
             </Link>
