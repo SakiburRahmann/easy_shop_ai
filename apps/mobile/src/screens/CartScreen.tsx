@@ -17,6 +17,7 @@ import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { apiGet } from '../lib/api';
+import { pickFirstImageUri } from '../lib/config';
 import {
   calculateAppliedDiscountTotal,
   formatServiceSlot,
@@ -230,7 +231,7 @@ export function CartScreen({ navigation }: Props) {
               {group.items.map((item) => {
                 const slotText = formatServiceSlot(item.serviceSlot);
                 const itemBusy = busyItemId === item.id;
-                const thumbUri = item.product.images[0];
+                const thumbUri = pickFirstImageUri(item.product.images);
 
                 return (
                   <View key={item.id} style={styles.itemRow}>
@@ -371,7 +372,7 @@ export function CartScreen({ navigation }: Props) {
                     {upsells.items.map((up) => {
                       const canAdd = isDirectMobileUpsellAddEligible(up);
                       const isAdding = busyUpsellId === up.id;
-                      const upThumb = up.images[0];
+                      const upThumb = pickFirstImageUri(up.images);
                       return (
                         <View key={up.id} style={styles.upsellCard}>
                           <TouchableOpacity
