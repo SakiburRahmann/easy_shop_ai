@@ -10,6 +10,7 @@ import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { errorMessage, getWishlist, removeWishlistEntry } from '@/features/commerce/api';
 import { formatMoney, percentOff } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
+import { Reveal } from '@/components/motion/reveal';
 import type { WishlistEntry } from '@/features/commerce/normalize';
 import { ProductThumb } from '@/features/commerce/components/cart-parts';
 import { CommercePage, RequireSignedIn } from '@/features/commerce/components/commerce-page';
@@ -101,7 +102,7 @@ function WishlistView() {
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {entries.map((entry) => {
+          {entries.map((entry, idx) => {
             const product = entry.product ?? hydrated[entry.productId] ?? null;
             const busy = busyId === entry.productId;
             const productHref = product?.slug ? `/product/${product.slug}` : `/product/${entry.productId}`;
@@ -109,7 +110,7 @@ function WishlistView() {
             const unavailable = product ? isProductUnavailable(product) : true;
             const off = product ? percentOff(product.priceCents, product.compareAtPriceCents) : 0;
             return (
-              <li key={entry.productId} className="flex flex-col rounded-lg border border-zinc-200 bg-white p-4">
+              <Reveal key={entry.productId} as="li" index={idx} className="flex flex-col rounded-lg border border-zinc-200 bg-white p-4">
                 {product ? (
                   <div className="flex gap-3">
                     <Link href={productHref} className="shrink-0">
@@ -156,7 +157,7 @@ function WishlistView() {
                     Remove
                   </Button>
                 </div>
-              </li>
+              </Reveal>
             );
           })}
         </ul>
