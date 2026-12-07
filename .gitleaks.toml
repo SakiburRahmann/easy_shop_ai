@@ -17,7 +17,22 @@ regexes = [
   '''idem-12345678''',
   '''placeholder-anon-key''',
   '''your-supabase-anon-key''',
+  # Public-by-design Supabase CLIENT keys (security-lane severity analysis,
+  # HANDOFF_LOG 2026-12-07: "public-by-design client keys", RLS-probed).
+  # The fingerprint baseline only matches the 5 ORIGINAL commits, so every
+  # newer branch that touches supabase.ts/wrangler.toml history re-flags
+  # them and turns CI red repo-wide. Allowlisting the key SHAPES (Supabase
+  # HS256 anon JWT / publishable key) stops that churn without weakening
+  # the gate for real credentials (service keys do not match these shapes).
+  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_\-]{20,}\.[A-Za-z0-9_\-]{20,}''',
+  '''sb_publishable_[A-Za-z0-9_]{10,}''',
 ]
 paths = [
   '''\.env\.example$''',
+  # Firebase app config ships public-by-design inside every APK (google's
+  # documented model: the api_key is an app identifier, restricted per-app in
+  # the Firebase console, never a credential). Owner-provisioned file for the
+  # Expo app (#183/#184); without this allowlist EVERY branch CI run fails,
+  # because the full-history scan reaches the mobile PR branches.
+  '''apps/mobile/google-services\.json$''',
 ]
