@@ -4,6 +4,7 @@ import {
   type SitemapProductEntry,
   type SitemapStoreEntry,
 } from '../src/lib/pages-sitemap';
+import { fetchSitemapCollections } from '../src/lib/seo-sitemap';
 
 interface Env {
   API_URL?: string;
@@ -23,26 +24,23 @@ export const onRequest = async (context: {
 
   const url = new URL(request.url);
   const apiOrigin = resolvePagesApiOrigin(env);
-  let stores: SitemapStoreEntry[] = [];
-  let products: SitemapProductEntry[] = [];
 
-  try {
-    const [storesRes, productsRes] = await Promise.all([
-      fetch(`${apiOrigin}/api/v1/stores?limit=100`),
-      fetch(`${apiOrigin}/api/v1/products?limit=100`),
-    ]);
+  // Enrichment via the shared SEO library: paginated top-300 best-selling
+  // products + top-100 stores, slug sanitization, 10s timeout, graceful
+  // degradation to core routes only. (The previous inline fetch was capped
+  // at a single 100-row page and silently truncated a growing catalog.)
+  const collections = await fetchSitemapCollections(fetch, apiOrigin);
 
-    if (storesRes.ok) {
-      const payload = (await storesRes.json()) as { data?: SitemapStoreEntry[] };
-      if (Array.isArray(payload?.data)) stores = payload.data;
-    }
-    if (productsRes.ok) {
-      const payload = (await productsRes.json()) as { data?: SitemapProductEntry[] };
-      if (Array.isArray(payload?.data)) products = payload.data;
-    }
-  } catch {
-    // Fall back gracefully to static public routes if upstream API is unreachable
-  }
+  // pages-sitemap expects {slug, updatedAt}; the API list payloads expose
+  // createdAt. Map before assembling — same field semantics.
+  const stores: SitemapStoreEntry[] = (collections?.stores ?? []).map((s) => ({
+    slug: s.slug ?? null,
+    updatedAt: s.createdAt ?? null,
+  }));
+  const products: SitemapProductEntry[] = (collections?.products ?? []).map((p) => ({
+    slug: p.slug ?? null,
+    updatedAt: p.createdAt ?? null,
+  }));
 
   const xml = buildSitemapXml({
     siteOrigin: url.origin,
