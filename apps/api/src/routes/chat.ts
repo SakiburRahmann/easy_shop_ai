@@ -167,11 +167,16 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       ? 'Customer clicked Talk to Human Owner'
       : 'Customer asked to speak with a human representative';
 
+    // Owner directive 2026-12-07 02:19: "the ai shouldn't stop automatically
+    // the moment they click chat with the owner. The owner should be the one
+    // who pauses ai chat." Requesting the human therefore only NOTIFIES the
+    // seller (unread + notification) — the conversation stays in AI mode and
+    // the AI keeps answering until the owner presses Take Over in the
+    // dashboard (POST .../takeover), which is the only customer-visible path
+    // that still flips the mode.
     const { data: updatedConv } = await admin
       .from('chat_conversations')
       .update({
-        mode: 'human',
-        escalated_reason: reason,
         unread_by_seller: Number(conv.unread_by_seller ?? 0) + 1,
         last_message_at: nowIso,
       })
@@ -184,8 +189,9 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       .insert({
         conversation_id: conv.id,
         sender_role: 'system',
-        content: 'I have notified the store owner and paused AI replies. A human representative will reply here shortly.',
-        metadata: { escalated: true, reason },
+        content:
+          'I\u2019ve let the store owner know you\u2019d like to talk with them \u2014 they\u2019ll see your message shortly. Meanwhile I can keep helping with anything about the catalog, orders, or shipping.',
+        metadata: { humanRequested: true, reason },
       })
       .select('*')
       .single();
@@ -204,7 +210,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       userMessage: mapChatMessageRow(customerMsg),
       assistantMessage: sysMsg ? mapChatMessageRow(sysMsg) : null,
       conversation: mapChatConversationRow(updatedConv ?? conv),
-      escalated: true,
+      escalated: false,
     });
   }
 
@@ -358,9 +364,36 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       });
     }
   } catch (err) {
-    aiParsed.escalated = true;
-    aiParsed.escalationReason =
-      err instanceof AIUnavailableError ? 'Store AI temporarily unavailable' : 'Store AI escalation fallback';
+    // Owner directive 2026-12-07: an AI outage must not permanently stop the
+    // conversation. Reply honestly, notify the seller, and stay in AI mode —
+    // the next customer message self-heals once the provider recovers. Only
+    // the seller's Take Over flips the mode.
+    aiParsed.reply =
+      err instanceof AIUnavailableError
+        ? 'I\u2019m having trouble answering right now and the store owner has been notified. Try again in a moment, or ask me something else.'
+        : 'I am forwarding your question to the store owner so they can help you directly.';
+    aiParsed.escalated = false;
+    aiParsed.escalationReason = undefined;
+    try {
+      await admin.from('notifications').insert({
+        user_id: store.owner_id,
+        store_id: store.id,
+        type: 'ai_unavailable',
+        title: `Store AI could not answer in ${store.name}`,
+        body: body.content.slice(0, 140),
+        link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
+        metadata: { conversationId: conv.id },
+      });
+      await admin
+        .from('chat_conversations')
+        .update({
+          unread_by_seller: Number(conv.unread_by_seller ?? 0) + 1,
+          last_message_at: nowIso,
+        })
+        .eq('id', conv.id);
+    } catch {
+      // Best-effort seller signal; the customer reply above still goes out.
+    }
   }
 
   const wasEscalated = conv.mode === 'escalated';

@@ -342,3 +342,108 @@ test("POST /api/v1/analytics/events validates active store, matching product, an
   );
   assert.equal(okRes.status, 201);
 });
+
+test("POST chat/messages with requestHuman notifies the owner WITHOUT stopping the AI (owner directive 2026-12-07)", async (t) => {
+  let convPatchPayload: Record<string, unknown> | null = null;
+  const insertedMessages: Array<Record<string, unknown>> = [];
+  const insertedNotifications: Array<Record<string, unknown>> = [];
+
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (async (input: unknown, init?: { method?: string; body?: unknown }): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      const u = new URL(url);
+      const method = init?.method ?? "GET";
+      const bodyObj = typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (u.pathname.includes("/auth/v1/user")) {
+        return jsonResponse({ id: USER_ID, email: "buyer@example.com", user_metadata: {} });
+      }
+      if (u.pathname.includes("/rest/v1/profiles")) {
+        return jsonResponse({ id: USER_ID, email: "buyer@example.com", role: "customer", full_name: "Ada" });
+      }
+      if (u.pathname.includes("/rest/v1/stores")) {
+        return jsonResponse({
+          id: STORE_ID,
+          owner_id: "22222222-2222-4222-8222-222222222202",
+          name: "Nordic Audio",
+          slug: "nordic-audio",
+          description: "Hi-fi shop",
+          currency: "EUR",
+          status: "active",
+        });
+      }
+      if (u.pathname.includes("/rest/v1/chat_conversations")) {
+        if (method === "PATCH") {
+          convPatchPayload = bodyObj;
+          return jsonResponse({
+            id: CONV_ID,
+            store_id: STORE_ID,
+            customer_id: USER_ID,
+            guest_token: null,
+            mode: "ai",
+            escalated_reason: null,
+            unread_by_seller: bodyObj.unread_by_seller ?? 0,
+            unread_by_customer: 0,
+            last_message_at: "2026-12-07T12:00:00Z",
+            created_at: "2026-12-07T11:00:00Z",
+            updated_at: "2026-12-07T12:00:00Z",
+            stores: { id: STORE_ID, name: "Nordic Audio", slug: "nordic-audio" },
+          });
+        }
+        return jsonResponse({
+          id: CONV_ID,
+          store_id: STORE_ID,
+          customer_id: USER_ID,
+          guest_token: null,
+          mode: "ai",
+          escalated_reason: null,
+          unread_by_seller: 0,
+          unread_by_customer: 0,
+          last_message_at: "2026-12-07T11:00:00Z",
+          created_at: "2026-12-07T11:00:00Z",
+          updated_at: "2026-12-07T11:00:00Z",
+          stores: { id: STORE_ID, name: "Nordic Audio", slug: "nordic-audio" },
+        });
+      }
+      if (u.pathname.includes("/rest/v1/chat_messages") && method === "POST") {
+        insertedMessages.push(bodyObj);
+        return jsonResponse({
+          id: PROD_ID,
+          conversation_id: CONV_ID,
+          sender_id: bodyObj.sender_role === "customer" ? USER_ID : null,
+          sender_role: bodyObj.sender_role,
+          content: bodyObj.content,
+          metadata: {},
+          created_at: "2026-12-07T12:00:01Z",
+        });
+      }
+      if (u.pathname.includes("/rest/v1/notifications") && method === "POST") {
+        insertedNotifications.push(bodyObj);
+        return jsonResponse({ id: PROD_ID });
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  const res = await app.request(
+    `/api/v1/stores/${STORE_ID}/chat/messages`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer test-token" },
+      body: JSON.stringify({ content: "I want to talk to a person about my refund.", requestHuman: true }),
+    },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    data: { escalated: boolean; assistantMessage: { senderRole: string } | null };
+  };
+  assert.equal(body.data.escalated, false, "customer human request must NOT escalate/stop the AI");
+  assert.equal(body.data.assistantMessage?.senderRole, "system");
+  assert.ok(convPatchPayload, "conversation PATCH must have been sent");
+  assert.equal(convPatchPayload["mode"], undefined, "conversation mode must not be flipped by a customer request — only seller takeover does");
+  assert.equal(Number(convPatchPayload["unread_by_seller"]), 1, "seller must be marked unread");
+  assert.equal(insertedNotifications.length, 1, "owner must receive a human_chat_requested notification");
+  assert.equal(insertedMessages.length, 2, "customer message + notify-only system message");
+});

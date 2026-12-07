@@ -119,7 +119,10 @@ sellerAiRoutes.get('/seller/stores/:storeId/ai-config', requireAuth, async (c) =
         checkOrderStatus: true,
         prepareCartActions: true,
       },
-      auto_escalate_on_uncertainty: true,
+      // Owner directive 2026-12-07: AI replies should not stop on their own —
+      // only the store owner pauses AI (Take Over). Uncertainty escalation is
+      // now opt-in per store via PUT ai-config (autoEscalateOnUncertainty).
+      auto_escalate_on_uncertainty: false,
     }
   );
 });
