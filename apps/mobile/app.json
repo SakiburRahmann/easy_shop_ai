@@ -26,7 +26,8 @@
           "photosPermission": "Allow EasyShop AI to search products using photos from your library.",
           "cameraPermission": "Allow EasyShop AI to take photos for visual product search."
         }
-      ]
+      ],
+      "./plugins/with-firebase-init-removed.js"
     ]
   }
 }
