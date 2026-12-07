@@ -10,6 +10,37 @@ import type { AppEnv } from '../lib/types.js';
 
 export const engagementRoutes = new Hono<AppEnv>();
 
+/**
+ * A review counts as a "verified purchase" when the reviewer has a PAID order
+ * for that product (product reviews) or at that store (store reviews).
+ * Computed at submission time and stored (migration 2010), so the PDP payload
+ * needs no extra joins and the badge can never contradict the orders ledger.
+ */
+async function hasPaidPurchase(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  target: { productId?: string; storeId?: string }
+): Promise<boolean> {
+  if (target.productId) {
+    const { data } = await admin
+      .from('order_items')
+      .select('id, orders!inner(customer_id, payment_status)')
+      .eq('product_id', target.productId)
+      .eq('orders.customer_id', userId)
+      .eq('orders.payment_status', 'paid')
+      .limit(1);
+    return Boolean(data && data.length > 0);
+  }
+  const { data } = await admin
+    .from('orders')
+    .select('id')
+    .eq('store_id', target.storeId ?? '')
+    .eq('customer_id', userId)
+    .eq('payment_status', 'paid')
+    .limit(1);
+  return Boolean(data && data.length > 0);
+}
+
 engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
@@ -41,6 +72,7 @@ engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => 
         rating: body.rating,
         title: body.title ?? '',
         body: body.body,
+        verified_purchase: await hasPaidPurchase(admin, userId, { productId }),
       },
       { onConflict: 'product_id,user_id' }
     )
@@ -134,6 +166,7 @@ engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
         rating: body.rating,
         title: body.title ?? '',
         body: body.body,
+        verified_purchase: await hasPaidPurchase(admin, userId, { storeId }),
       },
       { onConflict: 'store_id,user_id' }
     )
