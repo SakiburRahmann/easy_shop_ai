@@ -210,8 +210,10 @@ function SearchInner() {
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[270px_1fr]">
-      <aside className="space-y-5 self-start rounded-xl border border-zinc-200 bg-white p-5">
-        <form key={paramString} onSubmit={applyFilters} className="space-y-5">
+      <aside className="rise-in space-y-5 self-start rounded-xl border border-zinc-200 bg-white p-5">
+        {/* form already remounts per paramString — tab-fade makes each
+            refinement a visible fade-in instead of an invisible swap. */}
+        <form key={paramString} onSubmit={applyFilters} className="tab-fade space-y-5">
           <input type="hidden" name="q" value={q} />
           <input type="hidden" name="brand" value={selectedBrand} />
 
@@ -446,51 +448,58 @@ function SearchInner() {
           </div>
         )}
 
-        {loading && <ResultsSkeleton />}
-        {!loading && error && <ErrorState message={error} />}
-        {!loading && !error && items.length === 0 && (
-          <EmptyState
-            title="No products match your filters"
-            description="Try removing a filter or searching for something broader — the AI assistant can also help you find what you need."
-          />
-        )}
-        {!loading && !error && items.length > 0 && (
-          <div>
-            <p className="mb-4 text-sm text-zinc-500 tabular-nums">
-              {formatCountLabel(meta?.total ?? items.length, 'product')} found
-            </p>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-              {items.map((p, i) => (
-                <Reveal key={p.id} index={i} className="h-full">
-                  <ProductCard product={p} />
-                </Reveal>
-              ))}
+        {/* key={loading} remounts the region on every load cycle so the swap
+            reads as a deliberate crossfade (240ms, transform/opacity only —
+            no CLS): skeleton fades in while fetching, content fades in on
+            arrival with the card stagger cascading inside. Same remount-replay
+            pattern as the PDP tab panels and the filter form above. */}
+        <div key={loading ? 'loading' : 'results'} className="tab-fade">
+          {loading && <ResultsSkeleton />}
+          {!loading && error && <ErrorState message={error} />}
+          {!loading && !error && items.length === 0 && (
+            <EmptyState
+              title="No products match your filters"
+              description="Try removing a filter or searching for something broader — the AI assistant can also help you find what you need."
+            />
+          )}
+          {!loading && !error && items.length > 0 && (
+            <div>
+              <p className="mb-4 text-sm text-zinc-500 tabular-nums">
+                {formatCountLabel(meta?.total ?? items.length, 'product')} found
+              </p>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+                {items.map((p, i) => (
+                  <Reveal key={p.id} index={i} className="h-full">
+                    <ProductCard product={p} />
+                  </Reveal>
+                ))}
+              </div>
+              {(meta?.totalPages ?? 1) > 1 && (
+                <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
+                  {Number(activePage) > 1 && (
+                    <Link
+                      href={pageHref(Number(activePage) - 1)}
+                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                    >
+                      ← Previous
+                    </Link>
+                  )}
+                  <span className="text-sm text-zinc-500 tabular-nums">
+                    Page {activePage} of {meta?.totalPages ?? 1}
+                  </span>
+                  {Number(activePage) < (meta?.totalPages ?? 1) && (
+                    <Link
+                      href={pageHref(Number(activePage) + 1)}
+                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                    >
+                      Next →
+                    </Link>
+                  )}
+                </nav>
+              )}
             </div>
-            {(meta?.totalPages ?? 1) > 1 && (
-              <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
-                {Number(activePage) > 1 && (
-                  <Link
-                    href={pageHref(Number(activePage) - 1)}
-                    className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
-                  >
-                    ← Previous
-                  </Link>
-                )}
-                <span className="text-sm text-zinc-500 tabular-nums">
-                  Page {activePage} of {meta?.totalPages ?? 1}
-                </span>
-                {Number(activePage) < (meta?.totalPages ?? 1) && (
-                  <Link
-                    href={pageHref(Number(activePage) + 1)}
-                    className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
-                  >
-                    Next →
-                  </Link>
-                )}
-              </nav>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
