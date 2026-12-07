@@ -32,19 +32,26 @@ type RevealProps = {
 
 export function Reveal({ children, className, index = 0, staggerMs = 60, as = 'div' }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
-  const [visible, setVisible] = useState(false);
+  // CONTENT-FIRST: the server HTML and first paint render VISIBLE. Only after
+  // mount, if the block is proven to be below the fold, is it hidden and
+  // observed — so crawlers, JS-off users and fast readers always get full
+  // content (SEO), while scrolling users still get the entrance animation
+  // (below-fold content is off-screen during the flip, so nothing flickers).
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setVisible(true);
       return;
     }
     if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
       return;
     }
+    if (node.getBoundingClientRect().top <= window.innerHeight) {
+      return; // already on screen at mount: keep it visible, skip the animation
+    }
+    setVisible(false);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {

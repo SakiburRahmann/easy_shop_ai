@@ -13,6 +13,7 @@ import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Reveal } from '@/components/motion/reveal';
 
 const COMPARE_KEY = 'esai_compare_v1';
 const MAX_COMPARE = 4;
@@ -197,6 +198,7 @@ export default function ComparePage() {
         </div>
       ) : null}
 
+  <Reveal>
       <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead>
@@ -292,6 +294,7 @@ export default function ComparePage() {
           </tbody>
         </table>
       </div>
+  </Reveal>
     </div>
   );
 }
