@@ -9,6 +9,7 @@
 
 import { ProductCard } from '@/components/product-card';
 import { ProductDetail, type PdpPayload } from '@/components/product-detail';
+import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
@@ -189,16 +190,18 @@ function ProductPageInner() {
 
       {/* Cross-sell / upsell — "Frequently Bought Together" (PRD 3.1 PDP) */}
       {data.payload.crossSell.length > 0 && (
-        <section aria-labelledby="related-heading">
+        <Reveal as="section" aria-labelledby="related-heading">
           <h2 id="related-heading" className="text-lg font-bold text-zinc-900">
             Frequently bought together &amp; you may also like
           </h2>
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {data.payload.crossSell.slice(0, 4).map((p) => (
-              <ProductCard key={p.id} product={p} />
+            {data.payload.crossSell.slice(0, 4).map((p, i) => (
+              <Reveal key={p.id} index={i} className="h-full">
+                <ProductCard product={p} />
+              </Reveal>
             ))}
           </div>
-        </section>
+        </Reveal>
       )}
     </div>
   );
