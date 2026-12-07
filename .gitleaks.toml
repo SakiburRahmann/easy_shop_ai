@@ -20,4 +20,10 @@ regexes = [
 ]
 paths = [
   '''\.env\.example$''',
+  # Firebase Android client config (owner-uploaded 2026-12-07 for the APK build).
+  # NOT a credential: google-services.json is a public client identifier by
+  # design — the API key it carries ships inside every installed APK and is
+  # meant to be embedded; access is gated by Firebase Security Rules and the
+  # console's app-package/SHA fingerprinting, not by the file's secrecy.
+  '''apps/mobile/google-services\.json$''',
 ]
