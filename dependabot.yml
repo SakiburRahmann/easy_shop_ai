@@ -1,0 +1,59 @@
+# Dependabot configuration (security lane, GLM_4 — 2026-12-07).
+#
+# WHY THIS EXISTS: enabling dependabot immediately produced an expo
+# ~53.0.0 -> ~58.1.1 FIVE-SDK-major jump (PR #171) that half-upgraded the
+# native dependency matrix (react-native 0.79.5 / expo-image-picker ~16 /
+# expo-secure-store ~14 stayed on SDK-53 pairings) and broke the Android
+# APK build (Kotlin metadata mismatch inside Gradle 9.4.1's toolchain).
+#
+# RULE OF THE REPO: the Expo SDK + react-native + all native expo modules
+# move TOGETHER as a deliberate, CI-verified upgrade lane (SDK 53 -> 54+
+# needs its own PR with a full APK build + device smoke). Dependabot may
+# keep everything else current, including MINOR/PATCH bumps of the packages
+# below (only majors are blocked).
+#
+# The mobile APK workflow (mobile-apk.yml) is the gate for any future SDK
+# lane: no expo/react-native upgrade merges while it is red.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Expo SDK majors + react-native majors move as one coordinated lane.
+      - dependency-name: "expo"
+        versions: [">= 54.a.0"]
+      - dependency-name: "expo-constants"
+        versions: [">= 18.a.0"]
+      - dependency-name: "expo-linking"
+        versions: [">= 8.a.0"]
+      - dependency-name: "expo-notifications"
+        versions: [">= 0.32.a"]
+      - dependency-name: "expo-image-picker"
+        versions: [">= 17.a.0"]
+      - dependency-name: "expo-secure-store"
+        versions: [">= 15.a.0"]
+      - dependency-name: "expo-status-bar"
+        versions: [">= 3.a.0"]
+      - dependency-name: "react-native"
+        versions: [">= 0.80.a"]
+      # Next.js majors (e.g. 15 -> 16) need a runtime smoke pass, not a
+      # dependabot drive-by — coordinate in a lane (see #176 precedent).
+      - dependency-name: "next"
+        versions: [">= 16.a.0"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
