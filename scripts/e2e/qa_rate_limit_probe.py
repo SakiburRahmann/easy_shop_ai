@@ -40,7 +40,7 @@ RUN = str(int(time.time()))
 MARK = f"[qa:rlp:{RUN}]"
 
 
-def http(method, url, token=None, payload=None, extra=None, timeout=25):
+def http(method, url, token=None, payload=None, extra=None, timeout=25, full=False):
     h = {"apikey": SB_ANON, "Content-Type": "application/json", "User-Agent": f"glm4-rlp-{RUN}"}
     if token:
         h["Authorization"] = f"Bearer {token}"
@@ -50,9 +50,11 @@ def http(method, url, token=None, payload=None, extra=None, timeout=25):
     r = urllib.request.Request(url, headers=h, data=data, method=method)
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:
-            return resp.status, resp.read().decode("utf-8", "ignore")[:400]
+            b = resp.read().decode("utf-8", "ignore")
+            return resp.status, b if full else b[:400]
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", "ignore")[:400]
+        b = e.read().decode("utf-8", "ignore")
+        return e.code, b if full else b[:400]
     except Exception as e:
         return 0, str(e)[:200]
 
@@ -62,7 +64,7 @@ def login():
         print("SKIP: missing SUPABASE_URL/ANON/ QA credentials (run via e2e-qa.yml)")
         sys.exit(2)
     st, body = http("POST", f"{SB_URL}/auth/v1/token?grant_type=password",
-                    payload={"email": QA_EMAIL, "password": QA_PASSWORD})
+                    payload={"email": QA_EMAIL, "password": QA_PASSWORD}, full=True)
     if st != 200:
         print(f"SKIP: QA login failed HTTP {st}: {body[:160]}")
         sys.exit(2)
