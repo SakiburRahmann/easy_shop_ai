@@ -119,6 +119,21 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
   const identity: ChatIdentity = { userId: c.get('userId') ?? null, guestToken: c.get('guestToken') ?? null };
   const body = await parseJsonBody(c, SendChatMessageSchema);
+
+  // Owner directive 2026-12-07 02:19: talking to the STORE AI is open to
+  // guests, but reaching the HUMAN store owner requires a signed-in account
+  // (otherwise anonymous visitors can page sellers at will). Guests keep
+  // full AI-chat access; only the handoff is gated — and it is gated BEFORE
+  // any database work so anonymous paging attempts never write anything.
+  const wantsHumanEarly = Boolean(body.requestHuman) || detectHumanHandoffRequest(body.content);
+  if (wantsHumanEarly && !identity.userId) {
+    throw new ApiError(
+      401,
+      'CHAT_HUMAN_LOGIN_REQUIRED',
+      'Create a free account (or sign in) to talk with the store owner. AI chat stays available without an account.'
+    );
+  }
+
   const admin = createAdminClient(c.env);
 
   const { data: store } = await admin
