@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
+import { Reveal } from '@/components/motion/reveal';
 import { LazySection } from '@/components/lazy-section';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
@@ -213,17 +214,17 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {BUSINESS_TAXONOMY.map((cat) => {
+          {BUSINESS_TAXONOMY.map((cat, catIndex) => {
             const meta = CATEGORY_META[cat.id];
             const Icon = meta?.icon ?? ShoppingBag;
             const tone = meta?.tone ?? 'bg-zinc-100 text-zinc-700';
             const count = home?.categoryCounts?.[cat.id] ?? 0;
             return (
-              <Link
-                key={cat.id}
-                href={`/search?categoryId=${cat.id}`}
-                className="card-lift group flex flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
-              >
+              <Reveal key={cat.id} index={catIndex} className="h-full">
+                <Link
+                  href={`/search?categoryId=${cat.id}`}
+                  className="card-lift group flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
+                >
                 <span className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
@@ -235,7 +236,8 @@ export default function HomePage() {
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}
-              </Link>
+                </Link>
+              </Reveal>
             );
           })}
         </div>
@@ -276,20 +278,21 @@ export default function HomePage() {
             ) : (
               <LazySection minHeight={300}>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {home.featuredStores.map((store) => (
-                    <StoreCard
-                      key={store.id}
-                      store={store}
-                      initialFollowing={followedIds.has(store.id)}
-                      onFollowChange={(storeId, following) => {
-                        setFollowedIds((prev) => {
-                          const next = new Set(prev);
-                          if (following) next.add(storeId);
-                          else next.delete(storeId);
-                          return next;
-                        });
-                      }}
-                    />
+                  {home.featuredStores.map((store, storeIndex) => (
+                    <Reveal key={store.id} index={storeIndex} className="h-full">
+                      <StoreCard
+                        store={store}
+                        initialFollowing={followedIds.has(store.id)}
+                        onFollowChange={(storeId, following) => {
+                          setFollowedIds((prev) => {
+                            const next = new Set(prev);
+                            if (following) next.add(storeId);
+                            else next.delete(storeId);
+                            return next;
+                          });
+                        }}
+                      />
+                    </Reveal>
                   ))}
                 </div>
               </LazySection>
@@ -353,8 +356,10 @@ function ProductRail({
       ) : (
         <LazySection minHeight={520}>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {products.slice(0, 8).map((product) => (
-              <ProductCard key={product.id} product={product} />
+            {products.slice(0, 8).map((product, productIndex) => (
+              <Reveal key={product.id} index={productIndex} className="h-full">
+                <ProductCard product={product} />
+              </Reveal>
             ))}
           </div>
         </LazySection>
