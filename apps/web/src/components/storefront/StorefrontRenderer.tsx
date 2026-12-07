@@ -51,6 +51,7 @@ import {
   getCardHoverClass,
   resolveStorefrontNavAction,
 } from '@/lib/storefront-helpers';
+import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
 
 export interface StorefrontRendererProps {
   store: StoreDTO;
@@ -815,6 +816,8 @@ function SectionBlock({
   const motionProps = getMotionProps(section, ast.theme.animationPreset, reducedMotion);
   const hoverCardClass = getCardHoverClass(section.animation.hoverEffect, reducedMotion, ast.theme.animationPreset);
   const displayFont = `"${ast.theme.typography.displayFont}", Georgia, serif`;
+  // Motion-design layer gate: store preset + user reduced-motion (WCAG 2.3.3).
+  const motionAllowed = !reducedMotion && ast.theme.animationPreset !== 'none';
 
   switch (section.type) {
     case 'announcement_bar': {
@@ -870,7 +873,7 @@ function SectionBlock({
               <SafeImage
                 src={imageUrl}
                 alt={headline}
-                className="absolute inset-0 h-full w-full object-cover"
+                className={`absolute inset-0 h-full w-full object-cover ${motionAllowed ? 'sb-kenburns' : ''}`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
               <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8 text-white">
@@ -905,7 +908,7 @@ function SectionBlock({
                     <button
                       type="button"
                       onClick={() => onNavigateHref(String(props.ctaPrimaryHref ?? '#featured-products'))}
-                      className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 ${radius} cursor-pointer`}
+                      className={`sb-cta inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 ${radius} cursor-pointer`}
                       style={{ backgroundColor: palette.accent }}
                     >
                       <span>{String(props.ctaPrimaryLabel)}</span>
@@ -1103,6 +1106,16 @@ function SectionBlock({
                   className="text-2xl sm:text-3xl font-semibold tracking-tight"
                   style={{ fontFamily: displayFont }}
                 />
+                {motionAllowed ? (
+                  <motion.span
+                    aria-hidden
+                    className="sb-underline"
+                    style={{ backgroundColor: palette.accent }}
+                    initial={{ scaleX: 0 }}
+                    whileInView={{ scaleX: 1 }}
+                    viewport={{ once: true }}
+                  />
+                ) : null}
                 {props.subtitle || interactiveEditorMode ? (
                   <InlineEditableText
                     as="p"
@@ -1134,14 +1147,21 @@ function SectionBlock({
                 No matching products yet. Clear filters or add products in Seller Dashboard.
               </div>
             ) : (
-              <div className={gridColsClass}>
+              <motion.div
+                className={gridColsClass}
+                variants={gridParentVariants(ast.theme.animationPreset, reducedMotion)}
+                initial="hidden"
+                whileInView="show"
+                viewport={gridViewport}
+              >
                 {visibleProducts.map((product) => {
                   const isAdded = addedProductId === product.id;
                   const outOfStock = product.trackInventory && product.stockQty <= 0;
                   return (
-                    <article
+                    <motion.article
                       key={product.id}
-                      className={`group flex flex-col overflow-hidden border ${hoverCardClass} ${radius}`}
+                      variants={gridChildVariants(ast.theme.animationPreset, reducedMotion)}
+                      className={`group flex flex-col overflow-hidden border ${hoverCardClass} sb-card-lift ${radius}`}
                       style={{
                         backgroundColor: palette.surface,
                         borderColor: `${palette.text}14`,
@@ -1203,7 +1223,7 @@ function SectionBlock({
                               type="button"
                               disabled={outOfStock}
                               onClick={() => onQuickAdd(product)}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white transition-all disabled:opacity-40 ${radius} cursor-pointer`}
+                              className={`sb-cta inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white transition-all disabled:opacity-40 ${radius} cursor-pointer`}
                               style={{ backgroundColor: isAdded ? '#15803D' : palette.primary }}
                             >
                               {isAdded ? <Check className="h-3.5 w-3.5" /> : <ShoppingBag className="h-3.5 w-3.5" />}
@@ -1212,10 +1232,10 @@ function SectionBlock({
                           ) : null}
                         </div>
                       </div>
-                    </article>
+                    </motion.article>
                   );
                 })}
-              </div>
+              </motion.div>
             )}
           </div>
         </motion.section>
@@ -1255,13 +1275,20 @@ function SectionBlock({
                 Collections you publish in Seller Studio will appear automatically here.
               </div>
             ) : (
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <motion.div
+                className="grid gap-5 md:grid-cols-2 lg:grid-cols-3"
+                variants={gridParentVariants(ast.theme.animationPreset, reducedMotion)}
+                initial="hidden"
+                whileInView="show"
+                viewport={gridViewport}
+              >
                 {collections.map((col) => {
                   const active = selectedCollectionId === col.id;
                   const img = col.imageUrl || col.image_url || store.coverUrl;
                   return (
-                    <button
+                    <motion.button
                       key={col.id}
+                      variants={gridChildVariants(ast.theme.animationPreset, reducedMotion)}
                       type="button"
                       onClick={() => {
                         onSelectCollection(col.id);
@@ -1288,10 +1315,10 @@ function SectionBlock({
                         </div>
                         <p className="mt-1 text-sm opacity-70 line-clamp-2">{col.description}</p>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
-              </div>
+              </motion.div>
             )}
           </div>
         </motion.section>
@@ -1482,10 +1509,17 @@ function SectionBlock({
             >
               {String(props.title ?? 'Verified Customer Voices')}
             </h2>
-            <div className="grid gap-5 md:grid-cols-3">
+            <motion.div
+              className="grid gap-5 md:grid-cols-3"
+              variants={gridParentVariants(ast.theme.animationPreset, reducedMotion)}
+              initial="hidden"
+              whileInView="show"
+              viewport={gridViewport}
+            >
               {fallbackReviews.map((item, i) => (
-                <div
+                <motion.div
                   key={i}
+                  variants={gridChildVariants(ast.theme.animationPreset, reducedMotion)}
                   className={`flex flex-col justify-between border p-6 ${radius}`}
                   style={{ backgroundColor: palette.surface, borderColor: `${palette.text}14` }}
                 >
@@ -1501,9 +1535,9 @@ function SectionBlock({
                     <span className="font-semibold">{item.author}</span>
                     {item.role ? <span className="opacity-60"> — {item.role}</span> : null}
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           </div>
         </motion.section>
       );
