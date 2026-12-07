@@ -78,10 +78,13 @@ def main():
     slug = f"qa-rlp-{RUN}"
     st, body = http("POST", f"{BASE}/stores", token=token,
                     payload={"name": f"QA RateLimit Probe {MARK}", "slug": slug,
-                             "tagline": "rate limiter verification", "description": MARK})
+                             "tagline": "rate limiter verification",
+                             "description": f"Created by automated QA suite. {MARK}",
+                             "categoryId": "pets", "subcategoryId": "pet-store-supplies",
+                             "currency": "USD"})
     print(f"throwaway store {slug}: HTTP {st}")
     if st not in (200, 201):
-        print("cannot create store; aborting probe (no side effects)")
+        print(f"cannot create store; aborting probe (no side effects). body: {body[:240]}")
         sys.exit(2)
 
     print(f"bursting 14 lead submissions (limit 10/min) against /stores/{slug}/leads ...")
