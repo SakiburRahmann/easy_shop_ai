@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Banknote, Check, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
@@ -34,6 +35,7 @@ import {
   type CardInput,
   type FieldErrors,
 } from '@/features/commerce/checkout-rules';
+import { getCheckoutPaymentStepNumber, sortAddressesDefaultFirst } from '@/features/commerce/checkout-presentation';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
@@ -46,11 +48,14 @@ type PaymentMethod = 'cod' | 'simulated_card';
 type DiscountState = PromoDiscountState;
 
 function savedAddressesOf(raw: Array<Record<string, unknown>> | undefined): Address[] {
-  return (raw ?? []).map((entry) => parseAddress(entry as Partial<Address>)).filter((entry): entry is Address => entry !== null);
+  return sortAddressesDefaultFirst(
+    (raw ?? []).map((entry) => parseAddress(entry as Partial<Address>)).filter((entry): entry is Address => entry !== null),
+  );
 }
 
 function CheckoutView() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const { user, profile, loading: authLoading } = useAuth();
   const { cart, loading: cartLoading, refreshCart, addItem, removeItem } = useCart();
 
@@ -239,7 +244,17 @@ function CheckoutView() {
     }
   }
 
+  const hasServiceItems = cart.items.some((item) => item.fulfillmentType === 'service');
+  const paymentStepNumber = getCheckoutPaymentStepNumber(needsShipping, hasServiceItems);
   const showSkeleton = (cartLoading && isEmpty) || authLoading;
+  const stepMotion = (delay = 0) =>
+    prefersReducedMotion
+      ? {}
+      : {
+          initial: { opacity: 0, y: 10 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.28, delay, ease: [0.16, 1, 0.3, 1] as const },
+        };
   const currencyOf = (storeId: string) => cart.stores.find((group) => group.store.id === storeId)?.store.currency ?? null;
 
   return (
@@ -253,7 +268,7 @@ function CheckoutView() {
           title="Your cart is empty"
           description="Add something from the marketplace before checking out."
           action={
-            <Link href="/" className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/" className="btn-motion inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800">
               Browse the marketplace
             </Link>
           }
@@ -263,7 +278,7 @@ function CheckoutView() {
           <div className="space-y-6">
             {error ? <ErrorState message={error} /> : null}
 
-            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
               <SectionTitle step={1} title="Account" />
               {user ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -278,9 +293,9 @@ function CheckoutView() {
                   description="Your guest cart moves into your account, so you can track the order and re-download digital purchases."
                 />
               )}
-            </section>
+            </motion.section>
 
-            <section id="checkout-address" className="scroll-mt-24 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.05)} id="checkout-address" className="scroll-mt-24 rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
               <SectionTitle step={2} title={needsShipping ? 'Shipping address' : 'Delivery details'} />
               {!needsShipping ? (
                 <p className="text-sm text-stone-600">
@@ -289,7 +304,7 @@ function CheckoutView() {
                 </p>
               ) : savedAddresses.length > 0 ? (
                 <>
-                  <div className="mb-4 flex gap-2">
+                  <div className="mb-4 inline-flex rounded-lg bg-stone-100 p-1" role="tablist" aria-label="Address source">
                     <Tab active={addressMode === 'saved'} onClick={() => setAddressMode('saved')}>
                       Saved addresses
                     </Tab>
@@ -354,10 +369,10 @@ function CheckoutView() {
                   ) : null}
                 </>
               ) : null}
-            </section>
+            </motion.section>
 
-            {cart.items.some((item) => item.fulfillmentType === 'service') ? (
-              <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+            {hasServiceItems ? (
+              <motion.section {...stepMotion(0.09)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
                 <SectionTitle step={3} title="Appointments" />
                 <div className="space-y-4">
                   {cart.items
@@ -379,11 +394,11 @@ function CheckoutView() {
                     {pluralize(missingSlots.length, 'service')} still need{missingSlots.length === 1 ? 's' : ''} a date and time.
                   </p>
                 ) : null}
-              </section>
+              </motion.section>
             ) : null}
 
-            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
-              <SectionTitle step={needsShipping ? (cart.items.some((i) => i.fulfillmentType === 'service') ? 4 : 3) : 3} title="Payment" />
+            <motion.section {...stepMotion(0.12)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={paymentStepNumber} title="Payment" />
               <p className="mb-4 text-xs text-stone-500">Payments on EasyShop AI are simulated: no real charge is made and no card data leaves this page.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <PaymentOption
@@ -401,8 +416,16 @@ function CheckoutView() {
                   description="Instant payment confirmation, required for digital downloads."
                 />
               </div>
-              {paymentMethod === 'simulated_card' ? (
-                <div className="mt-4 space-y-4 rounded-2xl bg-stone-50 p-4">
+              <AnimatePresence initial={false}>
+                {paymentMethod === 'simulated_card' ? (
+                  <motion.div
+                    key="simulated-card-fields"
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="mt-4 space-y-4 rounded-lg border border-stone-200 bg-stone-50 p-4"
+                  >
                   <Field label="Card number" htmlFor="card-number" error={formErrors.card.number}>
                     <Input
                       id="card-number"
@@ -465,20 +488,21 @@ function CheckoutView() {
                       <Lock className="h-3.5 w-3.5" /> Simulated payment
                     </span>
                   </div>
-                </div>
-              ) : null}
-            </section>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </motion.section>
 
-            <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
-              <SectionTitle step={needsShipping ? (cart.items.some((i) => i.fulfillmentType === 'service') ? 5 : 4) : 4} title="Order notes" optional />
+            <motion.section {...stepMotion(0.15)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+              <SectionTitle step={paymentStepNumber + 1} title="Order notes" optional />
               <Field hint="Shared with every store in this order.">
                 <Textarea value={notes} maxLength={1000} placeholder="Delivery instructions, gift notes, …" onChange={(e) => setNotes(e.target.value)} />
               </Field>
-            </section>
+            </motion.section>
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-2xl border border-stone-200 bg-white p-6">
+            <motion.div {...stepMotion(0.08)} className="rounded-lg border border-stone-200 bg-white p-6">
               <h2 className="font-serif text-xl text-stone-950">Order summary</h2>
               <div className="mt-4 max-h-80 space-y-5 overflow-y-auto pr-1">
                 {cart.stores.map((group) => {
@@ -576,11 +600,11 @@ function CheckoutView() {
                 order per store.
               </p>
               <div className="mt-3 text-center">
-                <Link href="/cart" className="text-xs text-stone-600 underline-offset-4 hover:underline">
+                <Link href="/cart" className="link-underline text-xs text-stone-600 hover:text-stone-950">
                   Back to cart
                 </Link>
               </div>
-            </div>
+            </motion.div>
           </aside>
         </div>
       )}
@@ -591,7 +615,9 @@ function CheckoutView() {
 function SectionTitle({ step, title, optional = false }: { step: number; title: string; optional?: boolean }) {
   return (
     <h2 className="mb-4 flex items-center gap-3 font-serif text-lg text-stone-950">
-      <span className="grid h-7 w-7 place-items-center rounded-full bg-stone-950 text-xs font-semibold text-white">{step}</span>
+      <span className="grid h-7 w-7 place-items-center rounded-md bg-stone-950 text-xs font-semibold tabular-nums text-white">
+        {step}
+      </span>
       {title}
       {optional ? <span className="text-xs font-normal text-stone-400">Optional</span> : null}
     </h2>
@@ -602,9 +628,11 @@ function Tab({ active, onClick, children }: { active: boolean; onClick: () => vo
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={active}
       onClick={onClick}
-      className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-        active ? 'bg-stone-950 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+      className={`btn-motion rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+        active ? 'bg-white text-stone-950 shadow-xs' : 'text-stone-600 hover:text-stone-950'
       }`}
     >
       {children}
@@ -618,7 +646,7 @@ function PaymentOption({ active, onClick, icon, title, description }: { active: 
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-2xl border p-4 text-left transition ${
+      className={`btn-motion rounded-lg border p-4 text-left transition ${
         active ? 'border-stone-950 bg-stone-50 ring-1 ring-stone-950' : 'border-stone-200 hover:border-stone-400'
       }`}
     >
