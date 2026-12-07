@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { ProductDTO } from '@easyshop/shared';
+import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 
 /**
  * Client-side SEO head management for the static-export SPA pages.
@@ -145,4 +145,56 @@ export function buildProductJsonLd(product: SeoProduct, opts: SeoProductOptions 
   }
 
   return jsonLd;
+}
+
+/** The store fields the directory JSON-LD needs (StoreDTO subset, unit-testable). */
+export type SeoStore = Pick<
+  StoreDTO,
+  'slug' | 'name' | 'tagline' | 'description' | 'ratingAvg' | 'ratingCount'
+>;
+
+export interface SeoStoresOptions {
+  /** Site origin for absolute URLs, e.g. "https://easyshopai.pages.dev". */
+  origin?: string;
+  /** Total stores matching the query across ALL pages; defaults to the list length. */
+  total?: number;
+}
+
+/**
+ * Build a schema.org/ItemList block for the stores directory so search engines
+ * see the actual directory contents (store names, canonical store URLs,
+ * ratings) instead of a bare `/stores` placeholder (Backlog #7, 2026-12-07).
+ * Pure so it is unit-testable without a DOM; callers pass the CURRENT page's
+ * results and null when nothing is loaded so the block never goes stale.
+ */
+export function buildStoresJsonLd(stores: SeoStore[], opts: SeoStoresOptions = {}): Record<string, unknown> {
+  const itemListElement = stores.map((store, i) => {
+    const item: Record<string, unknown> = { '@type': 'Store', name: store.name };
+    if (opts.origin) {
+      item.url = new URL(`/store/${store.slug}`, opts.origin).toString();
+    }
+    const blurb = (store.tagline || store.description || '').trim();
+    if (blurb) {
+      item.description = blurb.slice(0, 160);
+    }
+    if (store.ratingCount > 0 && store.ratingAvg > 0) {
+      item.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: Math.min(5, Math.round(store.ratingAvg * 10) / 10),
+        reviewCount: store.ratingCount,
+      };
+    }
+    return {
+      '@type': 'ListItem',
+      position: i + 1,
+      item,
+    };
+  });
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems: typeof opts.total === 'number' && opts.total > 0 ? opts.total : stores.length,
+    itemListElement,
+  };
 }
