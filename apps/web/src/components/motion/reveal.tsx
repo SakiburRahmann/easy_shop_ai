@@ -27,7 +27,7 @@ type RevealProps = {
   index?: number;
   /** Caps computed delay for long lists so late rows don't feel laggy. */
   staggerMs?: number;
-  as?: 'div' | 'section' | 'li' | 'article' | 'header' | 'footer';
+  as?: 'div' | 'section' | 'li' | 'article' | 'header' | 'footer' | 'aside' | 'p' | 'h1' | 'h2';
 };
 
 export function Reveal({ children, className, index = 0, staggerMs = 60, as = 'div' }: RevealProps) {

@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, Card } from '@/components/ui';
+import { AuthSplitLayout } from '@/components/auth-split';
+import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import {
   errorMentions,
@@ -9,7 +10,7 @@ import {
   normalizeAuthEmail,
   validateSignUpInput,
 } from '@/lib/auth-utils';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, Sparkles, Store } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -57,14 +58,35 @@ export default function RegisterPage() {
     : '/login';
 
   return (
-    <div className="mx-auto max-w-md py-16">
-      <Card className="p-8">
-        <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
-        <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Create your account</h1>
-        <p className="mt-1.5 text-sm text-zinc-500">
-          Shop the marketplace — and become a seller whenever you like.
-        </p>
-        <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+    <AuthSplitLayout
+      eyebrow="EasyShop AI — join free"
+      headline="One account to shop everything — and to launch your own store."
+      bullets={[
+        {
+          icon: Store,
+          title: 'Shop 13 categories of independent goods',
+          body: 'Physical products, digital downloads, and bookable services — all from independent sellers with real storefronts.',
+        },
+        {
+          icon: Sparkles,
+          title: 'An AI concierge on every store',
+          body: 'Ask about stock, sizing, shipping — get answers instantly. Escalate to the human owner whenever you prefer.',
+        },
+        {
+          icon: ShieldCheck,
+          title: 'Seller-ready whenever you are',
+          body: 'The same account becomes a full Seller Studio: visual storefront editor, orders, discounts, analytics.',
+        },
+      ]}
+      chips={['Free to start', 'No listing fees', 'Guest checkout', 'Secure by design']}
+      form={
+        <>
+          <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
+          <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Create your account</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">
+            Shop the marketplace — and become a seller whenever you like.
+          </p>
+          <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           <div>
             <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-zinc-700">
               Full name
@@ -148,7 +170,8 @@ export default function RegisterPage() {
             Sign in
           </Link>
         </p>
-      </Card>
-    </div>
+        </>
+      }
+    />
   );
 }
