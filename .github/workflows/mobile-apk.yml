@@ -67,8 +67,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.gradle/caches
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: gradle-${{ runner.os }}-
+          # Exact key only — NO restore-keys fallback. After the Expo 53→58
+          # bump (#171) every build fell back to the stale Expo-53 cache via
+          # restore-keys, and its poisoned Kotlin incremental-compilation
+          # state crashed the RN gradle-plugin rebuild (K2
+          # FileAnalysisException "source must not be null" on
+          # ReactSettingsExtension.kt, runs of 02:37/02:41). A fresh cache
+          # per lockfile version builds clean; prefix fallback is not worth
+          # a few minutes of download time on a release-publishing workflow.
+          key: gradle-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Expo prebuild & Gradle APK
         if: steps.check_expo.outputs.ready == 'true'
