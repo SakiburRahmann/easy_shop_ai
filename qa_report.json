@@ -51,13 +51,13 @@
   "area": "auth",
   "name": "password login",
   "ok": true,
-  "detail": "fdd2c72a"
+  "detail": "ec90bdcc"
  },
  {
   "area": "auth-recovery",
   "name": "admin creates an unconfirmed row",
   "ok": true,
-  "detail": "dc4b152a"
+  "detail": "7e78783b"
  },
  {
   "area": "auth-recovery",
@@ -87,13 +87,13 @@
   "area": "seller",
   "name": "create store",
   "ok": true,
-  "detail": "qa-e2e-shop-dbe6a0"
+  "detail": "qa-e2e-shop-0ee1c9"
  },
  {
   "area": "seller",
   "name": "create product",
   "ok": true,
-  "detail": "qa-dog-toy-23b93c"
+  "detail": "qa-dog-toy-f16579"
  },
  {
   "area": "cart",
@@ -147,7 +147,7 @@
   "area": "orders",
   "name": "order history lists order",
   "ok": true,
-  "detail": "n=5"
+  "detail": "n=1"
  },
  {
   "area": "orders",
@@ -165,13 +165,13 @@
   "area": "engagement",
   "name": "product review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"07ac17ff-be76-4561-b68a-38dc3b75af09\", \"product_id\": \"22222222-2222-4222-8222-22"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"fe3cb2ee-3da9-4499-a43c-93f6ce5908e1\", \"product_id\": \"6c31bfde-c96b-49f3-83d1-35"
  },
  {
   "area": "engagement",
   "name": "product Q&A create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"8f0ec4b1-9275-4cec-bab6-cb0868b7f50a\", \"product_id\": \"22222222-2222-4222-8222-"
+  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"8f938156-ffa9-48db-831c-6596d21235f8\", \"product_id\": \"6c31bfde-c96b-49f3-83d1-"
  },
  {
   "area": "engagement",
@@ -195,13 +195,13 @@
   "area": "engagement",
   "name": "store review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"e02c951c-a906-4170-b83c-75b09aa42623\", \"store_id\": \"11111111-1111-4111-8111-1111"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"5974a239-c47a-4632-a939-864659ffdc1f\", \"store_id\": \"28786b0d-8cce-42bb-8804-d912"
  },
  {
   "area": "leads",
   "name": "lead form submit",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"6f988e40-2608-4a9b-9f74-7c5a50e5d9f8\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
+  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"673eeb46-e4f5-4125-bd46-9300649848c4\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
  },
  {
   "area": "analytics",
@@ -238,5 +238,125 @@
   "name": "non-admin rejected",
   "ok": true,
   "detail": "status=403"
+ },
+ {
+  "area": "hardening",
+  "name": "API security headers present (PR #29)",
+  "ok": true,
+  "detail": "all 5 present"
+ },
+ {
+  "area": "hardening",
+  "name": "unauthenticated /orders rejected 401",
+  "ok": true,
+  "detail": "status=401"
+ },
+ {
+  "area": "hardening",
+  "name": "invalid order UUID -> 400 INVALID_ORDER_ID (PR #28)",
+  "ok": true,
+  "detail": "status=400 body={\"ok\": false, \"error\": {\"code\": \"INVALID_ORDER_ID\", \"message\": \"Invalid order ID\"}}"
+ },
+ {
+  "area": "hardening",
+  "name": "CORS preflight 204 from app origin",
+  "ok": true,
+  "detail": "status=204"
+ },
+ {
+  "area": "hardening",
+  "name": "Platform AI response contract (actions[]+matches)",
+  "ok": true,
+  "detail": "actions=['navigate_to_search']"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "autocomplete envelope (products+stores+meta)",
+  "ok": true,
+  "detail": "p=4 s=1"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "autocomplete rejects empty q with 400 INVALID_QUERY",
+  "ok": true,
+  "detail": "status=400"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "related products envelope",
+  "ok": true,
+  "detail": "n=4"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "related products 404 on unknown product",
+  "ok": true,
+  "detail": "status=404"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "facets envelope (categories+subcategories maps)",
+  "ok": true,
+  "detail": "categories=6 subcategories=9"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "guest store chat (X-Guest-Token, PR #74)",
+  "ok": true,
+  "detail": "assistant replied without signup"
+ },
+ {
+  "area": "new-surfaces",
+  "name": "guest chat rejects malformed guest token (401)",
+  "ok": true,
+  "detail": "status=401"
+ },
+ {
+  "area": "web-surface",
+  "name": "facets brands contract (list of {brand,count} with n>0)",
+  "ok": true,
+  "detail": "brands=4 sample=[{'brand': 'Atelier Kuro', 'count': 3}, {'brand': 'Nordic Hearth', 'count': 2}]"
+ },
+ {
+  "area": "web-surface",
+  "name": "facets priceBuckets contract (label + minPriceCents, n>0)",
+  "ok": true,
+  "detail": "buckets=5"
+ },
+ {
+  "area": "web-surface",
+  "name": "facets q-filter narrows brand set (subset of unfiltered)",
+  "ok": true,
+  "detail": "q=coat brands=['Atelier Kuro'] unfiltered=['Atelier Kuro', 'Nordic Hearth', 'PixelCraft', 'SonicLabs']"
+ },
+ {
+  "area": "web-surface",
+  "name": "/app download page ships the stable APK link (PR #105)",
+  "ok": true,
+  "detail": "status=200 apk_link=yes"
+ },
+ {
+  "area": "web-surface",
+  "name": "demo instant-download asset reachable (PR #113 asset)",
+  "ok": true,
+  "detail": "status=200 bytes=2090"
+ },
+ {
+  "area": "web-surface",
+  "name": "APK release asset downloadable (mobile-apk workflow)",
+  "ok": true,
+  "detail": "status=200 content-length=65770135"
+ },
+ {
+  "area": "web-surface",
+  "name": "storefront edge SSR: per-store title + og:title injected",
+  "ok": true,
+  "detail": "status=200 title='Atelier Kuro \u2014 EasyShop AI' og='Atelier Kuro \u2014 EasyShop AI'"
+ },
+ {
+  "area": "web-surface",
+  "name": "storefront unknown slug degrades gracefully (200 + fallback title)",
+  "ok": true,
+  "detail": "status=200 title='definitely-not-a-real-store-slug \u2014 EasyShop AI'"
  }
 ]
