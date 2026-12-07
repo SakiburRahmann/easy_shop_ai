@@ -103,6 +103,18 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+      # Release integrity gate (owner 2026-12-07: "run the app in your own
+      # environment, see what's wrong, fix it then ship"). Structural launch
+      # checks — package id, entry-point classes, Firebase wiring, baked env —
+      # verified by hand during the 02:12-crash investigation and now required
+      # for every publish. A structurally unlaunchable APK never reaches
+      # mobile-latest.
+      - name: APK release integrity gate
+        if: steps.check_expo.outputs.ready == 'true'
+        run: |
+          apk=$(ls apps/mobile/android/app/build/outputs/apk/release/*.apk | head -1)
+          python3 scripts/apk_release_gate.py "$apk"
+
       - name: Upload Android APK artifact
         if: steps.check_expo.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
