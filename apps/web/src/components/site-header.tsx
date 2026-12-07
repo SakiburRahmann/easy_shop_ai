@@ -147,13 +147,13 @@ export function SiteHeader() {
             <div className="flex items-center gap-1">
               <Link
                 href="/sell"
-                className="hidden whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 lg:block"
+                className="btn-motion hidden whitespace-nowrap shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-100 lg:block"
               >
                 Sell
               </Link>
               <Link
                 href="/login"
-                className="whitespace-nowrap shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                className="btn-motion whitespace-nowrap shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
               >
                 Sign in
               </Link>
