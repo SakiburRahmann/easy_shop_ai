@@ -6,6 +6,7 @@
  * Also handles Supabase `PASSWORD_RECOVERY` callback sessions cleanly.
  */
 
+import { AuthSplitLayout } from '@/components/auth-split';
 import { Button, Card } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -14,7 +15,7 @@ import {
   normalizeAuthEmail,
   validateSignInInput,
 } from '@/lib/auth-utils';
-import { Eye, EyeOff } from 'lucide-react';
+import { Clock, Eye, EyeOff, KeyRound, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -194,14 +195,35 @@ function LoginForm() {
   }
 
   return (
-    <div className="mx-auto max-w-md py-16">
-      <Card className="p-8">
-        <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
-        <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Welcome back</h1>
-        <p className="mt-1.5 text-sm text-zinc-500">
-          Sign in to check out, chat with stores, and manage your orders.
-        </p>
-        <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+    <AuthSplitLayout
+      eyebrow="Welcome back to EasyShop AI"
+      headline="Pick up right where you left off."
+      bullets={[
+        {
+          icon: Clock,
+          title: 'Your cart, wishlist and recently viewed',
+          body: 'Everything you saved while browsing — synced the moment you sign in.',
+        },
+        {
+          icon: MessageSquare,
+          title: 'Your conversations with store concierges',
+          body: 'Chat history with every store, plus human handoff when you ask for it.',
+        },
+        {
+          icon: KeyRound,
+          title: 'Order tracking and seller tools',
+          body: 'Live order status — and the full Seller Studio if you run a storefront.',
+        },
+      ]}
+      chips={['Guest cart merges automatically', 'Password recovery built in']}
+      form={
+        <>
+          <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
+          <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Welcome back</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">
+            Sign in to check out, chat with stores, and manage your orders.
+          </p>
+          <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-zinc-700">
               Email
@@ -274,7 +296,8 @@ function LoginForm() {
             Create an account
           </Link>
         </p>
-      </Card>
-    </div>
+        </>
+      }
+    />
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowRight,
   Baby,
   Briefcase,
   CalendarCheck,
@@ -147,22 +148,26 @@ export default function HomePage() {
       <section className="rise-in overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
         <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300">
+            <Reveal index={0} as="p" className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300">
               Multi-store marketplace &amp; storefront studio
-            </p>
-            <h1 className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
+            </Reveal>
+            <Reveal index={1} as="h1" className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
               Shop everything. Launch your own store in minutes.
-            </h1>
-            <p className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg">
+            </Reveal>
+            <Reveal index={2} as="p" className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg">
               Discover independent brands, book services, buy wholesale, or build your own storefront
               with AI-guided merchandising and visual editing.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            </Reveal>
+            <Reveal index={3} className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/search"
-                className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
+                className="group inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
               >
                 Start shopping
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden
+                />
               </Link>
               <Link
                 href="/stores"
@@ -176,12 +181,14 @@ export default function HomePage() {
               >
                 Seller Studio
               </Link>
-            </div>
+            </Reveal>
           </div>
           <div className="lg:col-span-5">
             <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950/40 shadow-2xl">
               {/* LCP element: prioritize it over the below-fold rail images and
-                  pin the intrinsic size so the hero paints without layout shift. */}
+                  pin the intrinsic size so the hero paints without layout shift.
+                  hero-zoom is transform-only (GPU) and dies under
+                  prefers-reduced-motion (globals.css). */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/marketplace-hero.jpg"
@@ -191,7 +198,7 @@ export default function HomePage() {
                 height={768}
                 fetchPriority="high"
                 decoding="async"
-                className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
+                className="hero-zoom aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
               />
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-black/65 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
                 <span>Physical · Digital · Bookable Services</span>
@@ -223,9 +230,9 @@ export default function HomePage() {
               <Reveal key={cat.id} index={catIndex} className="h-full">
                 <Link
                   href={`/search?categoryId=${cat.id}`}
-                  className="card-lift group flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
+                  className="card-lift group relative flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
                 >
-                <span className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-lg transition-all duration-200 group-hover:scale-110 group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-accent">
@@ -236,6 +243,11 @@ export default function HomePage() {
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}
+                {/* Hover cue: teal underline draws in from the center. */}
+                <span
+                  aria-hidden
+                  className="absolute bottom-3 left-1/2 h-px w-0 -translate-x-1/2 bg-accent transition-all duration-300 ease-out group-hover:w-8"
+                />
                 </Link>
               </Reveal>
             );
@@ -310,9 +322,13 @@ export default function HomePage() {
         </p>
         <Link
           href="/sell"
-          className="btn-motion mt-6 inline-block rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
+          className="btn-motion group mt-6 inline-flex items-center gap-2 rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
         >
           Become a seller
+          <ArrowRight
+            className="h-4 w-4 transition-transform group-hover:translate-x-1"
+            aria-hidden
+          />
         </Link>
       </section>
       </Reveal>

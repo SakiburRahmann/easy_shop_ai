@@ -321,3 +321,40 @@ body {
   box-shadow: none;
   transition-duration: 80ms;
 }
+
+/*
+ * Marketplace motion wave 3 (GLM_6 — editorial auth pages + header/hero polish).
+ * Complements motion v2 (#157/#158) and the storefront sb-* layer.
+ * Both utilities are transform/opacity-only and already covered by the global
+ * prefers-reduced-motion kill-switch above.
+ */
+@keyframes hero-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+/* Slow cinematic settle on the home hero (Ken Burns, 1.00 -> 1.04, 6s). */
+.hero-zoom {
+  animation: hero-zoom 6s ease-out both;
+}
+
+/* Cart-badge pop when the count changes (header pill re-mounts via key={count}). */
+@keyframes pop-in {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.pop-in {
+  animation: pop-in 0.3s ease both;
+}

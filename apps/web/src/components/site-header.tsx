@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, MessageSquare, Search, ShoppingCart, X } from 'lucide-react';
@@ -23,6 +23,16 @@ export function SiteHeader() {
   const { profile, user, signOut } = useAuth();
   const [query, setQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Header gains a soft shadow once the page scrolls — depth cue that pairs
+  // with the sticky blur (motion wave 3).
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -33,7 +43,11 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur">
+    <header
+      className={`sticky top-0 z-40 border-b bg-white/95 backdrop-blur transition-shadow duration-200 ${
+        scrolled ? 'border-zinc-200 shadow-[0_6px_20px_-12px_rgb(24_24_27/0.25)]' : 'border-transparent'
+      }`}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6">
         <button
           type="button"
@@ -99,7 +113,10 @@ export function SiteHeader() {
           >
             <ShoppingCart className="h-5 w-5" aria-hidden />
             {totalItems > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold text-white">
+              <span
+                key={totalItems}
+                className="pop-in absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-xs font-bold text-white"
+              >
                 {totalItems > 99 ? '99+' : totalItems}
               </span>
             )}
