@@ -99,7 +99,7 @@ export const ProductVariantInputSchema = z.object({
   sku: z.string().max(80).optional(),
   priceCents: z.number().int().nonnegative(),
   stockQty: z.number().int().nonnegative().default(0),
-  options: z.record(z.string()).default({}),
+  options: z.record(z.string(), z.string()).default({}),
   imageUrl: SafeUrlSchema.optional(),
   isDefault: z.boolean().default(false),
 });
@@ -128,7 +128,7 @@ export const CreateProductSchema = z.object({
   serviceSlots: z.array(ServiceSlotSchema).max(50).default([]),
   wholesaleTiers: z.array(WholesaleTierSchema).max(10).default([]),
   images: z.array(SafeUrlSchema).max(15).default([]),
-  specs: z.record(z.string()).default({}),
+  specs: z.record(z.string(), z.string()).default({}),
   tags: z.array(z.string().max(40)).max(20).default([]),
   status: z.enum(['draft', 'active', 'archived']).default('active'),
   variants: z.array(ProductVariantInputSchema).max(50).default([]),
@@ -183,7 +183,7 @@ export const CheckoutSchema = z.object({
   idempotencyKey: z.string().min(8).max(128),
   paymentMethod: z.enum(['cod', 'simulated_card']).default('cod'),
   shippingAddress: AddressSchema.optional(),
-  discountCodesByStore: z.record(z.string().max(40)).default({}),
+  discountCodesByStore: z.record(z.string().max(40), z.string()).default({}),
   notes: z.string().max(1000).optional(),
 });
 
