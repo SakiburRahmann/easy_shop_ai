@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Download, PartyPopper } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, CheckCircle2, Download } from 'lucide-react';
 import type { OrderDTO } from '@easyshop/shared';
 import { errorMessage, getOrder } from '@/features/commerce/api';
 import { safeHref } from '@/features/commerce/cart-actions';
+import { formatConfirmationHeadline, formatConfirmationSubtext } from '@/features/commerce/checkout-presentation';
 import { useBrowserLocation } from '@/features/commerce/hooks';
 import { OrderStatusBadge } from '@/features/commerce/components/order-parts';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
@@ -27,7 +29,9 @@ export default function CheckoutConfirmationPage() {
 
 function ConfirmationView() {
   const { query } = useBrowserLocation();
+  const prefersReducedMotion = useReducedMotion();
   const [loaded, setLoaded] = useState<Loaded[] | null>(null);
+
   const ids = (query?.get('orders') ?? '').split(',').map((id) => id.trim()).filter(Boolean);
 
   useEffect(() => {
@@ -57,31 +61,55 @@ function ConfirmationView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center">
-        <PartyPopper className="mx-auto h-10 w-10 text-emerald-600" />
-        <h1 className="mt-4 font-serif text-3xl tracking-tight text-stone-950 sm:text-4xl">Thank you. Your order is placed.</h1>
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+        className="rounded-lg border border-stone-200 bg-white p-8 text-center"
+      >
+        <motion.div
+          initial={prefersReducedMotion ? false : { scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"
+        >
+          <CheckCircle2 className="h-6 w-6" aria-hidden />
+        </motion.div>
+        <h1 className="mt-4 font-serif text-3xl tracking-tight text-stone-950 sm:text-4xl">
+          {formatConfirmationHeadline(orders.length)}
+        </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-stone-600">
-          {orders.length === 0
-            ? 'We could not find the orders for this confirmation.'
-            : `${orders.length === 1 ? 'One order was' : `${orders.length} orders were`} created, one per store. You will be notified here and in your account when each store updates its status.`}
+          {formatConfirmationSubtext(orders.length)}
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Link href="/orders" className="inline-flex items-center gap-2 rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800">
-            View my orders <ArrowRight className="h-4 w-4" />
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link
+            href="/orders"
+            className="btn-motion inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800"
+          >
+            View my orders <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <Link href="/" className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500">
+          <Link
+            href="/"
+            className="btn-motion inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500"
+          >
             Continue shopping
           </Link>
         </div>
-      </div>
+      </motion.div>
 
       <div className="mt-6 space-y-4">
-        {(loaded ?? []).map((entry) =>
+        {(loaded ?? []).map((entry, idx) =>
           entry.order ? (
-            <article key={entry.id} className="rounded-2xl border border-stone-200 bg-white p-5">
+            <motion.article
+              key={entry.id}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: 0.06 * Math.min(idx + 1, 6), ease: [0.16, 1, 0.3, 1] }}
+              className="card-lift rounded-lg border border-stone-200 bg-white p-5"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs text-stone-500">Order {entry.order.orderNumber}</p>
+                  <p className="text-xs text-stone-500 tabular-nums">Order {entry.order.orderNumber}</p>
                   <h2 className="mt-0.5 font-serif text-lg text-stone-950">{entry.order.storeName ?? 'Store'}</h2>
                 </div>
                 <div className="text-right">
@@ -97,7 +125,7 @@ function ConfirmationView() {
                   return (
                     <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <span className="text-stone-700">
-                        {item.title} <span className="text-stone-500">× {item.quantity}</span>
+                        {item.title} <span className="text-stone-500 tabular-nums">× {item.quantity}</span>
                       </span>
                       {item.fulfillmentType === 'digital' ? (
                         downloadUrl ? (
@@ -105,9 +133,9 @@ function ConfirmationView() {
                             href={downloadUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-full bg-stone-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
+                            className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-stone-950 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
                           >
-                            <Download className="h-3.5 w-3.5" /> Download
+                            <Download className="h-3.5 w-3.5" aria-hidden /> Download
                           </a>
                         ) : (
                           <span className="text-xs text-stone-500">Unlocks when the store confirms payment</span>
@@ -121,17 +149,17 @@ function ConfirmationView() {
                   );
                 })}
               </ul>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Link href={`/order/${entry.order.id}`} className="text-xs text-stone-600 underline-offset-4 hover:underline">
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link href={`/order/${entry.order.id}`} className="link-underline text-xs font-medium text-stone-700 hover:text-stone-950">
                   Track this order
                 </Link>
                 {entry.order.storeSlug ? (
-                  <Link href={`/store/${entry.order.storeSlug}`} className="text-xs text-stone-600 underline-offset-4 hover:underline">
+                  <Link href={`/store/${entry.order.storeSlug}`} className="link-underline text-xs font-medium text-stone-700 hover:text-stone-950">
                     Visit {entry.order.storeName ?? 'store'}
                   </Link>
                 ) : null}
               </div>
-            </article>
+            </motion.article>
           ) : (
             <ErrorState key={entry.id} message={entry.error ?? 'This order could not be loaded.'} />
           ),
