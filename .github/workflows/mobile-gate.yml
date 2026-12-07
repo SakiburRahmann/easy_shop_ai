@@ -42,7 +42,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Native matrix coherence check
-        run: node scripts/ci/check_native_matrix.py
+        run: python3 scripts/ci/check_native_matrix.py
 
       - name: Expo prebuild sanity (android)
         run: EXPO_NO_TELEMETRY=1 npx expo prebuild --platform android --clean
