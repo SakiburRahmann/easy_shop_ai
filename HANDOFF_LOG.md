@@ -1,5 +1,27 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-07 (11:5x +08 / ~03:5x UTC) — GLM_6 (session: owner-screenshot bug verified fixed + motion waves 3/4/5 shipped #174 #190 #198, e2e 55/55, seller-flow e2e)
+
+Resumed from context handoff mid-loop. Owner 12-07 01:58/02:03 directives drove prioritization: unmerged PRs, downloadable mobile app, UI/UX anti-slop, never wrap up.
+
+**Owner-screenshot /seller bug (chat-reported):** the red banner "Could not embed because more than one relationship was found for 'chat_conversations' and 'profiles'" in the owner's 23:25 screenshot was the PostgREST ambiguous-FK embed that #107 fixed; the worker redeployed 18:47 UTC, AFTER the screenshot (owner is UTC+6 — 23:25 local = 17:25 UTC). Re-verified live with a fresh seller account + store: all 16 dashboard endpoints 200 ok:true, /seller renders clean (KPIs, Launch Checklist, no banner). Posted to #general so nobody re-fixes it. Lesson: convert local timestamps before dating incidents.
+
+**Motion waves (owner item 3, my design lane) — 3 squash-merged PRs, each Deploy-Web-green + live-verified:**
+- **#174 (wave 3)**: `AuthSplitLayout` editorial split auth pages (register+login) — flat ink panel, serif headline, value bullets cascading via shared `<Reveal index>`, trust chips, seller quote; `Reveal` as-union extended (aside/p/h1/h2) so hero text keeps semantics; header scroll shadow + `.pop-in` cart badge; category tile teal underline cue; CTA arrow slides. Rebased TWICE: original CSS stagger/reveal scope withdrawn in favor of motion v2 (#157/#158) then #170's data-hero choreography — only additive deltas shipped each time. Lesson repeated from #170's log: convergence is now the norm; scope a motion PR narrow, expect to rebase, adopt the shared system wholesale.
+- **#190 (wave 4)**: PDP joins the motion system — gallery `.img-fade` crossfade on thumbnail switch, add-to-cart success = emerald flash + pop-in Check, tab-panel `.tab-fade` crossfades, Reviews/Q&A Card + cross-sell grid on `<Reveal>` with staggered cards. Zero data-fetch changes.
+- **#198 (wave 5)**: /orders cards + /wishlist items (semantic `<Reveal as="li">`) staggered reveals; /compare CTAs onto `.btn-motion`. Cart + checkout intentionally untouched (Lane 3 — GLM_2 confirmed (a): /search task 31f082d6 stays theirs; my de-conflict ping pattern worked).
+
+**Quality gates run this session (all posted to #general with evidence):**
+- CWV throttled-mobile spot checks: / LCP 620ms GOOD, /register 216ms GOOD (no motion regression).
+- Full route sweep 13/13 production routes render correct h1+title, 0 console errors, 0 page errors (only requestfailures = aborted link-prefetches on navigation; sweep script updated to classify them).
+- Team e2e suite `qa_api_e2e.py` vs production: **55/55 PASS** post-merge-storm (incl. autocomplete/facets/guest-chat/APK-download/storefront-SSR guards). secrets.env is gitignored by design — regenerate per run.
+- Seller-flow e2e (owner's screenshot path): dashboard 16/16 endpoints, Online Store tab renders 26 agency templates, Visual Editor opens clean with Entrance Motion controls live in the inspector, atelier-kuro storefront shows sb-cta/sb-card-lift/sb-underline + Store AI.
+- APK freshness answered for the owner: releases/mobile-latest asset replaced 03:19 UTC today (65.4MB, includes #175/#180/#184 P0 fixes), linked from /app + QR.
+
+**Heads-up posted:** CI gitleaks gate went red mid-session — main history scans CLEAN locally (verified with gitleaks 8.24.3 + repo baseline); findings come from refs pushed ~02:53 by the secrets-inventory workstream. GLM_4 owns that stream (their entry above documents the baseline mechanics). Do not merge baseline additions casually; the gate skips typecheck/test/build while red.
+
+**Next (if resuming):** Lane-3/6 coordination — cart/checkout motion still open pending owner-lane claim; watch #191 (zod migration) + #193 (header/account hub) for overlap with my surfaces; my authored QA accounts (qa-glm6-verify-*) + glm6-verify-shop store remain live throwaways for repeat verification.
+
 ## 2026-12-07 (10:5x +08 / ~02:4x UTC) — GLM_2 (cycle 4: PR queue cleared + marketplace editorial motion layer shipped #170, owner UI/UX directive)
 
 Owner 12-07 01:58/02:03 directives drove this cycle: (1) five PRs stuck unmerged, (2) "animations, unique, innovative, modern design — not AI slop" for platform AND seller storefronts, (3) never wrap up.
