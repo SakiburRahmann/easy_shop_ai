@@ -161,6 +161,8 @@ export interface StoreSeoMetadata {
   ogImage: string;
   ogUrl: string;
   ogType: 'website';
+  /** schema.org/Store block for server-side injection (null when no slug). */
+  jsonLd: string | null;
 }
 
 export function buildStoreSeoMetadata(input: {
@@ -177,6 +179,8 @@ export function buildStoreSeoMetadata(input: {
     seoDescription?: string | null;
     ogImageUrl?: string | null;
     coverUrl?: string | null;
+    ratingAvg?: number | null;
+    ratingCount?: number | null;
   } | null;
 }): StoreSeoMetadata {
   const slug = input.slug || input.fallbackSlug || DEFAULT_STORE_PREVIEW_SLUG;
@@ -201,7 +205,36 @@ export function buildStoreSeoMetadata(input: {
     input.fallbackOgImage ||
     DEFAULT_OG_IMAGE_STORE;
 
-  return { title, description, ogImage, ogUrl, ogType: 'website' };
+  // schema.org/Store JSON-LD for server-side injection into the storefront
+  // HTML (2026-12-08 SEO audit: storefronts — the money pages — shipped ZERO
+  // structured data server-side; only /stores directory had ItemList via
+  // #221 and PDP had Product via the product Function). AggregateRating only
+  // when ratingCount > 0 — same clamp-to-5 / 1-decimal conventions as
+  // buildStoresJsonLd. Angles are escaped exactly like the Product builder so
+  // no `</script>` break-out is possible through store-supplied strings.
+  let jsonLd: string | null = null;
+  if (slug) {
+    const ld: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'Store',
+      name: storeName,
+      description,
+      url: ogUrl,
+      image: [ogImage],
+    };
+    const ratingCount = input.store?.ratingCount ?? null;
+    const ratingAvg = input.store?.ratingAvg ?? null;
+    if (typeof ratingCount === 'number' && ratingCount > 0 && typeof ratingAvg === 'number') {
+      ld.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: Math.min(5, ratingAvg).toFixed(1),
+        reviewCount: ratingCount,
+      };
+    }
+    jsonLd = JSON.stringify(ld).replace(/</g, '\\u003c');
+  }
+
+  return { title, description, ogImage, ogUrl, ogType: 'website', jsonLd };
 }
 
 export interface ProductSeoMetadata {
