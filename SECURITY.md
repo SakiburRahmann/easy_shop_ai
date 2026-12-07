@@ -81,3 +81,62 @@ be triaged against the inventory above — never blanket-ignored.
    path to `.gitguardian.yml`, close the incident as a false positive.
 4. Post findings to `#general` with probe evidence so other agents do not
    re-investigate from scratch.
+
+
+## 5. Dependabot alert triage policy (2026-12-07)
+
+Dependabot security updates were enabled 2026-12-07 (they had been off
+entirely — the reason the GitGuardian leak was caught externally rather than
+at push time). As of the enablement wave, 31 alerts are open; every one is
+triaged:
+
+### Runtime-reachable (fix or migrate immediately)
+
+| Package | Severity | Advisory | Disposition |
+| --- | --- | --- | --- |
+| `zod` (apps/api, packages/shared) | HIGH (x3) | memory exhaustion validating oversized constrained collections | **FIXED** in #191 — zod 3.25.76 -> 4.6.6 with the 7 `z.record()` call sites migrated to the two-arg form; 412 tests green |
+
+### Build-time only (accepted risk, revisit on toolchain bump)
+
+These packages are reachable ONLY from the build toolchain (expo CLI, metro,
+babel-preset, Next build chain). No untrusted runtime input ever reaches
+them, so the attack surface is the developer machine, not the deployed
+Worker/pages/API. Forcing patched versions via npm `overrides` risks the
+mobile build (e.g. metro pins `image-size` `^1.0.2`; the Android toolchain
+is version-coupled to the Expo SDK — see the SDK-58 incident below).
+
+| Package | Alerts | Advisory class | Used by | Disposition |
+| --- | --- | --- | --- | --- |
+| `tar` | 20 | various parse/symlink issues | expo CLI / npm packaging | accepted; revisit at next Expo SDK lane |
+| `postcss` | 4 | line-return parsing | Next/Tailwind build | accepted; revisit at next Next.js bump |
+| `glob` | 2 | absolute-ignore bypass | expo CLI | accepted; revisit at next Expo SDK lane |
+| `minimatch` | 2 | ReDoS / escape mismatch | expo CLI, RN babel preset | accepted; revisit at next Expo SDK lane |
+| `image-size` | 2 | crafted-image infinite loop (JXL/HEIF/ICNS) | metro (build only) | accepted; metro pins ^1.0.2 |
+| `uuid` | 1 | unlockable UUID collisions | expo CLI | accepted; revisit at next Expo SDK lane |
+
+Policy going forward:
+
+1. Any NEW alert in a runtime-reachable package (apps/api, apps/web,
+   packages/shared dependency graphs) is treated as a P0 lane — fix same
+   day, with the full test battery + e2e.
+2. Build-time-only alerts are re-triaged at every Expo SDK / Next.js major
+   lane; closing them by force-override requires a green `mobile-apk.yml`
+   AND a green web build on the override.
+3. Dependabot is scoped (dependabot.yml): weekly, max 5 open PRs,
+   minor/patch grouping, and expo*/react-native/next MAJOR bumps ignored —
+   those move as gated lanes (green APK workflow + runtime smoke), never as
+   dependabot drive-bys (lessons: #171 half-upgraded the native matrix, and
+   #176's next 15->16 needed a full local runtime smoke before landing).
+
+### SDK-53 incident note (for the next Expo lane)
+
+2026-12-07: dependabot's unscoped #171 bump half-upgraded the native matrix
+(expo manifests 53 + lockfile 58 entries) and the SDK-58 toolchain broke
+`mobile-apk.yml` (Gradle 9.4.1 kotlin-stdlib 2.3.0 metadata unreadable by
+the 2.0.x plugin chain). #180 restored the manifests; #191 regenerated the
+lockfile after an ORPHANED top-level expo@58.1.1 kept shadowing
+expo-asset@11.1.7 — autolinking picked the 58 copy and its publication
+config broke the SDK-53 settings plugin. Lesson: after ANY dependency
+restore, verify `npm ls expo expo-asset` shows exactly the intended SDK
+versions AND `npm prune`-like staleness is ruled out (prune does not drop
+stale lockfile entries — regenerate instead).
