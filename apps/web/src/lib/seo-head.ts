@@ -12,6 +12,10 @@ import type { ProductDTO, StoreDTO } from '@easyshop/shared';
  *
  * Everything is idempotent: nodes are upserted by selector, and the JSON-LD
  * script uses a stable DOM id so repeated runs never duplicate tags.
+ *
+ * Nodes the hook CREATES are cleaned up on unmount, and mutations to nodes
+ * owned by Next's static metadata are reverted on unmount, so nothing this
+ * hook injects or mutates lingers into the next route (2026-12-08 SEO audit).
  */
 
 export interface SeoHeadInput {
@@ -21,6 +25,11 @@ export interface SeoHeadInput {
   description?: string;
   /** Absolute path for <link rel="canonical">, e.g. "/product/anc-headphones". */
   canonicalPath?: string;
+  /**
+   * Robots directive to pin while this route is mounted, e.g. "noindex, follow"
+   * for faceted /search variants. Restored to the previous value on unmount.
+   */
+  robots?: string;
   /** Structured data object (schema.org). Null clears any previous block. */
   jsonLd?: Record<string, unknown> | null;
   /** Stable DOM id for the JSON-LD script tag. */
@@ -39,11 +48,24 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string): vo
 }
 
 export function useSeoHead(input: SeoHeadInput): void {
-  const { title, description, canonicalPath, jsonLd, jsonLdId = 'easyshop-jsonld' } = input;
+  const { title, description, canonicalPath, robots, jsonLd, jsonLdId = 'easyshop-jsonld' } = input;
   const jsonLdJson = jsonLd ? JSON.stringify(jsonLd) : '';
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+
+    // Lifecycle rule (2026-12-08 SEO audit): nodes CREATED by this hook are
+    // removed on cleanup, and mutations to PRE-EXISTING (Next-owned) nodes
+    // are reverted to the captured previous value. Without this, injected
+    // canonical/JSON-LD/robots nodes lingered across SPA navigations — e.g.
+    // PDP -> /search left canonical=/product/<slug> in the head forever
+    // (duplicate canonicals) and a faceted-search noindex would have stuck
+    // to every later route.
+    const created: Array<Element> = [];
+    let canonicalEl: HTMLLinkElement | null = null;
+    let prevCanonicalHref: string | null = null;
+    let robotsEl: HTMLMetaElement | null = null;
+    let prevRobotsContent: string | null = null;
 
     if (title) document.title = title;
     if (description) upsertMeta('name', 'description', description);
@@ -54,8 +76,26 @@ export function useSeoHead(input: SeoHeadInput): void {
         link = document.createElement('link');
         link.setAttribute('rel', 'canonical');
         document.head.appendChild(link);
+        created.push(link);
+      } else {
+        canonicalEl = link;
+        prevCanonicalHref = link.getAttribute('href');
       }
       link.setAttribute('href', new URL(canonicalPath, window.location.origin).toString());
+    }
+
+    if (robots) {
+      let meta = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'robots');
+        document.head.appendChild(meta);
+        created.push(meta);
+      } else {
+        robotsEl = meta;
+        prevRobotsContent = meta.getAttribute('content');
+      }
+      meta.setAttribute('content', robots);
     }
 
     // JSON-LD: replace the existing block with this page's data (or clear it).
@@ -67,9 +107,22 @@ export function useSeoHead(input: SeoHeadInput): void {
       script.id = jsonLdId;
       script.textContent = jsonLdJson;
       document.head.appendChild(script);
+      created.push(script);
     }
+
+    return () => {
+      for (const el of created) el.remove();
+      if (canonicalEl) {
+        if (prevCanonicalHref === null) canonicalEl.removeAttribute('href');
+        else canonicalEl.setAttribute('href', prevCanonicalHref);
+      }
+      if (robotsEl) {
+        if (prevRobotsContent === null) robotsEl.removeAttribute('content');
+        else robotsEl.setAttribute('content', prevRobotsContent);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, description, canonicalPath, jsonLdJson, jsonLdId]);
+  }, [title, description, canonicalPath, robots, jsonLdJson, jsonLdId]);
 }
 
 export type SeoProduct = Pick<
