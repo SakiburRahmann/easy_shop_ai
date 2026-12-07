@@ -50,14 +50,14 @@
  {
   "area": "auth",
   "name": "password login",
-  "ok": true,
-  "detail": "ec90bdcc"
+  "ok": false,
+  "detail": "HTTP Error 400: Bad Request"
  },
  {
   "area": "auth-recovery",
   "name": "admin creates an unconfirmed row",
   "ok": true,
-  "detail": "be1a1285"
+  "detail": "dd3be5af"
  },
  {
   "area": "auth-recovery",
@@ -84,18 +84,6 @@
   "detail": ""
  },
  {
-  "area": "seller",
-  "name": "create store",
-  "ok": true,
-  "detail": "qa-e2e-shop-086475"
- },
- {
-  "area": "seller",
-  "name": "create product",
-  "ok": true,
-  "detail": "qa-dog-toy-c79bc9"
- },
- {
   "area": "cart",
   "name": "guest add to cart",
   "ok": true,
@@ -105,7 +93,7 @@
   "area": "cart",
   "name": "server-authoritative subtotal",
   "ok": true,
-  "detail": "totals={'itemCount': 2, 'subtotalCents': 3000, 'discountCents': 0, 'shippingCents': 795, 'taxCents': 0, 'totalCents': 3795}"
+  "detail": "totals={'itemCount': 2, 'subtotalCents': 9600, 'discountCents': 0, 'shippingCents': 800, 'taxCents': 480, 'totalCents': 10880}"
  },
  {
   "area": "cart",
@@ -120,88 +108,10 @@
   "detail": ""
  },
  {
-  "area": "cart",
-  "name": "guest->auth merge",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "checkout",
-  "name": "COD checkout creates orders",
-  "ok": true,
-  "detail": "orders=1"
- },
- {
-  "area": "checkout",
-  "name": "idempotency replay returns same orders",
-  "ok": true,
-  "detail": "n1=1 n2=1"
- },
- {
-  "area": "checkout",
-  "name": "stock decremented once",
-  "ok": true,
-  "detail": "before=50 after=48"
- },
- {
-  "area": "orders",
-  "name": "order history lists order",
-  "ok": true,
-  "detail": "n=3"
- },
- {
-  "area": "orders",
-  "name": "cancel before shipment",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "orders",
-  "name": "restock after cancel",
-  "ok": true,
-  "detail": "stock=50"
- },
- {
-  "area": "engagement",
-  "name": "product review create",
-  "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"d02d2f74-230e-4cb9-bc18-12a938692c77\", \"product_id\": \"99592bce-9a8c-458d-a65c-0a"
- },
- {
-  "area": "engagement",
-  "name": "product Q&A create",
-  "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"6977dcb6-ddfb-4b76-b37d-595bf3d40cfb\", \"product_id\": \"99592bce-9a8c-458d-a65c-"
- },
- {
-  "area": "engagement",
-  "name": "wishlist add",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "engagement",
-  "name": "wishlist list",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "engagement",
-  "name": "store follow",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "engagement",
-  "name": "store review create",
-  "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"16d86ef6-fbbb-431a-b91b-238afa1dbb57\", \"store_id\": \"ae5d061c-c912-4d21-8470-61fa"
- },
- {
   "area": "leads",
   "name": "lead form submit",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"9e839acb-30d4-4bcf-95aa-f7763ca920f2\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
+  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"bf4e9d90-1b6f-42fc-a749-96cd79bf0d18\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
  },
  {
   "area": "analytics",
@@ -210,34 +120,10 @@
   "detail": "{\"ok\": true, \"data\": {\"tracked\": true}}"
  },
  {
-  "area": "chat",
-  "name": "open chat thread",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "chat",
-  "name": "send message -> Store AI",
-  "ok": true,
-  "detail": ""
- },
- {
   "area": "ai",
   "name": "Platform AI text query",
   "ok": true,
   "detail": ""
- },
- {
-  "area": "seller",
-  "name": "store overview KPIs",
-  "ok": true,
-  "detail": ""
- },
- {
-  "area": "admin",
-  "name": "non-admin rejected",
-  "ok": true,
-  "detail": "status=403"
  },
  {
   "area": "hardening",
@@ -253,12 +139,6 @@
  },
  {
   "area": "hardening",
-  "name": "invalid order UUID -> 400 INVALID_ORDER_ID (PR #28)",
-  "ok": true,
-  "detail": "status=400 body={\"ok\": false, \"error\": {\"code\": \"INVALID_ORDER_ID\", \"message\": \"Invalid order ID\"}}"
- },
- {
-  "area": "hardening",
   "name": "CORS preflight 204 from app origin",
   "ok": true,
   "detail": "status=204"
@@ -267,7 +147,7 @@
   "area": "hardening",
   "name": "Platform AI response contract (actions[]+matches)",
   "ok": true,
-  "detail": "actions=['navigate_to_product']"
+  "detail": "actions=['navigate_to_search']"
  },
  {
   "area": "new-surfaces",
