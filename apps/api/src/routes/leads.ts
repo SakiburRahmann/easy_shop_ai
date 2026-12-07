@@ -57,7 +57,7 @@ const TrackEventSchema = z.object({
   eventType: z.enum(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']).default('page_view'),
   path: z.string().max(240).default('/'),
   productId: z.string().uuid().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
 });
 
 leadsRoutes.post('/analytics/track', analyticsTrackLimiter.middleware, async (c) => {
