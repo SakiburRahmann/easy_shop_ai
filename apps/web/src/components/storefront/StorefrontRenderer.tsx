@@ -1147,6 +1147,7 @@ function SectionBlock({
                 No matching products yet. Clear filters or add products in Seller Dashboard.
               </div>
             ) : (
+<<<<<<< HEAD
               <motion.div
                 className={gridColsClass}
                 variants={gridParentVariants(ast.theme.animationPreset, reducedMotion)}
@@ -1155,13 +1156,33 @@ function SectionBlock({
                 viewport={gridViewport}
               >
                 {visibleProducts.map((product) => {
+=======
+              <div className={gridColsClass}>
+                {visibleProducts.map((product, cardIdx) => {
+>>>>>>> 709f776 (feat(web): platform motion system — scroll-reveal choreography, grid stagger, press feedback; storefront card-level entrances)
                   const isAdded = addedProductId === product.id;
                   const outOfStock = product.trackInventory && product.stockQty <= 0;
                   return (
                     <motion.article
                       key={product.id}
+<<<<<<< HEAD
                       variants={gridChildVariants(ast.theme.animationPreset, reducedMotion)}
                       className={`group flex flex-col overflow-hidden border ${hoverCardClass} sb-card-lift ${radius}`}
+=======
+                      {...(reducedMotion || ast.theme.animationPreset === 'none'
+                        ? {}
+                        : {
+                            initial: { opacity: 0, y: 16 },
+                            whileInView: { opacity: 1, y: 0 },
+                            viewport: { once: true, amount: 0.2 },
+                            transition: {
+                              duration: 0.5,
+                              delay: Math.min(cardIdx * 0.06, 0.42),
+                              ease: [0.22, 1, 0.36, 1] as const,
+                            },
+                          })}
+                      className={`group flex flex-col overflow-hidden border ${hoverCardClass} ${radius}`}
+>>>>>>> 709f776 (feat(web): platform motion system — scroll-reveal choreography, grid stagger, press feedback; storefront card-level entrances)
                       style={{
                         backgroundColor: palette.surface,
                         borderColor: `${palette.text}14`,

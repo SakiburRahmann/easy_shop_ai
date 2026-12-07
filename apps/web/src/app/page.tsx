@@ -301,6 +301,7 @@ export default function HomePage() {
         </>
       )}
 
+      <Reveal>
       <section className="rounded-2xl border border-zinc-200 bg-white px-6 py-10 text-center sm:px-12">
         <h2 className="font-display text-2xl font-semibold text-zinc-900">Ready to sell?</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600">
@@ -314,6 +315,7 @@ export default function HomePage() {
           Become a seller
         </Link>
       </section>
+      </Reveal>
     </div>
   );
 }

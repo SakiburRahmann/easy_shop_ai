@@ -185,7 +185,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
             disabled={busy}
             onClick={(e) => void handleAdd(e)}
             className={cx(
-              'mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors disabled:opacity-60',
+              'mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition-all active:scale-[0.97] disabled:opacity-60',
               added
                 ? 'bg-emerald-600 hover:bg-emerald-700'
                 : 'bg-ink hover:bg-ink-strong active:bg-ink',
