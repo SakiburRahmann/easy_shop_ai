@@ -192,3 +192,98 @@ body {
     transform: none;
   }
 }
+
+/* ============================================================
+   Storefront motion-design utilities (feat/storefront-motion-design).
+   Owner directive 01:58: animations + unique modern design for the
+   websites built for sellers. All effects are enhancement-only:
+   they never gate content, and every one is disabled under
+   prefers-reduced-motion (WCAG 2.3.3) — no JS gate needed for the
+   CSS layer; the JS layer (grid stagger) checks useReducedMotion().
+   ============================================================ */
+
+/* Slow cinematic zoom on hero imagery ("ken burns"). 18s loop, GPU-only
+   transform so it never triggers layout. Applied only when the store's
+   theme animationPreset is active (class is added conditionally in code). */
+@keyframes sb-kenburns {
+  from {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.sb-kenburns {
+  animation: sb-kenburns 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Primary CTA: directional sheen sweep on hover + firm press feedback. */
+.sb-cta {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.sb-cta:active {
+  transform: scale(0.97);
+}
+.sb-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+.sb-cta:hover::after {
+  transform: translateX(120%) skewX(-18deg);
+}
+
+/* Section header accent underline that draws in when the section enters
+   view (transform-only; triggered by the section's motion whileInView
+   toggling the data-inview attribute set in StorefrontRenderer). */
+.sb-underline {
+  display: block;
+  height: 3px;
+  width: 64px;
+  margin-top: 12px;
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+}
+[data-inview="true"] .sb-underline {
+  transform: scaleX(1);
+}
+
+/* Product card hover: gentle lift + shadow settle on top of the existing
+   inner-image zoom (cards already do group-hover:scale-105 on images). */
+.sb-card-lift {
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+.sb-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-kenburns,
+  .sb-cta::after,
+  .sb-underline,
+  .sb-card-lift {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+  .sb-underline {
+    transform: scaleX(1);
+  }
+}
