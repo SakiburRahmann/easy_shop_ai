@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowRight,
   Baby,
   Briefcase,
   CalendarCheck,
@@ -188,9 +189,13 @@ export default function HomePage() {
             >
               <Link
                 href="/search"
-                className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
+                className="group inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
               >
                 Start shopping
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden
+                />
               </Link>
               <Link
                 href="/stores"
@@ -265,6 +270,11 @@ export default function HomePage() {
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}
+                {/* Hover cue: teal underline draws in from the center. */}
+                <span
+                  aria-hidden
+                  className="absolute bottom-3 left-1/2 h-px w-0 -translate-x-1/2 bg-accent transition-all duration-300 ease-out group-hover:w-8"
+                />
                 </Link>
               </Reveal>
             );
@@ -341,9 +351,13 @@ export default function HomePage() {
         </p>
         <Link
           href="/sell"
-          className="btn-motion mt-6 inline-block rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
+          className="btn-motion group mt-6 inline-flex items-center gap-2 rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
         >
           Become a seller
+          <ArrowRight
+            className="h-4 w-4 transition-transform group-hover:translate-x-1"
+            aria-hidden
+          />
         </Link>
       </section>
       </Reveal>
