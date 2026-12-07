@@ -40,7 +40,7 @@ export function Button({ variant = 'primary', size = 'md', loading = false, clas
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-full font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${sizing} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${sizing} ${className}`}
       disabled={disabled || loading}
       {...rest}
     >
@@ -107,7 +107,7 @@ const BADGE_TONES: Record<StatusTone | 'brand', string> = {
 
 export function Badge({ tone = 'neutral', className = '', children }: { tone?: StatusTone | 'brand'; className?: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_TONES[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_TONES[tone]} ${className}`}>
       {children}
     </span>
   );
@@ -119,10 +119,10 @@ export function Money({ cents, currency, className = '' }: { cents: number; curr
 
 export function QuantityStepper({ value, onChange, min = 1, max = 999, disabled = false, label = 'Quantity' }: { value: number; onChange: (next: number) => void; min?: number; max?: number; disabled?: boolean; label?: string }) {
   return (
-    <div className="inline-flex items-center rounded-full border border-stone-300 bg-white" role="group" aria-label={label}>
+    <div className="inline-flex items-center rounded-lg border border-stone-300 bg-white" role="group" aria-label={label}>
       <button
         type="button"
-        className="grid h-9 w-9 place-items-center rounded-full text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+        className="grid h-9 w-9 place-items-center rounded-l-lg text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={disabled || value <= min}
         aria-label="Decrease quantity"
@@ -134,7 +134,7 @@ export function QuantityStepper({ value, onChange, min = 1, max = 999, disabled 
       </span>
       <button
         type="button"
-        className="grid h-9 w-9 place-items-center rounded-full text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
+        className="grid h-9 w-9 place-items-center rounded-r-lg text-stone-600 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={disabled || value >= max}
         aria-label="Increase quantity"

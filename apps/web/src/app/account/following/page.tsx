@@ -55,7 +55,7 @@ function FollowingView() {
             const store = entry.store;
             const href = store?.slug ? `/store/${store.slug}` : null;
             return (
-              <li key={entry.storeId} className="rounded-lg border border-zinc-200 bg-white p-5">
+              <li key={entry.storeId} className="card-lift rounded-lg border border-zinc-200 bg-white p-5">
                 {store ? (
                   <div className="flex items-start gap-4">
                     {store.logoUrl ? (
