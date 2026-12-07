@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, CalendarClock, Check, Plus, ShoppingBag, Tag, X } from 'lucide-react';
 import type { CartItemDTO, ProductDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
@@ -29,6 +30,7 @@ import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/com
 import { Button, ErrorState, Input, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
 function CartView() {
+  const prefersReducedMotion = useReducedMotion();
   const { cart, loading, refreshCart, updateQuantity, removeItem, addItem } = useCart();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyUpsellId, setBusyUpsellId] = useState<string | null>(null);
@@ -215,7 +217,7 @@ function CartView() {
       {showSkeleton ? (
         <LoadingBlock label="Loading your cart" rows={3} />
       ) : isEmpty ? (
-        <div className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
+        <motion.div initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="rounded-lg border border-dashed border-stone-300 bg-white px-6 py-16 text-center">
           <ShoppingBag className="mx-auto h-10 w-10 text-stone-500" />
           <h2 className="mt-4 font-serif text-2xl text-stone-950">Your cart is empty</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-600">
@@ -224,18 +226,18 @@ function CartView() {
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link
               href="/stores"
-              className="inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800"
+              className="btn-motion inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800"
             >
-              Browse stores <ArrowRight className="h-4 w-4" />
+              Browse stores <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500"
+              className="btn-motion inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-medium text-stone-900 hover:border-stone-500"
             >
               Continue shopping
             </Link>
           </div>
-        </div>
+        </motion.div>
       ) : (
         <div className="grid gap-8 pb-24 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pb-8">
           <div className="space-y-6">
@@ -254,7 +256,7 @@ function CartView() {
               });
 
               return (
-                <section key={group.store.id} className="overflow-hidden rounded-lg border border-stone-200 bg-white">
+                <motion.section key={group.store.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden rounded-lg border border-stone-200 bg-white">
                   <header className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-5 py-4">
                     {storeHref ? (
                       <Link href={storeHref} className="font-serif text-lg text-stone-950 hover:underline">
@@ -360,12 +362,22 @@ function CartView() {
                         </Button>
                       ) : null}
                     </form>
-                    {discount?.status === 'valid' ? (
-                      <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700" role="status">
-                        <Check className="h-3.5 w-3.5" /> {discount.code} applied — saves{' '}
-                        {formatMoney(storeDiscountCents, currency)}
-                      </p>
-                    ) : null}
+                    <AnimatePresence initial={false}>
+                      {discount?.status === 'valid' ? (
+                        <motion.p
+                          key="promo-valid"
+                          initial={prefersReducedMotion ? false : { opacity: 0, y: -4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700 tabular-nums"
+                          role="status"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden /> {discount.code} applied — saves{' '}
+                          {formatMoney(storeDiscountCents, currency)}
+                        </motion.p>
+                      ) : null}
+                    </AnimatePresence>
                     {discount?.status === 'invalid' && discount.message ? (
                       <p className="mt-2 text-xs text-red-600" role="alert">
                         {discount.message}
@@ -411,7 +423,7 @@ function CartView() {
                                   disabled={isAdding || Boolean(busyUpsellId)}
                                   onClick={() => void handleAddUpsell(prod)}
                                   aria-label={`Add ${prod.title} to cart`}
-                                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-900 transition hover:border-stone-900 disabled:opacity-50"
+                                  className="btn-motion inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-900 transition hover:border-stone-900 disabled:opacity-50"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
                                   {isAdding ? 'Adding' : 'Add'}
@@ -461,7 +473,7 @@ function CartView() {
                       </div>
                     </dl>
                   </footer>
-                </section>
+                </motion.section>
               );
             })}
           </div>
@@ -499,7 +511,7 @@ function CartView() {
               </p>
               <Link
                 href="/checkout"
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-800"
+                className="btn-motion mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-5 py-3 text-sm font-medium text-white transition hover:bg-stone-800"
               >
                 Checkout <ArrowRight className="h-4 w-4" />
               </Link>
