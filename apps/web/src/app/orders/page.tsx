@@ -9,6 +9,7 @@ import { ORDER_STATUS_FILTERS } from '@/features/commerce/order-status';
 import { lastPathSegment, useBrowserLocation, useRealtime, useResource } from '@/features/commerce/hooks';
 import { OrderCard, OrderDetailView } from '@/features/commerce/components/order-detail';
 import { CommercePage, RequireSignedIn } from '@/features/commerce/components/commerce-page';
+import { Reveal } from '@/components/motion/reveal';
 import { Button, EmptyState, ErrorState, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
 const PAGE_SIZE = 12;
@@ -117,8 +118,10 @@ function OrdersList() {
         />
       ) : (
         <div className="space-y-4">
-          {orders.map((order) => (
-            <OrderCard key={order.id} order={order} onOpen={(id) => (window.location.href = `/order/${id}`)} />
+          {orders.map((order, i) => (
+            <Reveal key={order.id} index={i}>
+              <OrderCard order={order} onOpen={(id) => (window.location.href = `/order/${id}`)} />
+            </Reveal>
           ))}
           {pageCount > 1 || page > 1 ? (
             <div className="flex items-center justify-between pt-2">
