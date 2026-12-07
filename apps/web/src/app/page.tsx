@@ -23,7 +23,7 @@ import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { Reveal } from '@/components/motion/reveal';
 import { LazySection } from '@/components/lazy-section';
-import { ErrorState, Skeleton } from '@/components/ui';
+import { ErrorState, SectionHeading, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel } from '@/lib/marketplace-helpers';
@@ -136,6 +136,14 @@ export default function HomePage() {
     };
   }, [user]);
 
+  // Live, data-driven hero caption (never filler copy): once the home payload
+  // lands, show the real breadth of what a visitor can shop right now.
+  const heroCaption = home
+    ? `${home.featuredStores.length} stores · ${new Set(
+        [...home.trendingProducts, ...home.bestSellingProducts, ...home.newArrivals].map((p) => p.id),
+      ).size} products · ${BUSINESS_TAXONOMY.length} categories`
+    : `${BUSINESS_TAXONOMY.length} categories`;
+
   return (
     <div className="space-y-14 py-6">
       <script
@@ -144,20 +152,40 @@ export default function HomePage() {
           __html: JSON.stringify(HOME_JSON_LD).replace(/</g, '\u003c'),
         }}
       />
-      <section className="rise-in overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
+      {/* Hero: the ink band and the LCP image paint from first byte; only the
+          TEXT elements play the staggered entrance (data-hero), so Largest
+          Contentful Paint is never delayed by motion (DESIGN.md §2.4). The
+          old rise-in on the whole section delayed the LCP sample — removed. */}
+      <section className="overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
         <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300">
+            <p
+              data-hero
+              style={{ '--motion-delay': '0ms' } as React.CSSProperties}
+              className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300"
+            >
               Multi-store marketplace &amp; storefront studio
             </p>
-            <h1 className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]">
+            <h1
+              data-hero
+              style={{ '--motion-delay': '70ms' } as React.CSSProperties}
+              className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]"
+            >
               Shop everything. Launch your own store in minutes.
             </h1>
-            <p className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg">
+            <p
+              data-hero
+              style={{ '--motion-delay': '140ms' } as React.CSSProperties}
+              className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg"
+            >
               Discover independent brands, book services, buy wholesale, or build your own storefront
               with AI-guided merchandising and visual editing.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div
+              data-hero
+              style={{ '--motion-delay': '210ms' } as React.CSSProperties}
+              className="mt-7 flex flex-wrap gap-3"
+            >
               <Link
                 href="/search"
                 className="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
@@ -181,7 +209,8 @@ export default function HomePage() {
           <div className="lg:col-span-5">
             <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950/40 shadow-2xl">
               {/* LCP element: prioritize it over the below-fold rail images and
-                  pin the intrinsic size so the hero paints without layout shift. */}
+                  pin the intrinsic size so the hero paints without layout shift.
+                  Deliberately NOT wrapped in any entrance motion. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/marketplace-hero.jpg"
@@ -196,7 +225,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-black/65 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
                 <span>Physical · Digital · Bookable Services</span>
                 <span className="shrink-0 whitespace-nowrap font-semibold text-white tabular-nums">
-                  {BUSINESS_TAXONOMY.length} Categories
+                  {heroCaption}
                 </span>
               </div>
             </div>
@@ -205,14 +234,14 @@ export default function HomePage() {
       </section>
 
       <section aria-labelledby="categories-heading">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="categories-heading" className="text-lg font-bold text-zinc-900">
-            Shop by category
-          </h2>
-          <Link href="/search" className="text-sm font-medium text-accent hover:text-accent-strong">
-            All categories →
-          </Link>
-        </div>
+        <SectionHeading
+          index="01"
+          eyebrow="Browse"
+          title="Shop by category"
+          id="categories-heading"
+          actionHref="/search"
+          actionLabel="All categories →"
+        />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {BUSINESS_TAXONOMY.map((cat, catIndex) => {
             const meta = CATEGORY_META[cat.id];
@@ -223,9 +252,9 @@ export default function HomePage() {
               <Reveal key={cat.id} index={catIndex} className="h-full">
                 <Link
                   href={`/search?categoryId=${cat.id}`}
-                  className="card-lift group flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
+                  className="card-lift cat-tile group flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
                 >
-                <span className={`flex h-10 w-10 items-center justify-center rounded-lg transition-colors group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
+                <span className={`cat-icon flex h-10 w-10 items-center justify-center rounded-lg group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-accent">
@@ -248,12 +277,14 @@ export default function HomePage() {
 
       {home && (
         <>
-          <ProductRail id="trending" title="Trending now" products={home.trendingProducts} emptyHint="No trending products yet — check back soon." />
-          <ProductRail id="best" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
-          <ProductRail id="new" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
+          <ProductRail id="trending" index="02" eyebrow="Most shopped" title="Trending now" products={home.trendingProducts} emptyHint="No trending products yet — check back soon." />
+          <ProductRail id="best" index="03" eyebrow="Proven favorites" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
+          <ProductRail id="new" index="04" eyebrow="Just landed" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
           {recentlyViewed.length > 0 && (
             <ProductRail
               id="recent"
+              index="05"
+              eyebrow="Pick up where you left off"
               title="Recently viewed"
               products={recentlyViewed}
               emptyHint=""
@@ -263,14 +294,14 @@ export default function HomePage() {
           )}
 
           <section aria-labelledby="stores-heading">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 id="stores-heading" className="text-lg font-bold text-zinc-900">
-                Featured stores
-              </h2>
-              <Link href="/stores" className="text-sm font-medium text-accent hover:text-accent-strong">
-                Browse all stores →
-              </Link>
-            </div>
+            <SectionHeading
+              index="06"
+              eyebrow="Meet the makers"
+              title="Featured stores"
+              id="stores-heading"
+              actionHref="/stores"
+              actionLabel="Browse all stores →"
+            />
             {home.featuredStores.length === 0 ? (
               <div className="rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-10 text-center text-sm text-zinc-500">
                 No featured stores yet — sellers, claim your spot by creating a store today.
@@ -322,6 +353,8 @@ export default function HomePage() {
 
 function ProductRail({
   id,
+  index,
+  eyebrow,
   title,
   products,
   emptyHint,
@@ -329,6 +362,8 @@ function ProductRail({
   seeAllLabel,
 }: {
   id: string;
+  index: string;
+  eyebrow: string;
   title: string;
   products: ProductDTO[];
   emptyHint: string;
@@ -337,20 +372,18 @@ function ProductRail({
 }) {
   return (
     <section aria-labelledby={`${id}-heading`}>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 id={`${id}-heading`} className="text-lg font-bold text-zinc-900">
-          {title}
-        </h2>
-        <Link
-          href={
-            seeAllHref ??
-            `/search?sort=${id === 'trending' ? 'relevance' : id === 'new' ? 'newest' : 'best_selling'}`
-          }
-          className="text-sm font-medium text-accent hover:text-accent-strong"
-        >
-          {seeAllLabel ?? 'See all →'}
-        </Link>
-      </div>
+      <SectionHeading
+        index={index}
+        eyebrow={eyebrow}
+        title={title}
+        id={`${id}-heading`}
+        meta={products.length > 0 ? `${products.length} curated` : undefined}
+        actionHref={
+          seeAllHref ??
+          `/search?sort=${id === 'trending' ? 'relevance' : id === 'new' ? 'newest' : 'best_selling'}`
+        }
+        actionLabel={seeAllLabel ?? 'See all →'}
+      />
       {products.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-10 text-center text-sm text-zinc-500">
           {emptyHint}
