@@ -1,1 +1,0 @@
-This folder contains the built output assets for the worker "easyshop-api" generated at 2026-12-07T02:57:11.058Z.
