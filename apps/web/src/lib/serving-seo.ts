@@ -22,6 +22,50 @@ type SeoRewriter = {
 
 declare const HTMLRewriter: new () => SeoRewriter;
 
+/**
+ * Asset fetch with the uniform fallback chain (extensionless -> /index.html
+ * -> .html -> shell) shared by the private-route Pages Functions. Lives here
+ * so the five one-route functions stay ~25 lines each.
+ */
+export async function fetchFirstAsset(
+  env: { ASSETS: { fetch: (request: Request | string) => Promise<Response> } },
+  origin: string,
+  paths: string[]
+): Promise<Response> {
+  for (const p of paths) {
+    const res = await env.ASSETS.fetch(new Request(new URL(p, origin)));
+    if (res.status >= 200 && res.status < 300) {
+      return res;
+    }
+  }
+  return env.ASSETS.fetch(new Request(new URL('/index.html', origin)));
+}
+
+/**
+ * Standard GET/HEAD handler for a private static route: serve the asset with
+ * `noindex, follow` forced into the head (robots.txt deliberately ALLOWS
+ * these paths so Google can SEE the noindex — 2026-12-08 SEO audit).
+ */
+export async function servePrivateAsset(context: {
+  request: Request;
+  env: { ASSETS: { fetch: (request: Request | string) => Promise<Response> } };
+  next: () => Promise<Response>;
+}, candidates: string[]): Promise<Response> {
+  const { request, env } = context;
+  const method = request.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    return context.next();
+  }
+  const origin = new URL(request.url).origin;
+  const assetRes = await fetchFirstAsset(env, origin, candidates);
+  const headers = new Headers(assetRes.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+  if (method === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
+  return withNoindexRobots(new Response(assetRes.body, { status: 200, headers }));
+}
+
 /** Private/authenticated surfaces ship this so crawlers never index them. */
 export const NOINDEX_ROBOTS_META = '<meta name="robots" content="noindex, follow" />';
 

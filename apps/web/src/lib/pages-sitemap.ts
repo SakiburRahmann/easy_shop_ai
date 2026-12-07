@@ -91,21 +91,15 @@ export function buildSitemapXml(input: {
 
 export function buildRobotsTxt(siteOrigin: string): string {
   const baseOrigin = siteOrigin.replace(/\/+$/, '');
-  // /order, /orders and /seller are NO LONGER Disallowed (2026-12-08 SEO
-  // audit): their Pages Functions now serve `robots: noindex, follow` meta,
-  // and Google's documented guidance is that a robots.txt block prevents
-  // crawlers from ever SEEING that noindex — blocked + indexable was the
-  // worst combination. noindex-in-HTML now does the index control; the
-  // purely client-side private routes (/cart /checkout /wishlist /account
-  // /admin /login /register) stay Disallowed.
+  // robots.txt now Disallows ONLY the auth entry pages: every other private
+  // surface (/order /orders /seller via #224, /cart /checkout /wishlist
+  // /account /admin here) is served by its Pages Function WITH `robots:
+  // noindex, follow` meta — and Google's documented guidance is that a
+  // robots.txt block prevents crawlers from ever SEEING that noindex, making
+  // blocked + indexable the worst combination (2026-12-08 SEO audit).
   return [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /cart',
-    'Disallow: /checkout',
-    'Disallow: /wishlist',
-    'Disallow: /account',
-    'Disallow: /admin',
     'Disallow: /login',
     'Disallow: /register',
     '',
