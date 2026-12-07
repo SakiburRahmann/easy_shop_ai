@@ -80,9 +80,36 @@ export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({
 // ============================================================================
 // PRODUCTS, VARIANTS & COLLECTIONS
 // ============================================================================
+// Depth hardening (GLM_3 QA probe 2026-12-07): spec/option records were fully
+// unbounded — a seller could store multi-MB payloads and prototype-polluting
+// keys ("__proto__", "<script>"). Cap entries, key/value length, and deny
+// dangerous keys while staying permissive for legitimate UI free-text keys
+// (CJK, emoji, punctuation).
+export const SPEC_ENTRIES_MAX = 20;
+export const SPEC_KEY_MAX = 100;
+export const SPEC_VALUE_MAX = 2000;
+const DANGEROUS_SPEC_KEY_RE = /^(constructor|prototype|__proto__)$/i;
+const UNSAFE_SPEC_KEY_CHARS_RE = /[<>`\\]/;
+const SpecKeySchema = z
+  .string()
+  .max(SPEC_KEY_MAX)
+  .refine((k) => !DANGEROUS_SPEC_KEY_RE.test(k.trim()) && !UNSAFE_SPEC_KEY_CHARS_RE.test(k), {
+    message: 'Unsafe spec/option key',
+  });
+export const SafeSpecRecordSchema = z
+  .record(SpecKeySchema, z.string().max(SPEC_VALUE_MAX))
+  .default({})
+  .refine((rec) => Object.keys(rec).length <= SPEC_ENTRIES_MAX, {
+    message: `Spec/option records accept at most ${SPEC_ENTRIES_MAX} entries (keys <= ${SPEC_KEY_MAX} chars, values <= ${SPEC_VALUE_MAX} chars)`,
+  });
+
+// products.price_cents and related columns are Postgres int4 — reject values
+// the DB would reject anyway so callers get a clean VALIDATION_ERROR.
+const INT4_MAX = 2_147_483_647;
+
 export const WholesaleTierSchema = z.object({
   minQty: z.number().int().min(2),
-  unitPriceCents: z.number().int().nonnegative(),
+  unitPriceCents: z.number().int().nonnegative().max(INT4_MAX),
 });
 
 export const ServiceSlotSchema = z.object({
@@ -97,14 +124,14 @@ export const ProductVariantInputSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().min(1).max(100),
   sku: z.string().max(80).optional(),
-  priceCents: z.number().int().nonnegative(),
-  stockQty: z.number().int().nonnegative().default(0),
-  options: z.record(z.string(), z.string()).default({}),
+  priceCents: z.number().int().nonnegative().max(INT4_MAX),
+  stockQty: z.number().int().nonnegative().max(INT4_MAX).default(0),
+  options: SafeSpecRecordSchema,
   imageUrl: SafeUrlSchema.optional(),
   isDefault: z.boolean().default(false),
 });
 
-export const CreateProductSchema = z.object({
+export const CreateProductObjectSchema = z.object({
   title: z.string().min(2).max(160),
   slug: z
     .string()
@@ -117,24 +144,42 @@ export const CreateProductSchema = z.object({
   fulfillmentType: z.enum(['physical', 'digital', 'service']).default('physical'),
   categoryId: z.string().min(1),
   subcategoryId: z.string().min(1),
-  priceCents: z.number().int().nonnegative(),
-  compareAtPriceCents: z.number().int().nonnegative().nullable().optional(),
-  costCents: z.number().int().nonnegative().nullable().optional(),
+  priceCents: z.number().int().nonnegative().max(INT4_MAX),
+  compareAtPriceCents: z.number().int().nonnegative().max(INT4_MAX).nullable().optional(),
+  costCents: z.number().int().nonnegative().max(INT4_MAX).nullable().optional(),
   sku: z.string().max(80).optional(),
-  stockQty: z.number().int().nonnegative().default(0),
+  stockQty: z.number().int().nonnegative().max(INT4_MAX).default(0),
   trackInventory: z.boolean().default(true),
   digitalFileUrl: SafeUrlSchema.optional(),
   serviceDurationMins: z.number().int().positive().max(1440).optional(),
   serviceSlots: z.array(ServiceSlotSchema).max(50).default([]),
   wholesaleTiers: z.array(WholesaleTierSchema).max(10).default([]),
   images: z.array(SafeUrlSchema).max(15).default([]),
-  specs: z.record(z.string(), z.string()).default({}),
+  specs: SafeSpecRecordSchema,
   tags: z.array(z.string().max(40)).max(20).default([]),
   status: z.enum(['draft', 'active', 'archived']).default('active'),
   variants: z.array(ProductVariantInputSchema).max(50).default([]),
 });
 
-export const UpdateProductSchema = CreateProductSchema.partial();
+const VALID_CATEGORY_PAIR_MESSAGE = {
+  message: 'Invalid categoryId and subcategoryId combination',
+  path: ['subcategoryId'] as PropertyKey[],
+};
+
+export const CreateProductSchema = CreateProductObjectSchema.refine(
+  (d) => isValidCategoryPair(d.categoryId, d.subcategoryId),
+  VALID_CATEGORY_PAIR_MESSAGE
+);
+
+export const UpdateProductSchema = CreateProductObjectSchema.partial().refine(
+  // Partial-safe: the pair is only validated when both fields are provided,
+  // so single-field patches keep working.
+  (d) =>
+    d.categoryId === undefined ||
+    d.subcategoryId === undefined ||
+    isValidCategoryPair(d.categoryId, d.subcategoryId),
+  VALID_CATEGORY_PAIR_MESSAGE
+);
 
 export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
   q: z.string().max(200).optional(),
@@ -266,7 +311,7 @@ export const SubmitLeadFormSchema = z.object({
   sourcePage: z.string().trim().max(60).default('home'),
 });
 
-export const CreateDiscountSchema = z.object({
+const CreateDiscountObjectSchema = z.object({
   code: z.string().trim().min(2).max(32).regex(/^[A-Z0-9_-]+$/),
   description: z.string().trim().max(240).default(''),
   type: z.enum(['percentage', 'fixed']),
@@ -276,6 +321,24 @@ export const CreateDiscountSchema = z.object({
   expiresAt: z.string().datetime().nullable().optional(),
   isActive: z.boolean().default(true),
 });
+
+const PERCENTAGE_BOUNDS_MESSAGE = {
+  message: 'Percentage discounts must be between 1 and 100',
+  path: ['value'] as PropertyKey[],
+};
+
+export const CreateDiscountSchema = CreateDiscountObjectSchema.refine(
+  // percentage discounts >100 are silently clamped at checkout (pricing.ts)
+  // but made seller dashboards show impossible configs.
+  (d) => d.type !== 'percentage' || d.value <= 100,
+  PERCENTAGE_BOUNDS_MESSAGE
+);
+
+export const UpdateDiscountSchema = CreateDiscountObjectSchema.partial().refine(
+  // Partial-safe: only enforced when both type and value are provided.
+  (d) => d.type === undefined || d.value === undefined || d.type !== 'percentage' || d.value <= 100,
+  PERCENTAGE_BOUNDS_MESSAGE
+);
 
 export const UpsertShippingProfileSchema = z.object({
   name: z.string().min(1).max(80).default('Standard Shipping'),
