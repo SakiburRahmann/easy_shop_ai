@@ -201,11 +201,17 @@ export default function ComparePage() {
   <Reveal>
       <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+          {/* Table caption (Backlog: /compare a11y) — visually hidden; announces
+              the comparison's purpose instead of an undescribed grid. */}
+          <caption className="sr-only">
+            Side-by-side product comparison: price, rating, type, availability,
+            wholesale tiers, brand, and specifications for up to 4 products.
+          </caption>
           <thead>
             <tr className="border-b border-zinc-200">
-              <th className="w-40 p-4 align-top font-medium text-zinc-500">Product</th>
+              <th scope="col" className="w-40 p-4 align-top font-medium text-zinc-500">Product</th>
               {products.map((p) => (
-                <th key={p.id} className="p-4 align-top">
+                <th key={p.id} scope="col" className="p-4 align-top">
                   <Link href={`/product/${p.slug}`} className="block">
                     <div className="mb-3 aspect-[4/3] overflow-hidden rounded-lg bg-zinc-100">
                       {p.images[0] ? (
@@ -259,6 +265,7 @@ export default function ComparePage() {
                     <button
                       type="button"
                       onClick={() => remove(p.id)}
+                      aria-label={`Remove ${p.title} from comparison`}
                       className="text-xs font-normal text-red-600 hover:underline"
                     >
                       Remove
