@@ -135,3 +135,60 @@ body {
   outline-offset: 2px;
   border-radius: inherit;
 }
+
+/* ============================================================================
+   Platform motion system (feat/platform-motion-polish) — additive tokens.
+   Content-first: nothing is hidden until JS proves it is below the fold
+   (see components/motion/Reveal.tsx). GPU-cheap transforms/opacity only,
+   explicit reduced-motion kill-switch.
+   ========================================================================== */
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration: 480ms;
+  --motion-stagger-step: 70ms;
+}
+
+.reveal-init {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+}
+
+.reveal-in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--motion-duration) var(--motion-ease) var(--motion-delay, 0ms),
+    transform var(--motion-duration) var(--motion-ease) var(--motion-delay, 0ms);
+}
+
+/* Staggered grids/lists: each direct child enters on its own beat. */
+.reveal-in.stagger > * {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  animation: rise-in 460ms var(--motion-ease) both;
+  animation-delay: var(--motion-delay, 0ms);
+}
+.reveal-in.stagger > *:nth-child(1) { --motion-delay: calc(var(--motion-stagger-step) * 0); }
+.reveal-in.stagger > *:nth-child(2) { --motion-delay: calc(var(--motion-stagger-step) * 1); }
+.reveal-in.stagger > *:nth-child(3) { --motion-delay: calc(var(--motion-stagger-step) * 2); }
+.reveal-in.stagger > *:nth-child(4) { --motion-delay: calc(var(--motion-stagger-step) * 3); }
+.reveal-in.stagger > *:nth-child(5) { --motion-delay: calc(var(--motion-stagger-step) * 4); }
+.reveal-in.stagger > *:nth-child(6) { --motion-delay: calc(var(--motion-stagger-step) * 5); }
+.reveal-in.stagger > *:nth-child(7) { --motion-delay: calc(var(--motion-stagger-step) * 6); }
+.reveal-in.stagger > *:nth-child(8) { --motion-delay: calc(var(--motion-stagger-step) * 7); }
+.reveal-in.stagger > *:nth-child(9) { --motion-delay: calc(var(--motion-stagger-step) * 8); }
+.reveal-in.stagger > *:nth-child(10) { --motion-delay: calc(var(--motion-stagger-step) * 9); }
+.reveal-in.stagger > *:nth-child(11) { --motion-delay: calc(var(--motion-stagger-step) * 10); }
+.reveal-in.stagger > *:nth-child(12) { --motion-delay: calc(var(--motion-stagger-step) * 11); }
+.reveal-in.stagger > *:nth-child(n + 13) { --motion-delay: calc(var(--motion-stagger-step) * 12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-init,
+  .reveal-in,
+  .reveal-in.stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

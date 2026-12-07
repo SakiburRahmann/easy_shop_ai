@@ -7,6 +7,7 @@
  */
 
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
+import { Reveal } from '@/components/motion/Reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -244,6 +245,7 @@ function DirectoryInner() {
           <p className="mt-6 text-sm text-zinc-500">
             {formatCountLabel(meta?.total ?? stores.length, 'store')}
           </p>
+          <Reveal className="stagger">
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {stores.map((store) => (
               <StoreCard
@@ -261,6 +263,7 @@ function DirectoryInner() {
               />
             ))}
           </div>
+          </Reveal>
           {(meta?.totalPages ?? 1) > 1 && (
             <nav className="mt-8 flex items-center justify-center gap-3" aria-label="Pagination">
               {page > 1 && (

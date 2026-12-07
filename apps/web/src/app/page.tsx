@@ -22,6 +22,7 @@ import {
 import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { LazySection } from '@/components/lazy-section';
+import { Reveal } from '@/components/motion/Reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -203,6 +204,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      <Reveal className="stagger">
       <section aria-labelledby="categories-heading">
         <div className="mb-4 flex items-center justify-between">
           <h2 id="categories-heading" className="text-lg font-bold text-zinc-900">
@@ -240,6 +242,7 @@ export default function HomePage() {
           })}
         </div>
       </section>
+      </Reveal>
 
       {error && <ErrorState message={error} />}
       {!error && !home && <HomeSkeleton />}
@@ -260,7 +263,8 @@ export default function HomePage() {
             />
           )}
 
-          <section aria-labelledby="stores-heading">
+          <Reveal className="">
+      <section aria-labelledby="stores-heading">
             <div className="mb-4 flex items-center justify-between">
               <h2 id="stores-heading" className="text-lg font-bold text-zinc-900">
                 Featured stores
@@ -295,9 +299,11 @@ export default function HomePage() {
               </LazySection>
             )}
           </section>
+      </Reveal>
         </>
       )}
 
+      <Reveal className="">
       <section className="rounded-2xl border border-zinc-200 bg-white px-6 py-10 text-center sm:px-12">
         <h2 className="font-display text-2xl font-semibold text-zinc-900">Ready to sell?</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600">
@@ -311,6 +317,7 @@ export default function HomePage() {
           Become a seller
         </Link>
       </section>
+      </Reveal>
     </div>
   );
 }

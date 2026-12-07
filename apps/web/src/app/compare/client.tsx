@@ -13,6 +13,7 @@ import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Reveal } from '@/components/motion/Reveal';
 
 const COMPARE_KEY = 'esai_compare_v1';
 const MAX_COMPARE = 4;
@@ -168,6 +169,7 @@ export default function ComparePage() {
   const allSpecKeys = [...new Set(products.flatMap((p) => Object.keys(p.specs ?? {})))];
 
   return (
+    <Reveal>
     <div className="py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -293,6 +295,7 @@ export default function ComparePage() {
         </table>
       </div>
     </div>
+    </Reveal>
   );
 }
 
