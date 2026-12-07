@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildProductJsonLd, type SeoProduct } from './seo-head';
+import { buildProductJsonLd, buildStoresJsonLd, type SeoProduct, type SeoStore } from './seo-head';
 
 function product(overrides: Partial<SeoProduct> = {}): SeoProduct {
   return {
@@ -67,4 +67,63 @@ test('missing sku falls back to product id and odd currency values stay safe', (
   const ld = buildProductJsonLd(product({ sku: undefined }), {}) as Record<string, any>;
   assert.equal(ld.sku, '22222222-2222-4222-8222-222222222201');
   assert.equal(ld.offers.priceCurrency, 'USD');
+});
+
+function store(overrides: Partial<SeoStore> = {}): SeoStore {
+  return {
+    slug: 'soniclabs-audio',
+    name: 'SonicLabs Audio',
+    tagline: 'Studio-grade sound for creators',
+    description: 'Boutique audio store specialising in headphones and microphones.',
+    ratingAvg: 4.75,
+    ratingCount: 12,
+    ...overrides,
+  };
+}
+
+test('buildStoresJsonLd emits ItemList with positions, absolute store urls, and total', () => {
+  const ld = buildStoresJsonLd([store(), store({ slug: 'atlas-gear', name: 'Atlas Gear' })], {
+    origin: 'https://easyshopai.pages.dev',
+    total: 57,
+  }) as Record<string, any>;
+  assert.equal(ld['@type'], 'ItemList');
+  assert.equal(ld['@context'], 'https://schema.org');
+  assert.equal(ld.numberOfItems, 57);
+  assert.equal(ld.itemListElement.length, 2);
+  const first = ld.itemListElement[0] as Record<string, any>;
+  assert.equal(first['@type'], 'ListItem');
+  assert.equal(first.position, 1);
+  assert.equal(first.item['@type'], 'Store');
+  assert.equal(first.item.name, 'SonicLabs Audio');
+  assert.equal(first.item.url, 'https://easyshopai.pages.dev/store/soniclabs-audio');
+  const second = ld.itemListElement[1] as Record<string, any>;
+  assert.equal(second.position, 2);
+  assert.equal(second.item.url, 'https://easyshopai.pages.dev/store/atlas-gear');
+});
+
+test('store ratings map to AggregateRating and zero-rating stores omit it; description prefers tagline', () => {
+  const ld = buildStoresJsonLd([
+    store(),
+    store({ slug: 'new-shop', name: 'New Shop', ratingAvg: 0, ratingCount: 0 }),
+  ]) as Record<string, any>;
+  assert.equal(ld.itemListElement[0].item.aggregateRating.ratingValue, 4.8);
+  assert.equal(ld.itemListElement[0].item.aggregateRating.reviewCount, 12);
+  assert.equal('aggregateRating' in ld.itemListElement[1].item, false);
+  assert.equal(ld.itemListElement[0].item.description, 'Studio-grade sound for creators');
+});
+
+test('empty tagline falls back to description; no origin omits urls; default total is list length', () => {
+  const ld = buildStoresJsonLd([store({ tagline: '' })]) as Record<string, any>;
+  assert.equal(ld.numberOfItems, 1);
+  assert.equal(ld.itemListElement[0].item.description, 'Boutique audio store specialising in headphones and microphones.');
+  assert.equal('url' in ld.itemListElement[0].item, false);
+});
+
+test('ratings above the 5 ceiling clamp; empty list stays a valid ItemList', () => {
+  const ld = buildStoresJsonLd([store({ ratingAvg: 5.4, ratingCount: 3 })]) as Record<string, any>;
+  assert.equal(ld.itemListElement[0].item.aggregateRating.ratingValue, 5);
+  const empty = buildStoresJsonLd([]) as Record<string, any>;
+  assert.equal(empty['@type'], 'ItemList');
+  assert.equal(empty.numberOfItems, 0);
+  assert.deepEqual(empty.itemListElement, []);
 });
