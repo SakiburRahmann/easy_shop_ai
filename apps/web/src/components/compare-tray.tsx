@@ -54,8 +54,14 @@ export function CompareTray() {
           Icon + CTA keep the pill at ~154px wide (68px clearance). The count
           stays available to assistive tech via the region aria-label above.
         */}
-        <span className="hidden sm:block">
-          {count} {count === 1 ? 'item' : 'items'} to compare
+        {/* key={count} replays bubble-in on every add/remove so the tray gives
+            visible feedback for each selection change, not just text swapping.
+            240ms, transform/opacity only (no CLS); aria-live announces the new
+            count for screen readers since the region aria-label is static. */}
+        <span className="hidden sm:block" aria-live="polite">
+          <span key={count} className="bubble-in inline-block tabular-nums">
+            {count} {count === 1 ? 'item' : 'items'} to compare
+          </span>
         </span>
       </span>
       <Link
