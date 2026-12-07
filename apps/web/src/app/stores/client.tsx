@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel } from '@/lib/marketplace-helpers';
+import { buildStoresJsonLd, useSeoHead } from '@/lib/seo-head';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -93,6 +94,23 @@ function DirectoryInner() {
       cancelled = true;
     };
   }, [user]);
+
+  // SEO (Backlog #7, 2026-12-07): sync a schema.org/ItemList block to the
+  // CURRENT directory results so crawlers see store names, canonical store
+  // URLs and ratings instead of the bare static shell. Null while loading so
+  // a stale block from a previous filter never lingers. Canonical stays
+  // "/stores" (static metadata) — filtered variants intentionally canonicalize
+  // to the clean URL; this block only DESCRIBES what the page currently shows.
+  useSeoHead({
+    jsonLd:
+      stores.length > 0
+        ? buildStoresJsonLd(stores, {
+            origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+            total: meta?.total,
+          })
+        : null,
+    jsonLdId: 'easyshop-jsonld-stores',
+  });
 
   function buildHref(overrides: Record<string, string>) {
     const sp = new URLSearchParams(params.toString());
