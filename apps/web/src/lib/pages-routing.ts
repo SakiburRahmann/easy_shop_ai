@@ -43,12 +43,21 @@ export function resolveOrderAssetCandidates(kind: 'order' | 'orders'): string[] 
 }
 
 /**
- * Asset candidates for the static /search export, used by the exact-route
- * Pages Function (functions/search.ts). Same shape as the other resolvers so
- * the fallback chain (extensionless -> .html -> shell) stays uniform.
+ * Asset candidates for a STATIC single-route export (/search, /cart, /admin,
+ * ...), used by the exact-route Pages Functions. Same shape as the other
+ * resolvers so the fallback chain (extensionless -> .html -> shell) stays
+ * uniform.
  */
 export function resolveSearchAssetCandidates(): string[] {
-  return ['/search', '/search/index.html', '/search.html', '/index.html'];
+  return resolveStaticAssetCandidates('search');
+}
+
+/**
+ * Generic single-route asset candidates: extensionless first, then the
+ * directory index, then the .html file, then the SPA shell.
+ */
+export function resolveStaticAssetCandidates(route: string): string[] {
+  return [`/${route}`, `/${route}/index.html`, `/${route}.html`, '/index.html'];
 }
 
 /**

@@ -28,18 +28,20 @@ test('buildSitemapXml includes static routes plus deduplicated stores and produc
 
 test('buildRobotsTxt emits disallow rules and dynamic Sitemap URL', () => {
   const txt = buildRobotsTxt('https://custom.easyshop.dev/');
-  assert.ok(txt.includes('Disallow: /checkout'));
-  assert.ok(txt.includes('Disallow: /admin'));
+  assert.ok(txt.includes('Disallow: /login'));
+  assert.ok(txt.includes('Disallow: /register'));
   assert.ok(txt.includes('Sitemap: https://custom.easyshop.dev/sitemap.xml'));
 });
 
-test('buildRobotsTxt ALLOWS /order /orders /seller (they now serve noindex meta)', () => {
+test('buildRobotsTxt Disallows ONLY auth entry pages; private surfaces serve noindex meta', () => {
   const txt = buildRobotsTxt('https://easyshopai.pages.dev');
   // 2026-12-08 SEO audit: blocked + indexable was the worst combo per Google
-  // guidance; the noindex meta must be crawlable to be seen.
-  assert.ok(!txt.includes('Disallow: /orders'));
-  assert.ok(!txt.includes('Disallow: /order\n'));
-  assert.ok(!txt.includes('Disallow: /seller'));
-  assert.ok(txt.includes('Disallow: /cart'));
-  assert.ok(txt.includes('Disallow: /account'));
+  // guidance; the noindex meta must be crawlable to be seen. /order /orders
+  // /seller (#224) and /cart /checkout /wishlist /account /admin (this PR)
+  // are now function-served with noindex,follow; robots.txt allows them.
+  assert.ok(txt.includes('Disallow: /login'));
+  assert.ok(txt.includes('Disallow: /register'));
+  for (const allowed of ['/order', '/orders', '/seller', '/cart', '/checkout', '/wishlist', '/account', '/admin']) {
+    assert.ok(!txt.includes('Disallow: ' + allowed), 'must not disallow ' + allowed);
+  }
 });

@@ -13,6 +13,7 @@ import {
   resolveProductAssetCandidates,
   isFacetedSearchQuery,
   resolveSearchAssetCandidates,
+  resolveStaticAssetCandidates,
   resolveSellerAssetCandidates,
   resolveStoreAssetCandidates,
   resolveStorefrontSeoFallbacks,
@@ -256,4 +257,10 @@ test('buildStoreSeoMetadata subpage JSON-LD url points at the subpage', () => {
   });
   const ld = JSON.parse(meta.jsonLd!) as Record<string, any>;
   assert.equal(ld.url, 'https://x.dev/store/atelier-kuro/about');
+});
+
+test('resolveStaticAssetCandidates chains extensionless, dir index, .html, shell', () => {
+  const c = resolveStaticAssetCandidates('cart');
+  assert.deepEqual(c, ['/cart', '/cart/index.html', '/cart.html', '/index.html']);
+  assert.deepEqual(resolveSearchAssetCandidates(), resolveStaticAssetCandidates('search'));
 });
