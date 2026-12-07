@@ -419,7 +419,9 @@ export function ProductDetail({
             {product.trackInventory && activeStockQty === 0 && <Badge tone="red">Out of stock</Badge>}
           </div>
 
-          <h1 className="mt-2 text-2xl font-bold text-zinc-900 sm:text-3xl">{product.title}</h1>
+          <h1 className="mt-2 font-display text-[26px] font-semibold tracking-tight text-zinc-900 sm:text-3xl">
+            {product.title}
+          </h1>
           {product.subtitle && <p className="mt-1 text-sm text-zinc-500">{product.subtitle}</p>}
 
           <div className="mt-2 flex items-center gap-2">
@@ -431,13 +433,18 @@ export function ProductDetail({
 
           {payload.store && (
             <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3">
-              <p className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">Sold by</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Sold by</p>
               <Link
                 href={`/store/${payload.store.slug}`}
-                className="mt-1 inline-flex items-center gap-1.5 text-base font-semibold text-accent hover:text-accent-strong"
+                className="group mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
               >
-                Visit Store: {payload.store.name}
-                <ArrowUpRight className="h-4 w-4" aria-hidden />
+                <span className="link-underline font-display text-lg font-semibold text-accent group-hover:text-accent-strong">
+                  {payload.store.name}
+                </span>
+                <span className="inline-flex items-center text-xs font-medium text-zinc-500 transition-colors group-hover:text-zinc-800">
+                  Visit store
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                </span>
               </Link>
             </div>
           )}
@@ -725,7 +732,7 @@ export function ProductDetail({
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
                 className={cx(
-                  '-mb-px border-b-2 py-4 text-sm font-medium transition-colors',
+                  'press -mb-px border-b-2 py-4 text-sm font-medium transition-colors',
                   tab === key
                     ? 'border-accent text-accent'
                     : 'border-transparent text-zinc-500 hover:text-zinc-900',
