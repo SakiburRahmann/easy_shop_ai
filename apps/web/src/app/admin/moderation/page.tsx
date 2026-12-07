@@ -73,8 +73,8 @@ function ModerationView() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Moderation queues">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 pb-3">
+        <div className="flex flex-wrap gap-5" role="tablist" aria-label="Moderation queues">
           {(Object.keys(counts) as Tab[]).map((key) => (
             <button
               key={key}
@@ -82,8 +82,10 @@ function ModerationView() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
-                tab === key ? 'bg-ink text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
+              className={`border-b-2 pb-2 text-sm font-medium tabular-nums transition-colors ${
+                tab === key
+                  ? 'border-accent text-zinc-950'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
               }`}
             >
               {tabLabels[key]} ({counts[key]}
@@ -91,17 +93,16 @@ function ModerationView() {
             </button>
           ))}
         </div>
-
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+        <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 p-1" role="group" aria-label="Filter by status">
           {(['all', 'flagged', 'published', 'hidden'] as StatusFilter[]).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
+              className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
                 statusFilter === key
-                  ? 'bg-stone-200 text-stone-950'
-                  : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
+                  ? 'bg-white text-zinc-950 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
               {key}
@@ -109,7 +110,6 @@ function ModerationView() {
           ))}
         </div>
       </div>
-
       {!loading && flaggedTotal > 0 ? (
         <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900" role="status">
           {flaggedTotal} {flaggedTotal === 1 ? 'item needs' : 'items need'} a decision: publish it to clear the flag, or hide it from shoppers.
