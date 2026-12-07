@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, ArrowUpRight, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, SectionHeading, StarRating } from '@/components/ui';
 import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
@@ -433,10 +433,20 @@ export function ProductDetail({
 
           {payload.store && (
             <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Sold by</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Sold by</p>
+                {payload.store.ratingCount > 0 && (
+                  <p className="text-[11px] tabular-nums text-zinc-500">
+                    {payload.store.ratingAvg.toFixed(1)} ·{' '}
+                    {formatCountLabel(payload.store.ratingCount, 'rating')}
+                  </p>
+                )}
+              </div>
+              {/* Hairline provenance rule — same editorial rhythm as SectionHeading. */}
+              <div className="mt-2 h-px w-full bg-gradient-to-r from-zinc-200 via-zinc-200 to-transparent" aria-hidden />
               <Link
                 href={`/store/${payload.store.slug}`}
-                className="group mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                className="group mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
               >
                 <span className="link-underline font-display text-lg font-semibold text-accent group-hover:text-accent-strong">
                   {payload.store.name}
@@ -747,6 +757,7 @@ export function ProductDetail({
         <div key={tab} className="tab-fade p-6">
           {tab === 'description' && (
             <div className="space-y-4 text-sm leading-relaxed text-zinc-600">
+              <SectionHeading eyebrow="Overview" title="About this product" id="pdp-about-heading" />
               <p>{product.description}</p>
               {Object.keys(product.specs).length > 0 && (
                 <table className="w-full max-w-lg text-sm">
@@ -765,6 +776,12 @@ export function ProductDetail({
 
           {tab === 'reviews' && (
             <div className="space-y-6">
+              <SectionHeading
+                eyebrow="Feedback"
+                title="Customer reviews"
+                meta={`${reviews.length} ${reviews.length === 1 ? 'rating' : 'ratings'}`}
+                id="pdp-reviews-heading"
+              />
               <form onSubmit={(e) => void submitReview(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
                 <p className="text-sm font-semibold text-zinc-900">Write a review</p>
                 <div className="flex flex-wrap gap-3">
@@ -884,6 +901,12 @@ export function ProductDetail({
 
           {tab === 'qa' && (
             <div className="space-y-6">
+              <SectionHeading
+                eyebrow="Ask the seller"
+                title="Questions & answers"
+                meta={`${questions.length} ${questions.length === 1 ? 'question' : 'questions'}`}
+                id="pdp-qa-heading"
+              />
               <form onSubmit={(e) => void submitQuestion(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
                 <p className="text-sm font-semibold text-zinc-900">Ask the store a question</p>
                 <div className="flex gap-2">
@@ -914,7 +937,10 @@ export function ProductDetail({
                       <p className="text-sm font-medium text-zinc-900">Q: {q.question}</p>
                       {q.answer ? (
                         <p className="mt-1.5 text-sm text-zinc-600">
-                          <Badge tone={q.answeredByAi ? 'slate' : 'green'} className="mr-2">
+                          {/* Tone audit per DESIGN.md: amber marks automated
+                              (AI) answers so shoppers can tell bot vs human;
+                              emerald stays the trusted human-seller signal. */}
+                          <Badge tone={q.answeredByAi ? 'amber' : 'green'} className="mr-2">
                             {q.answeredByAi ? 'Store AI' : 'Seller'}
                           </Badge>
                           {q.answer}
