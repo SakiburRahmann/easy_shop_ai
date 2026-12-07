@@ -7,8 +7,31 @@ on:
     branches: [main]
 
 jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: the scan must cover commits, not just the worktree
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz -o /tmp/gitleaks.tgz
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      # .gitleaks/gitleaks-baseline.json carries ONLY the 5 known historical
+      # findings (Supabase anon JWT + publishable key, removed from the tree,
+      # still reachable in history). Any NEW leak fails this job and blocks
+      # the PR. Never add new findings to the baseline — fix the leak instead.
+      - name: Scan worktree + full history
+        run: gitleaks detect --source . --config .gitleaks.toml --baseline-path .gitleaks/gitleaks-baseline.json --redact
+
   verify:
     name: Typecheck, Lint, Test & Build
+    needs: secrets
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
