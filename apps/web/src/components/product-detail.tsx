@@ -9,8 +9,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, StarRating } from '@/components/ui';
+import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
@@ -352,13 +353,14 @@ export function ProductDetail({
             {gallery[activeImage] && !failedImages.has(activeImage) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                key={activeImage}
                 src={gallery[activeImage]}
                 alt={product.title}
                 referrerPolicy="no-referrer"
                 onError={() =>
                   setFailedImages((prev) => new Set(prev).add(activeImage))
                 }
-                className="aspect-square w-full object-cover"
+                className="img-fade aspect-square w-full object-cover"
               />
             ) : (
               <div
@@ -379,8 +381,8 @@ export function ProductDetail({
                   type="button"
                   onClick={() => setActiveImage(i)}
                   className={cx(
-                    'h-16 w-16 overflow-hidden rounded-lg border-2',
-                    i === activeImage ? 'border-accent' : 'border-transparent',
+                    'h-16 w-16 overflow-hidden rounded-lg border-2 transition-all duration-200 hover:scale-105',
+                    i === activeImage ? 'border-accent' : 'border-transparent hover:border-zinc-300',
                   )}
                   aria-label={`View image ${i + 1}`}
                 >
@@ -563,11 +565,22 @@ export function ProductDetail({
           <div className="mt-4 flex flex-wrap gap-3">
             <Button
               size="lg"
-              className="flex-1"
+              className={cx('flex-1', added && 'bg-emerald-600 hover:bg-emerald-700')}
               disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(false)}
             >
-              {cartBusy ? 'Adding…' : !purchaseCheck.purchasable ? (purchaseCheck.reason ?? 'Unavailable') : added ? 'Added — add again' : 'Add to cart'}
+              {cartBusy ? (
+                'Adding…'
+              ) : !purchaseCheck.purchasable ? (
+                (purchaseCheck.reason ?? 'Unavailable')
+              ) : added ? (
+                <>
+                  <Check key="added" className="pop-in h-4 w-4" aria-hidden />
+                  Added — add again
+                </>
+              ) : (
+                'Add to cart'
+              )}
             </Button>
             <Button
               size="lg"
@@ -694,6 +707,7 @@ export function ProductDetail({
         </div>
       </div>
 
+      <Reveal>
       <Card>
         <div className="border-b border-zinc-200 px-6">
           <div className="flex gap-6" role="tablist">
@@ -723,7 +737,7 @@ export function ProductDetail({
           </div>
         </div>
 
-        <div className="p-6">
+        <div key={tab} className="tab-fade p-6">
           {tab === 'description' && (
             <div className="space-y-4 text-sm leading-relaxed text-zinc-600">
               <p>{product.description}</p>
@@ -909,6 +923,7 @@ export function ProductDetail({
           )}
         </div>
       </Card>
+      </Reveal>
     </div>
   );
 }

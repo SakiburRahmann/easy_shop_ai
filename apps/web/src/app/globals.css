@@ -487,3 +487,24 @@ html.js-motion [data-hero] {
 .pop-in {
   animation: pop-in 0.3s ease both;
 }
+
+/*
+ * PDP motion polish (GLM_6 — wave 4): gallery crossfade + tab crossfade.
+ * Transform/opacity-only; covered by the global reduced-motion kill-switch.
+ */
+@keyframes soft-fade {
+  from {
+    opacity: 0.35;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.img-fade {
+  animation: soft-fade 0.35s ease both;
+}
+.tab-fade {
+  animation: soft-fade 0.3s ease both;
+}
