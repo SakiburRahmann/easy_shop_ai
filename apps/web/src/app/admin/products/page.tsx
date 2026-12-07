@@ -160,7 +160,7 @@ function ProductsView() {
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
-          <span className="text-sm text-stone-600">
+          <span className="text-sm tabular-nums text-stone-600">
             Page {page} of {meta.totalPages}
           </span>
           <Button variant="secondary" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>
