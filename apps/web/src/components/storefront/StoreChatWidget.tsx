@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import type { ChatConversationDTO, ChatMessageDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
+import Link from 'next/link';
+import { ApiClientError } from '@/lib/api-client';
 import {
   fetchCustomerStoreChat,
   sendCustomerStoreChatMessage,
@@ -56,6 +58,7 @@ export function StoreChatWidget({
   const [loadingChat, setLoadingChat] = useState(false);
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [needsLoginForHuman, setNeedsLoginForHuman] = useState(false);
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
@@ -202,7 +205,14 @@ export function StoreChatWidget({
       }
       setMessages((prev) => mergeStoreChatTurn(prev, data));
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Message failed to send');
+      // Owner directive 2026-12-07: human handoff requires a signed-in
+      // account (guests keep AI chat). Surface a sign-in CTA for that case.
+      if (err instanceof ApiClientError && err.code === 'CHAT_HUMAN_LOGIN_REQUIRED') {
+        setNeedsLoginForHuman(true);
+        setChatError(err.message);
+      } else {
+        setChatError(err instanceof Error ? err.message : 'Message failed to send');
+      }
     } finally {
       setSending(false);
     }
@@ -391,6 +401,14 @@ export function StoreChatWidget({
               {chatError ? (
                 <div role="alert" className="bg-rose-50 px-4 py-1.5 text-xs text-rose-700 border-t border-rose-200">
                   {chatError}
+                  {needsLoginForHuman ? (
+                    <Link
+                      href={`/login?redirect=${encodeURIComponent(`/store/${store.slug}`)}`}
+                      className="ml-1.5 inline-flex items-center rounded-md bg-ink px-2 py-1 text-[11px] font-semibold text-white hover:bg-ink-strong"
+                    >
+                      Sign in
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
 
