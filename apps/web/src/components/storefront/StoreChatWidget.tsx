@@ -125,6 +125,33 @@ export function StoreChatWidget({
     }
   }, [isOpen, loadChat]);
 
+  // Dialog semantics (WCAG 2.1.2): Escape closes, focus moves into the panel
+  // on open and returns to the previously-focused element (the launcher
+  // button, owned by the page) on close. Never steals focus on initial mount.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!isOpen) {
+      if (wasOpenRef.current && restoreFocusRef.current instanceof HTMLElement) {
+        restoreFocusRef.current.focus();
+      }
+      wasOpenRef.current = false;
+      return;
+    }
+    wasOpenRef.current = true;
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     if (!isOpen || (demoMode && !user)) return;
     const timer = setInterval(() => {
@@ -258,11 +285,15 @@ export function StoreChatWidget({
     <AnimatePresence>
       {isOpen ? (
         <motion.aside
+          ref={panelRef}
+          tabIndex={-1}
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-900 shadow-2xl"
+          className="fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-900 shadow-2xl outline-none"
+          role="dialog"
+          aria-modal="true"
           aria-label="Storefront Chat"
         >
           {/* Chat Header */}
