@@ -57,7 +57,7 @@
   "area": "auth-recovery",
   "name": "admin creates an unconfirmed row",
   "ok": true,
-  "detail": "7e78783b"
+  "detail": "90ae51a8"
  },
  {
   "area": "auth-recovery",
@@ -87,13 +87,13 @@
   "area": "seller",
   "name": "create store",
   "ok": true,
-  "detail": "qa-e2e-shop-0ee1c9"
+  "detail": "qa-e2e-shop-f39a2b"
  },
  {
   "area": "seller",
   "name": "create product",
   "ok": true,
-  "detail": "qa-dog-toy-f16579"
+  "detail": "qa-dog-toy-1cfa62"
  },
  {
   "area": "cart",
@@ -147,7 +147,7 @@
   "area": "orders",
   "name": "order history lists order",
   "ok": true,
-  "detail": "n=1"
+  "detail": "n=2"
  },
  {
   "area": "orders",
@@ -165,13 +165,13 @@
   "area": "engagement",
   "name": "product review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"fe3cb2ee-3da9-4499-a43c-93f6ce5908e1\", \"product_id\": \"6c31bfde-c96b-49f3-83d1-35"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"7a10c6e9-fcc1-4997-a4a9-9f6a13aa8fac\", \"product_id\": \"353dd0b4-cac8-4d78-88fe-e1"
  },
  {
   "area": "engagement",
   "name": "product Q&A create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"8f938156-ffa9-48db-831c-6596d21235f8\", \"product_id\": \"6c31bfde-c96b-49f3-83d1-"
+  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"97c6840c-42f5-4352-9437-f5b7d0cec685\", \"product_id\": \"353dd0b4-cac8-4d78-88fe-"
  },
  {
   "area": "engagement",
@@ -195,13 +195,13 @@
   "area": "engagement",
   "name": "store review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"5974a239-c47a-4632-a939-864659ffdc1f\", \"store_id\": \"28786b0d-8cce-42bb-8804-d912"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"bc738397-4d28-4789-88c8-16312720d16c\", \"store_id\": \"abce1115-0972-4238-bb58-2c96"
  },
  {
   "area": "leads",
   "name": "lead form submit",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"673eeb46-e4f5-4125-bd46-9300649848c4\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
+  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"ce3aac10-4fe6-4fb7-9bd5-4ce1ba0236c4\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
  },
  {
   "area": "analytics",
@@ -267,7 +267,7 @@
   "area": "hardening",
   "name": "Platform AI response contract (actions[]+matches)",
   "ok": true,
-  "detail": "actions=['navigate_to_search']"
+  "detail": "actions=['navigate_to_product']"
  },
  {
   "area": "new-surfaces",
