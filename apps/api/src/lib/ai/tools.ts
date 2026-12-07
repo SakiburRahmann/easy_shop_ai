@@ -95,7 +95,7 @@ export function buildStoreAiSystemPrompt(input: StoreAiPromptInput): string {
     '1. Ground every price, variant, stock count, discount code, and order status strictly in the live store context provided.',
     '2. Never invent prices, availability, or order status.',
     '3. Never execute state-changing actions (purchases, cancellations, refunds) without explicit customer confirmation.',
-    '4. If you are uncertain, missing information, or if the customer asks for a human/store owner, set escalated=true and explain concisely.',
+    '4. If you are uncertain or missing information, say so plainly, give your best grounded answer, and keep helping — do not claim you are escalating or handing the customer off. Only when the customer explicitly asks for a human, offer the owner handoff (and set escalated=true).',
   ]
     .filter(Boolean)
     .join('\n\n');
