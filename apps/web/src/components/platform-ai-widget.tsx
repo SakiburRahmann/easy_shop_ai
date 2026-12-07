@@ -39,12 +39,37 @@ export function PlatformAiWidget() {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handler = () => setOpen(true);
     window.addEventListener('esai:open-platform-ai', handler);
     return () => window.removeEventListener('esai:open-platform-ai', handler);
   }, []);
+
+  // Dialog semantics (WCAG 2.1.2): Escape closes, focus moves into the dialog
+  // on open and returns to the launcher on close. Focus is only moved when a
+  // transition happens (never on initial mount — that would steal focus from
+  // the page on load).
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      if (wasOpenRef.current) triggerRef.current?.focus();
+      wasOpenRef.current = false;
+      return;
+    }
+    wasOpenRef.current = true;
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -201,9 +226,12 @@ export function PlatformAiWidget() {
     return (
       <button
         type="button"
+        ref={triggerRef}
         onClick={() => setOpen(true)}
         className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
         aria-label="Open Platform AI shopping assistant"
+        aria-haspopup="dialog"
+        aria-expanded={false}
       >
         <MessageSquare className="h-4 w-4" aria-hidden />
         <span>Shop Guide</span>
@@ -213,8 +241,11 @@ export function PlatformAiWidget() {
 
   return (
     <div
-      className="fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in outline-none"
       role="dialog"
+      aria-modal="true"
       aria-label="Platform AI assistant"
     >
       <div className="flex items-center justify-between bg-ink px-4 py-3 text-white">
