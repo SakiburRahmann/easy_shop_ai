@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   Alert,
@@ -99,7 +100,13 @@ export function StoreChatModal({
         // Guest shoppers use the stable X-Guest-Token automatically attached by apiGet.
         const { data } = await apiGet<StoreChatPayload>(`/stores/${storeId}/chat`);
         setConversation(data.conversation);
-        setMessages(data.messages ?? []);
+        if ((data.messages?.length ?? 0) > 0) {
+          setMessages(data.messages);
+          void AsyncStorage.setItem(
+            `esai_chat_${storeId}`,
+            JSON.stringify({ messages: data.messages.slice(-100) })
+          ).catch(() => {});
+        }
         if (data.storeAiConfig?.personaName) {
           setPersonaName(data.storeAiConfig.personaName);
         }
@@ -116,14 +123,32 @@ export function StoreChatModal({
     [visible, storeId]
   );
 
+  // Owner directive 2026-12-07: chat history must survive closing the modal and
+  // navigating away. Hydrate the cached thread before the server fetch so the
+  // conversation is visible instantly, and never let an empty server response
+  // wipe a non-empty cache (offline-friendly). Server messages always win when
+  // present.
   useEffect(() => {
     if (!visible) return;
+    const cacheKey = `esai_chat_${storeId}`;
+    void (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(cacheKey);
+        if (raw) {
+          const cached = JSON.parse(raw) as { messages?: unknown[] };
+          const cachedMsgs = Array.isArray(cached.messages) ? cached.messages : [];
+          if (cachedMsgs.length > 0) {
+            setMessages((prev) => (prev.length > 0 ? prev : (cachedMsgs as typeof messages)));
+          }
+        }
+      } catch {}
+    })();
     void loadChat(false);
     const timer = setInterval(() => {
       void loadChat(true);
     }, 5000);
     return () => clearInterval(timer);
-  }, [visible, loadChat]);
+  }, [visible, storeId, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
@@ -176,7 +201,18 @@ export function StoreChatModal({
         data.assistantMessage,
       ];
       if (returnedMsgs.some(Boolean)) {
-        setMessages((prev) => mergeConversationMessages(prev, returnedMsgs));
+        setMessages((prev) => {
+          const next = mergeConversationMessages(prev, returnedMsgs);
+          // Persist locally-sent turns immediately so a fast close/navigation
+          // never loses them (owner directive: history must survive anything).
+          if (next.length > 0) {
+            void AsyncStorage.setItem(
+              `esai_chat_${storeId}`,
+              JSON.stringify({ messages: next.slice(-100) })
+            ).catch(() => {});
+          }
+          return next;
+        });
       } else {
         await loadChat(true);
       }
