@@ -42,6 +42,26 @@ export function resolveOrderAssetCandidates(kind: 'order' | 'orders'): string[] 
     : ['/orders', '/orders/index.html', '/orders.html'];
 }
 
+/**
+ * Asset candidates for the static /search export, used by the exact-route
+ * Pages Function (functions/search.ts). Same shape as the other resolvers so
+ * the fallback chain (extensionless -> .html -> shell) stays uniform.
+ */
+export function resolveSearchAssetCandidates(): string[] {
+  return ['/search', '/search/index.html', '/search.html', '/index.html'];
+}
+
+/**
+ * Any query param at all (even one with an empty value) makes a /search URL
+ * a faceted variant: infinite URL space that must not be indexed. The
+ * canonical stays /search (static metadata); the variant itself ships
+ * `noindex, follow` so crawlers keep following result links without growing
+ * the index with one URL per filter combination (2026-12-08 SEO audit).
+ */
+export function isFacetedSearchQuery(params: URLSearchParams): boolean {
+  return params.keys().next().done !== true;
+}
+
 export function parseStorePath(
   pathname: string | null | undefined,
   searchSlug?: string | null,

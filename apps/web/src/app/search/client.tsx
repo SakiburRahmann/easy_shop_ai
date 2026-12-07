@@ -23,6 +23,8 @@ import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { isFacetedSearchQuery } from '@/lib/pages-routing';
+import { useSeoHead } from '@/lib/seo-head';
 
 interface ProductFacetsPayload {
   categories: Record<string, number>;
@@ -54,6 +56,17 @@ function SearchInner() {
   const [error, setError] = useState<string | null>(null);
 
   const q = params.get('q') ?? '';
+
+  // SEO (2026-12-08 audit): faceted /search variants must not be indexed —
+  // the canonical stays /search (static metadata) while the variant ships
+  // `noindex, follow`. The clean /search pins `index, follow` explicitly so
+  // an SPA arrival from a noindex route can never inherit it. The hook also
+  // reverts its own mutations on unmount, so nothing leaks across routes.
+  useSeoHead({
+    canonicalPath: '/search',
+    robots: isFacetedSearchQuery(params) ? 'noindex, follow' : 'index, follow',
+  });
+
   // Keep the static-shell H1 (owned by page.tsx, outside the Suspense
   // boundary) in sync with the visitor's query after mount.
   useEffect(() => {
