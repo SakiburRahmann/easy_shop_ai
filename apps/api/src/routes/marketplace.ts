@@ -659,6 +659,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
         rating: r.rating,
         title: r.title,
         body: r.body,
+        verifiedPurchase: Boolean(r.verified_purchase),
         authorName: p?.full_name || 'Verified Shopper',
         authorAvatar: p?.avatar_url ?? null,
         createdAt: r.created_at,
