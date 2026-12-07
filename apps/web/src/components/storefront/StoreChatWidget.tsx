@@ -162,7 +162,7 @@ export function StoreChatWidget({
       };
       const isHuman = Boolean(opts?.requestHuman);
       const replyText = isHuman
-        ? `I've escalated your thread to the ${store.name} owner. They'll reply right here in live human mode.`
+        ? `I've let the ${store.name} owner know you'd like to talk with them — meanwhile I can keep helping!`
         : products[0]
           ? `We have ${products[0].title} available (${products[0].stockQty} in stock). Would you like me to prepare it for your cart?`
           : `Thanks for reaching out to ${store.name}! Ask anything about our catalog or request the owner directly.`;
@@ -188,9 +188,8 @@ export function StoreChatWidget({
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, userMsg, aiMsg]);
-      if (isHuman) {
-        setConversation((prev) => (prev ? { ...prev, mode: 'escalated' } : prev));
-      }
+      // Demo mirrors production (owner directive 2026-12-07): requesting the
+      // owner notifies them but the AI keeps answering — mode stays 'ai'.
       setSending(false);
       return;
     }
