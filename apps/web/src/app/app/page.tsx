@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: 'Get the app — EasyShop AI for Android',
   description:
     'Download the official EasyShop AI Android app: shop the marketplace, track orders, chat with store AIs and compare products on the go.',
+  alternates: { canonical: '/app' },
 };
 
 /**

@@ -328,3 +328,70 @@ export function buildProductSeoMetadata(input: {
 
   return { title, description, ogImage, ogUrl, ogType: 'product', jsonLd };
 }
+
+export interface StoresDirectorySeoStore {
+  slug?: string | null;
+  name?: string | null;
+  tagline?: string | null;
+  description?: string | null;
+  ratingAvg?: number | null;
+  ratingCount?: number | null;
+}
+
+/**
+ * Server-side schema.org/ItemList for the /stores directory, appended to the
+ * raw HTML by functions/stores.ts (2026-12-08 SEO audit: the directory — a
+ * primary crawl surface — shipped ZERO structured data server-side; #221's
+ * block is client-injected, invisible to crawlers that do not execute JS).
+ *
+ * Mirrors the client builder buildStoresJsonLd (lib/seo-head.ts) EXACTLY:
+ * per-item Store name + absolute /store/<slug> url + 160-char description
+ * (tagline || description) + AggregateRating only when ratingCount > 0 and
+ * ratingAvg > 0, clamped to 5 and rounded to 1 decimal; numberOfItems = the
+ * query total when known, else the list length.
+ *
+ * The injected <script> carries id="easyshop-jsonld-stores" so the client
+ * hook (useSeoHead) FINDS AND REPLACES it on hydration — exactly one block
+ * exists at all times (strictly better than the PDP's post-#224 dual-block,
+ * which has no id on the server copy for the client to replace).
+ *
+ * Angles are escaped like the Product/Store builders so no `</script>`
+ * break-out is possible through store-supplied strings. Null when the list
+ * is empty → the function passes the asset through untouched (fail open to
+ * the static shell, never ship a broken block).
+ */
+export function buildStoresDirectoryJsonLd(input: {
+  stores: StoresDirectorySeoStore[];
+  total?: number | null;
+  origin: string;
+}): string | null {
+  const usable = (input.stores ?? []).filter((s) => s && s.name && s.slug);
+  if (usable.length === 0) return null;
+
+  const baseOrigin = input.origin.replace(/\/+$/, '');
+  const itemListElement = usable.map((store, i) => {
+    const item: Record<string, unknown> = { '@type': 'Store', name: store.name };
+    item.url = `${baseOrigin}/store/${encodeURIComponent(String(store.slug))}`;
+    const blurb = (store.tagline || store.description || '').trim();
+    if (blurb) item.description = blurb.slice(0, 160);
+    const ratingCount = store.ratingCount ?? null;
+    const ratingAvg = store.ratingAvg ?? null;
+    if (typeof ratingCount === 'number' && ratingCount > 0 && typeof ratingAvg === 'number' && ratingAvg > 0) {
+      item.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: Math.min(5, Math.round(ratingAvg * 10) / 10),
+        reviewCount: ratingCount,
+      };
+    }
+    return { '@type': 'ListItem', position: i + 1, item };
+  });
+
+  const ld: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    numberOfItems:
+      typeof input.total === 'number' && input.total > 0 ? input.total : itemListElement.length,
+    itemListElement,
+  };
+  return JSON.stringify(ld).replace(/</g, '\\u003c');
+}
