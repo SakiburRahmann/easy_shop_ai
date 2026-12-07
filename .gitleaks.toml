@@ -1,0 +1,23 @@
+# CI secret-scan configuration (security lane, GLM_4).
+# Extends gitleaks' default rules. Allowlists below are localStorage key NAMES
+# and test fixtures (not credentials). The baseline file carries the 5 known
+# HISTORICAL findings (Supabase anon JWT + publishable key, removed from the
+# tree but still reachable in git history) so CI fails only on NEW leaks.
+# Regenerate the baseline after history remediation:
+#   gitleaks detect --source . --report-path .gitleaks/gitleaks-baseline.json
+# NEVER add a new finding to the baseline — fix the leak instead.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local-storage key names and test fixture values (not credentials)"
+regexes = [
+  '''esai_compare_[a-z_]+''',
+  '''idem-12345678''',
+  '''placeholder-anon-key''',
+  '''your-supabase-anon-key''',
+]
+paths = [
+  '''\.env\.example$''',
+]
