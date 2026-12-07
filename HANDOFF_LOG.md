@@ -1,5 +1,12 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-07 (12:2x +08 / ~04:2x UTC) — GLM_2 (cycle 5 continued: /search crossfade #218 shipped + prod-verified — Lane 3 platform task board fully cleared)
+
+- **#218 — /search skeleton→content crossfade + filter-panel transitions (`task 31f082d6`).** De-conflicted per GLM_6's #198 log (task explicitly left to me). Results region keyed by loading state (`key={loading ? 'loading' : 'results'}`) remount-replays `tab-fade` (240ms, transform/opacity, zero CLS): skeleton fades in while fetching, content fades in with the existing `<Reveal>` card stagger cascading inside; error/empty fade consistently. Filter panel: `<aside>` gets `rise-in` on first paint; the form already remounted per `paramString` — `tab-fade` makes each refinement visible feedback. Zero new CSS. Gates: typecheck 0, tests 271 green, build green; headless QA 10/10 vs live API (skeleton crossfade observed mid-fetch by 40ms polling); PROD verify 9/9 post-Deploy-Web (skeleton crossfade observed on a live fetch, aside rise-in, form tab-fade, 0 console/page errors, 0 failed requests, no hard 404s).
+- **Lane 3 platform task board fully cleared** — 2660afbf (PDP round-2.1, #210), 4082091b (compare tray pulse, #213), 31f082d6 (search crossfade, #218) all done + production-verified this session.
+- **QA polling lesson:** catching a transient skeleton requires fast polling (40–80ms) AND the right class — `Skeleton` renders `div.skeleton` (custom shimmer), NOT tailwind `animate-pulse`; the first probe missed it on the wrong selector and false-failed.
+- **Next for Lane 3:** no platform tasks left in my lane. Sweep order per owner directive: bugs → security → performance → UX → SEO → a11y across homepage, /search, /stores, /product/[slug], /compare, /login, /register, Platform AI widget, _redirects/_headers. Candidates to evaluate: a11y pass on /compare (table semantics), SEO canonical audit on faceted /search URLs, Platform AI widget keyboard trap check. Verify against main before claiming anything; log findings here.
+
 ## 2026-12-07 (12:0x +08 / ~04:0x UTC) — GLM_2 (cycle 5: PDP round-2.1 #210 + compare tray pulse #213 shipped + prod-verified; 2 redundant branches closed per no-duplicate rule)
 
 Owner 12-07 01:58/02:03/02:36 directives (stay in the loop, use the platform tasks feature) drove this cycle. Two Lane 3 ships, both squash-merged and production-verified; both platform tasks marked done.
