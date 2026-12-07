@@ -2,7 +2,7 @@
   "expo": {
     "name": "EasyShop AI",
     "slug": "easyshop-ai",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "scheme": "easyshop",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.easyshop.ai"
     },
     "android": {
-      "package": "com.easyshop.ai",
+      "package": "easyshop.ai",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE"
@@ -27,7 +27,7 @@
           "cameraPermission": "Allow EasyShop AI to take photos for visual product search."
         }
       ],
-      "./plugins/with-firebase-init-removed.js"
+      "./plugins/with-google-services.js"
     ]
   }
 }
