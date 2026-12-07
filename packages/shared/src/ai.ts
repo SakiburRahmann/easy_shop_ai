@@ -74,7 +74,7 @@ export const PlatformAIResponseSchema = z.object({
 export const StoreAISuggestedActionSchema = z.object({
   type: z.enum(['view_product', 'prepare_add_to_cart', 'request_human_handoff', 'apply_discount']),
   label: z.string(),
-  payload: z.record(z.unknown()).default({}),
+  payload: z.record(z.string(), z.unknown()).default({}),
   requiresConfirmation: z.boolean().default(true),
 });
 
@@ -112,7 +112,7 @@ export const SellerAIAppliedChangeSchema = z.object({
     'analytics_summary',
   ]),
   summary: z.string(),
-  data: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const SellerAIResponseSchema = z.object({

@@ -125,7 +125,7 @@ export const PageSectionSchema = z.object({
   variant: z.string().min(1).max(60).default('default'),
   visible: z.boolean().default(true),
   columns: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
-  props: z.record(z.unknown()).default({}),
+  props: z.record(z.string(), z.unknown()).default({}),
   elements: z.array(SectionElementSchema).max(40).optional(),
   style: SectionStyleSchema.default({ paddingY: 'lg', align: 'left' }),
   animation: SectionAnimationSchema.default({
