@@ -68,6 +68,8 @@ export const onRequest = async (context: {
     seoDescription?: string | null;
     ogImageUrl?: string | null;
     coverUrl?: string | null;
+    ratingAvg?: number | null;
+    ratingCount?: number | null;
   } | null = null;
 
   try {
@@ -115,6 +117,12 @@ export const onRequest = async (context: {
         // /store/<slug> or /store/<slug>/<page>). Storefronts previously
         // shipped NO canonical at all (verified live 2026-12-08).
         el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        // schema.org/Store JSON-LD built from the SAME API payload this
+        // request already fetched (no extra upstream load) — storefronts
+        // previously shipped zero server-side structured data.
+        if (meta.jsonLd) {
+          el.append(`<script type="application/ld+json">${meta.jsonLd}</script>`, { html: true });
+        }
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
         el.append(`<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });

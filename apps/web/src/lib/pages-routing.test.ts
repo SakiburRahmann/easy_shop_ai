@@ -198,3 +198,62 @@ test('isFacetedSearchQuery: any param (even empty-valued) makes the URL faceted'
   assert.equal(isFacetedSearchQuery(new URLSearchParams('sort=')), true);
   assert.equal(isFacetedSearchQuery(new URLSearchParams('page=2')), true);
 });
+
+test('buildStoreSeoMetadata emits schema.org/Store JSON-LD with rating when count > 0', () => {
+  const meta = buildStoreSeoMetadata({
+    slug: 'atelier-kuro',
+    siteOrigin: 'https://easyshopai.pages.dev',
+    store: {
+      name: 'Atelier Kuro',
+      tagline: 'Architectural apparel',
+      ratingAvg: 5,
+      ratingCount: 1,
+    },
+  });
+  assert.ok(meta.jsonLd);
+  const ld = JSON.parse(meta.jsonLd) as Record<string, any>;
+  assert.equal(ld['@type'], 'Store');
+  assert.equal(ld.name, 'Atelier Kuro');
+  assert.equal(ld.url, 'https://easyshopai.pages.dev/store/atelier-kuro');
+  assert.equal(ld.aggregateRating.ratingValue, '5.0');
+  assert.equal(ld.aggregateRating.reviewCount, 1);
+});
+
+test('buildStoreSeoMetadata omits AggregateRating at zero reviews and clamps > 5', () => {
+  const zero = buildStoreSeoMetadata({
+    slug: 's',
+    siteOrigin: 'https://x.dev',
+    store: { ratingAvg: 4.2, ratingCount: 0 },
+  });
+  const zeroLd = JSON.parse(zero.jsonLd!) as Record<string, any>;
+  assert.equal('aggregateRating' in zeroLd, false);
+  const clamped = buildStoreSeoMetadata({
+    slug: 's',
+    siteOrigin: 'https://x.dev',
+    store: { ratingAvg: 9.7, ratingCount: 3 },
+  });
+  const clampedLd = JSON.parse(clamped.jsonLd!) as Record<string, any>;
+  assert.equal(clampedLd.aggregateRating.ratingValue, '5.0');
+});
+
+test('buildStoreSeoMetadata JSON-LD escapes angle brackets from store-supplied strings', () => {
+  const meta = buildStoreSeoMetadata({
+    slug: 's',
+    siteOrigin: 'https://x.dev',
+    store: { tagline: '</script><script>alert(1)</script>' },
+  });
+  assert.ok(meta.jsonLd!.includes('\\u003c/script'));
+  // The escaped block must not contain a raw `</script>` sequence.
+  assert.ok(!meta.jsonLd!.includes('</script>'));
+});
+
+test('buildStoreSeoMetadata subpage JSON-LD url points at the subpage', () => {
+  const meta = buildStoreSeoMetadata({
+    slug: 'atelier-kuro',
+    pageSlug: 'about',
+    siteOrigin: 'https://x.dev',
+    store: { name: 'Atelier Kuro' },
+  });
+  const ld = JSON.parse(meta.jsonLd!) as Record<string, any>;
+  assert.equal(ld.url, 'https://x.dev/store/atelier-kuro/about');
+});
