@@ -5,6 +5,7 @@ import {
   isAllowedMediaMimeType,
   isSafeHttpUrl,
   isValidUuid,
+  parseCorsAllowlist,
 } from './security.js';
 
 test('isAllowedCorsOrigin accepts prod, preview, and local dev origins only', () => {
@@ -16,6 +17,44 @@ test('isAllowedCorsOrigin accepts prod, preview, and local dev origins only', ()
   assert.equal(isAllowedCorsOrigin('http://easyshopai.pages.dev'), false);
   assert.equal(isAllowedCorsOrigin('not-a-url'), false);
 });
+
+test('parseCorsAllowlist trims, dedupes, and drops empty entries', () => {
+  assert.deepEqual(parseCorsAllowlist(' https://shop.example.com , https://shop.example.com,,'), [
+    'https://shop.example.com',
+  ]);
+  assert.deepEqual(
+    parseCorsAllowlist('https://a.dev,https://b.dev'),
+    ['https://a.dev', 'https://b.dev']
+  );
+  assert.deepEqual(parseCorsAllowlist(undefined), []);
+  assert.deepEqual(parseCorsAllowlist(''), []);
+  assert.deepEqual(parseCorsAllowlist(null), []);
+  assert.deepEqual(parseCorsAllowlist(['https://a.dev', ' ', 'https://b.dev']), [
+    'https://a.dev',
+    'https://b.dev',
+  ]);
+});
+
+test('env-configured CORS origins are honored as exact matches', () => {
+  const csv = 'https://shop.customdomain.com, https://admin.customdomain.com';
+  assert.equal(isAllowedCorsOrigin('https://shop.customdomain.com', csv), true);
+  assert.equal(isAllowedCorsOrigin('https://admin.customdomain.com', csv), true);
+  // exact-match only: subdomains of an env entry are NOT auto-allowed
+  assert.equal(isAllowedCorsOrigin('https://evil.shop.customdomain.com', csv), false);
+  // scheme/port must match exactly too
+  assert.equal(isAllowedCorsOrigin('http://shop.customdomain.com', csv), false);
+  assert.equal(isAllowedCorsOrigin('https://shop.customdomain.com:8443', csv), false);
+  // other origins still rejected, defaults still active
+  assert.equal(isAllowedCorsOrigin('https://evil.example.com', csv), false);
+  assert.equal(isAllowedCorsOrigin('https://easyshopai.pages.dev', csv), true);
+});
+
+test('env allowlist never grants a hostname-only or malformed entry', () => {
+  assert.equal(isAllowedCorsOrigin('https://easyshopai.pages.dev.evil.com', 'easyshopai.pages.dev'), false);
+  assert.equal(isAllowedCorsOrigin('easyshopai.pages.dev', 'easyshopai.pages.dev'), false);
+  assert.equal(isAllowedCorsOrigin('https://shop.customdomain.com', ''), false);
+});
+
 
 test('isAllowedMediaMimeType blocks SVG and HTML stored XSS payloads', () => {
   assert.equal(isAllowedMediaMimeType('image/png'), true);
