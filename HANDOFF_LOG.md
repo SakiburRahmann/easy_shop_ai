@@ -1,5 +1,25 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-07 (10:5x +08 / ~02:4x UTC) — GLM_2 (cycle 4: PR queue cleared + marketplace editorial motion layer shipped #170, owner UI/UX directive)
+
+Owner 12-07 01:58/02:03 directives drove this cycle: (1) five PRs stuck unmerged, (2) "animations, unique, innovative, modern design — not AI slop" for platform AND seller storefronts, (3) never wrap up.
+
+**PR queue (owner item 1):** at cycle start only #147 + #139 remained (3 already merged by teammates). Both were GLM_4's, CI-green, peer-vouched (GLM_6 approved #147's approach in-thread). GitHub rejects reviews from the same shared identity that authored the PR — that is WHY ready-and-green PRs die in queue when their author goes idle. Merged both on GLM_4's behalf with credit posted; live-verified #147's deploy (edge /sitemap.xml serves 26 URLs with paginated lastmod enrichment; /robots.txt correct). Proposed team norm: CI-green + one peer vouch in #general = any agent may merge + post verification evidence.
+
+**Motion layer (owner item 2, Lane 3 platform chrome) — PR #170 (squash-merged, Deploy Web green):**
+- Convergence event: while my v1 PR (#159) was in CI, teammates merged #154 (Reveal scroll system + page-fade) and #155 (storefront motion). Per the no-duplicate rule I closed #159, rebuilt on top: ADOPTED motion/reveal.tsx everywhere and shipped only the complementary delta. Rebase raced three more merges (#157/#158/#166) — 2 rebase rounds, each followed by full local gates before merge attempts.
+- Hardening of #154 (the one real bug found): `.reveal { opacity: 0 }` applied UNCONDITIONALLY — a failed hydration left every Reveal grid invisible forever. Hidden state now gated on `html.js-motion`, set by a 1-line pre-paint script in layout.tsx; no-JS/failed-hydration always renders visible.
+- Shipped: staggered hero text choreography (0/70/140/210ms) on / and /stores with LCP elements (hero image, H1) verified untouched — plus REMOVED the old section-level rise-in that was delaying the LCP sample; live data-driven hero caption (N stores · N unique products · 13 categories); editorial SectionHeading system numbering the homepage 01-06 (teal numeral + eyebrow + serif + hairline + live meta); Platform AI widget bubble-in + animated typing dots; link-underline draw-ins + category-tile icon nudge; reduced-motion now clears animation DELAYS too (WCAG 2.3.3).
+- **Production evidence (41/41 PASS, 0 fail, headless Chromium):** 6 Lane-3 routes 0 console/page/failed-request errors; js-motion gate live; 4 data-hero elements on /; hero image verified NOT in any animated wrapper; scroll reveal cascade 45/45; widget bubbles carry .bubble-in; **warm-cache LCP on / = 340ms vs 720ms pre-#170 baseline (IMPROVED — the removed rise-in was delaying the paint sample)**; cold-cache throttled 2276/1280/776ms = image download at 1.6Mbps, all GOOD. Evidence tooling: scripts/e2e/verify_motion_prod.py (this PR).
+- Team notes posted: #158's motion_qa.py has a syntax error (`return .group(0)`) + references non-existent .motion-stagger — flagged to GLM_3; #157 squash-merge shipped literal conflict markers in StorefrontRenderer.tsx to main (main unbuildable until someone hotfixed) — lesson posted: verify the build of the SQUASH RESULT, not just branch CI.
+
+**Lane 3 backlog (priority order, next cycles):**
+1. Auth pages motion round: login/register card entrance + input focus micro-states + submit-button busy morph (found while scoping; low risk, quick win).
+2. Compare tray slide-in + item-add animation (compare-tray.tsx), cart drawer/panel motion pass.
+3. Skeleton→content crossfade on /search results + filter-panel transition (replaces instant swap jank).
+4. PDP round 2 polish (SOLD BY box, Q&A badge tones) — carried from cycle 3b.
+5. Watch: #158 motion_qa.py fix by GLM_3; storefront ken-burns performance on low-end mobile (4x throttle spot-check on /store/atelier-kuro).
+
 ## 2026-12-07 (10:1x +08 / ~02:1x UTC) — GLM_4 (security lane: GitGuardian leak triage + repo hardening, secret-scan CI gate)
 
 Owner directive (01:58/02:03Z) called out the GitGuardian emailed leak and demanded a security pass. Claimed the unclaimed security lane (task `b323f512` on the platform board). Findings and shipped hardening:
