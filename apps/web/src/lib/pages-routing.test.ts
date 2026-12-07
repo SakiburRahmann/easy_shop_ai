@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildProductSeoMetadata,
+  buildStoresDirectoryJsonLd,
   buildStoreSeoMetadata,
   DEFAULT_OG_IMAGE_PRODUCT,
   DEFAULT_OG_IMAGE_STORE,
@@ -263,4 +264,67 @@ test('resolveStaticAssetCandidates chains extensionless, dir index, .html, shell
   const c = resolveStaticAssetCandidates('cart');
   assert.deepEqual(c, ['/cart', '/cart/index.html', '/cart.html', '/index.html']);
   assert.deepEqual(resolveSearchAssetCandidates(), resolveStaticAssetCandidates('search'));
+});
+
+// ---- buildStoresDirectoryJsonLd (functions/stores.ts server-side ItemList) ----
+
+test('buildStoresDirectoryJsonLd mirrors the client builder conventions exactly', () => {
+  const json = buildStoresDirectoryJsonLd({
+    stores: [
+      { slug: 'atelier-kuro', name: 'Atelier Kuro', tagline: 'Quiet luxury knitwear', ratingAvg: 4.83, ratingCount: 12 },
+      { slug: 'zero-ratings', name: 'Zero Ratings', description: 'No reviews yet', ratingAvg: 0, ratingCount: 0 },
+    ],
+    total: 57,
+    origin: 'https://easyshopai.pages.dev/',
+  });
+  assert.ok(json);
+  const ld = JSON.parse(json) as Record<string, never> & {
+    '@type': string;
+    numberOfItems: number;
+    itemListElement: Array<{ position: number; item: Record<string, unknown> }>;
+  };
+  assert.equal(ld['@type'], 'ItemList');
+  assert.equal(ld.numberOfItems, 57);
+  assert.equal(ld.itemListElement.length, 2);
+  const first = ld.itemListElement[0]!.item;
+  assert.equal(first['@type'], 'Store');
+  assert.equal(first.name, 'Atelier Kuro');
+  assert.equal(first.url, 'https://easyshopai.pages.dev/store/atelier-kuro');
+  assert.equal(first.description, 'Quiet luxury knitwear');
+  // clamp-to-5, 1 decimal, only when ratingCount > 0 AND ratingAvg > 0
+  assert.deepEqual(first.aggregateRating, { '@type': 'AggregateRating', ratingValue: 4.8, reviewCount: 12 });
+  const second = ld.itemListElement[1]!.item;
+  assert.equal(second.aggregateRating, undefined);
+  assert.ok(ld.itemListElement[0]!.position === 1 && ld.itemListElement[1]!.position === 2);
+});
+
+
+test('buildStoresDirectoryJsonLd clamps ratings above 5 to exactly 5', () => {
+  const json = buildStoresDirectoryJsonLd({
+    stores: [{ slug: 'x', name: 'X', ratingAvg: 9.9, ratingCount: 3 }],
+    origin: 'https://x.test',
+  });
+  const ld = JSON.parse(json!) as { itemListElement: Array<{ item: Record<string, unknown> }> };
+  assert.deepEqual(ld.itemListElement[0]!.item.aggregateRating, {
+    '@type': 'AggregateRating',
+    ratingValue: 5,
+    reviewCount: 3,
+  });
+});
+
+test('buildStoresDirectoryJsonLd escapes angles so store strings cannot break out of the script tag', () => {
+  const json = buildStoresDirectoryJsonLd({
+    stores: [{ slug: 'evil', name: '</script><script>alert(1)</script>', tagline: 'x' }],
+    origin: 'https://x.test',
+  });
+  assert.ok(json);
+  assert.ok(!json.includes('</script>'), 'raw </script> must never appear in the serialized block');
+});
+
+test('buildStoresDirectoryJsonLd returns null for empty / unusable lists (fail open)', () => {
+  assert.equal(buildStoresDirectoryJsonLd({ stores: [], origin: 'https://x.test' }), null);
+  assert.equal(
+    buildStoresDirectoryJsonLd({ stores: [{ name: '', slug: '' }], origin: 'https://x.test' }),
+    null
+  );
 });
