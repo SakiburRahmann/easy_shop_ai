@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MapPin, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { errorMessage, updateProfile } from '@/features/commerce/api';
+import { sortAddressesDefaultFirst } from '@/features/commerce/checkout-presentation';
 import { formatAddressLines, parseAddress, type Address } from '@/features/commerce/checkout-rules';
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage, RequireSignedIn } from '@/features/commerce/components/commerce-page';
@@ -13,15 +15,18 @@ import { Badge, Button, EmptyState, PageHeader } from '@/features/commerce/compo
 const MAX_ADDRESSES = 10;
 
 function AddressesView() {
+  const prefersReducedMotion = useReducedMotion();
   const { profile, refreshProfile } = useAuth();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const addresses = (profile?.savedAddresses ?? [])
-    .map((entry) => parseAddress(entry as Partial<Address>))
-    .filter((entry): entry is Address => entry !== null);
+  const addresses = sortAddressesDefaultFirst(
+    (profile?.savedAddresses ?? [])
+      .map((entry) => parseAddress(entry as Partial<Address>))
+      .filter((entry): entry is Address => entry !== null),
+  );
 
   async function save(next: Address[]) {
     setBusy(true);
@@ -65,24 +70,37 @@ function AddressesView() {
         description="Addresses used at checkout. Keep your most used one as the default."
         actions={
           <Button onClick={() => setAdding((open) => !open)} disabled={adding || addresses.length >= MAX_ADDRESSES}>
-            <Plus className="h-4 w-4" /> Add address
+            <Plus className="h-4 w-4" aria-hidden /> Add address
           </Button>
         }
       />
+
       {addresses.length >= MAX_ADDRESSES ? (
         <p className="mb-4 text-sm text-stone-600">You can save up to {MAX_ADDRESSES} addresses. Remove one to add another.</p>
       ) : null}
-      {adding ? (
-        <section className="mb-6 rounded-2xl border border-stone-200 bg-white p-6">
-          <h2 className="mb-4 font-serif text-lg text-stone-950">New address</h2>
-          <AddressForm onSubmit={(address) => upsert(address)} onCancel={() => setAdding(false)} />
-        </section>
-      ) : null}
+
+      <AnimatePresence initial={false}>
+        {adding ? (
+          <motion.section
+            key="new-address-panel"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="mb-6 rounded-lg border border-stone-200 bg-white p-6"
+          >
+            <h2 className="mb-4 font-serif text-lg text-stone-950">New address</h2>
+            <AddressForm onSubmit={(address) => upsert(address)} onCancel={() => setAdding(false)} />
+          </motion.section>
+        ) : null}
+      </AnimatePresence>
+
       {error ? (
-        <p className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700" role="alert">
+        <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700" role="alert">
           {error}
         </p>
       ) : null}
+
       {addresses.length === 0 && !adding ? (
         <EmptyState
           icon={<MapPin className="h-5 w-5" />}
@@ -91,8 +109,14 @@ function AddressesView() {
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {addresses.map((address) => (
-            <li key={address.id} className="rounded-2xl border border-stone-200 bg-white p-5">
+          {addresses.map((address, idx) => (
+            <motion.li
+              key={address.id}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.04 * Math.min(idx, 6), ease: [0.16, 1, 0.3, 1] }}
+              className="card-lift rounded-lg border border-stone-200 bg-white p-5"
+            >
               <div className="flex items-start justify-between gap-3">
                 <h3 className="font-medium text-stone-950">{address.label}</h3>
                 {address.isDefault ? <Badge tone="success">Default</Badge> : null}
@@ -117,7 +141,7 @@ function AddressesView() {
                   </Button>
                 </div>
               )}
-            </li>
+            </motion.li>
           ))}
         </ul>
       )}
