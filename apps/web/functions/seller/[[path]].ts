@@ -1,4 +1,5 @@
 import { normalizeSegments, resolveSellerAssetCandidates } from '../../src/lib/pages-routing';
+import { withNoindexRobots } from '../../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
@@ -33,8 +34,11 @@ export const onRequest = async (context: {
   );
   const headers = new Headers(assetRes.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
-  return new Response(method === 'HEAD' ? null : assetRes.body, {
-    status: 200,
-    headers,
-  });
+  if (method === 'HEAD') {
+    return new Response(null, { status: 200, headers });
+  }
+  // Private surface (seller studio + editor): noindex, follow for any crawler
+  // that ignores robots.txt (robots.txt deliberately ALLOWS this path now so
+  // Google can see the noindex — 2026-12-08 SEO audit).
+  return withNoindexRobots(new Response(assetRes.body, { status: 200, headers }));
 };

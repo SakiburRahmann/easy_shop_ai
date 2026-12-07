@@ -104,8 +104,17 @@ export const onRequest = async (context: {
         el.remove();
       },
     })
+    .on('link[rel="canonical"]', {
+      element(el) {
+        el.remove();
+      },
+    })
     .on('head', {
       element(el) {
+        // Canonical = THIS storefront URL (meta.ogUrl is subpage-aware:
+        // /store/<slug> or /store/<slug>/<page>). Storefronts previously
+        // shipped NO canonical at all (verified live 2026-12-08).
+        el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
         el.append(`<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
