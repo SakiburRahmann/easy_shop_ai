@@ -95,6 +95,61 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cx('skeleton rounded-md', className)} aria-hidden />;
 }
 
+/**
+ * Editorial section heading (owner 12-07 design directive): teal index
+ * numeral + uppercase eyebrow + serif display title, separated by a hairline
+ * rule, with an optional trailing link and data-driven `meta` count. Gives
+ * every marketplace section the same human-made rhythm instead of bare bold
+ * sans headings. Never filler: `meta` should carry live counts only.
+ */
+export function SectionHeading({
+  index,
+  eyebrow,
+  title,
+  meta,
+  actionHref,
+  actionLabel,
+  id,
+}: {
+  index?: string;
+  eyebrow?: string;
+  title: string;
+  meta?: string;
+  actionHref?: string;
+  actionLabel?: string;
+  id?: string;
+}) {
+  return (
+    <div className="mb-4">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        {index && (
+          <span className="font-mono text-xs font-semibold tabular-nums text-accent" aria-hidden>
+            {index}
+          </span>
+        )}
+        {eyebrow && (
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+            {eyebrow}
+          </span>
+        )}
+        <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-zinc-900">
+          {title}
+        </h2>
+        {meta && <span className="text-xs tabular-nums text-zinc-400">{meta}</span>}
+        {actionHref && actionLabel && (
+          <Link
+            href={actionHref}
+            className="link-underline ml-auto text-sm font-medium text-accent hover:text-accent-strong"
+          >
+            {actionLabel}
+          </Link>
+        )}
+      </div>
+      <div className="mt-2.5 h-px w-full bg-gradient-to-r from-zinc-200 via-zinc-200 to-transparent" />
+    </div>
+  );
+}
+
 export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
   const dim = size === 'sm' ? 14 : 18;
   return (

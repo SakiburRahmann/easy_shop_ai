@@ -61,14 +61,12 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 - Empty states get a concrete illustration (see `EmptyStateIllustration`) or concrete next-step
   copy — never "No data".
 
-#### 2.4.2 Marketplace wave 3 additions (GLM_6 — auth + header/hero polish)
+#### 2.4.2 Marketplace wave 3 additions (GLM_6 — editorial auth + header/CTA polish)
 
 Builds on motion v2 (`<Reveal>`, `.btn-motion`, storefront `sb-*`) — do not duplicate those.
 
 | Utility | What it does | Where to use |
 | --- | --- | --- |
-| `<Reveal index={n}>` on hero text | Headline/eyebrow/sub/CTAs cascade on load via the shared reveal system | Home hero text column |
-| `.hero-zoom` | 6s Ken Burns settle (scale 1→1.04), transform-only | Home hero (LCP-safe) |
 | `.pop-in` | 0.3s scale pop when a value changes | Cart badge (`key={count}` re-trigger) |
 | Header scroll shadow | `shadow-[0_6px_20px_-12px]` + border after 8px scroll | `site-header.tsx` |
 | Category tile hover cue | Icon `group-hover:scale-110` + teal underline draws from center | Category grids |

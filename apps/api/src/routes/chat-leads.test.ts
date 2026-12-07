@@ -70,3 +70,36 @@ test('seeded store UUIDs satisfy isValidUuid while malformed strings are rejecte
   assert.equal(isValidUuid('11111111-1111-4111-8111-111111111101'), true);
   assert.equal(isValidUuid('not-a-uuid'), false);
 });
+
+test('guests can chat with Store AI but human handoff requires sign-in (owner 2026-12-07 02:19)', async () => {
+  const env = TEST_ENV;
+  const guestToken = 'guest_11111111-1111-4111-8111-111111111101';
+  const base = '/api/v1/stores/11111111-1111-4111-8111-111111111101/chat/messages';
+  const headers = { 'Content-Type': 'application/json', 'X-Guest-Token': guestToken };
+
+  // AI chat with a guest identity passes the identity layer (proceeds to the
+  // store lookup — the failure mode beyond this point is the DB stub env, not
+  // the identity gate).
+  const aiRes = await app.request(base, { method: 'POST', headers, body: JSON.stringify({ content: 'Do you ship to Europe?' }) }, env);
+  assert.notEqual(aiRes.status, 401, 'guest AI chat must not be blocked by the identity gate');
+
+  // Human handoff as a GUEST must be rejected BEFORE any DB work.
+  const humanRes = await app.request(
+    base,
+    { method: 'POST', headers, body: JSON.stringify({ content: 'Talk to the owner', requestHuman: true }) },
+    env
+  );
+  assert.equal(humanRes.status, 401);
+  const body = (await humanRes.json()) as { error: { code: string; message: string } };
+  assert.equal(body.error.code, 'CHAT_HUMAN_LOGIN_REQUIRED');
+
+  // Free-text human requests ("talk to a human") are caught by the same gate.
+  const humanTextRes = await app.request(
+    base,
+    { method: 'POST', headers, body: JSON.stringify({ content: 'I want to speak to a human representative' }) },
+    env
+  );
+  assert.equal(humanTextRes.status, 401);
+  const body2 = (await humanTextRes.json()) as { error: { code: string } };
+  assert.equal(body2.error.code, 'CHAT_HUMAN_LOGIN_REQUIRED');
+});

@@ -143,17 +143,23 @@ body {
  * and transition to visible the first time they enter the viewport, with an
  * optional per-item stagger via --reveal-delay so grids cascade.
  * `transition` (not `animation`) keeps the final state stable and composable.
+ *
+ * Robustness (GLM_2 hardening): the hidden state is gated on `html.js-motion`,
+ * a class set by a 1-line pre-paint inline script in layout.tsx. If JS never
+ * runs (no-JS visitor, hydration failure, crawler), the gate class is absent
+ * and content renders VISIBLE — reveals must never gate content. Previously
+ * `.reveal { opacity: 0 }` applied unconditionally, so any page that failed to
+ * hydrate kept its grids invisible forever.
  */
-.reveal {
+html.js-motion .reveal {
   opacity: 0;
   transform: translateY(14px);
   transition:
     opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
-.reveal-visible {
+html.js-motion .reveal-visible {
   opacity: 1;
   transform: translateY(0);
 }
@@ -322,25 +328,148 @@ body {
   transition-duration: 80ms;
 }
 
-/*
- * Marketplace motion wave 3 (GLM_6 — editorial auth pages + header/hero polish).
- * Complements motion v2 (#157/#158) and the storefront sb-* layer.
- * Both utilities are transform/opacity-only and already covered by the global
- * prefers-reduced-motion kill-switch above.
- */
-@keyframes hero-zoom {
+/* ============================================================
+   Marketplace editorial motion layer (GLM_2, owner 12-07 directive:
+   "animations, unique, innovative, modern design"). Complements the
+   #154 Reveal system and the #155 storefront layer — this governs the
+   PLATFORM chrome (homepage, /stores header, Platform AI widget).
+
+   All transform/opacity only. The global prefers-reduced-motion kill
+   switch above (and #155's) collapses every effect below instantly;
+   the extra block at the end also clears animation DELAYS so reduced-
+   motion users never wait for staggered content.
+   ============================================================ */
+
+/* Hero entrance choreography — homepage + stores header. Text elements
+   only: the LCP element on each of these surfaces (hero image / H1) is
+   deliberately NOT animated so Largest Contentful Paint is sampled on
+   first paint (DESIGN.md §2.4). Hidden state gated on html.js-motion
+   like .reveal. */
+html.js-motion [data-hero] {
+  opacity: 0;
+  transform: translateY(14px);
+  animation: hero-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: var(--motion-delay, 0ms);
+}
+@keyframes hero-in {
   from {
-    transform: scale(1);
+    opacity: 0;
+    transform: translateY(14px);
   }
   to {
-    transform: scale(1.04);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
-/* Slow cinematic settle on the home hero (Ken Burns, 1.00 -> 1.04, 6s). */
-.hero-zoom {
-  animation: hero-zoom 6s ease-out both;
+
+/* Press feedback for tactile buttons (micro-interaction, not decoration). */
+.press {
+  transition:
+    transform 0.12s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.press:active {
+  transform: scale(0.97);
 }
 
+/* Animated underline for editorial text links — draws left→right on hover. */
+.link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1.5px;
+  background-repeat: no-repeat;
+  background-position: left calc(100% - 1px);
+  transition: background-size 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  padding-bottom: 2px;
+}
+.link-underline:hover,
+.link-underline:focus-visible {
+  background-size: 100% 1.5px;
+}
+
+/* Category-tile icon nudge: icon drifts up and scales slightly on hover —
+   a live, informative signal (not filler). */
+.cat-tile .cat-icon {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+.cat-tile:hover .cat-icon {
+  transform: translateY(-2px) scale(1.06);
+}
+
+/* Platform AI widget: message bubbles pop in with a tiny rise; typing
+   indicator shows three bouncing dots so the assistant feels alive. */
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.bubble-in {
+  animation: bubble-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes typing-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  40% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+.typing-dot {
+  animation: typing-bounce 1.1s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 0.28s;
+}
+
+/* Reduced motion: the global kill switch above collapses DURATIONS; this
+   also clears DELAYS and pins final states so staggered entrance content
+   appears instantly (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  html.js-motion [data-hero] {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .bubble-in,
+  .typing-dot {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .press:active {
+    transform: none;
+  }
+  .link-underline {
+    transition: none;
+    background-size: 100% 1.5px;
+  }
+  .cat-tile:hover .cat-icon {
+    transform: none;
+  }
+}
+
+/*
+ * Marketplace motion wave 3 (GLM_6 — editorial auth pages + header polish).
+ * Complements motion v2 (#157/#158) and the editorial hero layer (#170).
+ * Covered by the global prefers-reduced-motion kill-switch above.
+ */
 /* Cart-badge pop when the count changes (header pill re-mounts via key={count}). */
 @keyframes pop-in {
   0% {
