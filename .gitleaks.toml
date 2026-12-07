@@ -20,4 +20,11 @@ regexes = [
 ]
 paths = [
   '''\.env\.example$''',
+  # Firebase CLIENT configuration (owner-provisioned, apps/mobile/google-services.json).
+  # Public-by-design per Google's Android docs: the AIza key identifies the app
+  # to Firebase and is NOT a credential — access is controlled by Firebase
+  # security rules + the console's API restrictions, not key secrecy.
+  # Google instructs committing this file. Server-side service-account keys
+  # (firebase-adminsdk JSON) remain scanned and are NOT covered by this entry.
+  '''(^|/)google-services\.json$''',
 ]
