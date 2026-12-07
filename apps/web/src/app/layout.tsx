@@ -76,6 +76,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+        {/* Motion gate (globals.css): JS is available, so CSS may set pre-reveal
+            hidden states for .reveal / [data-hero] elements. Set BEFORE first
+            paint to avoid a flash of visible-then-hidden. No-JS visitors and
+            failed hydrations never get the class → content always visible
+            (reveals must never gate content). */}
+        <script
+          dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js-motion');" }}
+        />
       </head>
       <body className="min-h-screen antialiased">
         <AppProviders>

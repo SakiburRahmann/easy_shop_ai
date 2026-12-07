@@ -260,7 +260,7 @@ export function PlatformAiWidget() {
           <div key={i} className={cx('flex flex-col', turn.role === 'user' ? 'items-end' : 'items-start')}>
             <div
               className={cx(
-                'max-w-[88%] rounded-2xl px-3 py-2 text-sm',
+                'bubble-in max-w-[88%] rounded-2xl px-3 py-2 text-sm',
                 turn.role === 'user'
                   ? 'bg-ink text-white'
                   : 'border border-zinc-200 bg-white text-zinc-800 shadow-sm',
@@ -321,8 +321,11 @@ export function PlatformAiWidget() {
 
         {busy && (
           <div className="flex justify-start">
-            <div className="rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-sm">
-              Thinking…
+            <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-sm">
+              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+              <span className="sr-only">Assistant is thinking</span>
             </div>
           </div>
         )}
