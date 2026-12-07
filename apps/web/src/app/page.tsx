@@ -309,7 +309,7 @@ export default function HomePage() {
         </p>
         <Link
           href="/sell"
-          className="mt-6 inline-block rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
+          className="btn-motion mt-6 inline-block rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
         >
           Become a seller
         </Link>
