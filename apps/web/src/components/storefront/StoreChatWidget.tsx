@@ -62,6 +62,36 @@ export function StoreChatWidget({
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
+  // Owner directive 2026-12-07: chat history must survive closing the widget
+  // and navigating the site. Per-store localStorage cache is hydrated on open
+  // and synced whenever a newer conversation arrives; an empty server response
+  // never wipes a non-empty cache.
+  useEffect(() => {
+    if (!isOpen) return;
+    const cacheKey = `esai_chat_${store.id}`;
+    let cached: { messages?: ChatMessageDTO[] } = {};
+    try {
+      cached = JSON.parse(window.localStorage.getItem(cacheKey) ?? '{}');
+    } catch {}
+    const cachedMsgs = Array.isArray(cached.messages) ? cached.messages : [];
+    if (cachedMsgs.length > 0) {
+      setMessages((prev) => (prev.length > 0 ? prev : cachedMsgs));
+    }
+    return () => {};
+  }, [isOpen, store.id]);
+
+  const persistChat = useCallback(
+    (msgs: ChatMessageDTO[]) => {
+      try {
+        window.localStorage.setItem(
+          `esai_chat_${store.id}`,
+          JSON.stringify({ messages: msgs.slice(-100) })
+        );
+      } catch {}
+    },
+    [store.id]
+  );
+
   const loadChat = useCallback(async () => {
     if (demoMode && !user) {
       setConversation((prev) =>
@@ -111,7 +141,10 @@ export function StoreChatWidget({
     try {
       const data = await fetchCustomerStoreChat(store.id);
       setConversation(data.conversation);
-      setMessages(data.messages);
+      if ((data.messages?.length ?? 0) > 0) {
+        setMessages(data.messages);
+        persistChat(data.messages);
+      }
     } catch (err) {
       setChatError(err instanceof Error ? err.message : 'Could not load store chat');
     } finally {
@@ -137,6 +170,10 @@ export function StoreChatWidget({
     }, 5000);
     return () => clearInterval(timer);
   }, [isOpen, demoMode, user, store.id]);
+
+  useEffect(() => {
+    if (isOpen && messages.length > 0) persistChat(messages);
+  }, [isOpen, messages, persistChat]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
