@@ -11,6 +11,8 @@ import {
   resolveOrderAssetCandidates,
   resolvePagesApiOrigin,
   resolveProductAssetCandidates,
+  isFacetedSearchQuery,
+  resolveSearchAssetCandidates,
   resolveSellerAssetCandidates,
   resolveStoreAssetCandidates,
   resolveStorefrontSeoFallbacks,
@@ -174,4 +176,25 @@ test('buildProductSeoMetadata uses the env-derived OG fallback only when the pro
     product: { title: 'Desk Lamp', images: ['https://cdn.example.com/lamp.jpg'] },
   });
   assert.equal(withImage.ogImage, 'https://cdn.example.com/lamp.jpg');
+});
+
+test('resolveSearchAssetCandidates prefers the extensionless export and falls back safely', () => {
+  const candidates = resolveSearchAssetCandidates();
+  assert.equal(candidates[0], '/search');
+  assert.ok(candidates.includes('/search.html'));
+  assert.ok(candidates.includes('/index.html'));
+});
+
+test('isFacetedSearchQuery: any param (even empty-valued) makes the URL faceted', () => {
+  // Clean /search must stay indexable.
+  assert.equal(isFacetedSearchQuery(new URLSearchParams('')), false);
+  // Faceted variants — infinite URL space — must noindex.
+  assert.equal(isFacetedSearchQuery(new URLSearchParams('q=headphones')), true);
+  assert.equal(
+    isFacetedSearchQuery(new URLSearchParams('categoryId=electronics-tech&minPriceCents=1000')),
+    true
+  );
+  // Empty-valued param is still a variant (canonical /search covers it).
+  assert.equal(isFacetedSearchQuery(new URLSearchParams('sort=')), true);
+  assert.equal(isFacetedSearchQuery(new URLSearchParams('page=2')), true);
 });

@@ -102,8 +102,22 @@ export const onRequest = async (context: {
         el.remove();
       },
     })
+    .on('link[rel="canonical"]', {
+      element(el) {
+        el.remove();
+      },
+    })
     .on('head', {
       element(el) {
+        // Canonical = THIS product URL (meta.ogUrl). The static shell ships
+        // canonical /product (the placeholder) for EVERY /product/<slug> —
+        // verified on production 2026-12-08: that collapsed all product URLs
+        // to the stub for non-JS crawlers and fought the sitemap. The bare
+        // placeholder itself (slug === 'index') keeps its shell canonical
+        // (/product), which is already self-canonical there.
+        if (slug !== 'index') {
+          el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        }
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
         el.append(`<meta property="og:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
