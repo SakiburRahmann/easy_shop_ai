@@ -13,6 +13,7 @@ import {
   UpdateProductSchema,
   UpdateStoreSchema,
   UpsertShippingProfileSchema,
+  UpdateDiscountSchema,
   createDefaultAst,
   isValidCategoryPair,
 } from '@easyshop/shared';
@@ -1052,7 +1053,7 @@ sellerRoutes.patch('/seller/stores/:storeId/discounts/:discountId', requireAuth,
   const storeId = c.req.param('storeId');
   const discountId = assertUuidParam(c.req.param('discountId'), 'discount');
   await assertStoreOwner(c, storeId);
-  const body = await parseJsonBody(c, CreateDiscountSchema.partial());
+  const body = await parseJsonBody(c, UpdateDiscountSchema);
   const admin = createAdminClient(c.env);
   const updates: Record<string, unknown> = {};
   if (body.code !== undefined) updates.code = body.code;
