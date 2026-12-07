@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, SectionHeading, StarRating } from '@/components/ui';
 import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
@@ -25,6 +25,7 @@ export interface PdpReview {
   rating: number;
   title: string | null;
   body: string;
+  verifiedPurchase?: boolean;
   customerName?: string;
   createdAt: string;
   helpfulCount?: number;
@@ -842,8 +843,14 @@ export function ProductDetail({
                     return (
                       <li key={r.id} className="py-4">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-zinc-900">
+                          <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
                             {r.customerName ?? 'Verified buyer'}
+                            {r.verifiedPurchase && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                                <BadgeCheck className="h-3 w-3" aria-hidden />
+                                Verified purchase
+                              </span>
+                            )}
                           </span>
                           <span className="text-xs text-zinc-500">{formatDate(r.createdAt)}</span>
                         </div>
