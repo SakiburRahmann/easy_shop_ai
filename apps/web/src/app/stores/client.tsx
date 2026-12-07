@@ -7,6 +7,7 @@
  */
 
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
+import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -245,20 +246,21 @@ function DirectoryInner() {
             {formatCountLabel(meta?.total ?? stores.length, 'store')}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stores.map((store) => (
-              <StoreCard
-                key={store.id}
-                store={store}
-                initialFollowing={followedIds.has(store.id)}
-                onFollowChange={(storeId, following) => {
-                  setFollowedIds((prev) => {
-                    const next = new Set(prev);
-                    if (following) next.add(storeId);
-                    else next.delete(storeId);
-                    return next;
-                  });
-                }}
-              />
+            {stores.map((store, i) => (
+              <Reveal key={store.id} index={i} className="h-full">
+                <StoreCard
+                  store={store}
+                  initialFollowing={followedIds.has(store.id)}
+                  onFollowChange={(storeId, following) => {
+                    setFollowedIds((prev) => {
+                      const next = new Set(prev);
+                      if (following) next.add(storeId);
+                      else next.delete(storeId);
+                      return next;
+                    });
+                  }}
+                />
+              </Reveal>
             ))}
           </div>
           {(meta?.totalPages ?? 1) > 1 && (
