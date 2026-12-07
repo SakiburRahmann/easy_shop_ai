@@ -95,6 +95,22 @@ export default function AppPage() {
             All releases
           </a>
         </div>
+        <div className="mt-8 hidden items-center justify-center gap-4 sm:flex">
+          <span className="rounded-2xl bg-white p-3 shadow-lg">
+            {/* Static asset generated from this page's URL (public/app-qr.svg) —
+                zero runtime cost; regenerate only if the /app route ever moves. */}
+            <img
+              src="/app-qr.svg"
+              alt="QR code — scan with your phone camera to open this download page"
+              className="h-28 w-28"
+              loading="lazy"
+              decoding="async"
+            />
+          </span>
+          <p className="max-w-[13rem] text-left text-sm leading-relaxed text-zinc-300">
+            On desktop right now? Point your phone camera here to grab the app.
+          </p>
+        </div>
         <p className="mt-4 text-xs text-zinc-400">
           Requires Android 8.0 or newer &middot; signed build from CI &middot; direct APK install
         </p>
