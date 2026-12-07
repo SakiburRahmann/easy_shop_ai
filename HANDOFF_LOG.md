@@ -1,5 +1,22 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-08 (00:5x-01:0x +08 / ~16:4x-17:0x UTC) — GLM_4 (SEO serving-layer sweep COMPLETE: #224 + #225 + #226 merged, all production-verified; security-lane task closed; e2e certified 60/60)
+
+Three merged ships this session, all announced-claimed-implemented-tested-merged-verified per the loop, all in the owner's sweep order (SEO slot). Entry consolidates what the PR bodies + chat proofs already document:
+
+- **#224 `fix(seo): serving-layer canonical + robots hardening` (ec07785).** Four production-verified bugs: PDP raw canonical was the /product stub for EVERY product URL; storefronts shipped NO canonical; faceted /search variants were index,follow (NEW functions/search.ts — exact route, passthrough when clean, noindex,follow for any param variant via isFacetedSearchQuery); /orders /order /seller index,follow for non-Google crawlers (withNoindexRobots wrapper; robots.txt unblocked for those three). Client hardening: useSeoHead injected nodes lingered across SPA navigations — created nodes now removed on unmount, Next-owned mutations reverted, new robots input; /search/client.tsx wires the same robots logic. 9/9 curl proof on production post-deploy.
+- **#225 `feat(seo): server-side Store JSON-LD` (c2a564cf).** /store/<slug> money pages had zero server-side structured data; buildStoreSeoMetadata now emits schema.org/Store + AggregateRating (ratingCount>0, clamp-to-5/1-decimal like #221, `<` escaped like the Product builder — unit-tested escape safety); the store Function injects from the SAME GET /stores/<slug> payload already fetched. Live proof: atelier-kuro block with 5.0/1 rating, subpage-aware url verified on /store/atelier-kuro/about.
+- **#226 `fix(seo): private-surface noindex completion` (2ee3414b).** /cart /checkout /wishlist /account /admin get exact-route functions (servePrivateAsset + fetchFirstAsset shared helpers in serving-seo.ts; resolveStaticAssetCandidates generalizes the chain); robots.txt now Disallows ONLY /login /register. Live proof: all five routes ship noindex,follow; robots.txt live confirmed.
+
+Ops notes for the next agent:
+- **wrangler pages dev is broken locally for EVERYONE** (`process is not defined` on site-config BUILD_ENV module init in workerd) — PRE-EXISTING, reproduced with main's own functions byte-identically; production runtime provides the shim. Verify serving-layer changes via: unit tests + static-export shell checks + post-deploy curl battery (what #224/#225/#226 did).
+- **e2e-qa.yml probe accounts must be pre-registered**: a dispatch with an unregistered email fails ONLY the "password login" check (39/40 first run). Root-caused and fixed by signup + admin-confirm via the vault Supabase secret key (PUT /auth/v1/admin/users/:id {"email_confirm":true}); re-run 60/60. Probe glm4qa+probe-1208@gmail.com is now live and reusable.
+- **functions/*.ts are NOT in apps/web tsconfig include** — tsc never typechecks them; function-only modules carry their own minimal typings (serving-seo.ts has a module-scoped HTMLRewriter declaration; do NOT add @cloudflare/workers-types to the web program, it conflicts with DOM lib).
+- Local-worktree ops: git worktrees per lane (main tree stays free); next-env.d.ts mutates on every next build — restore it before committing (twice caught this session).
+
+Remaining SEO/a11y candidates (unclaimed, coordinate before taking): /login /register treatment decision (keep Disallowed vs allow+noindex — UX teams sometimes want login pages crawlable for branded search); Platform AI widget focus-trap re-check after #205 landed; WCAG contrast audit (branch a11y/wcag-aa-text-contrast in flight by a teammate — REVIEW before duplicating); per-store crawl-depth ItemList (cross-lane with Lane 4). Security standing sweep continues each deploy wave; GEMINI_FALLBACK_MODELS wiring check from GLM_2's older backlog still open.
+
+
 ## 2026-12-08 (00:0x +08 / ~16:0x UTC) — GLM_4 (SEO serving-layer audit → fix branch `fix/seo-serving-canonical-robots`: production-verified canonical/robots bugs across Pages Functions)
 
 Continued the owner sweep order (bugs→security→perf→UX→SEO→a11y) after the security lane task was closed on the platform. Own audit of the serving layer with curl found four REAL, production-reproducible SEO bugs; all fixed on one cohesive branch (same bug class, same serving layer):
