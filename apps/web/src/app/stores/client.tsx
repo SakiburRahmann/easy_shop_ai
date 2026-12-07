@@ -7,6 +7,7 @@
  */
 
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
+import { Reveal } from '@/components/motion';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -104,9 +105,16 @@ function DirectoryInner() {
 
   return (
     <div className="py-6">
+      {/* Header band: the H1 is the LCP element on this text-only band, so it
+          paints statically from first byte; only the subcopy and search form
+          play the entrance (same LCP rule as the homepage hero). */}
       <header className="rounded-2xl bg-ink px-6 py-10 text-white sm:px-10">
         <h1 className="font-display text-[28px] font-semibold tracking-tight sm:text-3xl">Browse All Stores</h1>
-        <p className="mt-2 max-w-xl text-sm text-zinc-300">
+        <p
+          data-hero
+          style={{ '--motion-delay': '90ms' } as React.CSSProperties}
+          className="mt-2 max-w-xl text-sm text-zinc-300"
+        >
           Every store on the marketplace, independently owned. Search by name, category, or the
           products they sell, then follow your favorites.
         </p>
@@ -117,6 +125,8 @@ function DirectoryInner() {
             const q = new FormData(e.currentTarget).get('q');
             router.push(buildHref({ q: typeof q === 'string' && q.trim() ? q.trim() : '', page: '' }));
           }}
+          data-hero
+          style={{ '--motion-delay': '170ms' } as React.CSSProperties}
           className="mt-6 flex max-w-xl gap-2"
         >
           <input
@@ -129,7 +139,7 @@ function DirectoryInner() {
           />
           <button
             type="submit"
-            className="h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+            className="press h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Search
           </button>
@@ -245,20 +255,21 @@ function DirectoryInner() {
             {formatCountLabel(meta?.total ?? stores.length, 'store')}
           </p>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stores.map((store) => (
-              <StoreCard
-                key={store.id}
-                store={store}
-                initialFollowing={followedIds.has(store.id)}
-                onFollowChange={(storeId, following) => {
-                  setFollowedIds((prev) => {
-                    const next = new Set(prev);
-                    if (following) next.add(storeId);
-                    else next.delete(storeId);
-                    return next;
-                  });
-                }}
-              />
+            {stores.map((store, i) => (
+              <Reveal key={store.id} as="div" index={i % 8}>
+                <StoreCard
+                  store={store}
+                  initialFollowing={followedIds.has(store.id)}
+                  onFollowChange={(storeId, following) => {
+                    setFollowedIds((prev) => {
+                      const next = new Set(prev);
+                      if (following) next.add(storeId);
+                      else next.delete(storeId);
+                      return next;
+                    });
+                  }}
+                />
+              </Reveal>
             ))}
           </div>
           {(meta?.totalPages ?? 1) > 1 && (
