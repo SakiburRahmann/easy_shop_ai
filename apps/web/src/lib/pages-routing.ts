@@ -395,3 +395,77 @@ export function buildStoresDirectoryJsonLd(input: {
   };
   return JSON.stringify(ld).replace(/</g, '\\u003c');
 }
+
+/**
+ * Public Lane 3 surfaces whose static shells bake correct per-route
+ * `<title>` / `<meta name="description">` but still bleed the ROOT LAYOUT's
+ * homepage og and twitter meta tags (generic title/description + og:url of the
+ * bare origin) into the raw HTML every non-JS social/preview crawler sees.
+ * Verified on production 2026-12-08 (GLM_2 cycle 8): /search /stores
+ * /compare /app all served the homepage's og block; the PDP got per-slug
+ * social meta in #224, these four routes did not.
+ *
+ * The builder emits the SAME title/description strings the routes declare in
+ * their static `metadata` (page.tsx files) so the server-injected og block
+ * always agrees with the page the client renders. og:title uses the
+ * established " — EasyShop AI" suffix convention (buildProductSeoMetadata /
+ * buildStoreSeoMetadata), not the layout's "%s | EasyShop AI" <title> pipe.
+ */
+export type PublicLane3Route = 'search' | 'stores' | 'compare' | 'app';
+
+export interface RouteSeoMetadata {
+  title: string;
+  description: string;
+  ogImage: string;
+  ogUrl: string;
+  ogType: 'website';
+}
+
+const PUBLIC_ROUTE_SEO_CONTENT: Record<PublicLane3Route, { title: string; description: string }> = {
+  search: {
+    title: 'Search products & stores — EasyShop AI',
+    description:
+      'Search the EasyShop AI marketplace with multi-facet filters — category, price, rating, store, and more. Find exactly what you need, fast.',
+  },
+  stores: {
+    title: 'Stores directory — EasyShop AI',
+    description:
+      'Browse independent stores on EasyShop AI — from boutiques to specialists. Visit a store, chat with its AI assistant, and shop its full catalog.',
+  },
+  compare: {
+    title: 'Compare products side by side — EasyShop AI',
+    description:
+      'Compare up to 4 products side by side — price, variants, wholesale tiers, ratings, and store info — and pick the best option with confidence.',
+  },
+  app: {
+    title: 'Get the app — EasyShop AI for Android',
+    description:
+      'Download the official EasyShop AI Android app: shop the marketplace, track orders, chat with store AIs and compare products on the go.',
+  },
+};
+
+/** Shared brand OG image served from the site itself (relative to origin). */
+export const ROUTE_OG_IMAGE_PATH = '/images/marketplace-hero.jpg';
+
+/**
+ * Pure, function-safe social metadata for a public Lane 3 route.
+ * Throws on an unknown route (a programming error, never a runtime condition)
+ * so a typo fails loudly in tests instead of shipping homepage tags again.
+ */
+export function buildRouteSeoMetadata(input: {
+  route: PublicLane3Route;
+  siteOrigin: string;
+}): RouteSeoMetadata {
+  const content = PUBLIC_ROUTE_SEO_CONTENT[input.route];
+  if (!content) {
+    throw new Error(`buildRouteSeoMetadata: unknown route "${String(input.route)}"`);
+  }
+  const baseOrigin = input.siteOrigin.replace(/\/+$/, '');
+  return {
+    title: content.title,
+    description: content.description,
+    ogImage: `${baseOrigin}${ROUTE_OG_IMAGE_PATH}`,
+    ogUrl: `${baseOrigin}/${input.route}`,
+    ogType: 'website',
+  };
+}

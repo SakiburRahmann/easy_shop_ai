@@ -1,7 +1,9 @@
 import {
+  buildRouteSeoMetadata,
   isFacetedSearchQuery,
   resolveSearchAssetCandidates,
 } from '../src/lib/pages-routing';
+import { withRouteSocialMeta } from '../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
@@ -21,13 +23,17 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
  * Exact-route Pages Function for /search (file-based routing: functions/search.ts
  * intercepts ONLY /search, never /search/<other>).
  *
+ * Social meta (2026-12-08 SEO audit, GLM_2 cycle 8): the static shell baked
+ * correct per-route <title>/<meta description> but still carried the root
+ * layout's HOMEPAGE og and twitter meta tags (generic title + og:url of the bare
+ * origin) — what every non-JS social/preview crawler saw. Both the clean URL
+ * and faceted variants now get a per-route og/twitter set with og:url=/search
+ * (matching the canonical convention: faceted variants canonicalize to /search).
+ *
  * Query-param variants of the search page are infinite URL space (q, category,
  * price, rating, sort, page...): they ship `robots: noindex, follow` while the
  * canonical stays /search, so crawlers keep following result links without
- * indexing one URL per filter combination. The clean /search URL passes the
- * asset through UNTOUCHED (no HTMLRewriter pass, zero rewrite overhead) —
- * verified gap: production served `index, follow` for faceted variants
- * (2026-12-08 SEO audit, GLM_4).
+ * indexing one URL per filter combination (2026-12-08 SEO audit, GLM_4).
  */
 export const onRequest = async (context: {
   request: Request;
@@ -49,22 +55,29 @@ export const onRequest = async (context: {
     return new Response(null, { status: 200, headers });
   }
 
-  // Clean /search: passthrough.
-  if (!isFacetedSearchQuery(url.searchParams)) {
-    return new Response(assetRes.body, { status: 200, headers });
+  const meta = buildRouteSeoMetadata({ route: 'search', siteOrigin: url.origin });
+
+  // Faceted variant: remove the shell's robots meta, append noindex, follow,
+  // on top of the per-route social meta (chained HTMLRewriter passes).
+  if (isFacetedSearchQuery(url.searchParams)) {
+    const withSocial = withRouteSocialMeta(
+      new Response(assetRes.body, { status: 200, headers }),
+      meta
+    );
+    return new HTMLRewriter()
+      .on('meta[name="robots"]', {
+        element(el) {
+          el.remove();
+        },
+      })
+      .on('head', {
+        element(el) {
+          el.append('<meta name="robots" content="noindex, follow" />', { html: true });
+        },
+      })
+      .transform(withSocial);
   }
 
-  // Faceted variant: remove the shell's robots meta, append noindex, follow.
-  return new HTMLRewriter()
-    .on('meta[name="robots"]', {
-      element(el) {
-        el.remove();
-      },
-    })
-    .on('head', {
-      element(el) {
-        el.append('<meta name="robots" content="noindex, follow" />', { html: true });
-      },
-    })
-    .transform(new Response(assetRes.body, { status: 200, headers }));
+  // Clean /search: per-route social meta (og:url=/search, canonical stays /search).
+  return withRouteSocialMeta(new Response(assetRes.body, { status: 200, headers }), meta);
 };

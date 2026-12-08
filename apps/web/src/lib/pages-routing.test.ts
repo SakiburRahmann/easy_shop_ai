@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildProductSeoMetadata,
+  buildRouteSeoMetadata,
   buildStoresDirectoryJsonLd,
   buildStoreSeoMetadata,
   DEFAULT_OG_IMAGE_PRODUCT,
@@ -327,4 +328,46 @@ test('buildStoresDirectoryJsonLd returns null for empty / unusable lists (fail o
     buildStoresDirectoryJsonLd({ stores: [{ name: '', slug: '' }], origin: 'https://x.test' }),
     null
   );
+});
+
+// --- buildRouteSeoMetadata (2026-12-08 cycle 8: per-route og/twitter serving layer) ---
+
+test('buildRouteSeoMetadata emits the static page title+description for every public route', () => {
+  for (const route of ['search', 'stores', 'compare', 'app'] as const) {
+    const meta = buildRouteSeoMetadata({ route, siteOrigin: 'https://easyshopai.pages.dev' });
+    assert.equal(meta.ogType, 'website');
+    assert.ok(meta.title.endsWith('— EasyShop AI'), `${route} og:title uses the team suffix`);
+    assert.ok(meta.description.length > 40, `${route} og:description is the real page copy`);
+    assert.ok(!meta.description.includes('Discover products and independent stores'),
+      `${route} must NOT ship the homepage's generic description`);
+  }
+  assert.equal(buildRouteSeoMetadata({ route: 'search', siteOrigin: 'https://x.test' }).title,
+    'Search products & stores — EasyShop AI');
+  assert.equal(buildRouteSeoMetadata({ route: 'stores', siteOrigin: 'https://x.test' }).title,
+    'Stores directory — EasyShop AI');
+  assert.equal(buildRouteSeoMetadata({ route: 'compare', siteOrigin: 'https://x.test' }).title,
+    'Compare products side by side — EasyShop AI');
+  assert.equal(buildRouteSeoMetadata({ route: 'app', siteOrigin: 'https://x.test' }).title,
+    'Get the app — EasyShop AI for Android');
+});
+
+test('buildRouteSeoMetadata builds absolute og:url and og:image from the site origin', () => {
+  const meta = buildRouteSeoMetadata({ route: 'stores', siteOrigin: 'https://easyshopai.pages.dev/' });
+  assert.equal(meta.ogUrl, 'https://easyshopai.pages.dev/stores');
+  assert.equal(meta.ogImage, 'https://easyshopai.pages.dev/images/marketplace-hero.jpg');
+  const app = buildRouteSeoMetadata({ route: 'app', siteOrigin: 'https://preview.example.pages.dev' });
+  assert.equal(app.ogUrl, 'https://preview.example.pages.dev/app');
+  assert.equal(app.ogImage, 'https://preview.example.pages.dev/images/marketplace-hero.jpg');
+});
+
+test('buildRouteSeoMetadata throws on an unknown route (fail loud, not homepage bleed)', () => {
+  assert.throws(() =>
+    buildRouteSeoMetadata({ route: 'nope' as 'search', siteOrigin: 'https://x.test' })
+  );
+});
+
+test('escapeHtmlAttr neutralizes &, quotes and angles in meta content values', async () => {
+  const { escapeHtmlAttr } = await import('./serving-seo');
+  assert.equal(escapeHtmlAttr('Search products & stores'), 'Search products &amp; stores');
+  assert.equal(escapeHtmlAttr('a"b<c>d'), 'a&quot;b&lt;c&gt;d');
 });

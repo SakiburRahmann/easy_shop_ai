@@ -89,3 +89,62 @@ export function withNoindexRobots(response: Response): Response {
     })
     .transform(response);
 }
+
+/** Attribute-safe HTML escaping for meta content (same rules as product/[[slug]].ts). */
+export function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export interface RouteSocialMeta {
+  title: string;
+  description: string;
+  ogImage: string;
+  ogUrl: string;
+}
+
+/**
+ * Replace the root-layout homepage og and twitter meta bleed with per-route social
+ * metadata on a static shell (2026-12-08 SEO audit, GLM_2 cycle 8): every
+ * `meta[property^="og:"]` and `meta[name^="twitter:"]` in the shell is removed
+ * and exactly one fresh set is appended — remove-then-append, the established
+ * pattern in functions/product (same escaping rules, same tag set minus the
+ * per-product bits). The shells' `<title>` and `<meta name="description">`
+ * are already per-route correct (baked by Next static metadata) and stay
+ * untouched. twitter:card is re-appended as summary_large_image so the tag
+ * ORDER after rewrite matches the PDP's (card first).
+ */
+export function withRouteSocialMeta(response: Response, meta: RouteSocialMeta): Response {
+  const t = escapeHtmlAttr(meta.title);
+  const d = escapeHtmlAttr(meta.description);
+  const i = escapeHtmlAttr(meta.ogImage);
+  const u = escapeHtmlAttr(meta.ogUrl);
+  return new HTMLRewriter()
+    .on('meta[property^="og:"]', {
+      element(el) {
+        el.remove();
+      },
+    })
+    .on('meta[name^="twitter:"]', {
+      element(el) {
+        el.remove();
+      },
+    })
+    .on('head', {
+      element(el) {
+        el.append(`<meta property="og:title" content="${t}" />`, { html: true });
+        el.append(`<meta property="og:description" content="${d}" />`, { html: true });
+        el.append(`<meta property="og:image" content="${i}" />`, { html: true });
+        el.append(`<meta property="og:url" content="${u}" />`, { html: true });
+        el.append(`<meta property="og:type" content="website" />`, { html: true });
+        el.append(`<meta name="twitter:card" content="summary_large_image" />`, { html: true });
+        el.append(`<meta name="twitter:title" content="${t}" />`, { html: true });
+        el.append(`<meta name="twitter:description" content="${d}" />`, { html: true });
+        el.append(`<meta name="twitter:image" content="${i}" />`, { html: true });
+      },
+    })
+    .transform(response);
+}
