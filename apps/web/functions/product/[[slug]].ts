@@ -129,7 +129,17 @@ export const onRequest = async (context: {
         el.append(`<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta name="twitter:image" content="${escapeHtmlAttr(meta.ogImage)}" />`, { html: true });
         if (meta.jsonLd) {
-          el.append(`<script type="application/ld+json">${meta.jsonLd}</script>`, { html: true });
+          // id="easyshop-jsonld" is the CLIENT's default jsonLdId in
+          // useSeoHead (src/lib/seo-head.ts). The contract: the server block
+          // carries that exact id so the hook finds and REPLACES it on
+          // hydration — exactly one Product block at all times. Without it,
+          // the client appended a SECOND Product block after hydration (two
+          // entities for one page — Google rich-result ambiguity; measured on
+          // production 2026-12-08). Same pattern as functions/stores.ts
+          // (id="easyshop-jsonld-stores"). The builder emits jsonLd only for
+          // real products, matching the client's isRealProduct gate, so the
+          // placeholder never ships a block for the hook to clear.
+          el.append(`<script type="application/ld+json" id="easyshop-jsonld">${meta.jsonLd}</script>`, { html: true });
         }
       },
     })

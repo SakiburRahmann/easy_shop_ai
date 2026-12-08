@@ -48,6 +48,11 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string): vo
 }
 
 export function useSeoHead(input: SeoHeadInput): void {
+  // Default jsonLdId CONTRACT (2026-12-08): server-side injectors that target
+  // a page whose client also renders JSON-LD here MUST emit their block with
+  // this exact id (functions/product/[[slug]].ts does; functions/stores.ts
+  // passes its own id via jsonLdId on the /stores client). The hook replaces
+  // by id — an unmatched server block would DUPLICATE after hydration.
   const { title, description, canonicalPath, robots, jsonLd, jsonLdId = 'easyshop-jsonld' } = input;
   const jsonLdJson = jsonLd ? JSON.stringify(jsonLd) : '';
 
