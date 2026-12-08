@@ -21,6 +21,8 @@
     "next-env.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
+    "functions/**/*.ts",
+    "functions/**/*.d.ts",
     ".next/types/**/*.ts"
   ],
   "exclude": [
