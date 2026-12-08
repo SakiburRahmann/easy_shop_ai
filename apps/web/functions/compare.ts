@@ -1,5 +1,5 @@
 import { buildRouteSeoMetadata, resolveStaticAssetCandidates } from '../src/lib/pages-routing';
-import { withRouteSocialMeta } from '../src/lib/serving-seo';
+import { fetchFirstAsset, withRouteSocialMeta } from '../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
@@ -14,6 +14,13 @@ interface Env {
  * with the per-route set (og:url=/compare, canonical agrees); title/description/
  * canonical untouched. No API dependency — the metadata is static, so unlike
  * stores.ts there is no fail-open path here: the rewrite always applies.
+ *
+ * P0 incident fix (2026-12-08): this file originally CALLED fetchFirstAsset()
+ * without importing or defining it. The Pages Functions esbuild bundle leaves
+ * such a call site as a free identifier, so the worker threw ReferenceError at
+ * runtime (Cloudflare error 1101) and /compare returned HTTP 500 from deploy
+ * 3f65a22 until this fix. The functions directory is now type-checked via the
+ * web tsconfig include, so an undefined identifier can no longer reach production.
  */
 export const onRequest = async (context: {
   request: Request;
