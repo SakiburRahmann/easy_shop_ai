@@ -1,9 +1,11 @@
 import {
+  buildRouteSeoMetadata,
   buildStoresDirectoryJsonLd,
   resolvePagesApiOrigin,
   resolveStaticAssetCandidates,
   type StoresDirectorySeoStore,
 } from '../src/lib/pages-routing';
+import { withRouteSocialMeta } from '../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
@@ -25,25 +27,30 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
  * Exact-route Pages Function for /stores (file-based routing: functions/stores.ts
  * intercepts ONLY /stores, never /stores/<other>).
  *
- * Clean /stores: injects a schema.org/ItemList JSON-LD block built from the
- * SAME API payload the client directory fetches (featured sort, limit 24,
- * page 1) so crawlers that do not execute JS see the actual directory
- * contents — store names, canonical /store/<slug> URLs, ratings — instead of
- * a bare static shell (2026-12-08 SEO audit; completes the #224/#225
- * serving-layer story, upgrades #221's client-only block to the serving
- * layer). The injected script carries id="easyshop-jsonld-stores": the
- * client hook (useSeoHead) finds and REPLACES it on hydration, so exactly
- * one ItemList block exists at all times and SPA filter changes keep
- * updating the block exactly as #221 designed.
+ * Clean /stores ships TWO serving-layer upgrades, both invisible to JS browsers
+ * (the client hook takes over on hydration):
+ * 1. Social meta (2026-12-08 SEO audit, GLM_2 cycle 8): the shell carried the
+ *    root layout's HOMEPAGE og and twitter meta tags — generic title/description and
+ *    og:url of the bare origin — so every non-JS social/preview crawler saw the
+ *    homepage identity on a /stores share. The static <title>/<meta
+ *    description> are already per-route correct and stay untouched; og/twitter
+ *    are replaced remove-then-append with og:url=/stores (canonical agrees).
+ *    Applied UNCONDITIONALLY on the clean URL: this data is static, it must not
+ *    depend on the API call staying healthy.
+ * 2. schema.org/ItemList JSON-LD built from the SAME API payload the client
+ *    directory fetches (featured sort, limit 24, page 1) so crawlers that do
+ *    not execute JS see the actual directory contents — store names, canonical
+ *    /store/<slug> URLs, ratings (#229). The injected script carries
+ *    id="easyshop-jsonld-stores": the client hook (useSeoHead) finds and
+ *    REPLACES it on hydration, so exactly one ItemList block exists at all
+ *    times (#221's SPA behavior unchanged). This part FAILS OPEN: any API
+ *    failure (5xx, bad payload, timeout) ships the page without the block,
+ *    never breaks the page itself.
  *
  * Faceted variants (/stores?categoryId=...&q=...): passthrough UNTOUCHED —
  * the canonical intentionally stays /stores (static metadata) and the client
  * renders the block for the CURRENT filtered set; a server block describing
  * the default directory would go stale/mismatched against filtered content.
- *
- * Any API failure (5xx, bad payload, timeout) fails OPEN: the static asset
- * passes through untouched — a missing structured-data block never breaks
- * the page itself.
  */
 export const onRequest = async (context: {
   request: Request;
@@ -93,13 +100,19 @@ export const onRequest = async (context: {
       }
     }
   } catch {
-    // Fail open: no block, static asset passes through untouched.
+    // Fail open: no block, static asset still ships (with social meta below).
   }
 
+  // Pass 1 (always): per-route og/twitter metadata, og:url=/stores.
+  const withSocial = withRouteSocialMeta(
+    new Response(assetRes.body, { status: 200, headers }),
+    buildRouteSeoMetadata({ route: 'stores', siteOrigin: url.origin })
+  );
+
+  // Pass 2 (conditional): ItemList JSON-LD, only when the API gave us data.
   if (!jsonLd) {
-    return new Response(assetRes.body, { status: 200, headers });
+    return withSocial;
   }
-
   return new HTMLRewriter()
     .on('head', {
       element(el) {
@@ -109,5 +122,5 @@ export const onRequest = async (context: {
         );
       },
     })
-    .transform(new Response(assetRes.body, { status: 200, headers }));
+    .transform(withSocial);
 };
