@@ -19,6 +19,9 @@ import {
   resolveSellerAssetCandidates,
   resolveStoreAssetCandidates,
   resolveStorefrontSeoFallbacks,
+  resolveEntitySeoResolution,
+  ENTITY_UNAVAILABLE_ROBOTS_META,
+  ENTITY_DEFAULT_ROBOTS_META,
 } from './pages-routing';
 
 test('normalizeSegments handles arrays, strings, and empty values cleanly', () => {
@@ -376,4 +379,20 @@ test('escapeHtmlAttr neutralizes &, quotes and angles in meta content values', a
   const { escapeHtmlAttr } = await import('./serving-seo');
   assert.equal(escapeHtmlAttr('Search products & stores'), 'Search products &amp; stores');
   assert.equal(escapeHtmlAttr('a"b<c>d'), 'a&quot;b&lt;c&gt;d');
+});
+
+test('resolveEntitySeoResolution: 404 = unavailable, 2xx = resolved, null and other statuses = fail_open', () => {
+  assert.equal(resolveEntitySeoResolution(200), 'resolved');
+  assert.equal(resolveEntitySeoResolution(204), 'resolved');
+  assert.equal(resolveEntitySeoResolution(404), 'unavailable');
+  assert.equal(resolveEntitySeoResolution(null), 'fail_open'); // network failure — never deindex
+  assert.equal(resolveEntitySeoResolution(401), 'fail_open');
+  assert.equal(resolveEntitySeoResolution(403), 'fail_open');
+  assert.equal(resolveEntitySeoResolution(429), 'fail_open');
+  assert.equal(resolveEntitySeoResolution(500), 'fail_open');
+});
+
+test('entity robots meta constants carry the exact directives the functions append', () => {
+  assert.equal(ENTITY_UNAVAILABLE_ROBOTS_META, '<meta name="robots" content="noindex, follow" />');
+  assert.equal(ENTITY_DEFAULT_ROBOTS_META, '<meta name="robots" content="index, follow" />');
 });
