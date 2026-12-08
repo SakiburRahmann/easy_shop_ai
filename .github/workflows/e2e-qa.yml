@@ -58,6 +58,23 @@ jobs:
           # construction; this runner has ONE stable IP — a real burst test.
           python3 scripts/e2e/qa_rate_limit_probe.py ||             echo "::warning::rate limiter bypassed — inspect rate-limit-do health"
 
+      - name: Edge-case robustness battery (informational)
+        if: always()
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          # qa_edge_probe.py: parameter-level hostile inputs (the #140 battery).
+          python3 scripts/e2e/qa_edge_probe.py 2>&1 | tee edge_battery.txt ||            echo "::warning::edge battery violations — inspect edge_battery.txt"
+
+      - name: Method/transport hardening battery (informational)
+        if: always()
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          # qa_method_auth_probe.py: HTTP-shape abuse (methods, auth headers,
+          # CRLF/traversal, unknown routes, Content-Type) — the #235 battery.
+          python3 scripts/e2e/qa_method_auth_probe.py 2>&1 | tee method_auth_battery.txt ||            echo "::warning::method/auth battery violations — inspect method_auth_battery.txt"
+
       - name: Motion-layer QA guard (informational)
         if: always()
         run: |
@@ -72,6 +89,8 @@ jobs:
           name: e2e-qa-report
           path: |
             e2e_output.txt
+            edge_battery.txt
+            method_auth_battery.txt
             scripts/e2e/qa_report.json
           if-no-files-found: ignore
 
