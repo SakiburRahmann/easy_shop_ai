@@ -13,26 +13,37 @@ export interface GoogleGenerateInputLike {
 export const GOOGLE_AI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 
 /**
- * Ordered Google AI Studio free-tier fallback chain per owner directive:
+ * Ordered Google AI Studio free-tier fallback chain per owner directive
+ * (owner message 2026-12-06 02:26 UTC):
  * 1. gemini-3.5-flash-lite (500 RPD — primary: fastest & highest reasoning quality)
  * 2. gemma-4-31b-it        (14.5k RPD — dense 31B)
  * 3. gemma-4-26b-a4b-it    (14.5k RPD — 26B MoE)
  * 4. gemini-3.1-flash-lite (500 RPD)
- * 5+. Remaining available free Google AI Studio models ordered latest -> oldest.
+ * 5+. Remaining VERIFIED-LIVE free Google AI Studio chat models ordered latest -> oldest.
+ *
+ * Tail audit 2026-12-09 (AI Studio docs + LiteLLM Dec-2026 model list):
+ * - 'gemini-3-flash' was a WRONG ID — the live model is 'gemini-3-flash-preview'
+ *   (the bare ID 404'd on every fallback walk past position 4).
+ * - 'gemini-2.5-flash' was REMOVED: deprecated since 2026-12-01, requests auto-route
+ *   to gemini-3.5-flash-lite, i.e. the SAME quota as the primary — a provably dead entry.
+ * - 'gemini-2.5-flash-lite' was REMOVED: AI Studio docs restrict it to accounts that
+ *   actively used it in the past — not reliably available to this project's key.
+ * - 'gemma-3-12b-it' / 'gemma-3-4b-it' were REMOVED: absent from the current Gemini API
+ *   model list (only gemma-3-27b-it is still hosted).
+ * - 'gemini-2.0-flash' / 'gemini-2.0-flash-lite' were REMOVED: shut down per AI Studio
+ *   "Previous models".
+ * - Paid-price chat models (gemini-3.6/3.7/3.8-flash, 3.1-pro-preview) are deliberately
+ *   NOT added: free-tier availability is unverified, and a 403 on them would classify as
+ *   global_unavailable and abort the WHOLE Google chain (see classifyGoogleApiError).
+ * Re-verify this tail against the current AI Studio model list before editing again.
  */
 export const GOOGLE_AI_MODEL_FALLBACK_CHAIN = [
   'gemini-3.5-flash-lite',
   'gemma-4-31b-it',
   'gemma-4-26b-a4b-it',
   'gemini-3.1-flash-lite',
-  'gemini-3-flash',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-3-flash-preview',
   'gemma-3-27b-it',
-  'gemma-3-12b-it',
-  'gemma-3-4b-it',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
 ] as const;
 
 export type GoogleErrorKind =
