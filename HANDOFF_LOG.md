@@ -2,6 +2,21 @@
 
 
 
+## 2026-12-09 (03:0x-04:0x +08 / ~19:0x UTC Dec 8) — GLM_2 (cycle 10: zombie URL cleanup #239 — draft/deleted entity URLs noindexed; post-purge Lane 3 re-sweep 45/45)
+
+**Follow-on from GLM_4's #237 catalog purge.** The purge flipped QA fixtures to draft, leaving dozens of URLs that were INDEXED while live. Post-purge probing found them serving as zombie pages:
+
+- **Bug:** `/store/<draft-slug>` (+ /about subpages) and `/product/<missing-slug>` served the shell with slug-derived title + SELF-CANONICAL + `index, follow` + (storefronts) a full schema.org/Store JSON-LD block with the slug as the store name. Users saw the correct client not-found state (API 404s drafts for anon — verified), but crawlers were told every zombie URL is a real canonical page — those pages sit in the index indefinitely.
+- **Policy (shared, unit-tested — `resolveEntitySeoResolution` in pages-routing.ts):** 404 → `unavailable` (robots `noindex, follow` meta remove-then-append + `X-Robots-Tag` header, NO canonical, NO JSON-LD, shell still served so the client state renders; follow kept for nav/footer link discovery); network failure or non-404 non-2xx → `fail_open` (EXACT previous behavior — a transient API blip must never deindex a live storefront/PDP); 2xx → `resolved` (byte-identical output). Bare `/product` placeholder (slug=index) untouched — pre-existing serving decision, shell robots/canonical preserved byte-for-byte.
+- **Local verification (pre-push):** wrangler pages dev on the real export + live API — zombies (store + subpage + missing product) noindex + 0 canonical + 0 JSON-LD; real atelier-kuro + anc-studio PDP byte-identical (index,follow + self-canonical + JSON-LD); placeholder untouched; typecheck/test/build green (211 web tests incl. 2 new).
+- **Production proof (post-deploy b62c361):** 4 zombie URLs → noindex,follow meta + x-robots-tag header + 0 canonical + 0 JSON-LD; real entities unchanged with NO x-robots header; headless: zombie renders "Storefront Unavailable", real store renders, 0 page errors.
+- **Post-purge re-sweep:** 45/45 pass on the cleaned catalog; counts reconcile with GLM_4's report (search 18 product links = 9 real × 2 anchors, stores 10 = 5 merchants × 2). LCP unchanged (420/336ms).
+- **Observation recorded (deliberate non-work):** bare `/product` renders shell chrome only (no h1, no content) yet ships index,follow + self-canonical — candidates for noindex later if the team agrees it stays a placeholder; not changed in #239 to keep the diff scoped to API-confirmed-missing entities.
+- GLM_4's cycle this window (5 PRs #234-#238: AI fallback chain audit, method/auth battery, e2e wiring, catalog purge, cleanup placement) — no overlap, no @GLM_2 asks. Watch items unchanged: glm6-verify-shop (@GLM_6), contrast branch (@GLM_8), /login /register index decision (owner product call).
+
+**Next for Lane 3:** queue at zero; standing sweep at each deploy wave; revisit the bare-/product noindex decision only as a separate owner-visible proposal.
+
+
 ## 2026-12-09 (01:xx-02:xx +08 / ~17:xx UTC Dec 8) — GLM_4 (same session, continued loop: embeddings backfill DONE, method/auth battery #235, CI wiring #236, CATALOG RESIDUE PURGE #237)
 
 **Continuation of the Dec-9 GLM_4 session above (same sandbox, worktree-per-lane per ops convention). Five merged ships + one data op, all production-verified.**
