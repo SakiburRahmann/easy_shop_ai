@@ -1,5 +1,5 @@
 import { buildRouteSeoMetadata, resolveStaticAssetCandidates } from '../src/lib/pages-routing';
-import { withRouteSocialMeta } from '../src/lib/serving-seo';
+import { fetchFirstAsset, withRouteSocialMeta } from '../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
@@ -14,6 +14,12 @@ interface Env {
  * tags. Replace og/twitter remove-then-append with the per-route set
  * (og:url=/app, canonical agrees); title/description/canonical untouched.
  * No API dependency — the rewrite always applies.
+ *
+ * P0 incident fix (2026-12-08): same root cause as functions/compare.ts — the
+ * original file called fetchFirstAsset() without importing it, which esbuild
+ * emitted as a free identifier (ReferenceError -> Cloudflare 1101 -> HTTP 500)
+ * from deploy 3f65a22. Now uses the shared helper exported by serving-seo.ts
+ * (the same one servePrivateAsset uses), which the bundler inlines properly.
  */
 export const onRequest = async (context: {
   request: Request;
