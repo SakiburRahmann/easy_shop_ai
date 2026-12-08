@@ -50,6 +50,9 @@ jobs:
       - name: Typecheck all workspaces
         run: npm run typecheck
 
+      - name: Typecheck Pages Functions (functions/ are NOT in the web tsconfig — #230 incident gate)
+        run: npm run typecheck:functions --workspace=@easyshop/web
+
       - name: Lint all workspaces
         run: npm run lint
 

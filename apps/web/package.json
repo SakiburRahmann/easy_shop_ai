@@ -6,6 +6,7 @@
     "dev": "next dev -p 3000",
     "build": "NODE_ENV=production next build",
     "typecheck": "tsc --noEmit",
+    "typecheck:functions": "tsc -p tsconfig.functions.json --noEmit",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

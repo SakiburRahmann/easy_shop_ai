@@ -1,5 +1,5 @@
 import { buildRouteSeoMetadata, resolveStaticAssetCandidates } from '../src/lib/pages-routing';
-import { withRouteSocialMeta } from '../src/lib/serving-seo';
+import { fetchFirstAsset, withRouteSocialMeta } from '../src/lib/serving-seo';
 
 interface Env {
   ASSETS: { fetch: (request: Request | string) => Promise<Response> };
