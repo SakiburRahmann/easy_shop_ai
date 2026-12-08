@@ -336,7 +336,13 @@ test('buildRouteSeoMetadata emits the static page title+description for every pu
   for (const route of ['search', 'stores', 'compare', 'app'] as const) {
     const meta = buildRouteSeoMetadata({ route, siteOrigin: 'https://easyshopai.pages.dev' });
     assert.equal(meta.ogType, 'website');
-    assert.ok(meta.title.endsWith('— EasyShop AI'), `${route} og:title uses the team suffix`);
+    // search/stores/compare use the team " — EasyShop AI" suffix convention;
+    // app's real title IS "Get the app — EasyShop AI for Android" (ends with
+    // its product qualifier), so assert brand presence rather than suffix.
+    assert.ok(meta.title.includes('EasyShop AI'), `${route} og:title carries the brand`);
+    if (route !== 'app') {
+      assert.ok(meta.title.endsWith('— EasyShop AI'), `${route} og:title uses the team suffix`);
+    }
     assert.ok(meta.description.length > 40, `${route} og:description is the real page copy`);
     assert.ok(!meta.description.includes('Discover products and independent stores'),
       `${route} must NOT ship the homepage's generic description`);
