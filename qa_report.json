@@ -51,13 +51,13 @@
   "area": "auth",
   "name": "password login",
   "ok": true,
-  "detail": "76e9f377"
+  "detail": "d318fa77"
  },
  {
   "area": "auth-recovery",
   "name": "admin creates an unconfirmed row",
   "ok": true,
-  "detail": "fcabeae8"
+  "detail": "77e9444b"
  },
  {
   "area": "auth-recovery",
@@ -87,13 +87,13 @@
   "area": "seller",
   "name": "create store",
   "ok": true,
-  "detail": "qa-e2e-shop-b60d9d"
+  "detail": "qa-e2e-shop-8bd33f"
  },
  {
   "area": "seller",
   "name": "create product",
   "ok": true,
-  "detail": "qa-dog-toy-51f5f4"
+  "detail": "qa-dog-toy-95dcfc"
  },
  {
   "area": "cart",
@@ -147,7 +147,7 @@
   "area": "orders",
   "name": "order history lists order",
   "ok": true,
-  "detail": "n=1"
+  "detail": "n=10"
  },
  {
   "area": "orders",
@@ -165,13 +165,13 @@
   "area": "engagement",
   "name": "product review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"7ef7f1f6-0311-475d-86aa-69db7adb3691\", \"product_id\": \"a95e6ffa-349c-410f-97f1-0a"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"07d91bab-e5d6-447f-9c6b-289840037bb2\", \"product_id\": \"0e0813b7-58ff-400e-b0cc-77"
  },
  {
   "area": "engagement",
   "name": "product Q&A create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"57b797a2-8283-4598-aa86-96f09be9320b\", \"product_id\": \"a95e6ffa-349c-410f-97f1-"
+  "detail": "{\"ok\": true, \"data\": {\"question\": {\"id\": \"df243a6d-d985-4b91-a50e-485140f6e454\", \"product_id\": \"0e0813b7-58ff-400e-b0cc-"
  },
  {
   "area": "engagement",
@@ -195,13 +195,13 @@
   "area": "engagement",
   "name": "store review create",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"099e5f82-534c-419e-a3d8-c0602033ef46\", \"store_id\": \"176b016c-7cce-4c98-b70f-252a"
+  "detail": "{\"ok\": true, \"data\": {\"review\": {\"id\": \"f7a77bac-22c3-4b2b-bd3f-beab4d8ec210\", \"store_id\": \"ebbd3662-dde0-4a5a-8320-050f"
  },
  {
   "area": "leads",
   "name": "lead form submit",
   "ok": true,
-  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"9fd91a55-cc9f-423d-8001-9f6c9223389f\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
+  "detail": "{\"ok\": true, \"data\": {\"lead\": {\"id\": \"48811ff8-b438-4fcc-9669-103b70c643d3\", \"store_id\": \"11111111-1111-4111-8111-111111111101\", \"user_id\": null, \"name\": \"QA Bo"
  },
  {
   "area": "analytics",
@@ -345,7 +345,7 @@
   "area": "web-surface",
   "name": "APK release asset downloadable (mobile-apk workflow)",
   "ok": true,
-  "detail": "status=200 content-length=65770803"
+  "detail": "status=200 content-length=65771959"
  },
  {
   "area": "web-surface",
