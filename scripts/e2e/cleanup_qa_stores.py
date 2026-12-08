@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """
-EasyShopAI — QA probe store hygiene for the PRODUCTION catalog.
+EasyShopAI — QA probe catalog hygiene for PRODUCTION (stores + products).
 
 The e2e suites create throwaway stores (qa-e2e-shop-*, chat-probe-*,
-dash-probe-*, glm4-qa-* ...). They are real rows in the public `stores`
-table, so they legitimately appear in the marketplace directory
-(GET /stores filters status='active') and in the dynamic sitemap (#130).
-54% of the live directory was QA fixtures when this was written.
+dash-probe-*, glm4-qa-*, qa-rlp-* ...) AND throwaway products (qa-dog-toy-*).
+They are real rows in the public `stores`/`products` tables, so they
+legitimately appear in the marketplace directory (GET /stores filters
+status='active'), the catalog (GET /products), the semantic-search fallback
+(migration-2003 embeddings) and the dynamic sitemap (#130).
+2026-12-09 finding: 13 QA stores + 12 QA products were live-active in the
+catalog — every e2e run since the tool's original store-only scope leaked both
+fixtures again, and the rate-limit probe's qa-rlp-* stores were never covered.
 
-This script flips QA probe stores to status='draft' — NOT deletion — so:
-  - the public directory and sitemap stay clean for real merchants,
+This script flips QA probe rows to status='draft' — NOT deletion — so:
+  - the public catalog, directory and sitemap stay clean for real merchants,
   - the fixtures remain in the DB for future QA runs (RESTORE=1 flips back).
 
 Safety design:
   - DRY RUN by default: prints exactly what it would change, changes nothing.
-  - Exact prefix allowlist (no fuzzy matching) + a hard slug count guard.
-  - Per-slug PATCH with `&status=eq.active` guard so an already-paused store
-    can never be double-touched, and a non-probe store can never match.
+  - Exact prefix allowlist per table (no fuzzy matching) + a hard count guard.
+  - Per-slug PATCH with `&status=eq.active` guard so an already-paused row
+    can never be double-touched, and a non-probe row can never match.
   - Every change is logged with its before/after status.
 
 Usage:
@@ -46,6 +50,20 @@ QA_SLUG_PREFIXES = (
     "glm4-qa-",
     "glm-qa-",
     "pr-test-",
+    "qa-rlp-",  # qa_rate_limit_probe.py throwaway stores (QA RateLimit Probe)
+)
+
+# Product slug prefixes created by QA suites (qa_api_e2e.py creates
+# "QA Dog Toy" fixtures under slug qa-dog-toy-<hex6>). Products live in the
+# same public catalog as real merchants' items, so they need the same
+# reversible hygiene as stores.
+QA_PRODUCT_SLUG_PREFIXES = (
+    "qa-dog-toy-",
+)
+
+TABLES = (
+    ("stores", QA_SLUG_PREFIXES, "name"),
+    ("products", QA_PRODUCT_SLUG_PREFIXES, "title"),
 )
 
 MAX_MATCHES = 500  # hard guard: anything larger means the prefix list is wrong
@@ -71,6 +89,66 @@ def sb_request(method: str, path: str, body=None, key: str = ""):
         return resp.status, json.loads(resp.read().decode() or "null")
 
 
+def flip_table(table: str, prefixes: tuple, label_field: str, key: str,
+               from_status: str, to_status: str, apply: bool, restore: bool) -> None:
+    # 1. Fetch rows in the from_status state (or the reverse when restoring).
+    enc = urllib.parse.quote(from_status)
+    page = 0
+    matches = []
+    while True:
+        offset = page * 200
+        st, rows = sb_request(
+            "GET",
+            f"/rest/v1/{table}?select=id,slug,{label_field},status"
+            f"&status=eq.{enc}&order=slug.asc&limit=200&offset={offset}",
+            key=key,
+        )
+        if st != 200:
+            die(f"{table}: list query failed HTTP {st}")
+        if not isinstance(rows, list):
+            die(f"{table}: unexpected list payload: {str(rows)[:120]}")
+        matches.extend(rows)
+        if len(rows) < 200:
+            break
+        page += 1
+
+    probe_rows = [
+        r for r in matches
+        if any((r.get("slug") or "").startswith(p) for p in prefixes)
+    ]
+    skipped = len(matches) - len(probe_rows)
+
+    print(f"[cleanup] mode={'RESTORE' if restore else 'CLEAN'} apply={apply} table={table}")
+    print(f"[cleanup] candidate probe {table} (status={from_status}): {len(probe_rows)} "
+          f"(scanned {len(matches)} {from_status} rows; {skipped} non-probe skipped by prefix allowlist)")
+
+    if len(probe_rows) > MAX_MATCHES:
+        die(f"{len(probe_rows)} matches exceeds MAX_MATCHES={MAX_MATCHES} — prefix allowlist is probably wrong")
+
+    flipped = 0
+    for r in probe_rows:
+        line = f"  {r['slug']} ({r.get(label_field,'')[:40]!r}): {from_status} -> {to_status}"
+        if not apply:
+            print("[dry-run] " + line)
+            continue
+        slug_enc = urllib.parse.quote(r["slug"], safe="")
+        st, updated = sb_request(
+            "PATCH",
+            f"/rest/v1/{table}?slug=eq.{slug_enc}&status=eq.{enc}",
+            {"status": to_status},
+            key=key,
+        )
+        changed = isinstance(updated, list) and len(updated) == 1 and updated[0].get("status") == to_status
+        flipped += 1 if changed else 0
+        print(("[ok] " if changed else f"[WARN http={st}] ") + line)
+
+    if not apply:
+        print(f"\n[cleanup] DRY RUN — re-run with APPLY=1 to move {len(probe_rows)} {table} "
+              f"{from_status} -> {to_status}")
+    else:
+        print(f"\n[cleanup] done: {flipped}/{len(probe_rows)} {table} moved {from_status} -> {to_status}")
+
+
 def main() -> None:
     base = os.environ.get("SUPABASE_URL", "").rstrip("/")
     if not base:
@@ -83,63 +161,12 @@ def main() -> None:
     restore = os.environ.get("RESTORE", "") == "1"
     from_status, to_status = ("draft", "active") if restore else ("active", "draft")
 
-    # 1. Fetch active probe stores (or drafts when restoring).
-    enc = urllib.parse.quote(from_status)
-    page = 0
-    matches = []
-    while True:
-        offset = page * 200
-        st, rows = sb_request(
-            "GET",
-            f"/rest/v1/stores?select=id,slug,name,status"
-            f"&status=eq.{enc}&order=slug.asc&limit=200&offset={offset}",
-            key=key,
-        )
-        if st != 200:
-            die(f"list query failed HTTP {st}")
-        if not isinstance(rows, list):
-            die(f"unexpected list payload: {str(rows)[:120]}")
-        matches.extend(rows)
-        if len(rows) < 200:
-            break
-        page += 1
+    for table, prefixes, label_field in TABLES:
+        flip_table(table, prefixes, label_field, key, from_status, to_status, apply, restore)
+        print()
 
-    probe_rows = [
-        r for r in matches
-        if any((r.get("slug") or "").startswith(p) for p in QA_SLUG_PREFIXES)
-    ]
-    skipped = len(matches) - len(probe_rows)
-
-    print(f"[cleanup] mode={'RESTORE' if restore else 'CLEAN'} apply={apply}")
-    print(f"[cleanup] candidate probe stores (status={from_status}): {len(probe_rows)} "
-          f"(scanned {len(matches)} {from_status} stores; {skipped} non-probe skipped by prefix allowlist)")
-
-    if len(probe_rows) > MAX_MATCHES:
-        die(f"{len(probe_rows)} matches exceeds MAX_MATCHES={MAX_MATCHES} — prefix allowlist is probably wrong")
-
-    for r in probe_rows:
-        line = f"  {r['slug']} ({r.get('name','')[:40]!r}): {from_status} -> {to_status}"
-        if not apply:
-            print("[dry-run] " + line)
-            continue
-        slug_enc = urllib.parse.quote(r["slug"], safe="")
-        st, updated = sb_request(
-            "PATCH",
-            f"/rest/v1/stores?slug=eq.{slug_enc}&status=eq.{enc}",
-            {"status": to_status},
-            key=key,
-        )
-        changed = isinstance(updated, list) and len(updated) == 1 and updated[0].get("status") == to_status
-        print(("[ok] " if changed else f"[WARN http={st}] ") + line)
-
-    if not apply:
-        print(f"\n[cleanup] DRY RUN — re-run with APPLY=1 to move {len(probe_rows)} stores "
-              f"{from_status} -> {to_status}")
-    else:
-        print(f"\n[cleanup] done: {len(probe_rows)} stores moved {from_status} -> {to_status}")
-
-    print("[cleanup] verify: GET /api/v1/stores should now list only real merchants; "
-          "the #130 edge sitemap shrinks automatically (same endpoint).")
+    print("[cleanup] verify: GET /api/v1/stores and /api/v1/products should now list only real "
+          "merchant data; the #130 edge sitemap shrinks automatically (same endpoints).")
 
 
 if __name__ == "__main__":
