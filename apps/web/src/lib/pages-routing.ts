@@ -153,6 +153,45 @@ export function resolveStorefrontSeoFallbacks(
   };
 }
 
+/**
+ * Serving-layer resolution policy for the entity Pages Functions (storefront
+ * + PDP). 2026-12-09 zombie-URL fix: when the API answers 404 for a slug
+ * (deleted or draft entity — e.g. the QA fixture purge flipped probe stores/
+ * products to draft), the functions used to keep serving self-canonical,
+ * `index, follow` SEO (plus a Store JSON-LD for storefronts) — telling
+ * crawlers a nonexistent URL is a real, canonical page. Those URLs had been
+ * indexed while the entities were live and never dropped afterwards.
+ *
+ * Policy:
+ * - `resolved` — API said OK: full entity SEO (canonical, JSON-LD, index).
+ * - `unavailable` — API answered 404: the entity is not publicly available.
+ *   Serve the shell (the client renders its not-found state) but tell
+ *   crawlers `noindex, follow`, ship NO canonical and NO JSON-LD, and set
+ *   the X-Robots-Tag header. Follow (not nofollow) so link discovery from
+ *   the shell's nav/footer keeps working.
+ * - `fail_open` — network failure or a non-404 non-2xx status (401/403/429/
+ *   5xx): transient. Keep the exact previous behavior so a momentary API
+ *   blip can never deindex a live storefront or PDP.
+ */
+export type EntitySeoResolution = 'resolved' | 'unavailable' | 'fail_open';
+
+export function resolveEntitySeoResolution(apiStatus: number | null): EntitySeoResolution {
+  if (apiStatus === null) return 'fail_open';
+  if (apiStatus === 404) return 'unavailable';
+  if (apiStatus >= 200 && apiStatus < 300) return 'resolved';
+  return 'fail_open';
+}
+
+/** Remove-then-append robots meta for the `unavailable` branch. The static
+ * shell bakes `index, follow` in the root layout, so the functions remove it
+ * and append this one (single-tag guarantee — the established convention). */
+export const ENTITY_UNAVAILABLE_ROBOTS_META =
+  '<meta name="robots" content="noindex, follow" />';
+
+/** Byte-identical re-append for the non-unavailable branches (the shell's tag
+ * is removed first, so resolved pages keep exactly the tag they ship today). */
+export const ENTITY_DEFAULT_ROBOTS_META = '<meta name="robots" content="index, follow" />';
+
 function formatSubpageLabel(pageSlug: string): string {
   const clean = pageSlug.trim().toLowerCase();
   if (!clean || clean === 'home') return '';

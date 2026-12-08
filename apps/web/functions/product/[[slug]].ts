@@ -1,6 +1,9 @@
 import {
   buildProductSeoMetadata,
+  ENTITY_DEFAULT_ROBOTS_META,
+  ENTITY_UNAVAILABLE_ROBOTS_META,
   normalizeSegments,
+  resolveEntitySeoResolution,
   resolvePagesApiOrigin,
   resolveProductAssetCandidates,
   resolveStorefrontSeoFallbacks,
@@ -70,9 +73,19 @@ export const onRequest = async (context: {
     storeCurrency?: string | null;
   } | null = null;
 
+  // 2026-12-09 zombie-URL fix (mirrors functions/store): a product the API
+  // says does not exist publicly (deleted / draft — 404) must NOT ship
+  // self-canonical index,follow SEO — deleted products that were indexed
+  // while live stayed in the index forever. Transient failures stay
+  // fail-open (previous behavior) so a blip never deindexes a live PDP.
+  // The bare placeholder (slug === 'index') keeps its exact previous
+  // behavior — the API 404s /products/index by design and the placeholder
+  // is a pre-existing serving decision, not this bug.
+  let entityResolution = resolveEntitySeoResolution(null);
   try {
     const apiOrigin = resolvePagesApiOrigin(env);
     const apiRes = await fetch(`${apiOrigin}/api/v1/products/${encodeURIComponent(slug)}`);
+    entityResolution = resolveEntitySeoResolution(apiRes.status);
     if (apiRes.ok) {
       const payload = (await apiRes.json()) as {
         ok?: boolean;
@@ -82,6 +95,10 @@ export const onRequest = async (context: {
     }
   } catch {
     // Graceful fallback to default product metadata
+  }
+  const entityUnavailable = entityResolution === 'unavailable' && slug !== 'index';
+  if (entityUnavailable) {
+    headers.set('X-Robots-Tag', 'noindex, follow');
   }
 
   const meta = buildProductSeoMetadata({
@@ -107,6 +124,15 @@ export const onRequest = async (context: {
         el.remove();
       },
     })
+    .on('meta[name="robots"]', {
+      element(el) {
+        // Placeholder keeps its shell-baked robots tag untouched (pre-existing
+        // decision); real slugs go through the remove-then-append policy.
+        if (slug !== 'index') {
+          el.remove();
+        }
+      },
+    })
     .on('head', {
       element(el) {
         // Canonical = THIS product URL (meta.ogUrl). The static shell ships
@@ -114,9 +140,20 @@ export const onRequest = async (context: {
         // verified on production 2026-12-08: that collapsed all product URLs
         // to the stub for non-JS crawlers and fought the sitemap. The bare
         // placeholder itself (slug === 'index') keeps its shell canonical
-        // (/product), which is already self-canonical there.
-        if (slug !== 'index') {
+        // (/product), which is already self-canonical there. An API-confirmed
+        // missing product ships NO canonical — a nonexistent URL has no
+        // canonical form; noindex alone governs it.
+        if (slug !== 'index' && !entityUnavailable) {
           el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        }
+        if (slug !== 'index') {
+          // Robots: resolved / fail-open pages keep the index,follow tag they
+          // always shipped (remove-then-append, byte-identical output); an
+          // API-confirmed missing product is noindexed instead.
+          el.append(
+            entityUnavailable ? ENTITY_UNAVAILABLE_ROBOTS_META : ENTITY_DEFAULT_ROBOTS_META,
+            { html: true },
+          );
         }
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
@@ -128,7 +165,7 @@ export const onRequest = async (context: {
         el.append(`<meta name="twitter:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });
         el.append(`<meta name="twitter:description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta name="twitter:image" content="${escapeHtmlAttr(meta.ogImage)}" />`, { html: true });
-        if (meta.jsonLd) {
+        if (meta.jsonLd && !entityUnavailable) {
           // id="easyshop-jsonld" is the CLIENT's default jsonLdId in
           // useSeoHead (src/lib/seo-head.ts). The contract: the server block
           // carries that exact id so the hook finds and REPLACES it on

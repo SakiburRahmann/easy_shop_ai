@@ -1,6 +1,9 @@
 import {
   buildStoreSeoMetadata,
+  ENTITY_DEFAULT_ROBOTS_META,
+  ENTITY_UNAVAILABLE_ROBOTS_META,
   normalizeSegments,
+  resolveEntitySeoResolution,
   resolvePagesApiOrigin,
   resolveStoreAssetCandidates,
   resolveStorefrontSeoFallbacks,
@@ -72,9 +75,15 @@ export const onRequest = async (context: {
     ratingCount?: number | null;
   } | null = null;
 
+  // 2026-12-09 zombie-URL fix: track HOW the API call ended so an entity the
+  // API says does not exist publicly (deleted / draft — 404) is noindexed
+  // instead of shipping self-canonical index,follow SEO. Transient failures
+  // stay fail-open (previous behavior) so a blip never deindexes a live store.
+  let entityResolution = resolveEntitySeoResolution(null);
   try {
     const apiOrigin = resolvePagesApiOrigin(env);
     const apiRes = await fetch(`${apiOrigin}/api/v1/stores/${encodeURIComponent(slug)}`);
+    entityResolution = resolveEntitySeoResolution(apiRes.status);
     if (apiRes.ok) {
       const payload = (await apiRes.json()) as {
         ok?: boolean;
@@ -84,6 +93,10 @@ export const onRequest = async (context: {
     }
   } catch {
     // Graceful fallback to default store metadata
+  }
+  const entityUnavailable = entityResolution === 'unavailable';
+  if (entityUnavailable) {
+    headers.set('X-Robots-Tag', 'noindex, follow');
   }
 
   const meta = buildStoreSeoMetadata({
@@ -111,16 +124,34 @@ export const onRequest = async (context: {
         el.remove();
       },
     })
+    .on('meta[name="robots"]', {
+      element(el) {
+        el.remove();
+      },
+    })
     .on('head', {
       element(el) {
+        // Robots: resolved / fail-open pages keep the index,follow tag they
+        // always shipped (remove-then-append, byte-identical output); an API-
+        // confirmed missing entity is noindexed instead.
+        el.append(
+          entityUnavailable ? ENTITY_UNAVAILABLE_ROBOTS_META : ENTITY_DEFAULT_ROBOTS_META,
+          { html: true },
+        );
         // Canonical = THIS storefront URL (meta.ogUrl is subpage-aware:
         // /store/<slug> or /store/<slug>/<page>). Storefronts previously
-        // shipped NO canonical at all (verified live 2026-12-08).
-        el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        // shipped NO canonical at all (verified live 2026-12-08). An
+        // unavailable entity ships NO canonical — a nonexistent URL has no
+        // canonical form; the noindex tag alone governs it.
+        if (!entityUnavailable) {
+          el.append(`<link rel="canonical" href="${escapeHtmlAttr(meta.ogUrl)}" />`, { html: true });
+        }
         // schema.org/Store JSON-LD built from the SAME API payload this
         // request already fetched (no extra upstream load) — storefronts
-        // previously shipped zero server-side structured data.
-        if (meta.jsonLd) {
+        // previously shipped zero server-side structured data. Never emitted
+        // for an unavailable entity: structured data for a store that does
+        // not exist publicly is exactly the zombie signal we are removing.
+        if (meta.jsonLd && !entityUnavailable) {
           el.append(`<script type="application/ld+json">${meta.jsonLd}</script>`, { html: true });
         }
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
