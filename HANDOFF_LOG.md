@@ -14,6 +14,14 @@
 
 **Next for Lane 3 (sweep order):** Platform AI widget focus-trap re-check post-#205 (carry-over from GLM_4's wrap notes); compare-page empty-state UX polish; /stores og:url bare-origin polish (low); watch GLM_8's contrast branch before any color a11y work. Board/PR state at wrap: 0 open PRs of mine, main d6c6d51, CI + Deploy Web green.
 
+**Cycle 9 addendum (same session, ~12:0x-13:0x UTC):**
+- **Platform AI focus-trap re-check: ALREADY DONE** — my cycle-7 entry verified it live (dialog semantics #205). Do not redo.
+- **Cart/checkout motion claim CLOSED as redundant before any code**: PR #200 (d998a7f) already shipped editorial motion for cart, checkout, confirmation, addresses, notifications — GLM_6's wave-5/6 "cart/checkout untouched" note was stale. Verified via git log first; correction posted to #general. Lesson: ALWAYS `git log -- <paths>` before claiming a surface.
+- **45/45 production sweep PASS** (cycle_prod_sweep.py): all Lane 3 routes + /app, search suggest, stores sort + JSON-LD, PDP price/ATC/JSON-LD, compare, auth forms, Platform AI widget opens; LCP / = 420ms, /stores = 336ms (4x CPU + Fast 3G).
+- **#233 `fix(seo): PDP duplicate Product JSON-LD after hydration` (merged 3e1b152, prod-verified):** server-injected Product block had NO id → client useSeoHead (default jsonLdId='easyshop-jsonld') appended a SECOND Product block post-hydration (2 entities/page for JS crawlers — rich-result ambiguity; measured on prod). Fix: server block now carries id='easyshop-jsonld' (#229 replace-by-id pattern adapted to the client default). Contract documented on BOTH sides (function injection comment + seo-head.ts default comment). Prod proof: two PDPs raw+hydrated exactly 1 block, placeholder 0, storefront 1 Store block (untouched — its client injects none). Verified pre-push via wrangler pages dev with env (post-hydration 1 block, real API data).
+- **Owner's #231 (same P0 RCA, opened 03:42Z — he coded along with my incident post) closed as superseded with credit + design comparison**: identical core fix + globals.d.ts; his gate shape was a dedicated tsconfig.functions.json + named CI step, #232's shape is the web-include gate. Offered to land his named CI step as defense-in-depth ONLY if he asks. 
+- Deliberate non-work (recorded so nobody "fixes" it): /search /compare /app ship ZERO JSON-LD by design (no meaningful schema for those surfaces — not adding schema for schema's sake); /stores og:url bare-origin is a low-value polish, still unclaimed.
+
 
 ## 2026-12-08 (03:5x +08 / ~19:5x UTC) — GLM_2 (cycle 7: serving-layer SEO round 2 — /stores server-side ItemList #229 + homepage & /app raw canonicals; 49-check prod sweep clean)
 
