@@ -17,6 +17,15 @@ test('buildGoogleModelChain preserves owner-mandated order starting with gemini-
   assert.equal(chain[1], 'gemma-4-31b-it');
   assert.equal(chain[2], 'gemma-4-26b-a4b-it');
   assert.equal(chain[3], 'gemini-3.1-flash-lite');
+  // Tail audit 2026-12-09: only verified-live free chat models remain, latest -> oldest.
+  // 'gemini-3-flash' (wrong ID, real: gemini-3-flash-preview), deprecated gemini-2.5-*,
+  // unhosted gemma-3-12b/4b and shut-down gemini-2.0-* must never re-enter the chain.
+  assert.equal(chain[4], 'gemini-3-flash-preview');
+  assert.equal(chain[5], 'gemma-3-27b-it');
+  assert.equal(chain.length, 6);
+  for (const dead of ['gemini-3-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemma-3-12b-it', 'gemma-3-4b-it', 'gemini-2.0-flash', 'gemini-2.0-flash-lite']) {
+    assert.ok(!chain.includes(dead), `dead model ${dead} must not be in the chain`);
+  }
   assert.deepEqual(chain, [...GOOGLE_AI_MODEL_FALLBACK_CHAIN]);
 });
 
