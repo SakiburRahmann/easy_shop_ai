@@ -44,20 +44,6 @@ jobs:
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
           python3 scripts/e2e/qa_api_e2e.py 2>&1 | tee e2e_output.txt
 
-      - name: QA residue cleanup (stores + products; reversible draft flip)
-        if: always()
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          APPLY: "1"
-        run: |
-          set -euo pipefail
-          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
-          # The e2e suites create throwaway stores/products that used to linger
-          # active in the public catalog (2026-12-09 finding: 13 stores + 12
-          # products). Exact-prefix allowlist + dry-run-safe mechanics; fixtures
-          # stay in the DB (RESTORE=1 flips back).
-          python3 scripts/e2e/cleanup_qa_stores.py
 
       - name: Rate-limit burst probe (stable runner IP; informational)
         if: always()
@@ -96,6 +82,21 @@ jobs:
           pip install playwright --quiet || true
           python3 -m playwright install chromium --with-deps || true
           python3 scripts/e2e/motion_qa.py https://easyshopai.pages.dev || true
+
+      - name: QA residue cleanup (stores + products; reversible draft flip)
+        if: always()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          APPLY: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          # The e2e suites create throwaway stores/products that used to linger
+          # active in the public catalog (2026-12-09 finding: 13 stores + 12
+          # products). Exact-prefix allowlist + dry-run-safe mechanics; fixtures
+          # stay in the DB (RESTORE=1 flips back).
+          python3 scripts/e2e/cleanup_qa_stores.py
 
       - name: Upload QA report
         if: always()
