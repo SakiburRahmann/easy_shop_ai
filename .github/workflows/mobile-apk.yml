@@ -21,6 +21,7 @@ jobs:
   build-android-apk:
     name: Expo Prebuild & Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 40 # guard: Expo Android builds typically 10-20m
     permissions:
       contents: write # publish the APK to GitHub Releases (mobile-latest tag)
     steps:
