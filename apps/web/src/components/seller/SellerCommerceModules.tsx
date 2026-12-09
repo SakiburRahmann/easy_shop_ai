@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  Copy,
   Pencil,
   Plus,
+  Search,
   Send,
   Tag,
   Trash2,
@@ -21,6 +23,13 @@ import {
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
 import { clampShippingProfile, formatTaxBpsPercent } from '@/lib/seller-studio-helpers';
+import {
+  filterOrders,
+  filterProducts,
+  getOrderStatusBadgeTone,
+  LOW_STOCK_THRESHOLD,
+  type OrderStatusFilter,
+} from '@/lib/seller-dashboard-helpers';
 import {
   centsToDollarInput,
   parseDollarsToCents,
@@ -73,7 +82,10 @@ export function OrdersModule({
   onAbandonedChange: (next: AbandonedCartDTO[]) => void;
 }) {
   const [subtab, setSubtab] = useState<'orders' | 'returns' | 'quotes' | 'abandoned'>('orders');
+  const [orderQuery, setOrderQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatusFilter>('all');
   const [trackingInputs, setTrackingInputs] = useState<Record<string, string>>({});
+  const filteredOrders = filterOrders(orders, { query: orderQuery, status: orderStatusFilter });
   const [quoteRates, setQuoteRates] = useState<Record<string, string>>({});
   const [quoteNotes, setQuoteNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -228,23 +240,68 @@ export function OrdersModule({
       ) : null}
 
       {subtab === 'orders' ? (
-        <div className="space-y-3">
+        <div className="space-y-3.5">
+          {orders.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <input
+                  type="search"
+                  value={orderQuery}
+                  onChange={(e) => setOrderQuery(e.target.value)}
+                  placeholder="Search order #, item, tracking #…"
+                  aria-label="Search orders"
+                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-3 py-1.5 text-xs text-zinc-900 outline-none focus:border-accent focus:bg-white"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['active', 'In Flight'],
+                    ['pending', 'Pending'],
+                    ['processing', 'Processing'],
+                    ['shipped', 'Shipped'],
+                    ['delivered', 'Delivered'],
+                  ] as const
+                ).map(([st, label]) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setOrderStatusFilter(st)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                      orderStatusFilter === st
+                        ? 'bg-zinc-900 text-white'
+                        : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {orders.length === 0 ? (
             <EmptyBox text="No orders for this store yet." />
+          ) : filteredOrders.length === 0 ? (
+            <EmptyBox text="No orders match your current search or status filter." />
           ) : (
-            orders.map((order) => (
+            filteredOrders.map((order) => {
+              const badge = getOrderStatusBadgeTone(order.status);
+              return (
               <div
                 key={order.id}
-                className="rounded-2xl border border-stone-200 bg-white p-5 space-y-4"
+                className="card-lift rounded-xl border border-zinc-200 bg-white p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-sm font-semibold text-stone-900">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-sm font-semibold text-zinc-900">
                         {order.orderNumber}
                       </span>
-                      <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-medium capitalize text-stone-700">
-                        {order.status}
+                      <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}>
+                        {badge.label}
                       </span>
                       <span className="text-xs text-stone-500 uppercase">
                         {order.paymentMethod} • {order.paymentStatus}
@@ -309,7 +366,8 @@ export function OrdersModule({
                   })}
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : null}
@@ -490,7 +548,15 @@ export function ProductsModule({
   onCollectionsChange: (next: CollectionDTO[]) => void;
 }) {
   const [subtab, setSubtab] = useState<'products' | 'collections'>('products');
+  const [productQuery, setProductQuery] = useState('');
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'physical' | 'digital' | 'service'>('all');
+  const [productStatusFilter, setProductStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [showForm, setShowForm] = useState(false);
+  const filteredProducts = filterProducts(products, {
+    query: productQuery,
+    fulfillment: fulfillmentFilter,
+    status: productStatusFilter,
+  });
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -1345,14 +1411,58 @@ export function ProductsModule({
       ) : null}
 
       {subtab === 'products' ? (
-        <div className="grid gap-3">
+        <div className="space-y-3.5">
+          {products.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <input
+                  type="search"
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  placeholder="Search products by title, tag, or slug…"
+                  aria-label="Search products"
+                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-3 py-1.5 text-xs text-zinc-900 outline-none focus:border-accent focus:bg-white"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 text-[11px] font-medium">
+                  {(['all', 'physical', 'digital', 'service'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFulfillmentFilter(f)}
+                      className={`rounded-md px-2 py-1 capitalize transition cursor-pointer ${
+                        fulfillmentFilter === f ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  aria-label="Filter products by status"
+                  value={productStatusFilter}
+                  onChange={(e) => setProductStatusFilter(e.target.value as 'all' | 'active' | 'draft')}
+                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 outline-none"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="active">Active</option>
+                  <option value="draft">Draft / Archived</option>
+                </select>
+              </div>
+            </div>
+          ) : null}
+          <div className="grid gap-3">
           {products.length === 0 ? (
             <EmptyBox text="No products in this store yet. Click Add Product to publish your first listing." />
+          ) : filteredProducts.length === 0 ? (
+            <EmptyBox text="No products match your search or filters." />
           ) : (
-            products.map((prod) => (
+            filteredProducts.map((prod) => (
               <div
                 key={prod.id}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
+                className="card-lift flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   {prod.images[0] || store.coverUrl ? (
@@ -1381,13 +1491,22 @@ export function ProductsModule({
                         </span>
                       ) : null}
                       {(prod.wholesaleTiers ?? []).length > 0 ? (
-                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                        <span className="rounded bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
                           {prod.wholesaleTiers.length} Wholesale Tiers
                         </span>
                       ) : null}
                       {(prod.variants ?? []).length > 0 ? (
                         <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
                           {prod.variants!.length} Variants
+                        </span>
+                      ) : null}
+                      {prod.fulfillmentType === 'physical' && prod.trackInventory && prod.stockQty <= 0 ? (
+                        <span className="rounded bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                          Out of stock
+                        </span>
+                      ) : prod.fulfillmentType === 'physical' && prod.trackInventory && prod.stockQty <= LOW_STOCK_THRESHOLD ? (
+                        <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Low stock ({prod.stockQty})
                         </span>
                       ) : null}
                     </div>
@@ -1424,6 +1543,7 @@ export function ProductsModule({
               </div>
             ))
           )}
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -1754,6 +1874,7 @@ export function DiscountsModule({
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1879,7 +2000,32 @@ export function DiscountsModule({
               <p className="mt-1 text-xs text-stone-500">{d.description}</p>
             </div>
 
-            <button
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                aria-label={`Copy discount code ${d.code}`}
+                onClick={() => {
+                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                    void navigator.clipboard.writeText(d.code).catch(() => {});
+                  }
+                  setCopiedId(d.id);
+                  setTimeout(() => setCopiedId((cur) => (cur === d.id ? null : cur)), 1500);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+              >
+                {copiedId === d.id ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" aria-hidden />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" aria-hidden />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+              <button
               type="button"
               aria-label={`Delete discount ${d.code}`}
               disabled={busy}
@@ -1895,10 +2041,11 @@ export function DiscountsModule({
                   setBusy(false);
                 }
               }}
-              className="text-stone-400 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+              className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>
+            </div>
           </div>
         ))}
       </div>
@@ -2057,6 +2204,25 @@ export function MarketsShippingModule({
           <span>Enable Local Pickup Option at Checkout</span>
         </label>
 
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-700 space-y-1">
+          <div className="font-semibold text-zinc-900">Checkout Calculation Preview</div>
+          <p>
+            Shoppers in <strong>{form.region || 'GLOBAL'}</strong> pay{' '}
+            <strong className="tabular-nums">{formatMoneyCents(form.flatRateCents, store.currency)}</strong>{' '}
+            shipping ({form.estimatedDays || '3-5 business days'}) and{' '}
+            <strong className="tabular-nums">{formatTaxBpsPercent(form.taxRateBps)}</strong> tax.
+            {form.freeShippingThresholdCents ? (
+              <>
+                {' '}Free shipping unlocks at{' '}
+                <strong className="tabular-nums">
+                  {formatMoneyCents(form.freeShippingThresholdCents, store.currency)}
+                </strong>
+                .
+              </>
+            ) : null}
+            {form.localPickupEnabled ? ' Local pickup enabled.' : ''}
+          </p>
+        </div>
         <div className="flex items-center justify-end gap-3 pt-2">
           {saved ? (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
