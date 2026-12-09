@@ -9,6 +9,8 @@ import {
   ENTRANCE,
   entranceDelayForIndex,
   pressScaleForState,
+  SKELETON,
+  skeletonInterpolation,
 } from './motion-logic';
 
 export interface EntranceStyle {
@@ -101,6 +103,34 @@ export interface PressScaleResult {
     onPressIn: () => void;
     onPressOut: () => void;
   };
+}
+
+/**
+ * Seamless skeleton shimmer: a looping triangle pulse between SKELETON bounds.
+ * Under reduce-motion the placeholders hold a static mid opacity (no loop).
+ */
+export function useSkeletonPulse(): { opacity: Animated.AnimatedInterpolation<number> } {
+  const progress = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReduceMotion();
+
+  useEffect(() => {
+    if (reduceMotion) {
+      progress.setValue(0.5);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: SKELETON.periodMs,
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [progress, reduceMotion]);
+
+  const ranges = skeletonInterpolation();
+  return { opacity: progress.interpolate(ranges) };
 }
 
 /**

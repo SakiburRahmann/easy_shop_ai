@@ -14,7 +14,79 @@ import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { entranceDelayForIndex } from '../lib/motion-logic';
-import { useEntrance, usePressScale } from '../lib/motion';
+import { useEntrance, usePressScale, useSkeletonPulse } from '../lib/motion';
+
+/** Shimmering placeholder block used by the skeleton loaders below. */
+function SkeletonBox({
+  width,
+  height,
+  radius = RADII.sm,
+  style,
+}: {
+  width: number | `${number}%`;
+  height: number;
+  radius?: number;
+  style?: ViewStyle;
+}) {
+  const { opacity } = useSkeletonPulse();
+  return (
+    <Animated.View
+      style={[
+        {
+          width,
+          height,
+          borderRadius: radius,
+          backgroundColor: COLORS.surfaceAlt,
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+/** Web-grade loading state for 2-column product grids (Home, Search). */
+export function ProductGridSkeleton({ tiles = 4 }: { tiles?: number }) {
+  const rows = Math.max(1, Math.ceil(tiles / 2));
+  return (
+    <View style={styles.skeletonWrap} accessibilityLabel="Loading products">
+      {Array.from({ length: rows }).map((_, rowIdx) => (
+        <View key={rowIdx} style={styles.skeletonGridRow}>
+          {[0, 1].map((col) => (
+            <View key={col} style={styles.skeletonCard}>
+              <SkeletonBox width={'100%' as `${number}%`} height={156} radius={0} />
+              <View style={{ padding: 11, gap: 8 }}>
+                <SkeletonBox width={'45%' as `${number}%`} height={11} />
+                <SkeletonBox width={'90%' as `${number}%`} height={14} />
+                <SkeletonBox width={'60%' as `${number}%`} height={15} />
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Loading state for vertical store rows (directory). */
+export function StoreRowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <View style={styles.skeletonWrap} accessibilityLabel="Loading stores">
+      {Array.from({ length: rows }).map((_, i) => (
+        <View key={i} style={styles.skeletonStoreCard}>
+          <SkeletonBox width={'100%' as `${number}%`} height={118} radius={0} />
+          <View style={{ padding: 14, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
+            <SkeletonBox width={40} height={40} radius={20} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <SkeletonBox width={'55%' as `${number}%`} height={14} />
+              <SkeletonBox width={'80%' as `${number}%`} height={11} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
   return (
@@ -391,6 +463,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   productCardCell: { flex: 1 },
+  skeletonWrap: { padding: 16, gap: 14 },
+  skeletonGridRow: { flexDirection: 'row', gap: 10 },
+  skeletonCard: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
+  skeletonStoreCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+  },
   productCardCompact: { width: 176, flex: 0, marginRight: 12 },
   productImageWrap: { height: 156, backgroundColor: COLORS.surfaceAlt, position: 'relative' },
   productImage: { width: '100%', height: '100%' },

@@ -13,6 +13,23 @@ export const ENTRANCE = {
 
 export const PRESS_SCALE = 0.97;
 
+/** Skeleton shimmer contract: seamless triangle pulse between the two bounds. */
+export const SKELETON = {
+  minOpacity: 0.35,
+  maxOpacity: 0.75,
+  periodMs: 1100,
+} as const;
+
+export function skeletonInterpolation(): {
+  inputRange: number[];
+  outputRange: number[];
+} {
+  return {
+    inputRange: [0, 0.5, 1],
+    outputRange: [SKELETON.minOpacity, SKELETON.maxOpacity, SKELETON.minOpacity],
+  };
+}
+
 export function clamp01(value: number): number {
   if (Number.isNaN(value)) return 0;
   return Math.min(1, Math.max(0, value));

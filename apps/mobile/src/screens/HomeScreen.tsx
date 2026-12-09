@@ -19,8 +19,8 @@ import { COLORS, RADII } from '../lib/theme';
 import {
   EmptyView,
   ErrorView,
-  LoadingView,
   ProductCard,
+  ProductGridSkeleton,
   SectionHeader,
   StoreCard,
 } from '../components/UIKit';
@@ -72,7 +72,7 @@ export function HomeScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
-  if (loading && !data) return <LoadingView label="Loading EasyShop AI Marketplace..." />;
+  if (loading && !data) return <ProductGridSkeleton tiles={6} />;
   if (error && !data) return <ErrorView message={error} onRetry={() => void load()} />;
 
   return (

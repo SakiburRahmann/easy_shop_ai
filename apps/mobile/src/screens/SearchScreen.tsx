@@ -30,7 +30,7 @@ import {
   type SearchSuggestResponse,
 } from '../lib/search-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
-import { EmptyView, ErrorView, LoadingView, ProductCard } from '../components/UIKit';
+import { EmptyView, ErrorView, ProductCard, ProductGridSkeleton } from '../components/UIKit';
 
 type Props = NativeStackScreenProps<MarketplaceStackParamList, 'Search'>;
 
@@ -463,7 +463,7 @@ export function SearchScreen({ navigation, route }: Props) {
       </View>
 
       {loading && !refreshing ? (
-        <LoadingView label="Searching catalog..." />
+        <ProductGridSkeleton tiles={6} />
       ) : error ? (
         <ErrorView message={error} onRetry={() => void fetchProductsAndFacets(false)} />
       ) : (
