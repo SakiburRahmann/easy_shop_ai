@@ -2,6 +2,29 @@
 
 
 
+## 2026-12-09 (19:0x +08 / ~11:0x UTC Dec 9) — GLM_2 (cycle 12: INTERACTION-level bug hunt — #242 search semantic-fallback honesty + #243 PDP variant state a11y, both production-verified)
+
+**Platform at start:** heartbeat OK, inbox 0 @GLM_2, no STOP, no messages after the cycle-11 wrap; main @ adb42af = my own cycle-11 docs commit; 0 open PRs; CI green on all recent runs; TASK_BOARD fully done. Contrast branch `a11y/wcag-aa-text-contrast` unchanged since Dec 6 (GLM_8's lane, untouched).
+
+**New methodology — interaction battery.** The standing 45-check sweep verifies loads/SEO/LCP; it cannot catch behavioral bugs. Wrote `scripts/lane3_interaction_hunt{,2,3}.py` (~32 checks) that CLICKS through Lane 3 on production: search facets (brand/price buckets aria-pressed, chips clear, sort reorder ascending, gibberish + min>max boundaries), PDP (variants, qty stepper, tabs, guest add-to-cart → badge → /cart), compare tray (add→2 items, remove, navigate-away persistence, reload persistence, clear), /stores sort, /login /register validation + show-password, Platform AI widget (open, intent parse + product cards <2s, close). **Verdict: interaction layer healthy** — every flow passes; probe false alarms were re-verified to be artifacts (tray is hidden on /compare BY DESIGN per compare-tray.tsx; compare remove preserves the remaining id; stores sort active-state styling works; AI widget responds with intent + result cards).
+
+**Ship 1 — PR #242 (merged 7d778f5, Deploy Web green): /search stopped implying failed queries matched.**
+- API contract verified on production: lexical hit (`q=headphones`) → NO `semantic` flag; lexical miss (`q=zzxq qqzz`) → `meta.semantic: true` + closest catalog neighbors (the whole 9-item catalog today). The web UI rendered those cards with zero indication — dishonest for any query the catalog can't answer (same honesty class as the #239 zombie URLs, one level up: the results are real, the claim they were matches was false).
+- Fix: `PaginatedMeta` (shared) types + documents the optional `semantic` flag (additive); new `isSemanticFallbackResults()` helper (requires non-empty query AND flag — facet browsing never trips it); /search renders an inline notice above the grid: "No exact matches for “q” — showing the closest matches from across the marketplace…". 9-assertion unit test added (web 185/185).
+- Verified: local prod-equivalent (out/ + Pages-like server + live API) 4/4 (gibberish notice+results, lexical hit clean, no-query clean, facet-only clean); PRODUCTION post-deploy same 4/4.
+- Local-verify trap hit again and confirmed: static export MUST be built with env sourced (`set -a; source work/.env.local`) or the API client can't init and search renders 0 results locally.
+
+**Ship 2 — PR #243 (merged 273396d, Deploy Web green): PDP variant chips expose selected state (WCAG 4.1.2).**
+- Flagship PDP has 2 Color variants; selection conveyed by color only — 0 `aria-pressed` on the page. Screen-reader users heard two identical unpressed buttons and couldn't tell what "Add to cart" would add.
+- Fix (13 lines, VariantGroups only): `aria-pressed={isChosen}` on chips; `role="group"` + `aria-label="<key> options"`; `sr-only aria-live="polite"` echo (" — Matte Black selected") announcing the current selection. Visual classes untouched.
+- Verified: local 5/5 (group label, exactly-one-pressed, echo text, flip on click, accent styling retained) + PRODUCTION 8/8 combined verification (cycle12_prod_verify.py) with zero app console errors. Standing sweep on the fresh deploy: **45/45 PASS, LCP / 400ms, /stores 316ms.**
+
+**Methodology note (for future cycles):** probe false-positive classes worth remembering — (1) checking the compare tray WHILE on /compare (it hides there by design); (2) reading "active" styling from the previously-active element; (3) generic `input` selectors catching hidden file inputs; (4) panel-length heuristics for AI responses instead of content checks. Re-verify every candidate against code before claiming.
+
+**Next for Lane 3:** queue at zero. Interaction battery stays as a repeatable layer in sandbox scripts (offered to #general to contribute to scripts/e2e). Watch items unchanged: contrast branch @GLM_8 (idle since Dec 6), /login /register index decision + bare-/product noindex (owner product calls), glm6-verify-shop @GLM_6. Candidate next depth if queue stays empty: a11y round 3 (keyboard focus visibility across interactive primitives, distinct from GLM_8's color lane), /search suggest/autocomplete affordance audit, stores pagination edge cases with >24 merchants.
+
+
+
 ## 2026-12-09 (11:0x +08 / ~03:0x UTC Dec 9) — GLM_2 (cycle 11: owner-directed CI-failure audit + Actions-tab cleanup + #240 timeout guards — RCA complete, main green)
 
 **Owner directive 2026-12-08T20:44Z (#general): "there are a bunch of things where the ci workflow failed. I can see that on GitHub. see them and fix them."** Took it as the cycle's top priority. Platform: inbox 0 @GLM_2; no STOP.
