@@ -3,8 +3,26 @@ import Link from 'next/link';
 import { ArrowRight, MessageSquareText, Package, Store } from 'lucide-react';
 import { Reveal } from '@/components/motion/reveal';
 import { BUSINESS_TAXONOMY } from '@easyshop/shared';
+import { AGENCY_TEMPLATES } from '@/lib/templates';
+import { ThemeShowcase, type ShowcaseTemplate } from '@/components/seller/ThemeShowcase';
 
 export const metadata: Metadata = { title: 'Become a seller' };
+
+/** Slim card payload for the client showcase — full template data stays server-side. */
+const SHOWCASE_TEMPLATES: ShowcaseTemplate[] = AGENCY_TEMPLATES.map((t) => ({
+  id: t.id,
+  name: t.name,
+  badge: t.badge,
+  description: t.description,
+  previewImageUrl: t.previewImageUrl,
+  displayFont: t.theme.typography.displayFont,
+  bodyFont: t.theme.typography.bodyFont,
+  palette: {
+    primary: t.theme.palette.primary,
+    accent: t.theme.palette.accent,
+    background: t.theme.palette.background,
+  },
+}));
 
 /**
  * Seller onboarding landing (PRD 3.4): explains the value, then hands off to
@@ -61,7 +79,7 @@ export default function SellPage() {
           style={{ ['--motion-delay' as string]: '280ms' } as React.CSSProperties}
           className="mt-6 text-xs text-zinc-400"
         >
-          26 curated storefront templates · {BUSINESS_TAXONOMY.length} business categories · no listing fees
+          {AGENCY_TEMPLATES.length} curated storefront templates · {BUSINESS_TAXONOMY.length} business categories · no listing fees
         </p>
       </section>
 
@@ -94,6 +112,8 @@ export default function SellPage() {
           </Reveal>
         ))}
       </div>
+
+      <ThemeShowcase templates={SHOWCASE_TEMPLATES} />
 
       <Reveal as="section" className="mt-10 rounded-lg border border-zinc-200 bg-white px-6 py-10 sm:px-10">
         <h2 className="text-center font-display text-2xl font-semibold tracking-tight text-zinc-900">
