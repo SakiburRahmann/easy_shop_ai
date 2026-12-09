@@ -318,13 +318,17 @@ export function StorefrontRenderer({
           <div className="flex items-center gap-3 min-w-0">
             <a
               href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium opacity-60 hover:opacity-100 transition-opacity shrink-0"
+              className={
+                isMobilePreview
+                  ? 'hidden'
+                  : 'hidden sm:inline-flex items-center gap-1.5 text-xs font-medium opacity-60 hover:opacity-100 transition-opacity shrink-0'
+              }
               title="Back to EasyShop Marketplace"
             >
               <StoreIcon className="h-3.5 w-3.5" />
               <span>Marketplace</span>
             </a>
-            <span className="hidden sm:inline opacity-20">/</span>
+            <span className={isMobilePreview ? 'hidden' : 'hidden sm:inline opacity-20'}>/</span>
             <div className="flex items-center gap-2.5 text-left min-w-0">
               {ast.header.logoUrl || store.logoUrl || interactiveEditorMode ? (
                 <EditableImage
@@ -367,7 +371,7 @@ export function StorefrontRenderer({
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Storefront navigation">
+          <nav className={isMobilePreview ? 'hidden' : 'hidden md:flex items-center gap-6'} aria-label="Storefront navigation">
             {ast.header.navItems.map((item) => {
               const action = resolveStorefrontNavAction(item.href, ast.pages);
               const isActive = action.type === 'page' && action.slug === activePageSlug;
@@ -417,7 +421,7 @@ export function StorefrontRenderer({
                 style={{ backgroundColor: palette.accent }}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Store AI</span>
+                <span className={isMobilePreview ? 'hidden' : 'hidden sm:inline'}>Store AI</span>
               </button>
             ) : null}
           </div>
@@ -426,12 +430,20 @@ export function StorefrontRenderer({
         {/* Mobile nav strip + expandable inline catalog search */}
         <nav
           aria-label="Mobile storefront navigation"
-          className="flex md:hidden items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs"
+          className={
+            isMobilePreview
+              ? 'flex items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs'
+              : 'flex md:hidden items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs'
+          }
           style={{ borderColor: `${palette.text}10` }}
         >
           <a
             href="/"
-            className="sm:hidden inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity"
+            className={
+              isMobilePreview
+                ? 'inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity'
+                : 'sm:hidden inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity'
+            }
           >
             <StoreIcon className="h-3 w-3" />
             <span>Marketplace</span>
