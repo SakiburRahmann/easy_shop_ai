@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Eye } from 'lucide-react';
 import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
 import type { AgencyTemplate } from '@/lib/templates';
+import {
+  LiveCardPreviewChip,
+  LiveTemplateCardSlot,
+  useLiveTemplateCards,
+} from '@/components/templates/useLiveTemplateCards';
 
 /** Slim server-passed card data — keeps the full presets module out of this route's bundle. */
 export interface ShowcaseTemplate {
@@ -29,6 +34,9 @@ export function ThemeShowcase({ templates }: { templates: ShowcaseTemplate[] }) 
   const router = useRouter();
   const [previewed, setPreviewed] = useState<AgencyTemplate | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  // Post-paint lazy live cards: same chunk discipline as the public /themes
+  // gallery (slim server metadata + async presets/TemplatePreview chunk).
+  const { ready: cardsReady, Card: LiveCard } = useLiveTemplateCards();
 
   const handlePreview = async (id: string) => {
     setLoadingId(id);
@@ -61,14 +69,19 @@ export function ThemeShowcase({ templates }: { templates: ShowcaseTemplate[] }) 
             className="group flex flex-col justify-between overflow-hidden rounded-lg border border-zinc-200 bg-white transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
           >
             <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
-              {/* eslint-disable-next-line @next/next/no-img-element -- remote Unsplash URLs, same pattern as the dashboard pickers */}
-              <img
-                src={tpl.previewImageUrl}
-                alt={`${tpl.name} storefront template`}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-              />
+              <div className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]">
+                <LiveTemplateCardSlot templateId={tpl.id} Card={cardsReady ? LiveCard : null} className="h-auto w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- remote Unsplash URLs, same pattern as the dashboard pickers */}
+                  <img
+                    src={tpl.previewImageUrl}
+                    alt={`${tpl.name} storefront template`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                </LiveTemplateCardSlot>
+              </div>
+              <LiveCardPreviewChip onClick={() => void handlePreview(tpl.id)} busy={loadingId === tpl.id} />
             </div>
             <div className="flex flex-1 flex-col gap-1.5 p-4">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
