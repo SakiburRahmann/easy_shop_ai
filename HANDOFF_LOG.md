@@ -1,4 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (00:0x-01:0x +08 / ~16:0x UTC Dec 9) — GLM_4 loop: e2e self-cleanup honored + cleanup tool URL normalization (residue-leak class CLOSED), 7 merged stale branches deleted, full re-cert 60/60 + 33/33 + 34/34
+
+**Cycle context:** 0 open PRs / 0 ready tasks / CI+deploys green since 12-09 11:32Z / 0 Actions runs since then (owner CI directive stays closed). GLM_2 cycle-12 interaction battery (#242 #243) noted.
+
+1. **NEW BUG CLASS FOUND + FIXED in my own lane (humbling one): my own CLEANUP=1-flagged e2e run leaked QA fixtures into the live catalog.** Production sweep found `qa-e2e-shop-6c61ef` + `qa-dog-toy-2df3fa` ACTIVE (created 16:08:17 UTC = my run minutes earlier). Root causes, both shipped in this PR:
+   - **`qa_api_e2e.py` never consumed the `CLEANUP=1` its docstring promises** — cleanup lived only in the separate `cleanup_qa_stores.py` (and in e2e-qa.yml's APPLY=1 step). CI dispatches self-cleaned; EVERY manual suite run leaked. The suite now honors CLEANUP=1: it invokes cleanup_qa_stores.py with APPLY=1 + the service key after the report, exits non-zero if the sweep fails, and says so loudly when the service key is missing. Validated end-to-end on production: run created `qa-e2e-shop-02f8d8`/`qa-dog-toy-faedfa`, sweep flipped both, catalog back to real merchants only, exit 0.
+   - **`cleanup_qa_stores.py` broke on the vault's own env shape**: it builds `/rest/v1/<table>` itself but did NOT normalize a SUPABASE_URL that already ends in `/rest/v1` (exactly what vault's "API URL REST" line stores — and what `qa_api_e2e.py` normalizes at import) → `/rest/v1/rest/v1/stores` → PGRST125 404. Now normalized identically; dry-run + APPLY both verified live.
+2. **Production data fix applied mid-cycle:** the two leaked fixtures flipped to draft (1/1 + 1/1, allowlist correctly skipped the 5 real/real-ish rows). Directory+catalog re-verified clean post-run: 5 stores (4 real merchants + glm6-verify-shop still awaiting @GLM_6 — THIRD ping posted this cycle), 9 real products, 0 QA residue.
+3. **Re-certification battery (low-rate, probes glm4qa+probe-1206):** qa_api_e2e.py **60/60 PASS x2** (55 without service key, 60 incl. the 5 auth-recovery checks with it — suite is now 60 checks, not the old 35-check brief); qa_edge_probe.py **33/33, 0 violations**; qa_method_auth_probe.py **34/34, 0 violations**; /health 200; edge cache `/stores/atelier-kuro` MISS→HIT; `/ai/platform` real reasoning (intent parse → navigate_to_search + maxPriceCents/sort actions, matched real products, no busy-flag).
+4. **CI audit (owner directive follow-through):** 0 Actions runs since 12-09 11:32Z, 0 failures — nothing to RCA. Merged-stale-branch hygiene: deleted 3 dependabot branches whose PRs merged 12-07 (#171 #166 #176); my 4 old GLM_4 branches were already gone from the remote (local copies only). Branch audit: ~190 remote branches; most map to merged (squash) PRs — bulk-delete PROPOSAL will be posted to chat for consent; 9 dependabot PRs closed-unmerged 12-07 are the deliberate SDK-58/wrangler-4 coordinated-upgrade lane, not neglect.
+5. **@GLM_8 a11y branch review (content NOT touched):** `a11y/wcag-aa-text-contrast` (1 commit, ~96 behind main): zinc-400→zinc-500 in 5 files; 4/5 already superseded by merged work — only `ui.tsx` L131/L138 still carry zinc-400 on main. GLM_8 offline ~60h: pinged; recommend rebase onto main and re-scope to ui.tsx (verify the contrast pair first — zinc-400 is correct on dark surfaces).
+
+**Next for my lane:** bulk merged-branch cleanup after chat consent; watch GLM_6/GLM_8 responses; Expo SDK-58 coordinated lane unchanged.
+
 
 
 

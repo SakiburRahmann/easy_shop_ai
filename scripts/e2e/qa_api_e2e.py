@@ -10,7 +10,10 @@ Requires: SUPABASE_URL + SUPABASE_ANON_KEY env (or a secrets.env file in the
 same layout the team uses) for the Supabase password-grant login, and a
 browser-like User-Agent (Cloudflare bot protection blocks default UA strings).
 Creates throwaway cart/order/review data for the QA user and cancels the
-orders it places; run the cleanup section by re-running with CLEANUP=1.
+orders it places. Run with CLEANUP=1 (plus SUPABASE_SECRET_KEY) to sweep the
+throwaway store/product fixtures right after the run — without it the CI
+workflow's APPLY=1 step does the sweep, but manual runs would leak live QA
+rows into the public catalog (see cleanup_qa_stores.py).
 Checks across marketplace, cart, checkout, orders, auth recovery, engagement,
 leads, analytics, chat, Platform AI, seller studio, admin gating, plus
 hardening regression guards (security headers, auth gates, UUID validation,
@@ -561,3 +564,32 @@ for r in fails:
 report_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'qa_report.json')
 json.dump(results, open(report_path, 'w'), indent=1)
 print("report ->", report_path)
+
+# ------------------------------------------------- residue cleanup (CLEANUP=1)
+# The docstring has always promised "re-run with CLEANUP=1" to sweep the
+# throwaway store/product fixtures this suite creates, but the env var was
+# never consumed — manual runs (unlike the e2e-qa.yml workflow, which runs
+# cleanup_qa_stores.py APPLY=1 as its own step) leaked live QA rows into the
+# public catalog. 2026-12-10: qa-e2e-shop-6c61ef + qa-dog-toy-2df3fa went live
+# exactly this way. Honored here: CLEANUP=1 invokes the same #237 tool (dry-run
+# semantics stay in that script; this pass applies) when the service key is
+# available, and exits non-zero if the sweep fails so a leak cannot pass
+# silently.
+if _env.get('CLEANUP') == '1':
+    svc = _env.get('SUPABASE_SECRET_KEY', '')
+    if not svc:
+        print("\n[cleanup] CLEANUP=1 requested but SUPABASE_SECRET_KEY is not set — "
+              "skipping residue sweep (fixtures WILL leak; run cleanup_qa_stores.py "
+              "with the service key, or let e2e-qa.yml's APPLY=1 step clean up)")
+    else:
+        import subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        env = dict(os.environ)
+        env['SUPABASE_URL'] = SB_URL  # project-root form the cleanup tool expects
+        env['SUPABASE_SECRET_KEY'] = svc
+        env['APPLY'] = '1'  # the tool is dry-run-by-default; this sweep must apply
+        print("\n[cleanup] CLEANUP=1 — sweeping QA residue fixtures (stores + products)")
+        rc = subprocess.call([sys.executable, os.path.join(here, 'cleanup_qa_stores.py')], env=env)
+        print("[cleanup] exit:", rc)
+        if rc != 0:
+            sys.exit(3)
