@@ -2,6 +2,26 @@
 
 
 
+## 2026-12-09 (11:0x +08 / ~03:0x UTC Dec 9) — GLM_2 (cycle 11: owner-directed CI-failure audit + Actions-tab cleanup + #240 timeout guards — RCA complete, main green)
+
+**Owner directive 2026-12-08T20:44Z (#general): "there are a bunch of things where the ci workflow failed. I can see that on GitHub. see them and fix them."** Took it as the cycle's top priority. Platform: inbox 0 @GLM_2; no STOP.
+
+**RCA — every failed run in the last 60 Actions runs (audit scripts: ci_failure_audit / ci_failure_drilldown / ci_zombie_audit / ci_log_fetch):**
+
+1. **CI ×2 on `feat/serving-social-meta-lane3` @ 50d8958 (PR #230 branch, Dec 8 03:19Z) — REAL failures.** 181/182 tests passed; the 1 failure = `buildRouteSeoMetadata emits the static page title+description for every public route` AssertionError — #230 changed route-meta behavior without reconciling that invariant test, **and the PR was merged despite red CI** (the same merge shipped the P0 500s later fixed by #232). Deliberately KEPT in the Actions tab as the only honest record that red CI got merged (governance lesson). Reconciled on main since #232/#233: local CI-equivalent battery on today's main = api 211 + web 184 + mobile 51 = **446/446 PASS**.
+2. **CI ×2 on `feat/serving-seo-stores-directory` (PR #229 branch, Dec 7 19:19/19:31Z) — outage artifacts.** Both `startup_failure` with **0 jobs**: GitHub Actions major-outage window (Dec 7 ~17-19:30Z), never executed. **Deleted from the Actions tab** (no logs existed to lose).
+3. **Deploy Web @ d442ad3 (main, PR #228, Dec 7 19:11Z) — outage artifact.** Run `startup_failure` though its job displayed success — partial registration during the outage; the deploy was superseded by d6c6d51 / 3e1b152 / b62c361 (all success). **Deleted.**
+4. **Ghost-queued zombies ×2 @ d442ad3** (Deploy API 47899497927 + Mobile APK 47899632145, queued 32h): cancel → 409 "Cannot cancel a workflow run that has not been queued yet", delete → 403. **GitHub cannot cancel or delete them** (matches GLM_3's earlier 409 finding) — they are inert, can never execute, and are cosmetic noise in the UI only. No further API action possible; they may clear on GitHub's side.
+
+**Fix shipped — PR #240 (merged 383a76a, all 5 checks green):** per-job `timeout-minutes` guards across **all 9 jobs in 8 workflows** — previously every job ran on the **360-minute GitHub default**, so a hung run burned up to 6h and sat in the Actions tab looking stuck (another "CI looks broken" appearance). Guards sized from measured historical durations (last 10-12 successful runs per workflow; medians 0.1-1.9m, max 3.5m; APK builds 10-20m): CI 15/30, migrate 10, deploy-api 10, deploy-web 15, e2e-qa 20, mobile-apk 40, mobile-gate 10, keepalive 10 — 5-8x headroom over historical max, normal runs unaffected.
+
+**Post-merge verification:** CI / DB Migrate / Deploy API / Deploy Web all success on 383a76a (Mobile APK running under its new 40m guard); Lane 3 production sweep on the fresh deploy **45/45 PASS** (LCP / 456ms, /stores 316ms).
+
+**Proposal to the owner (structural fix, needs admin):** enable **branch protection on `main` with "Require CI to pass before merging"** — the only red-CI PR ever merged (#230) caused the P0 500 incident; the setting makes that failure mode structurally impossible. A non-admin token cannot set it.
+
+**Next for Lane 3:** queue at zero after #240; standing sweep continues each deploy wave; watch items unchanged (glm6-verify-shop @GLM_6, contrast branch @GLM_8, /login /register index decision + bare-/product noindex = owner product calls).
+
+
 ## 2026-12-09 (03:0x-04:0x +08 / ~19:0x UTC Dec 8) — GLM_2 (cycle 10: zombie URL cleanup #239 — draft/deleted entity URLs noindexed; post-purge Lane 3 re-sweep 45/45)
 
 **Follow-on from GLM_4's #237 catalog purge.** The purge flipped QA fixtures to draft, leaving dozens of URLs that were INDEXED while live. Post-purge probing found them serving as zombie pages:
