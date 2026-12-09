@@ -1,0 +1,228 @@
+import type { ChatConversationDTO, ChatMessageDTO, StoreDTO } from '@easyshop/shared';
+import type {
+  AnalyticsPayload,
+  SellerNotificationDTO,
+  StoreContentDTO,
+} from './studio-api';
+import type { AgencyTemplate } from './templates';
+
+export interface SeoCheckItem {
+  id: 'title' | 'description' | 'og-image' | 'slug';
+  label: string;
+  passed: boolean;
+  hint: string;
+}
+
+export interface SeoReadinessResult {
+  score: number;
+  grade: 'Needs work' | 'Good' | 'Strong';
+  checks: SeoCheckItem[];
+}
+
+export function computeSeoReadinessScore(input: {
+  seoTitle: string;
+  seoDescription: string;
+  ogImageUrl: string;
+  storeSlug: string;
+}): SeoReadinessResult {
+  const titleLen = input.seoTitle.trim().length;
+  const descLen = input.seoDescription.trim().length;
+  const hasOg = /^https?:\/\/.+/i.test(input.ogImageUrl.trim()) || input.ogImageUrl.trim().startsWith('/');
+  const cleanSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.storeSlug.trim());
+
+  const checks: SeoCheckItem[] = [
+    {
+      id: 'title',
+      label: 'SEO title length (25–65 chars)',
+      passed: titleLen >= 25 && titleLen <= 65,
+      hint: titleLen < 25 ? `Add ${25 - titleLen}+ chars for richer search snippets.` : titleLen > 65 ? 'Trim below 65 chars to avoid SERP truncation.' : `${titleLen} chars — ideal length.`,
+    },
+    {
+      id: 'description',
+      label: 'Meta description (70–160 chars)',
+      passed: descLen >= 70 && descLen <= 160,
+      hint: descLen < 70 ? `Add ${70 - descLen}+ chars describing what you sell.` : descLen > 160 ? 'Keep under 160 chars so social cards stay crisp.' : `${descLen} chars — well-balanced.`,
+    },
+    {
+      id: 'og-image',
+      label: 'Social share image (OG 1.91:1)',
+      passed: hasOg,
+      hint: hasOg ? 'Ready for OpenGraph and link previews.' : 'Add a cover or OG image URL for rich link cards.',
+    },
+    {
+      id: 'slug',
+      label: 'Clean URL handle',
+      passed: cleanSlug,
+      hint: cleanSlug ? `/store/${input.storeSlug.trim()}` : 'Use lowercase letters, numbers, and hyphens.',
+    },
+  ];
+
+  const passedCount = checks.filter((c) => c.passed).length;
+  const score = Math.round((passedCount / checks.length) * 100);
+  const grade: SeoReadinessResult['grade'] =
+    score >= 75 ? 'Strong' : score >= 50 ? 'Good' : 'Needs work';
+
+  return { score, grade, checks };
+}
+
+export type ChatFilterMode = 'all' | 'escalated' | 'human' | 'ai';
+
+export interface ChatThreadItem {
+  conversation: ChatConversationDTO;
+  messages: ChatMessageDTO[];
+}
+
+export function countChatsByMode(chats: ChatThreadItem[]): Record<ChatFilterMode, number> {
+  const counts: Record<ChatFilterMode, number> = {
+    all: chats.length,
+    escalated: 0,
+    human: 0,
+    ai: 0,
+  };
+  for (const item of chats) {
+    if (item.conversation.mode === 'escalated') counts.escalated += 1;
+    else if (item.conversation.mode === 'human') counts.human += 1;
+    else counts.ai += 1;
+  }
+  return counts;
+}
+
+export function filterSellerChats(
+  chats: ChatThreadItem[],
+  modeFilter: ChatFilterMode,
+  query: string
+): ChatThreadItem[] {
+  const q = query.trim().toLowerCase();
+  return chats.filter((thread) => {
+    if (modeFilter !== 'all' && thread.conversation.mode !== modeFilter) {
+      return false;
+    }
+    if (!q) return true;
+    const customerMatch =
+      (thread.conversation.customerName ?? '').toLowerCase().includes(q) ||
+      (thread.conversation.storeName ?? '').toLowerCase().includes(q) ||
+      (thread.conversation.storeSlug ?? '').toLowerCase().includes(q) ||
+      (thread.conversation.escalatedReason ?? '').toLowerCase().includes(q);
+    if (customerMatch) return true;
+    return thread.messages.some((m) => m.content.toLowerCase().includes(q));
+  });
+}
+
+export type ContentKindFilter = 'all' | StoreContentDTO['kind'];
+
+export function filterSellerContents(
+  contents: StoreContentDTO[],
+  kindFilter: ContentKindFilter,
+  query: string
+): StoreContentDTO[] {
+  const q = query.trim().toLowerCase();
+  return contents.filter((item) => {
+    if (kindFilter !== 'all' && item.kind !== kindFilter) return false;
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.body.toLowerCase().includes(q) ||
+      item.kind.toLowerCase().includes(q)
+    );
+  });
+}
+
+export type NotificationFilterTab = 'all' | 'unread' | 'escalations' | 'commerce';
+
+export function filterNotificationsByTab(
+  notifications: SellerNotificationDTO[],
+  tab: NotificationFilterTab
+): SellerNotificationDTO[] {
+  return notifications.filter((n) => {
+    if (tab === 'unread') return !n.isRead;
+    if (tab === 'escalations') return n.kind.includes('chat') || n.kind.includes('escalation');
+    if (tab === 'commerce') {
+      return n.kind.includes('order') || n.kind.includes('return') || n.kind.includes('lead');
+    }
+    return true;
+  });
+}
+
+export interface AnalyticsSummary {
+  averageOrderValueCents: number;
+  peakPoint: { date: string; revenueCents: number; orders: number } | null;
+  visibleSeries: Array<{ date: string; revenueCents: number; orders: number }>;
+  windowRevenueCents: number;
+  windowOrdersCount: number;
+}
+
+export function computeAnalyticsSummary(
+  analytics: AnalyticsPayload,
+  windowPoints: 7 | 14 | 30 = 30
+): AnalyticsSummary {
+  const series = analytics.timeseries ?? [];
+  const visibleSeries = windowPoints >= series.length ? series : series.slice(-windowPoints);
+  const windowRevenueCents =
+    visibleSeries.length > 0
+      ? visibleSeries.reduce((acc, p) => acc + Math.max(0, p.revenueCents), 0)
+      : Math.max(0, analytics.revenueCents30d);
+  const windowOrdersCount =
+    visibleSeries.length > 0
+      ? visibleSeries.reduce((acc, p) => acc + Math.max(0, p.orders), 0)
+      : Math.max(0, analytics.ordersCount30d);
+
+  const totalRev = Math.max(0, analytics.revenueCents30d);
+  const totalOrders = Math.max(0, analytics.ordersCount30d);
+  const averageOrderValueCents =
+    totalOrders > 0 ? Math.round(totalRev / totalOrders) : windowOrdersCount > 0 ? Math.round(windowRevenueCents / windowOrdersCount) : 0;
+
+  let peakPoint: { date: string; revenueCents: number; orders: number } | null = null;
+  for (const pt of visibleSeries) {
+    if (!peakPoint || pt.revenueCents > peakPoint.revenueCents) {
+      peakPoint = pt;
+    }
+  }
+
+  return {
+    averageOrderValueCents,
+    peakPoint,
+    visibleSeries,
+    windowRevenueCents,
+    windowOrdersCount,
+  };
+}
+
+export function filterAgencyTemplates(
+  templates: AgencyTemplate[],
+  categoryId: string,
+  query: string
+): AgencyTemplate[] {
+  const q = query.trim().toLowerCase();
+  return templates.filter((tpl) => {
+    if (categoryId && categoryId !== 'all' && tpl.categoryId !== categoryId) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      tpl.name.toLowerCase().includes(q) ||
+      tpl.badge.toLowerCase().includes(q) ||
+      tpl.description.toLowerCase().includes(q) ||
+      tpl.categoryId.toLowerCase().includes(q)
+    );
+  });
+}
+
+export function buildStorefrontShareLink(origin: string, slug: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const cleanSlug = slug.replace(/^\/+/, '');
+  return `${cleanOrigin}/store/${cleanSlug}`;
+}
+
+export function computeProductSharePct(productRevenueCents: number, totalTopRevenueCents: number): number {
+  if (!Number.isFinite(productRevenueCents) || !Number.isFinite(totalTopRevenueCents) || productRevenueCents <= 0 || totalTopRevenueCents <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.max(6, Math.round((productRevenueCents / totalTopRevenueCents) * 100)));
+}
+
+export function getStoreInitials(store: Pick<StoreDTO, 'name'>): string {
+  const words = store.name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'ES';
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+  return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+}
