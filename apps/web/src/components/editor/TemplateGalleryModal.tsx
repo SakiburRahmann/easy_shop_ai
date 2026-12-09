@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, X } from 'lucide-react';
 import { AGENCY_TEMPLATES, type AgencyTemplate } from '@/lib/templates';
+import { TemplatePreviewModal } from './TemplatePreviewModal';
 
 export interface TemplateGalleryModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export function TemplateGalleryModal({
   onClose,
 }: TemplateGalleryModalProps) {
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [previewed, setPreviewed] = useState<AgencyTemplate | null>(null);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(AGENCY_TEMPLATES.map((t) => t.categoryId)));
@@ -32,13 +34,14 @@ export function TemplateGalleryModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="template-gallery-modal-title"
-      onClick={onClose}
-    >
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-gallery-modal-title"
+        onClick={onClose}
+      >
       <div
         className="relative w-full max-w-5xl max-h-[90vh] flex flex-col bg-[#FAF9F6] border border-[#E5E4DF] rounded-xl shadow-2xl overflow-hidden text-[#141413]"
         onClick={(e) => e.stopPropagation()}
@@ -134,17 +137,27 @@ export function TemplateGalleryModal({
                   </div>
 
                   <div className="px-4 pb-4 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onApplyTemplate(tpl);
-                        onClose();
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-[#141413] text-white hover:bg-[#2C2C2A] transition-colors cursor-pointer"
-                    >
-                      <span>{isCurrent ? 'Reset to Blueprint' : 'Use Blueprint'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewed(tpl)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium border border-[#E5E4DF] bg-white text-[#141413] hover:border-[#141413] transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Preview</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApplyTemplate(tpl);
+                          onClose();
+                        }}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-[#141413] text-white hover:bg-[#2C2C2A] transition-colors cursor-pointer"
+                      >
+                        <span>{isCurrent ? 'Reset to Blueprint' : 'Use Blueprint'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -152,6 +165,16 @@ export function TemplateGalleryModal({
           </div>
         </div>
       </div>
-    </div>
+      </div>
+
+      {previewed ? (
+        <TemplatePreviewModal
+          template={previewed}
+          applyLabel="Use Blueprint"
+          onApply={onApplyTemplate}
+          onClose={() => setPreviewed(null)}
+        />
+      ) : null}
+    </>
   );
 }
