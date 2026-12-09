@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
-import { getTemplatesForCategory, instantiateTemplateAst } from '@/lib/templates';
+import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
+import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
 import { sellerApi } from '@/lib/studio-api';
 
 interface CreateStoreWizardProps {
@@ -42,6 +43,7 @@ export function CreateStoreWizard({
     [categoryId, subcategoryId]
   );
   const [templateId, setTemplateId] = useState<string>(matchingTemplates[0]?.id ?? 'fashion-obsidian-editorial');
+  const [previewedTpl, setPreviewedTpl] = useState<AgencyTemplate | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,12 +142,13 @@ export function CreateStoreWizard({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="create-store-wizard-title"
-    >
+    <>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-store-wizard-title"
+      >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
           <div>
@@ -302,21 +305,39 @@ export function CreateStoreWizard({
               {matchingTemplates.map((tpl) => {
                 const active = tpl.id === templateId;
                 return (
-                  <button
+                  <div
                     key={tpl.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setTemplateId(tpl.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setTemplateId(tpl.id);
+                      }
+                    }}
                     className={`overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
                       active ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200 hover:border-stone-400'
                     }`}
                   >
-                    <div className="aspect-[16/9] overflow-hidden bg-stone-100">
+                    <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
                       <img
                         src={tpl.previewImageUrl}
                         alt={tpl.name}
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPreviewedTpl(tpl);
+                        }}
+                        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur transition-colors hover:bg-white cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Preview
+                      </button>
                     </div>
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -342,7 +363,7 @@ export function CreateStoreWizard({
                         </span>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -393,6 +414,17 @@ export function CreateStoreWizard({
           )}
         </div>
       </div>
-    </div>
+      </div>
+
+      {previewedTpl ? (
+        <TemplatePreviewModal
+          template={previewedTpl}
+          storeName={name}
+          applyLabel="Use This Template"
+          onApply={(tpl) => setTemplateId(tpl.id)}
+          onClose={() => setPreviewedTpl(null)}
+        />
+      ) : null}
+    </>
   );
 }
