@@ -89,7 +89,7 @@ export function TemplateGalleryModal({
               return (
                 <article
                   key={tpl.id}
-                  className={`flex flex-col justify-between bg-white border rounded-xl overflow-hidden transition-all ${
+                  className={`group flex flex-col justify-between bg-white border rounded-xl overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-xl ${
                     isCurrent ? 'border-[#141413] ring-1 ring-[#141413]' : 'border-[#E5E4DF] hover:border-[#141413]'
                   }`}
                 >
@@ -99,7 +99,7 @@ export function TemplateGalleryModal({
                         src={tpl.previewImageUrl}
                         alt={tpl.name}
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                       <div
                         className="absolute bottom-2.5 left-2.5 flex items-center gap-1 bg-white/95 px-2 py-1 rounded border border-[#E5E4DF]"
