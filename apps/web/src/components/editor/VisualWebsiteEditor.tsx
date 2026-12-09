@@ -1586,6 +1586,10 @@ export function VisualWebsiteEditor({
         activeTemplateId={ast.templateId}
         onApplyTemplate={handleApplyTemplate}
         onClose={() => setIsTemplateGalleryOpen(false)}
+        storeName={store.name}
+        tagline={store.tagline}
+        products={products}
+        collections={collections}
       />
     </div>
   );

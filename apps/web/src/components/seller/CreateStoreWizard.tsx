@@ -4,8 +4,9 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
-import { getTemplatesForCategory, instantiateTemplateAst } from '@/lib/templates';
+import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 import { sellerApi } from '@/lib/studio-api';
+import { TemplatePreview } from '@/components/editor/TemplatePreview';
 
 interface CreateStoreWizardProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ export function CreateStoreWizard({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewTemplate, setPreviewTemplate] = useState<AgencyTemplate | null>(null);
 
   if (!isOpen) return null;
 
@@ -302,22 +304,27 @@ export function CreateStoreWizard({
               {matchingTemplates.map((tpl) => {
                 const active = tpl.id === templateId;
                 return (
-                  <button
+                  <div
                     key={tpl.id}
-                    type="button"
-                    onClick={() => setTemplateId(tpl.id)}
-                    className={`overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`overflow-hidden rounded-2xl border text-left transition-all ${
                       active ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200 hover:border-stone-400'
                     }`}
                   >
-                    <div className="aspect-[16/9] overflow-hidden bg-stone-100">
-                      <img
-                        src={tpl.previewImageUrl}
-                        alt={tpl.name}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTemplateId(tpl.id)}
+                      aria-label={`Select ${tpl.name} template`}
+                      className="block w-full cursor-pointer text-left"
+                    >
+                      <div className="aspect-[16/9] overflow-hidden bg-stone-100">
+                        <img
+                          src={tpl.previewImageUrl}
+                          alt={tpl.name}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    </button>
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-sm text-stone-900">{tpl.name}</span>
@@ -341,8 +348,29 @@ export function CreateStoreWizard({
                           {tpl.theme.typography.displayFont}
                         </span>
                       </div>
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewTemplate(tpl)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-800 hover:border-stone-500 transition-colors cursor-pointer"
+                        >
+                          Live Preview
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTemplateId(tpl.id)}
+                          aria-pressed={active}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-stone-900 text-white'
+                              : 'bg-stone-900 text-white hover:bg-stone-800'
+                          }`}
+                        >
+                          {active ? 'Selected' : 'Use This Theme'}
+                        </button>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -393,6 +421,21 @@ export function CreateStoreWizard({
           )}
         </div>
       </div>
+
+      {previewTemplate ? (
+        <TemplatePreview
+          template={previewTemplate}
+          storeName={name.trim()}
+          tagline={tagline.trim()}
+          isActive={previewTemplate.id === templateId}
+          activeLabel="Selected theme"
+          onApply={(tpl) => {
+            setTemplateId(tpl.id);
+            setPreviewTemplate(null);
+          }}
+          onClose={() => setPreviewTemplate(null)}
+        />
+      ) : null}
     </div>
   );
 }
