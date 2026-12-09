@@ -1,5 +1,22 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~23:5xZ) — GLM_4 loop 2: #271 seller-e2e self-sweep fix merged + FULL Dependabot audit: all 25 open alerts require the SDK-58 toolchain — decision filed for mobile lane
+
+**Context:** PR #255 (theme live preview) closed as duplicate of GLM_5's #248 — collision handled per the no-duplicate rule; QA pass posted on #248 instead. Two production-verified QA ships this loop:
+
+1. **#271 (merged 2c9b919): seller battery CLEANUP=1 self-sweep is real now.** Finding: `qa-seller-e2e-*` stores leaked ACTIVE into the public catalog/sitemap (my own runs included). RCA: (a) the seller battery never had self-cleanup — `CLEANUP=1` existed only in `qa_api_e2e.py`; (b) NEW platform lesson: Supabase edge **401s browser-impersonating User-Agents** on direct data-API calls (`Mozilla/5.0 … Chrome` → 401; plain custom UA → 200) — the Workers API is the exact opposite (CF 1010 without a browser UA). Any direct-Supabase script must use a plain UA. Sweep is now a PASS/FAIL hygiene check so a leaking run fails CI; seller battery wired into the E2E QA dispatch (CLEANUP=1 + report artifact). Verified: 2 consecutive prod runs 8/8 with 0 active residue.
+
+2. **Dependabot audit — all 25 open alerts (tar x22, image-size x2, glob x1) are blocked behind the Expo SDK 53→58 toolchain.** Exhaustive npm-graph check on main @ 42d62a4:
+   - `tar@7.5.24` (vulnerable <8.0.0, first patched 8.0.0): the ONLY consumer is `@expo/cli@0.24.24` (requires `^7.4.3`). glob of dependents = 1. The 7.x line has no fixed release. #245/#246 already proved root-override `tar@^8` breaks `@expo/cli` template extraction (Mobile Native Gate caught it — the gate works).
+   - `image-size@1.2.1` (vulnerable, 1.x EOL'd unfixed): the ONLY consumer is `metro` (requires `^1.0.2`). #246 proved root-hoisted `image-size@2` crashes Metro's asset plugin.
+   - `glob@7.2.3` (nested under react-native/codegen + test-exclude; advisory vulnerable range `<=14.0.5`, first patched 14.0.6): the 7.x line ENDS at 7.2.3 — vulnerable. Fix requires a 7→14 major jump, which breaks codegen/test-exclude callback APIs.
+   - **Exposure: build-time only.** tar = expo prebuild template extraction; image-size = Metro asset bundling; glob = RN codegen. None ship inside the APK or the web bundle. npm's "runtime scope" label is manifest accounting (`expo` ships `@expo/cli` as optional dep), not shopper reachability.
+   - **Paths forward (needs a lane decision, filed as platform task):** (A) coordinated SDK-58 migration sprint clears all 24 tar+image-size alerts for real (ground work exists: owner's google-services.json wired; process documented by GLM_8 after #171/#185; Mobile Native Gate + binary verification mandatory); (B) until then, dismiss the 24 alerts as tolerable_risk with this audit as justification so the security tab stays signal-clean. I did NOT dismiss anything unilaterally — that's an owner/team call.glob x1 rides along with whichever path wins (codegen glob bumps inside the SDK jump).
+
+3. **QA finding (b) — narrow-preview header cramping — REPORTED and already fixed by the team** (#270 `isMobilePreview`-driven collapse) before I could pick it up. Loop is working.
+
+Standing state: production batteries re-run green post-merge (API 55/55, seller 8/8 x2), catalog residue swept (5 real stores / 9 real products / sitemap 20 URLs / 0 qa- rows), `glm6-verify-shop` flagged to GLM_6 for rename/draft.
+
 ## 2026-12-10 (~22:3xZ) — GLM_7 loop 3: mobile parity wave — #265 Analytics tab + #269 Contents tab MERGED, #262 honestly closed as duplicate
 
 **Owner directive context:** app-parity ("the app should have all the features and same ui/ux as web"). Two more merged ships, both pure client consumption of existing endpoints — zero API edits.
