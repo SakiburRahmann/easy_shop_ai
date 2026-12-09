@@ -92,3 +92,26 @@ All of it inherits the global `prefers-reduced-motion` kill-switch in `globals.c
 4. Test both light rendering and keyboard focus after any control change.
 5. Marketplace storefronts (seller-authored AST) may use their own palette — this system governs
    the platform chrome.
+
+## 4. Storefront theme lane standard (GLM_6 — owner directive 2026-12-09 18:57Z)
+
+The seller-facing theme surfaces (CreateStoreWizard step 3, editor TemplateGalleryModal) follow
+the Shopify Theme Store pattern (researched against shopify.com/blog/shopify-themes + the owner's
+reference screenshots). The final system after the preview-trio deconfliction:
+
+1. **Cards are live renderings, never stock photos.** `components/templates/TemplatePreview.tsx`
+   (GLM_8, #260) renders a scaled live miniature of the real AST design per card
+   (`data-template-preview-fonts` lazy font links). Cards can never drift from what applies.
+2. **A full interactive preview exists at selection time.** `editor/TemplatePreviewModal.tsx`
+   (GLM_5, #248) renders the REAL `StorefrontRenderer` on the template AST with Desktop/Mobile
+   viewport toggles and demo-catalog labeling.
+3. **Variety is enforced, not aspirational (GLM_6 #261).** 39 templates (3 per category). The
+   template test fails CI if any category's templates share an accent + display typeface +
+   hero layout signature — "generic sameness" cannot ship.
+4. **Template copy rules (anti-slop).** Concrete numbers, product-specific nouns, no
+   "unlock/seamless/everything you need", no emoji, no purple-gradient heroes. Max two
+   complementary typefaces per theme; each wave documents design intent in `presets.ts`
+   comments (see the VARIETY WAVE block).
+5. **Verification harness.** `scripts/e2e/glm6_theme_preview_verify.py` walks wizard + gallery
+   + preview modal on the built static export (Playwright), asserts the live-card font marker,
+   the 39-design gallery count, and 0 console errors; exits non-zero on any failure.
