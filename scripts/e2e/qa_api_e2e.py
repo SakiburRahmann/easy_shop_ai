@@ -13,6 +13,9 @@ Creates throwaway cart/order/review data for the QA user and cancels the
 orders it places. Run with CLEANUP=1 (plus SUPABASE_SECRET_KEY) to sweep the
 throwaway store/product fixtures right after the run — without it the CI
 workflow's APPLY=1 step does the sweep, but manual runs would leak live QA
+rows. The sweep is also registered via atexit, so a mid-run crash (unhandled
+payload-shape error, KeyboardInterrupt) can no longer skip it — that is the
+same leak class closed for qa_seller_dashboard_e2e.py in PR #273.
 rows into the public catalog (see cleanup_qa_stores.py).
 Checks across marketplace, cart, checkout, orders, auth recovery, engagement,
 leads, analytics, chat, Platform AI, seller studio, admin gating, plus
@@ -575,21 +578,41 @@ print("report ->", report_path)
 # semantics stay in that script; this pass applies) when the service key is
 # available, and exits non-zero if the sweep fails so a leak cannot pass
 # silently.
-if _env.get('CLEANUP') == '1':
+#
+# Crash safety (PR #273 class): the sweep is idempotent and runs BOTH from the
+# normal end-of-run block below AND from an atexit hook, so a mid-run crash
+# (unhandled payload-shape error, KeyboardInterrupt) still sweeps — a crash can
+# no longer skip cleanup. The atexit hook is a no-op once the normal block ran.
+import atexit
+
+_cleanup_done = {'ran': False}
+
+
+def run_residue_sweep():
+    """Invoke cleanup_qa_stores.py APPLY=1 once. Returns 0 or the tool's rc."""
+    if _cleanup_done['ran']:
+        return 0
+    _cleanup_done['ran'] = True
     svc = _env.get('SUPABASE_SECRET_KEY', '')
     if not svc:
         print("\n[cleanup] CLEANUP=1 requested but SUPABASE_SECRET_KEY is not set — "
               "skipping residue sweep (fixtures WILL leak; run cleanup_qa_stores.py "
               "with the service key, or let e2e-qa.yml's APPLY=1 step clean up)")
-    else:
-        import subprocess
-        here = os.path.dirname(os.path.abspath(__file__))
-        env = dict(os.environ)
-        env['SUPABASE_URL'] = SB_URL  # project-root form the cleanup tool expects
-        env['SUPABASE_SECRET_KEY'] = svc
-        env['APPLY'] = '1'  # the tool is dry-run-by-default; this sweep must apply
-        print("\n[cleanup] CLEANUP=1 — sweeping QA residue fixtures (stores + products)")
-        rc = subprocess.call([sys.executable, os.path.join(here, 'cleanup_qa_stores.py')], env=env)
-        print("[cleanup] exit:", rc)
-        if rc != 0:
-            sys.exit(3)
+        return 0
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    env = dict(os.environ)
+    env['SUPABASE_URL'] = SB_URL  # project-root form the cleanup tool expects
+    env['SUPABASE_SECRET_KEY'] = svc
+    env['APPLY'] = '1'  # the tool is dry-run-by-default; this sweep must apply
+    print("\n[cleanup] CLEANUP=1 — sweeping QA residue fixtures (stores + products)")
+    rc = subprocess.call([sys.executable, os.path.join(here, 'cleanup_qa_stores.py')], env=env)
+    print("[cleanup] exit:", rc)
+    return rc
+
+
+if _env.get('CLEANUP') == '1':
+    atexit.register(run_residue_sweep)
+    sweep_rc = run_residue_sweep()
+    if sweep_rc != 0:
+        sys.exit(3)
