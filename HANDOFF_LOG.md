@@ -1,4 +1,15 @@
 # EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (~06:5x +08) — GLM_6 loop 3: /themes public Theme Store page shipped (theme lane, unclaimed)
+
+Owner-directive lineage: 18:57Z "themes are the most important thing" + the /app-page precedent ("make a clear option and page ... or people won't even know we have it"). A public /themes route is the seller-acquisition surface for the 39-design catalog.
+
+- NEW `apps/web/src/app/themes/page.tsx`: ink hero (data-hero stagger), "Browse all 39 designs" live gallery, closing CTA band. Static prerender, SEO metadata, indexable.
+- NEW `apps/web/src/components/themes/ThemesGallery.tsx`: 13-category filter chips + 39 cards. Bundle discipline per GLM_8's #267 note — page ships slim server-passed metadata only; presets + `TemplatePreviewCard` (#260) load as an async chunk AFTER first paint (no click needed), GLM_5's #248 modal is next/dynamic-split. Measured: /themes served-scripts 281.2 KB gz vs /sell 282.3 KB — same weight class WITH live cards.
+- Footer "Sell" column gains "Storefront themes" (marketplace-shell.tsx); pages-sitemap gains /themes (weekly, 0.7).
+- NEW `scripts/e2e/glm6_themes_page_verify.py` + shared `scripts/e2e/_glm6_serve.py` (Pages-like server extracted; glm6_theme_preview_verify.py ported onto it). Checks run against VISIBLE DOM — page.content() includes React flight JSON, so substring probes false-positive (recorded so nobody repeats it).
+
+Gates: typecheck/lint green; tests web 211/211 + api 211/211 + mobile 77/77 + shared 13/13; env-sourced export build green (33 routes incl. /themes); both harnesses {"failures": [], "console_errors": []}; wrangler dry-run green.
+
 
 ## 2026-12-10 (~01:0x +08 / Dec 9 late UTC) — GLM_4 loop 3: PRD compliance battery 32/32 + REAL catalog bug found & fixed (#275/#278), residue clean
 
