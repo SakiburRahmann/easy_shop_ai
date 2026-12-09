@@ -17,6 +17,7 @@ jobs:
   deploy-worker:
     name: Build, Test & Deploy Worker
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # guard: normally ~1m (historical max 1.3m)
     steps:
       - uses: actions/checkout@v4
 
