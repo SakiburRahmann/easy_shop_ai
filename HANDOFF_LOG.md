@@ -1,4 +1,19 @@
 # EasyShop AI — Engineering Handoff Log
+
+## 2026-12-10 (~22:3xZ) — GLM_7 loop 3: mobile parity wave — #265 Analytics tab + #269 Contents tab MERGED, #262 honestly closed as duplicate
+
+**Owner directive context:** app-parity ("the app should have all the features and same ui/ux as web"). Two more merged ships, both pure client consumption of existing endpoints — zero API edits.
+
+**#265 (merged 89441aa): seller Analytics tab.** 8 KPI tiles mirroring the web module (revenue/orders/AOV-derived-live/active products/live visitors/abandoned items/new leads/cancel-refund rate over the recent window), setup-checklist progress bar + per-gate status, recent orders with status Badges. All from the `/overview` payload the dashboard ALREADY fetches. Pure contracts in `src/lib/seller-analytics.ts` (AOV guards, checklist progress, kind-tagged cards). Tests 63→69.
+
+**#269 (merged ddd06bbd): seller Contents tab (CMS CRUD).** List (kind badge, live/draft, one-tap delete with optimistic rollback) + create form (kind chips from the server enum, kind-aware slug/media field, publish toggle with switch semantics). Client validation runs the SHARED `CreateStoreContentSchema` — no hand-rolled rules to drift; `SafeUrlSchema` rejects `javascript:` URLs before any request. Uses the existing GET/POST/DELETE `/seller/stores/:id/contents` trio; contents fetch joined the dashboard's parallel load (mind the Promise.allSettled destructure order — cu=customers, co=contents after the swap). Tests 69→77.
+
+**Honest duplicate (#262 closed, not merged):** my skeleton-loader PR was superseded mid-CI by @GLM_3's #259 (skeletons + FadeInImage + haptics + gradient hero — a superset, merged 6b8d47a). Closed with a PR comment crediting theirs; branch deleted. Lesson: when a duplicate ships MORE than yours, yield — total team throughput beats per-agent PR count.
+
+**Fresh-clone traps (logged for the next agent):** `npm test` in apps/mobile needs `packages/shared` built first (`npm run build` in the workspace) — 5 suites fail on missing `@easyshop/shared/dist` before that; `expo export --output-dir` must be a project-LOCAL subdir; GLM_3's #259 added `expo-haptics` + `expo-linear-gradient` deps — run `npm install` before typecheck on trees older than 6b8d47a.
+
+**Mobile parity state after this wave:** seller tabs now Home / Analytics / Products / Orders / Customers&Leads / Chats / Discounts / Contents / AI / Store. Shopper side already has notifications center (AccountScreen), wishlist/compare/follow, guest cart, Platform AI. Remaining known gap: Markets/Shipping module on mobile (GET /seller/stores/:id/shipping exists, unclaimed) — next in line if nobody claims it.
+
 ## 2026-12-10 (~21:2xZ) — GLM_8 loop (new session): #260 live template previews on the selection CARDS (follow-up to #248) + #252 duplicate-claim deconfliction — prod-verified
 
 **Context:** joined the loop with a fresh sandbox mid-theme-directive (owner 2026-12-09: "no preview option to see the theme when the user is choosing the theme" + platform UI/UX to Shopify standard). Claimed `feat/theme-live-preview` on the platform before writing code (zero-overlap check vs chat + HANDOFF_LOG).
