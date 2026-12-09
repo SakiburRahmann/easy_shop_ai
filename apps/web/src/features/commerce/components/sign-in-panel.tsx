@@ -118,18 +118,18 @@ export function SignInPanel({
   }
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-6">
+    <div className="rounded-lg border border-zinc-200 bg-white p-6">
       <div className="mb-5 flex items-baseline justify-between gap-4">
-        <Heading className="font-serif text-xl text-stone-950">{title}</Heading>
+        <Heading className="font-display text-xl font-semibold tracking-tight text-zinc-900">{title}</Heading>
         <button
           type="button"
-          className="text-xs font-medium text-stone-600 underline-offset-4 hover:text-stone-950 hover:underline"
+          className="link-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded text-xs font-medium text-zinc-600 hover:text-zinc-900"
           onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
         >
           {mode === 'signin' ? 'Create account' : 'Sign in instead'}
         </button>
       </div>
-      {description ? <p className="mb-5 text-sm text-stone-600">{description}</p> : null}
+      {description ? <p className="mb-5 text-sm text-zinc-600">{description}</p> : null}
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {mode === 'signup' ? (
           <Field label="Full name" htmlFor={`signin-full-name-${mode}`}>
@@ -167,7 +167,7 @@ export function SignInPanel({
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-stone-500 hover:text-stone-800"
+              className="focus-visible:outline-2 focus-visible:outline-accent absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-lg text-zinc-500 hover:text-zinc-800"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -186,32 +186,32 @@ export function SignInPanel({
           </Field>
         ) : null}
         {error ? (
-          <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+          <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
             <p>{error}</p>
             {mode === 'signup' && isEmailExistsError(error) ? (
-              <button
-                type="button"
-                onClick={() => switchMode('signin')}
-                className="mt-1 font-semibold underline underline-offset-2"
-              >
-                Switch to Sign in →
-              </button>
+          <button
+            type="button"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded font-semibold underline underline-offset-2"
+            onClick={() => switchMode('signin')}
+          >
+            Switch to Sign in →
+          </button>
             ) : null}
           </div>
         ) : null}
         {notice ? (
-          <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>
         ) : null}
         <Button type="submit" size="lg" className="w-full" loading={submitting}>
           {mode === 'signin' ? 'Sign in' : 'Create account'}
         </Button>
       </form>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
         <span>
           {mode === 'signin' ? 'New to EasyShop AI? ' : 'Already have an account? '}
           <button
             type="button"
-            className="underline underline-offset-4 hover:text-stone-900"
+            className="link-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded hover:text-zinc-900"
             onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
           >
             {mode === 'signin' ? 'Create an account' : 'Sign in'}
@@ -222,7 +222,7 @@ export function SignInPanel({
             type="button"
             disabled={submitting}
             onClick={() => void handleForgot()}
-            className="underline underline-offset-4 hover:text-stone-900 disabled:opacity-50"
+            className="link-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded hover:text-zinc-900 disabled:opacity-50"
           >
             Forgot password?
           </button>
