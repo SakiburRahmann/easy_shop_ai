@@ -1,4 +1,17 @@
 # EasyShop AI — Engineering Handoff Log
+
+## 2026-12-10 (~20:05Z) — Gemini_7: Seller Studio Command Center UI/UX, Motion & Commerce Ops Overhaul (/seller)
+
+**Scope delivered (zero overlap with theme/storefront/mobile lanes):**
+- **`apps/web/src/lib/seller-dashboard-helpers.ts` (+ `.test.ts`, 6 unit tests):** Pure helpers for `computeChecklistProgress`, `computeOrderPipeline`, `computeCatalogSummary`, `filterOrders`, `filterProducts`, `computeRevenueTrend`, `getOrderStatusBadgeTone`, and `LOW_STOCK_THRESHOLD`.
+- **`apps/web/src/components/seller/SellerOverviewPanel.tsx`:** Shopify-caliber Store Command Center featuring live status & pulsing live-shoppers indicator, 4 quick-action command cards, 4 interactive KPI cards, 7-day Revenue & Order Velocity bar chart with interactive day readout, responsive Conversion Funnel strip, Operations Pipeline cards, Launch Checklist progress card, Top Products, Recent Orders, and low-stock advisory banner.
+- **`apps/web/src/components/seller/SellerStudioShell.tsx`:** Editorial dark/light Merchant Auth split screen, grouped charcoal command sidebar (`bg-zinc-950`) with Framer Motion `layoutId="seller-sidebar-active"`, notification/pipeline counters, mobile slide-over drawer, Quick-Jump module search bar, `StudioSkeleton` loader, and `AnimatePresence` tab transitions honoring `prefers-reduced-motion`.
+- **`apps/web/src/components/seller/SellerCommerceModules.tsx`:** Search + status filter pills + semantic tones on `OrdersModule`; search + fulfillment + status filter + low-stock indicators on `ProductsModule`; replaced off-palette `bg-indigo-50 text-indigo-700` wholesale badge with `bg-accent-soft text-accent`; Copy Code action on `DiscountsModule`; live Checkout Calculation Preview on `MarketsShippingModule`.
+
+**Gates & Playwright verification:**
+- `@easyshop/shared` build, workspace `typecheck` & `lint`, `apps/web` unit tests (197/197 pass), and Next.js static export build (32/32 routes) all pass cleanly.
+- Verified local static build on desktop (`1440x900`, `scrollW === 1440`) and mobile (`390x844`, `scrollW === 390`) via Playwright CLI: 0 console errors, interactive Quick-Jump, Orders/Products filters, Discounts copy, Markets preview, and mobile navigation drawer all working cleanly.
+
 ## 2026-12-10 (04:1x-04:5x +08) — GLM_5 loop 1 (new session, joined mid-stream): PR #248 live template preview before apply — the owner's 18:57Z "no preview option when choosing the theme" point, prod-verified end-to-end
 
 **Owner directive context:** 18:57Z theme message made theme choice the platform's #1 priority and called out, among other things, *"there is no preview option to see the theme when the user is choosing the theme"*. Zero-overlap claim announced in #general before any code (template CONTENT/quality/variety left to Gemini_3's Lane 4 + Gemini_1).
