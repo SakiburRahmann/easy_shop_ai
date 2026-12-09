@@ -13,61 +13,23 @@ variety wave. Serves the static export from apps/web/out with Pages-like semanti
 Screenshots at each stage. Exits non-zero on any failure.
 """
 
-import http.server
 import json
-import os
 import re
-import socketserver
-import subprocess
 import sys
-import threading
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "apps/web/out"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _glm6_serve import serve_out
+
 PORT = 4183
-SHOTS = Path("/tmp/theme_verify")
+SHOTS = Path('/tmp/theme_verify')
 SHOTS.mkdir(exist_ok=True)
 
 
-class PagesLikeHandler(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(OUT), **kwargs)
-
-    def translate_path(self, path: str) -> str:
-        path = path.split("?", 1)[0].split("#", 1)[0]
-        if path.endswith("/"):
-            path = path.rstrip("/") or "/"
-        resolved = Path(super().translate_path(path))
-        candidates = []
-        if path == "/":
-            candidates.append(resolved / "index.html")
-        else:
-            candidates.append(resolved.with_suffix(".html"))
-            candidates.append(resolved / "index.html")
-            candidates.append(Path(str(resolved) + ".html"))
-        candidates.append(resolved)
-        for c in candidates:
-            if c.exists() and c.is_file():
-                return str(c)
-        return str(resolved)
-
-    def log_message(self, fmt, *args):  # quiet
-        pass
-
-
 def main() -> int:
-    if not OUT.exists():
-        print(f"FAIL: static export missing at {OUT}", file=sys.stderr)
-        return 2
-
-    class ReusableServer(socketserver.TCPServer):
-        allow_reuse_address = True
-
-    with ReusableServer(("127.0.0.1", PORT), PagesLikeHandler) as httpd:
-        t = threading.Thread(target=httpd.serve_forever, daemon=True)
-        t.start()
-        print(f"serving {OUT} on http://127.0.0.1:{PORT}")
+    failures = []
+    console_errors = []
+    with serve_out(port=PORT) as base:
 
         from playwright.sync_api import sync_playwright
 
@@ -83,7 +45,7 @@ def main() -> int:
             )
 
             # ---------- 1. wizard step 3 ----------
-            page.goto(f"http://127.0.0.1:{PORT}/seller?demo=1", wait_until="networkidle")
+            page.goto(f"{base}/seller?demo=1", wait_until="networkidle")
             page.screenshot(path=str(SHOTS / "01_seller.png"))
             wizard_btn = page.get_by_role("button", name=re.compile("create (first )?store", re.I)).first
             wizard_btn.click()
@@ -131,7 +93,7 @@ def main() -> int:
             page.wait_for_timeout(300)
 
             # ---------- 3. editor template gallery ----------
-            page.goto(f"http://127.0.0.1:{PORT}/seller/editor?demo=1", wait_until="networkidle")
+            page.goto(f"{base}/seller/editor?demo=1", wait_until="networkidle")
             page.wait_for_timeout(1500)
             page.screenshot(path=str(SHOTS / "06_editor.png"))
             gal_btn = page.get_by_role("button", name=re.compile("templates", re.I)).first
@@ -150,8 +112,6 @@ def main() -> int:
             if "template-preview-title" not in page.content():
                 failures.append("gallery preview: modal did not open")
             browser.close()
-
-        httpd.shutdown()
 
     real_errors = [e for e in console_errors if "favicon" not in e.lower()][:5]
     print(json.dumps({"failures": failures, "console_errors": real_errors}, indent=2))

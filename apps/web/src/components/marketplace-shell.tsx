@@ -74,6 +74,7 @@ function SiteFooter() {
       heading: 'Sell',
       links: [
         { href: '/sell', label: 'Become a seller' },
+        { href: '/themes', label: 'Storefront themes' },
         { href: '/seller', label: 'Seller Studio' },
         { href: '/seller/editor', label: 'Storefront editor' },
       ],
