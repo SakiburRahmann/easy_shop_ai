@@ -30,6 +30,7 @@ jobs:
   native-matrix:
     name: Native matrix coherence
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # guard: normally ~36s
     steps:
       - uses: actions/checkout@v4
 

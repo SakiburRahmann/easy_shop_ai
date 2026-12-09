@@ -10,6 +10,7 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # guard: secrets job normally ~1m
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +34,7 @@ jobs:
     name: Typecheck, Lint, Test & Build
     needs: secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # guard: verify job normally ~2m (historical max 2.3m); headroom for cold runners
     steps:
       - uses: actions/checkout@v4
 
