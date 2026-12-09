@@ -129,7 +129,7 @@ function WishlistView() {
                         <span className="font-semibold text-stone-950 tabular-nums">{formatMoney(product.priceCents, product.storeCurrency)}</span>
                         {product.compareAtPriceCents ? (
                           <>
-                            <span className="text-xs text-stone-400 line-through tabular-nums">{formatMoney(product.compareAtPriceCents, product.storeCurrency)}</span>
+                            <span className="text-xs text-stone-500 line-through tabular-nums">{formatMoney(product.compareAtPriceCents, product.storeCurrency)}</span>
                             {off > 0 ? <Badge tone="danger">{off}% off</Badge> : null}
                           </>
                         ) : null}

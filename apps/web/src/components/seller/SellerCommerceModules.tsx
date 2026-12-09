@@ -1533,7 +1533,7 @@ export function ProductsModule({
                   <button
                     type="button"
                     onClick={() => void handleDeleteProduct(prod.id)}
-                    className="rounded-lg p-2 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    className="rounded-lg p-2 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                     title="Delete product"
                     aria-label={`Delete ${prod.title}`}
                   >
@@ -1611,7 +1611,7 @@ export function ProductsModule({
                             Assign Products ({editColProductIds.length})
                           </div>
                           {products.length === 0 ? (
-                            <p className="text-[11px] text-stone-400">Add products first to assign them.</p>
+                            <p className="text-[11px] text-stone-500">Add products first to assign them.</p>
                           ) : (
                             products.map((prod) => {
                               const checked = editColProductIds.includes(prod.id);
@@ -1671,7 +1671,7 @@ export function ProductsModule({
                           <button
                             type="button"
                             onClick={() => openEditCollection(c)}
-                            className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
                             aria-label={`Edit collection ${c.title}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -1679,7 +1679,7 @@ export function ProductsModule({
                           <button
                             type="button"
                             onClick={() => void handleDeleteCollection(c.id)}
-                            className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                             aria-label={`Delete collection ${c.title}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -2041,7 +2041,7 @@ export function DiscountsModule({
                   setBusy(false);
                 }
               }}
-              className="rounded-lg p-1.5 text-stone-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+              className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>
