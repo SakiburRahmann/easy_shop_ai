@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   ScrollView,
   StyleSheet,
@@ -9,14 +10,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Calendar, Clock } from 'lucide-react-native';
 import type { ProductDTO } from '@easyshop/shared';
 import { apiGet } from '../lib/api';
+import {
+  buildQuickDateChoices,
+  QUICK_TIME_CHOICES,
+} from '../lib/chat-and-booking-helpers';
 import {
   buildCustomServiceSlot,
   formatServiceSlot,
   todayIsoDate,
   type ServiceSlotValue,
 } from '../lib/commerce-helpers';
+import { useEntrance } from '../lib/motion';
 import { COLORS, RADII } from '../lib/theme';
 import { PrimaryButton } from './UIKit';
 
@@ -37,6 +44,7 @@ export function ServiceSlotModal({
   onClose,
   onConfirm,
 }: ServiceSlotModalProps) {
+  const sheetEntrance = useEntrance({ delayMs: 30 });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState<ServiceSlotValue[]>([]);
@@ -45,6 +53,8 @@ export function ServiceSlotModal({
   const [customDate, setCustomDate] = useState(todayIsoDate());
   const [customStart, setCustomStart] = useState('10:00');
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const quickDates = useMemo(() => buildQuickDateChoices(4), []);
 
   useEffect(() => {
     if (!visible) return;
@@ -78,21 +88,23 @@ export function ServiceSlotModal({
     };
   }, [visible, productSlug, currentSlot]);
 
-  async function handleConfirm() {
-    setErrorText(null);
-    let slot: ServiceSlotValue | null = null;
+  const previewSlot = useMemo(() => {
     if (selectedPresetIdx !== null && presets[selectedPresetIdx]) {
-      slot = {
+      return {
         ...presets[selectedPresetIdx]!,
         date: presets[selectedPresetIdx]!.date || todayIsoDate(),
         available: true,
       };
-    } else {
-      slot = buildCustomServiceSlot({ date: customDate, startTime: customStart, durationMins });
-      if (!slot) {
-        setErrorText('Enter a valid date (YYYY-MM-DD) and start time (HH:MM, e.g. 14:30).');
-        return;
-      }
+    }
+    return buildCustomServiceSlot({ date: customDate, startTime: customStart, durationMins });
+  }, [selectedPresetIdx, presets, customDate, customStart, durationMins]);
+
+  async function handleConfirm() {
+    setErrorText(null);
+    const slot = previewSlot;
+    if (!slot) {
+      setErrorText('Enter a valid date (YYYY-MM-DD) and start time (HH:MM, e.g. 14:30).');
+      return;
     }
 
     setSaving(true);
@@ -109,7 +121,15 @@ export function ServiceSlotModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              opacity: sheetEntrance.style.opacity,
+              transform: [{ translateY: sheetEntrance.style.translateY }],
+            },
+          ]}
+        >
           <Text style={styles.title}>Book Service Time</Text>
           <Text style={styles.subtitle} numberOfLines={2}>
             {productTitle}
@@ -120,7 +140,7 @@ export function ServiceSlotModal({
               <ActivityIndicator color={COLORS.primary} />
             </View>
           ) : (
-            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 12 }}>
+            <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 14 }}>
               {presets.length > 0 && (
                 <View style={{ gap: 8 }}>
                   <Text style={styles.label}>Available Preset Slots</Text>
@@ -132,6 +152,7 @@ export function ServiceSlotModal({
                           key={idx}
                           style={[styles.chip, active ? styles.chipActive : null]}
                           onPress={() => setSelectedPresetIdx(idx)}
+                          accessibilityRole="button"
                         >
                           <Text style={[styles.chipTxt, active ? { color: '#FFFFFF' } : null]}>
                             {formatServiceSlot(slot)}
@@ -142,9 +163,13 @@ export function ServiceSlotModal({
                     <TouchableOpacity
                       style={[styles.chip, selectedPresetIdx === null ? styles.chipActive : null]}
                       onPress={() => setSelectedPresetIdx(null)}
+                      accessibilityRole="button"
                     >
                       <Text
-                        style={[styles.chipTxt, selectedPresetIdx === null ? { color: '#FFFFFF' } : null]}
+                        style={[
+                          styles.chipTxt,
+                          selectedPresetIdx === null ? { color: '#FFFFFF' } : null,
+                        ]}
                       >
                         Custom date &amp; time
                       </Text>
@@ -154,24 +179,83 @@ export function ServiceSlotModal({
               )}
 
               {(presets.length === 0 || selectedPresetIdx === null) && (
-                <View style={{ gap: 8 }}>
-                  <Text style={styles.label}>Choose Date &amp; Start Time ({durationMins} min session)</Text>
+                <View style={{ gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Calendar size={14} color={COLORS.inkSoft} />
+                    <Text style={styles.label}>Pick a Date ({durationMins} min session)</Text>
+                  </View>
+                  <View style={styles.chipsWrap}>
+                    {quickDates.map((d) => {
+                      const active = customDate.trim() === d.isoDate;
+                      return (
+                        <TouchableOpacity
+                          key={d.isoDate}
+                          style={[styles.chip, active ? styles.chipActive : null]}
+                          onPress={() => {
+                            setErrorText(null);
+                            setCustomDate(d.isoDate);
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <Text style={[styles.chipTxt, active ? { color: '#FFFFFF' } : null]}>
+                            {d.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                   <TextInput
                     style={styles.input}
                     value={customDate}
                     onChangeText={setCustomDate}
                     placeholder="YYYY-MM-DD (e.g. 2026-12-20)"
+                    placeholderTextColor={COLORS.inkMuted}
                     autoCapitalize="none"
+                    accessibilityLabel="Custom booking date"
                   />
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                    <Clock size={14} color={COLORS.inkSoft} />
+                    <Text style={styles.label}>Pick Start Time</Text>
+                  </View>
+                  <View style={styles.chipsWrap}>
+                    {QUICK_TIME_CHOICES.map((t) => {
+                      const active = customStart.trim() === t.value;
+                      return (
+                        <TouchableOpacity
+                          key={t.value}
+                          style={[styles.chip, active ? styles.chipActive : null]}
+                          onPress={() => {
+                            setErrorText(null);
+                            setCustomStart(t.value);
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <Text style={[styles.chipTxt, active ? { color: '#FFFFFF' } : null]}>
+                            {t.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                   <TextInput
                     style={styles.input}
                     value={customStart}
                     onChangeText={setCustomStart}
                     placeholder="Start time HH:MM (e.g. 14:00)"
+                    placeholderTextColor={COLORS.inkMuted}
                     autoCapitalize="none"
+                    accessibilityLabel="Custom start time"
                   />
                 </View>
               )}
+
+              {previewSlot ? (
+                <View style={styles.summaryCard}>
+                  <Text style={styles.summaryEyebrow}>Selected Appointment</Text>
+                  <Text style={styles.summaryText}>{formatServiceSlot(previewSlot)}</Text>
+                </View>
+              ) : null}
 
               {errorText ? <Text style={styles.errorTxt}>{errorText}</Text> : null}
             </ScrollView>
@@ -189,7 +273,7 @@ export function ServiceSlotModal({
               />
             </View>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -230,6 +314,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
+    color: COLORS.ink,
   },
+  summaryCard: {
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySoft,
+    padding: 12,
+    gap: 2,
+  },
+  summaryEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    color: COLORS.primary,
+  },
+  summaryText: { fontSize: 13, fontWeight: '700', color: COLORS.ink },
   errorTxt: { fontSize: 12, fontWeight: '600', color: COLORS.danger },
 });
