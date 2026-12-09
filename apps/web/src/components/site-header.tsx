@@ -64,11 +64,14 @@ export function SiteHeader() {
   }, []);
 
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const desktopInputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
 
   const cleanQuery = useMemo(() => normalizeSuggestQuery(query), [query]);
   const flatOptions = useMemo(() => flattenSuggestOptions(suggestions), [suggestions]);
-  const activeOption = activeIndex >= 0 && activeIndex < flatOptions.length ? flatOptions[activeIndex] : null;
+  const activeOption =
+    activeIndex >= 0 && activeIndex < flatOptions.length ? flatOptions[activeIndex] : null;
   const showSuggestPopover = suggestOpen && shouldFetchSuggestions(query);
 
   useEffect(() => {
@@ -166,6 +169,10 @@ export function SiteHeader() {
     }
   }
 
+  function isNavActive(href: string) {
+    return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  }
+
   return (
     <header
       className={`sticky top-0 z-40 border-b bg-white/95 backdrop-blur transition-shadow duration-200 ${
@@ -196,14 +203,12 @@ export function SiteHeader() {
 
         <nav className="hidden items-center gap-5 lg:flex" aria-label="Main">
           {NAV_LINKS.map((link) => {
-            const active =
-              link.href === '/'
-                ? pathname === '/'
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const active = isNavActive(link.href);
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? 'page' : undefined}
                 className={`relative inline-flex items-center gap-1.5 py-1.5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   active ? 'text-zinc-950' : 'text-zinc-600 hover:text-zinc-950'
                 }`}
@@ -228,6 +233,7 @@ export function SiteHeader() {
           <form onSubmit={submitSearch}>
             <div className="relative">
               <input
+                ref={desktopInputRef}
                 type="search"
                 role="combobox"
                 aria-expanded={showSuggestPopover}
@@ -244,10 +250,28 @@ export function SiteHeader() {
                 }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search products, stores, brands…"
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+                className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                 aria-label="Search the marketplace"
               />
-              <Search className="pointer-events-none absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500" aria-hidden />
+              <Search
+                className="pointer-events-none absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500"
+                aria-hidden
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setSuggestOpen(false);
+                    setActiveIndex(-1);
+                    desktopInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search query"
+                  className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-zinc-500 transition-colors hover:bg-zinc-200/70 hover:text-zinc-900"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              )}
             </div>
           </form>
 
@@ -267,7 +291,8 @@ export function SiteHeader() {
                   <p className="px-4 py-3 text-xs text-zinc-500">Searching catalog…</p>
                 ) : !hasAnySuggestions(suggestions) ? (
                   <div className="px-4 py-3 text-xs text-zinc-500">
-                    No instant matches for &ldquo;{cleanQuery}&rdquo;. Press Enter to run full search.
+                    No instant matches for &ldquo;{cleanQuery}&rdquo;. Press Enter to run full
+                    search.
                   </div>
                 ) : (
                   <div className="max-h-96 divide-y divide-zinc-100 overflow-y-auto">
@@ -305,7 +330,9 @@ export function SiteHeader() {
                                 </span>
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-zinc-900">{product.title}</p>
+                                <p className="truncate text-sm font-medium text-zinc-900">
+                                  {product.title}
+                                </p>
                                 <p className="truncate text-xs text-zinc-500">
                                   {product.storeName || product.brand || 'EasyShop catalog'}
                                 </p>
@@ -353,7 +380,9 @@ export function SiteHeader() {
                                 </span>
                               )}
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-zinc-900">{store.name}</p>
+                                <p className="truncate text-sm font-medium text-zinc-900">
+                                  {store.name}
+                                </p>
                                 {store.tagline ? (
                                   <p className="truncate text-xs text-zinc-500">{store.tagline}</p>
                                 ) : null}
@@ -454,7 +483,12 @@ export function SiteHeader() {
                   Sell
                 </Link>
               )}
-              <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0" onClick={() => void signOut()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap shrink-0"
+                onClick={() => void signOut()}
+              >
                 Sign out
               </Button>
             </div>
@@ -495,65 +529,126 @@ export function SiteHeader() {
             <form onSubmit={submitSearch} className="mb-3 md:hidden">
               <div className="relative">
                 <input
+                  ref={mobileInputRef}
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search products, stores, brands…"
-                  className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-4 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+                  className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                   aria-label="Mobile search"
                 />
-                <Search className="pointer-events-none absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500" aria-hidden />
+                <Search
+                  className="pointer-events-none absolute top-2.5 left-3.5 h-5 w-5 text-zinc-500"
+                  aria-hidden
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      mobileInputRef.current?.focus();
+                    }}
+                    aria-label="Clear mobile search query"
+                    className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-zinc-500 hover:text-zinc-900"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                )}
               </div>
             </form>
             <div className="flex flex-wrap gap-2">
-              {NAV_LINKS.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
-                >
-                  {'isApp' in link && link.isApp ? (
-                    <Smartphone className="h-3.5 w-3.5 text-accent" aria-hidden />
-                  ) : null}
-                  {link.label}
-                </Link>
-              ))}
+              {NAV_LINKS.map((link) => {
+                const active = isNavActive(link.href);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-accent-soft text-accent-strong'
+                        : 'text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    {'isApp' in link && link.isApp ? (
+                      <Smartphone className="h-3.5 w-3.5 text-accent" aria-hidden />
+                    ) : null}
+                    {link.label}
+                  </Link>
+                );
+              })}
               {user ? (
                 <>
-                  <Link href="/orders" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                  <Link
+                    href="/orders"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
                     Orders
                   </Link>
-                  <Link href="/wishlist" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                  <Link
+                    href="/wishlist"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
                     Wishlist
                   </Link>
-                  <Link href="/account" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                  <Link
+                    href="/account"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
                     Account
                   </Link>
                   {shouldShowSellerStudioNav(profile) ? (
-                    <Link href="/seller" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100">
+                    <Link
+                      href="/seller"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100"
+                    >
                       Seller Studio
                     </Link>
                   ) : (
-                    <Link href="/sell" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                    <Link
+                      href="/sell"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                    >
                       Become a seller
                     </Link>
                   )}
                   {profile?.role === 'super_admin' && (
-                    <Link href="/admin" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
+                    <Link
+                      href="/admin"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                    >
                       Admin console
                     </Link>
                   )}
                 </>
               ) : (
                 <>
-                  <Link href="/sell" onClick={() => setMobileOpen(false)} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                  <Link
+                    href="/sell"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
                     Become a seller
                   </Link>
-                  <Link href="/login" onClick={() => setMobileOpen(false)} className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                  >
                     Sign in
                   </Link>
-                  <Link href="/register" onClick={() => setMobileOpen(false)} className="rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white">
+                  <Link
+                    href="/register"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-white"
+                  >
                     Create account
                   </Link>
                 </>
