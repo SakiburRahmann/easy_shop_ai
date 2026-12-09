@@ -126,3 +126,25 @@ export function formatPriceBucketLabel(bucket: {
   if (minDollars === 0) return `Under $${maxDollars}`;
   return `$${minDollars}-$${maxDollars}`;
 }
+
+/**
+ * True when the mobile /search grid must say out loud that the results are
+ * semantic-fallback neighbors, not matches for the query (#242 parity with web).
+ *
+ * The API serves the closest catalog items with `meta.semantic: true` only
+ * after a lexical miss; without this gate the grid silently implies the query
+ * matched. A non-empty trimmed query is required so pure facet browsing
+ * (empty query box) never trips the notice.
+ */
+export function isSemanticFallbackResults(
+  query: string | null | undefined,
+  meta: { semantic?: boolean } | null | undefined,
+): boolean {
+  return Boolean(query && query.trim().length > 0 && meta?.semantic === true);
+}
+
+/** The honest copy shown above the results grid when the fallback fires. */
+export function buildSemanticFallbackNotice(query: string): string {
+  const trimmed = query.trim();
+  return `No exact matches for "\u201C${trimmed}\u201D — showing the closest matches from across the marketplace. Try a different wording, or ask the Platform AI assistant.`;
+}
