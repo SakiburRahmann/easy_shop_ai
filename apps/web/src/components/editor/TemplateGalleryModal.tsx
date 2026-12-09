@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, X } from 'lucide-react';
 import { AGENCY_TEMPLATES, type AgencyTemplate } from '@/lib/templates';
+import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
+import { TemplatePreviewModal } from '@/components/templates/TemplatePreviewModal';
 
 export interface TemplateGalleryModalProps {
   isOpen: boolean;
@@ -18,6 +20,7 @@ export function TemplateGalleryModal({
   onClose,
 }: TemplateGalleryModalProps) {
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [previewing, setPreviewing] = useState<AgencyTemplate | null>(null);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(AGENCY_TEMPLATES.map((t) => t.categoryId)));
@@ -92,12 +95,15 @@ export function TemplateGalleryModal({
                 >
                   <div>
                     <div className="relative aspect-[16/10] bg-stone-100 overflow-hidden">
-                      <img
-                        src={tpl.previewImageUrl}
-                        alt={tpl.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+                      <TemplatePreviewCard template={tpl} className="h-full w-full" />
+                      <button
+                        type="button"
+                        onClick={() => setPreviewing(tpl)}
+                        aria-label={`Preview ${tpl.name} storefront`}
+                        className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 bg-white/95 px-2 py-1 rounded border border-[#E5E4DF] text-[10px] font-medium text-[#141413] hover:bg-white cursor-pointer transition-colors"
+                      >
+                        <Eye className="w-3 h-3" /> Preview
+                      </button>
                       <div
                         className="absolute bottom-2.5 left-2.5 flex items-center gap-1 bg-white/95 px-2 py-1 rounded border border-[#E5E4DF]"
                         aria-hidden="true"
@@ -152,6 +158,17 @@ export function TemplateGalleryModal({
           </div>
         </div>
       </div>
+
+      <TemplatePreviewModal
+        template={previewing}
+        activeTemplateId={activeTemplateId}
+        actionLabel="Use This Template"
+        onUseTemplate={(tpl) => {
+          onApplyTemplate(tpl);
+          onClose();
+        }}
+        onClose={() => setPreviewing(null)}
+      />
     </div>
   );
 }

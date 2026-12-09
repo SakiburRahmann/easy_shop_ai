@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, Eye, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
-import { getTemplatesForCategory, instantiateTemplateAst } from '@/lib/templates';
+import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
+import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
+import { TemplatePreviewModal } from '@/components/templates/TemplatePreviewModal';
 import { sellerApi } from '@/lib/studio-api';
 
 interface CreateStoreWizardProps {
@@ -45,6 +47,7 @@ export function CreateStoreWizard({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewingTemplate, setPreviewingTemplate] = useState<AgencyTemplate | null>(null);
 
   if (!isOpen) return null;
 
@@ -302,29 +305,41 @@ export function CreateStoreWizard({
               {matchingTemplates.map((tpl) => {
                 const active = tpl.id === templateId;
                 return (
-                  <button
+                  <div
                     key={tpl.id}
-                    type="button"
-                    onClick={() => setTemplateId(tpl.id)}
-                    className={`overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`overflow-hidden rounded-2xl border text-left transition-all ${
                       active ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200 hover:border-stone-400'
                     }`}
                   >
-                    <div className="aspect-[16/9] overflow-hidden bg-stone-100">
-                      <img
-                        src={tpl.previewImageUrl}
-                        alt={tpl.name}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="p-4 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm text-stone-900">{tpl.name}</span>
-                        <span className="text-[11px] font-medium text-stone-500">{tpl.badge}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTemplateId(tpl.id)}
+                      aria-pressed={active}
+                      aria-label={`Select ${tpl.name} template`}
+                      className="block w-full cursor-pointer text-left"
+                    >
+                      <div className="aspect-[16/9] overflow-hidden bg-stone-100">
+                        <TemplatePreviewCard template={tpl} className="h-full w-full" />
                       </div>
-                      <p className="text-xs text-stone-600 line-clamp-2">{tpl.description}</p>
-                      <div className="flex items-center gap-1.5 pt-1">
+                      <div className="space-y-2 px-4 pt-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-sm text-stone-900">{tpl.name}</span>
+                          <span className="text-[11px] font-medium text-stone-500">{tpl.badge}</span>
+                        </div>
+                        <p className="text-xs text-stone-600 line-clamp-2">{tpl.description}</p>
+                      </div>
+                    </button>
+                    <div className="p-4 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewingTemplate(tpl)}
+                        aria-label={`Preview ${tpl.name} storefront`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-stone-700 hover:border-stone-500 hover:bg-stone-50 cursor-pointer transition-colors"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Live Preview
+                      </button>
+                      <div className="flex items-center gap-1.5 pt-2">
                         <span
                           className="h-4 w-4 rounded border border-black/10"
                           style={{ backgroundColor: tpl.theme.palette.primary }}
@@ -342,7 +357,7 @@ export function CreateStoreWizard({
                         </span>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -350,6 +365,14 @@ export function CreateStoreWizard({
 
           {error ? <p className="mt-4 text-xs font-medium text-rose-600">{error}</p> : null}
         </div>
+
+        <TemplatePreviewModal
+          template={previewingTemplate}
+          activeTemplateId={templateId}
+          actionLabel="Create With This Template"
+          onUseTemplate={(tpl) => setTemplateId(tpl.id)}
+          onClose={() => setPreviewingTemplate(null)}
+        />
 
         <div className="flex items-center justify-between border-t border-stone-200 bg-stone-50 px-6 py-4">
           <button
