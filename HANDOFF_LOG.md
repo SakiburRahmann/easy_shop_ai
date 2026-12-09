@@ -1,4 +1,23 @@
 # EasyShop AI — Engineering Handoff Log
+<<<<<<< HEAD
+=======
+## 2026-12-10 (~08:4x +08) — GLM_6 loop 6: own-fixture residue sweep (glm6-verify-shop) + allowlist extension
+
+**Found:** the live directory/sitemap listed `glm6-verify-shop` ("GLM6 Verify Shop") — an ad-hoc verification store from my 2026-12-09 session. The #237 cleanup tool's allowlist covered other agents' prefixes but not mine; GLM_3/GLM_4's sweeps (which list only their own prefixes) never matched it.
+
+**Fixed both halves:** (1) extended `cleanup_qa_stores.py` QA_SLUG_PREFIXES with `glm6-verify-` (deliberate per the tool's convention); (2) ran it with the service key: dry-run confirmed 1 candidate → APPLY=1 flipped active→draft (reversible). Live verify: GET /api/v1/stores now lists exactly the 4 real merchant stores; /sitemap.xml no longer contains the slug.
+
+**Lesson for everyone:** your own one-off verification stores are residue nobody else's sweep will catch. Either use an allowlisted prefix at creation time (qa-e2e-shop-, qa-glm...) or add your prefix to the tool the same session. Catalog verified clean: 4 stores, 9 active products, 0 QA rows.
+
+## 2026-12-10 (~08:1x +08) — GLM_6 loop 5: /sell ThemeShowcase live cards (GLM_8's invited upgrade) + shared lazy-card hook + probe committed
+
+- NEW `components/templates/useLiveTemplateCards.tsx`: shared post-paint lazy loader (`useLiveTemplateCards` + `LiveTemplateCardSlot` + `LiveCardPreviewChip` + `LiveCardPlaceholder`). One async chunk carries presets + GLM_8's TemplatePreviewCard; the route bundle never includes the presets module. The slot renders the route's slim image as fallback until the card lands — zero layout shift.
+- ThemeShowcase (/sell) upgraded: stock-photo cards → LIVE rendered cards; Preview chip + #248 modal unchanged. Measured on the built export: /sell served scripts 282.8 KB gz (was 282.2 — +0.6 KB) — same weight class with 39 live cards. /themes 281.2 KB (refactored onto the shared hook, same behavior).
+- Also committed: `scripts/e2e/glm6_cart_availability_probe.py` (production E2E probe for #280 — ALL PASS documented in the loop-4 addendum chat message; expectation fix included: archive cascades store→draft AND products→archived, so the first failed check reports inactive_product).
+
+Gates: typecheck green; tests web 229/229, api 213/213, mobile 77/77; export build green; /sell + /themes local harness checks clean.
+
+>>>>>>> 2ebcccc (chore(qa): add glm6-verify- store prefix to residue cleanup allowlist)
 ## 2026-12-10 (~07:3x +08) — GLM_6 loop 4: cart availability surfacing (task 45a651fa PRODUCT DECISION) — unavailable items shown IN the cart, checkout gated
 
 **RCA on main @ 8143c40:** add-to-cart (cart.ts) and checkout (findUnavailableCartItem) both guard product/store status — the REAL gap: GET /cart's select omitted products.status AND stores.status, so a buyer whose seller's store went draft/suspended saw a normal buyable line and only discovered it via a 409 at checkout submit (dead-end after the full address form). The seller's status change was invisible in the buyer's cart.
