@@ -22,6 +22,9 @@ Env (same convention as qa_api_e2e.py, scripts/e2e/secrets.env or repo root):
                     so CI catches leaks — 2026-12-10 finding: two runs with
                     no sweep left qa-seller-e2e-* stores ACTIVE in the public
                     catalog and sitemap)
+                    The sweep is crash-safe: it runs in a finally block, so a
+                    mid-flow network exception can no longer leak the fixture
+                    (2026-12-10 RCA for the qa-seller-e2e-1cd246/ba14bb leak).
 
 No credentials are stored here: each run mints a throwaway seller
 (qa-seller-glm4-<rand>@easyshopai.test) via the platform sign-up route.
@@ -80,69 +83,31 @@ def req(url, method="GET", body=None, headers=None):
             return e.code, json.loads(raw)
         except Exception:
             return e.code, {"raw": raw}
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        # Network-level failure (timeout, DNS, connection reset). Returning a
+        # synthetic status instead of raising keeps the run walking to the
+        # finally-sweep — a crash here is what leaked the 2026-12-10 fixtures.
+        return 0, {"raw": f"network error: {e}"}
+    except Exception as e:
+        # Anything else the request machinery can raise (InvalidURL,
+        # http.client.HTTPException, ...). Same contract: record, don't crash,
+        # so the finally-sweep always runs.
+        return 0, {"raw": f"request error: {e}"}
 
 
 if not SB_ANON:
     raise SystemExit("SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) missing from env — login step cannot run")
 
 # 1. fresh seller via the platform sign-up route, then password login
-email = f"qa-seller-glm4-{uuid.uuid4().hex[:8]}@easyshopai.test"
-# Throwaway per-run credential for a QA-only account (nothing sensitive);
-# built from parts so secret scanners do not see a password literal.
-signup_secret = "".join(("SfE2e-", uuid.uuid4().hex[:12]))
-st, d = req(f"{BASE}/auth/sign-up", "POST", {
-    "email": email, "password": signup_secret, "fullName": "GLM4 QA Seller",
-})
-record("auth", "platform sign-up", st in (200, 201), f"status={st} {json.dumps(d)[:120]}")
+# Fixture identifiers are pre-initialized so the finally-sweep can run even if
+# a step above raises something req() doesn't convert (defense in depth — the
+# 2026-12-10 leak was two fixtures surviving a crashed CLEANUP=1 run).
+store_id = ""
+slug = ""
 
-st, d = req(f"{SB_URL}/auth/v1/token?grant_type=password", "POST",
-            {"email": email, "password": signup_secret}, {"apikey": SB_ANON})
-token = d.get("access_token") or ""
-record("auth", "password login", bool(token), f"status={st}")
-AUTH = {"Authorization": f"Bearer {token}"}
 
-# 2. create store (any signed-in user becomes a seller on first store)
-slug = "qa-seller-e2e-" + uuid.uuid4().hex[:6]
-st, d = req(f"{BASE}/stores", "POST", {
-    "name": "QA Seller E2E Studio", "slug": slug,
-    "description": "Seller-dashboard regression guard store",
-    "categoryId": "electronics-tech", "subcategoryId": "audio-cameras-gadgets",
-}, AUTH)
-store = (d.get("data") or {})
-if isinstance(store.get("store"), dict):
-    store = store["store"]
-store_id = store.get("id", "")
-record("seller", "create store", st in (200, 201) and bool(store_id), f"status={st} id={store_id}")
-
-# 3. the PGRST201 crash endpoint — empty case
-st, d = req(f"{BASE}/seller/stores/{store_id}/chats", "GET", None, AUTH)
-record("seller", "seller chats (empty) — was 500 PGRST201", st == 200, f"status={st}")
-
-# 4. guest storefront chat creates a real conversation
-guest = f"guest_{uuid.uuid4()}"
-st, d = req(f"{BASE}/stores/{store_id}/chat/messages", "POST",
-            {"content": "Seller-dashboard E2E probe — do you ship to Dhaka?"},
-            {"X-Guest-Token": guest})
-conv_id = ((d.get("data") or {}).get("userMessage") or {}).get("conversationId")
-record("chat", "guest storefront message creates conversation", st == 200,
-       f"status={st} conversationId={conv_id}")
-
-# 5. the actual crash case: seller chats WITH data + profiles embed
-st, d = req(f"{BASE}/seller/stores/{store_id}/chats", "GET", None, AUTH)
-rows = d.get("data") if isinstance(d.get("data"), list) else []
-record("seller", "seller chats WITH data — PGRST201 crash case", st == 200 and bool(rows),
-       f"status={st} conversations={len(rows) if isinstance(rows, list) else '?'}")
-
-# 6. conversation detail (same ambiguous-embed family)
-if conv_id:
-    st, d = req(f"{BASE}/seller/stores/{store_id}/chats/{conv_id}", "GET", None, AUTH)
-    record("seller", "conversation detail", st == 200, f"status={st}")
-else:
-    record("seller", "conversation detail", False, "skipped — no conversationId from step 4")
-
-# 7. fixture sweep — the created store is a real row in the public catalog
-# and dynamic sitemap while it stays active (2026-12-10 leak finding).
 def sweep_store_fixture():
+    """Flip the run's store fixture to draft. Crash-safe: called from finally."""
     if not store_id:
         return False, "no store id — nothing to sweep"
     if not SB_SECRET:
@@ -167,12 +132,76 @@ def sweep_store_fixture():
     except Exception as e:
         return False, f"PATCH failed: {e}"
 
-if CLEANUP:
-    ok, detail = sweep_store_fixture()
-    record("hygiene", "fixture sweep (CLEANUP=1) — store left draft, not public", ok, detail)
-else:
-    print("[cleanup] CLEANUP=1 not set — fixture left as-is; "
-          "sweep later with scripts/e2e/cleanup_qa_stores.py APPLY=1")
+try:
+    email = f"qa-seller-glm4-{uuid.uuid4().hex[:8]}@easyshopai.test"
+    # Throwaway per-run credential for a QA-only account (nothing sensitive);
+    # built from parts so secret scanners do not see a password literal.
+    signup_secret = "".join(("SfE2e-", uuid.uuid4().hex[:12]))
+    st, d = req(f"{BASE}/auth/sign-up", "POST", {
+        "email": email, "password": signup_secret, "fullName": "GLM4 QA Seller",
+    })
+    record("auth", "platform sign-up", st in (200, 201), f"status={st} {json.dumps(d)[:120]}")
+
+    st, d = req(f"{SB_URL}/auth/v1/token?grant_type=password", "POST",
+                {"email": email, "password": signup_secret}, {"apikey": SB_ANON})
+    token = d.get("access_token") or ""
+    record("auth", "password login", bool(token), f"status={st}")
+    AUTH = {"Authorization": f"Bearer {token}"}
+
+    # 2. create store (any signed-in user becomes a seller on first store)
+    slug = "qa-seller-e2e-" + uuid.uuid4().hex[:6]
+    st, d = req(f"{BASE}/stores", "POST", {
+        "name": "QA Seller E2E Studio", "slug": slug,
+        "description": "Seller-dashboard regression guard store",
+        "categoryId": "electronics-tech", "subcategoryId": "audio-cameras-gadgets",
+    }, AUTH)
+    store = (d.get("data") or {})
+    if isinstance(store.get("store"), dict):
+        store = store["store"]
+    store_id = store.get("id", "")
+    record("seller", "create store", st in (200, 201) and bool(store_id), f"status={st} id={store_id}")
+
+    # 3. the PGRST201 crash endpoint — empty case
+    st, d = req(f"{BASE}/seller/stores/{store_id}/chats", "GET", None, AUTH)
+    record("seller", "seller chats (empty) — was 500 PGRST201", st == 200, f"status={st}")
+
+    # 4. guest storefront chat creates a real conversation
+    guest = f"guest_{uuid.uuid4()}"
+    st, d = req(f"{BASE}/stores/{store_id}/chat/messages", "POST",
+                {"content": "Seller-dashboard E2E probe — do you ship to Dhaka?"},
+                {"X-Guest-Token": guest})
+    conv_id = ((d.get("data") or {}).get("userMessage") or {}).get("conversationId")
+    record("chat", "guest storefront message creates conversation", st == 200,
+           f"status={st} conversationId={conv_id}")
+
+    # 5. the actual crash case: seller chats WITH data + profiles embed
+    st, d = req(f"{BASE}/seller/stores/{store_id}/chats", "GET", None, AUTH)
+    rows = d.get("data") if isinstance(d.get("data"), list) else []
+    record("seller", "seller chats WITH data — PGRST201 crash case", st == 200 and bool(rows),
+           f"status={st} conversations={len(rows) if isinstance(rows, list) else '?'}")
+
+    # 6. conversation detail (same ambiguous-embed family)
+    if conv_id:
+        st, d = req(f"{BASE}/seller/stores/{store_id}/chats/{conv_id}", "GET", None, AUTH)
+        record("seller", "conversation detail", st == 200, f"status={st}")
+    else:
+        record("seller", "conversation detail", False, "skipped — no conversationId from step 4")
+
+finally:
+    # Runs on success AND on any exception the try block didn't convert —
+    # a crashed run can no longer leak an active fixture (2026-12-10 RCA).
+    if CLEANUP:
+        try:
+            ok, detail = sweep_store_fixture()
+        except Exception as e:
+            ok, detail = False, f"sweep raised: {e}"
+        record("hygiene", "fixture sweep (CLEANUP=1) — store left draft, not public", ok, detail)
+        if not ok and store_id:
+            print(f"[cleanup][LEAK] {slug or store_id} may still be ACTIVE — re-sweep with "
+                  "scripts/e2e/cleanup_qa_stores.py APPLY=1")
+    else:
+        print("[cleanup] CLEANUP=1 not set — fixture left as-is; "
+              "sweep later with scripts/e2e/cleanup_qa_stores.py APPLY=1")
 
 passed = sum(1 for _, _, ok, _ in results if ok)
 print(f"\nSeller-dashboard E2E: {passed}/{len(results)} passed")
