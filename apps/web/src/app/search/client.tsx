@@ -6,11 +6,18 @@
  * live by GET /products + GET /products/facets.
  */
 
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
 import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import type { PaginatedMeta } from '@/lib/api-client';
+import { countActiveSearchFilters } from '@/lib/discovery-helpers';
 import {
   centsToDollarsInput,
   dollarsInputToCents,
@@ -19,13 +26,9 @@ import {
   getCategoryName,
   isSemanticFallbackResults,
 } from '@/lib/marketplace-helpers';
-import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
-import { X } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
 import { isFacetedSearchQuery } from '@/lib/pages-routing';
 import { useSeoHead } from '@/lib/seo-head';
+import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 
 interface ProductFacetsPayload {
   categories: Record<string, number>;
@@ -39,9 +42,18 @@ interface ProductFacetsPayload {
   }>;
 }
 
+const SORTS = [
+  { value: 'relevance', label: 'Relevance' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'best_selling', label: 'Best selling' },
+  { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' },
+  { value: 'top_rated', label: 'Highest rated' },
+] as const;
+
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="mt-6"><ResultsSkeleton /></div>}>
+    <Suspense fallback={<div className="mt-6 pb-12"><ResultsSkeleton /></div>}>
       <SearchInner />
     </Suspense>
   );
@@ -50,26 +62,29 @@ export default function SearchPage() {
 function SearchInner() {
   const params = useSearchParams();
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const [items, setItems] = useState<ProductDTO[]>([]);
   const [facets, setFacets] = useState<ProductFacetsPayload | null>(null);
   const [meta, setMeta] = useState<PaginatedMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const closeDrawerBtnRef = useRef<HTMLButtonElement>(null);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasDrawerOpenRef = useRef(false);
 
   const q = params.get('q') ?? '';
 
   // SEO (2026-12-08 audit): faceted /search variants must not be indexed —
   // the canonical stays /search (static metadata) while the variant ships
-  // `noindex, follow`. The clean /search pins `index, follow` explicitly so
-  // an SPA arrival from a noindex route can never inherit it. The hook also
-  // reverts its own mutations on unmount, so nothing leaks across routes.
+  // `noindex, follow`.
   useSeoHead({
     canonicalPath: '/search',
     robots: isFacetedSearchQuery(params) ? 'noindex, follow' : 'index, follow',
   });
 
-  // Keep the static-shell H1 (owned by page.tsx, outside the Suspense
-  // boundary) in sync with the visitor's query after mount.
+  // Keep the static-shell H1 (owned by page.tsx, outside Suspense) in sync.
   useEffect(() => {
     const el = document.getElementById('search-heading');
     if (el) el.textContent = q ? `Results for \u201c${q}\u201d` : 'Search the marketplace';
@@ -88,8 +103,24 @@ function SearchInner() {
     setSelectedBrand(params.get('brand') ?? '');
     setMinDollars(centsToDollarsInput(params.get('minPriceCents')));
     setMaxDollars(centsToDollarsInput(params.get('maxPriceCents')));
+    setDrawerOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramString]);
+
+  useEffect(() => {
+    if (!drawerOpen) {
+      if (wasDrawerOpenRef.current) filterTriggerRef.current?.focus();
+      wasDrawerOpenRef.current = false;
+      return;
+    }
+    wasDrawerOpenRef.current = true;
+    closeDrawerBtnRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
 
   const activeBrand = params.get('brand') ?? undefined;
   const activeFulfillment = params.get('fulfillmentType') ?? undefined;
@@ -171,12 +202,24 @@ function SearchInner() {
         sp.set(k, v.trim());
       }
     }
+    setDrawerOpen(false);
     const qs = sp.toString();
     router.push(qs ? `/search?${qs}` : '/search');
   }
 
   const subcategories =
     BUSINESS_TAXONOMY.find((c) => c.id === selectedCategory)?.subcategories ?? [];
+
+  const activeFilterCount = countActiveSearchFilters({
+    q,
+    categoryId: selectedCategory,
+    subcategoryId: selectedSubcategory,
+    brand: activeBrand,
+    fulfillmentType: activeFulfillment,
+    minPriceCents: activeMinPriceCents,
+    maxPriceCents: activeMaxPriceCents,
+    minRating: activeMinRating,
+  });
 
   const activeChips: Array<{ label: string; onClear: () => void }> = [];
   if (q) activeChips.push({ label: `Search: “${q}”`, onClear: () => pushOverrides({ q: null }) });
@@ -222,303 +265,444 @@ function SearchInner() {
     });
   }
 
-  return (
-    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[270px_1fr]">
-      <aside className="rise-in space-y-5 self-start rounded-xl border border-zinc-200 bg-white p-5">
-        {/* form already remounts per paramString — tab-fade makes each
-            refinement a visible fade-in instead of an invisible swap. */}
-        <form key={paramString} onSubmit={applyFilters} className="tab-fade space-y-5">
-          <input type="hidden" name="q" value={q} />
-          <input type="hidden" name="brand" value={selectedBrand} />
+  function renderFilterForm(idPrefix: string) {
+    return (
+      <form key={`${idPrefix}-${paramString}`} onSubmit={applyFilters} className="tab-fade space-y-5">
+        <input type="hidden" name="q" value={q} />
+        <input type="hidden" name="brand" value={selectedBrand} />
 
-          <div>
-            <label htmlFor="categoryId" className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Category
-            </label>
-            <select
-              id="categoryId"
-              name="categoryId"
-              value={selectedCategory}
-              onChange={(e) => {
-                setSelectedCategory(e.target.value);
-                setSelectedSubcategory('');
-              }}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
-            >
-              <option value="">All categories</option>
-              {BUSINESS_TAXONOMY.map((c) => {
-                const count = facets?.categories?.[c.id];
-                return (
-                  <option key={c.id} value={c.id}>
-                    {c.name}{typeof count === 'number' ? ` (${count})` : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="subcategoryId" className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Subcategory
-            </label>
-            <select
-              id="subcategoryId"
-              name="subcategoryId"
-              value={selectedSubcategory}
-              onChange={(e) => setSelectedSubcategory(e.target.value)}
-              disabled={subcategories.length === 0}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-500"
-            >
-              <option value="">
-                {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
-              </option>
-              {subcategories.map((s) => {
-                const count = facets?.subcategories?.[s.id];
-                return (
-                  <option key={s.id} value={s.id}>
-                    {s.name}{typeof count === 'number' ? ` (${count})` : ''}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          {facets && facets.brands.length > 0 && (
-            <div>
-              <span className="mb-2 block text-sm font-medium text-zinc-700">Brand</span>
-              <div className="flex flex-wrap gap-1.5">
-                {facets.brands.map((entry) => {
-                  const isActive =
-                    activeBrand?.toLowerCase() === entry.brand.toLowerCase();
-                  return (
-                    <button
-                      key={entry.brand}
-                      type="button"
-                      onClick={() =>
-                        pushOverrides({ brand: isActive ? null : entry.brand })
-                      }
-                      aria-pressed={isActive}
-                      className={
-                        isActive
-                          ? 'rounded-lg border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-white'
-                          : 'rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-400'
-                      }
-                    >
-                      {entry.brand}{' '}
-                      <span className={isActive ? 'text-zinc-300 tabular-nums' : 'text-zinc-500 tabular-nums'}>
-                        ({entry.count})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="fulfillmentType" className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Product type
-            </label>
-            <select
-              id="fulfillmentType"
-              name="fulfillmentType"
-              defaultValue={activeFulfillment ?? ''}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
-            >
-              <option value="">All types</option>
-              <option value="physical">Physical products</option>
-              <option value="digital">Digital downloads</option>
-              <option value="service">Bookable services</option>
-            </select>
-          </div>
-
-          <div>
-            <span className="mb-1.5 block text-sm font-medium text-zinc-700">Price range (USD)</span>
-            {facets && facets.priceBuckets.some((b) => b.count > 0) && (
-              <div className="mb-2.5 flex flex-wrap gap-1.5">
-                {facets.priceBuckets
-                  .filter((b) => b.count > 0)
-                  .map((b) => {
-                    const isBucketActive =
-                      activeMinPriceCents === String(b.minPriceCents) &&
-                      (b.maxPriceCents === null
-                        ? !activeMaxPriceCents
-                        : activeMaxPriceCents === String(b.maxPriceCents));
-                    return (
-                      <button
-                        key={b.label}
-                        type="button"
-                        aria-pressed={isBucketActive}
-                        onClick={() =>
-                          pushOverrides(
-                            isBucketActive
-                              ? { minPriceCents: null, maxPriceCents: null }
-                              : {
-                                  minPriceCents: String(b.minPriceCents),
-                                  maxPriceCents:
-                                    b.maxPriceCents !== null ? String(b.maxPriceCents) : null,
-                                },
-                          )
-                        }
-                        className={
-                          isBucketActive
-                            ? 'rounded-lg border border-ink bg-ink px-2 py-1 text-xs font-medium text-white tabular-nums'
-                            : 'rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 hover:border-zinc-400 tabular-nums'
-                        }
-                      >
-                        {formatFacetPriceBucketLabel(b)} ({b.count})
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <input
-                type="number"
-                name="minPriceDollars"
-                min={0}
-                step="0.01"
-                placeholder="$ Min"
-                value={minDollars}
-                onChange={(e) => setMinDollars(e.target.value)}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
-                aria-label="Minimum price in USD"
-              />
-              <input
-                type="number"
-                name="maxPriceDollars"
-                min={0}
-                step="0.01"
-                placeholder="$ Max"
-                value={maxDollars}
-                onChange={(e) => setMaxDollars(e.target.value)}
-                className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
-                aria-label="Maximum price in USD"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="minRating" className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Minimum rating
-            </label>
-            <select
-              id="minRating"
-              name="minRating"
-              defaultValue={activeMinRating ?? ''}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
-            >
-              <option value="">Any rating</option>
-              <option value="4.5">4.5 &amp; up</option>
-              <option value="4">4 &amp; up</option>
-              <option value="3">3 &amp; up</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="sort" className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Sort by
-            </label>
-            <select
-              id="sort"
-              name="sort"
-              defaultValue={activeSort}
-              className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-ink"
-            >
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-ink-strong"
+        <div>
+          <label
+            htmlFor={`${idPrefix}-categoryId`}
+            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
           >
-            Apply filters
-          </button>
-          <Link href="/search" className="block text-center text-sm text-zinc-500 hover:text-accent">
-            Clear all
-          </Link>
-        </form>
-      </aside>
+            Category
+          </label>
+          <select
+            id={`${idPrefix}-categoryId`}
+            name="categoryId"
+            value={selectedCategory}
+            onChange={(e) => {
+              setSelectedCategory(e.target.value);
+              setSelectedSubcategory('');
+            }}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+          >
+            <option value="">All categories</option>
+            {BUSINESS_TAXONOMY.map((c) => {
+              const count = facets?.categories?.[c.id];
+              return (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {typeof count === 'number' ? ` (${count})` : ''}
+                </option>
+              );
+            })}
+          </select>
+        </div>
 
-      <div>
-        {activeChips.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Active filters">
-            {activeChips.map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={chip.onClear}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:border-ink"
-              >
-                <span>{chip.label}</span>
-                <X className="h-3 w-3 text-zinc-500" aria-hidden />
-              </button>
-            ))}
+        <div>
+          <label
+            htmlFor={`${idPrefix}-subcategoryId`}
+            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+          >
+            Subcategory
+          </label>
+          <select
+            id={`${idPrefix}-subcategoryId`}
+            name="subcategoryId"
+            value={selectedSubcategory}
+            onChange={(e) => setSelectedSubcategory(e.target.value)}
+            disabled={subcategories.length === 0}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-500"
+          >
+            <option value="">
+              {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
+            </option>
+            {subcategories.map((s) => {
+              const count = facets?.subcategories?.[s.id];
+              return (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                  {typeof count === 'number' ? ` (${count})` : ''}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+
+        {facets && facets.brands.length > 0 && (
+          <div>
+            <span className="mb-2 block text-xs font-semibold tracking-wide text-zinc-700">
+              Brand
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {facets.brands.map((entry) => {
+                const isActive = activeBrand?.toLowerCase() === entry.brand.toLowerCase();
+                return (
+                  <button
+                    key={entry.brand}
+                    type="button"
+                    onClick={() => pushOverrides({ brand: isActive ? null : entry.brand })}
+                    aria-pressed={isActive}
+                    className={
+                      isActive
+                        ? 'press rounded-md border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-white'
+                        : 'press rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white'
+                    }
+                  >
+                    {entry.brand}{' '}
+                    <span className={isActive ? 'text-zinc-300 tabular-nums' : 'text-zinc-500 tabular-nums'}>
+                      ({entry.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {/* key={loading} remounts the region on every load cycle so the swap
-            reads as a deliberate crossfade (240ms, transform/opacity only —
-            no CLS): skeleton fades in while fetching, content fades in on
-            arrival with the card stagger cascading inside. Same remount-replay
-            pattern as the PDP tab panels and the filter form above. */}
-        <div key={loading ? 'loading' : 'results'} className="tab-fade">
-          {loading && <ResultsSkeleton />}
-          {!loading && error && <ErrorState message={error} />}
-          {!loading && !error && items.length === 0 && (
-            <EmptyState
-              title="No products match your filters"
-              description="Try removing a filter or searching for something broader — the AI assistant can also help you find what you need."
-            />
-          )}
-          {!loading && !error && items.length > 0 && (
-            <div>
-              <p className="mb-4 text-sm text-zinc-500 tabular-nums">
-                {formatCountLabel(meta?.total ?? items.length, 'product')} found
-              </p>
-              {isSemanticFallbackResults(q, meta) && (
-                <p className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
-                  No exact matches for “{q}” — showing the closest matches from across the
-                  marketplace. Try a different wording, or ask the AI assistant below.
-                </p>
-              )}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-                {items.map((p, i) => (
-                  <Reveal key={p.id} index={i} className="h-full">
-                    <ProductCard product={p} />
-                  </Reveal>
-                ))}
-              </div>
-              {(meta?.totalPages ?? 1) > 1 && (
-                <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
-                  {Number(activePage) > 1 && (
-                    <Link
-                      href={pageHref(Number(activePage) - 1)}
-                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+        <div>
+          <label
+            htmlFor={`${idPrefix}-fulfillmentType`}
+            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+          >
+            Product type
+          </label>
+          <select
+            id={`${idPrefix}-fulfillmentType`}
+            name="fulfillmentType"
+            defaultValue={activeFulfillment ?? ''}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+          >
+            <option value="">All types</option>
+            <option value="physical">Physical products</option>
+            <option value="digital">Digital downloads</option>
+            <option value="service">Bookable services</option>
+          </select>
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700">
+            Price range (USD)
+          </span>
+          {facets && facets.priceBuckets.some((b) => b.count > 0) && (
+            <div className="mb-2.5 flex flex-wrap gap-1.5">
+              {facets.priceBuckets
+                .filter((b) => b.count > 0)
+                .map((b) => {
+                  const isBucketActive =
+                    activeMinPriceCents === String(b.minPriceCents) &&
+                    (b.maxPriceCents === null
+                      ? !activeMaxPriceCents
+                      : activeMaxPriceCents === String(b.maxPriceCents));
+                  return (
+                    <button
+                      key={b.label}
+                      type="button"
+                      aria-pressed={isBucketActive}
+                      onClick={() =>
+                        pushOverrides(
+                          isBucketActive
+                            ? { minPriceCents: null, maxPriceCents: null }
+                            : {
+                                minPriceCents: String(b.minPriceCents),
+                                maxPriceCents:
+                                  b.maxPriceCents !== null ? String(b.maxPriceCents) : null,
+                              },
+                        )
+                      }
+                      className={
+                        isBucketActive
+                          ? 'press rounded-md border border-ink bg-ink px-2 py-1 text-xs font-medium text-white tabular-nums'
+                          : 'press rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 hover:border-zinc-400 hover:bg-white tabular-nums'
+                      }
                     >
-                      ← Previous
-                    </Link>
-                  )}
-                  <span className="text-sm text-zinc-500 tabular-nums">
-                    Page {activePage} of {meta?.totalPages ?? 1}
-                  </span>
-                  {Number(activePage) < (meta?.totalPages ?? 1) && (
-                    <Link
-                      href={pageHref(Number(activePage) + 1)}
-                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
-                    >
-                      Next →
-                    </Link>
-                  )}
-                </nav>
-              )}
+                      {formatFacetPriceBucketLabel(b)} ({b.count})
+                    </button>
+                  );
+                })}
             </div>
           )}
+          <div className="flex gap-2">
+            <input
+              type="number"
+              name="minPriceDollars"
+              min={0}
+              step="0.01"
+              placeholder="$ Min"
+              value={minDollars}
+              onChange={(e) => setMinDollars(e.target.value)}
+              className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
+              aria-label="Minimum price in USD"
+            />
+            <input
+              type="number"
+              name="maxPriceDollars"
+              min={0}
+              step="0.01"
+              placeholder="$ Max"
+              value={maxDollars}
+              onChange={(e) => setMaxDollars(e.target.value)}
+              className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
+              aria-label="Maximum price in USD"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-minRating`}
+            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+          >
+            Minimum rating
+          </label>
+          <select
+            id={`${idPrefix}-minRating`}
+            name="minRating"
+            defaultValue={activeMinRating ?? ''}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+          >
+            <option value="">Any rating</option>
+            <option value="4.5">4.5 &amp; up</option>
+            <option value="4">4 &amp; up</option>
+            <option value="3">3 &amp; up</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-sort`}
+            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+          >
+            Sort by
+          </label>
+          <select
+            id={`${idPrefix}-sort`}
+            name="sort"
+            defaultValue={activeSort}
+            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <button
+            type="submit"
+            className="btn-motion press w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+          >
+            Apply filters
+          </button>
+          {activeFilterCount > 0 && (
+            <Link
+              href="/search"
+              onClick={() => setDrawerOpen(false)}
+              className="block py-1 text-center text-xs font-medium text-zinc-500 transition-colors hover:text-accent"
+            >
+              Clear all filters
+            </Link>
+          )}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="mt-6 pb-12">
+      {/* Mobile filter toolbar (keeps products above the fold on < lg) */}
+      <div className="mb-4 flex items-center justify-between gap-2 lg:hidden">
+        <button
+          ref={filterTriggerRef}
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-expanded={drawerOpen}
+          aria-controls="mobile-search-filters-drawer"
+          className="btn-motion press inline-flex h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm font-medium text-zinc-800 hover:border-ink"
+        >
+          <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden />
+          <span>Filters</span>
+          {activeFilterCount > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-ink px-1.5 text-[11px] font-semibold text-white tabular-nums">
+              {activeFilterCount}
+            </span>
+          )}
+        </button>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="mobile-quick-sort" className="sr-only">
+            Sort results
+          </label>
+          <select
+            id="mobile-quick-sort"
+            value={activeSort}
+            onChange={(e) => pushOverrides({ sort: e.target.value })}
+            className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 outline-none focus:border-ink"
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Mobile slide-over filter drawer (portaled above sticky header & AI FAB) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {drawerOpen && (
+              <div className="fixed inset-0 z-[60] flex lg:hidden">
+                <motion.div
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setDrawerOpen(false)}
+                  className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+                  aria-hidden
+                />
+                <motion.div
+                  id="mobile-search-filters-drawer"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Search filters"
+                  initial={prefersReducedMotion ? false : { x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={prefersReducedMotion ? undefined : { x: '-100%' }}
+                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative z-10 flex h-full w-[min(320px,88vw)] flex-col bg-white shadow-2xl"
+                >
+                  <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
+                    <h2 className="text-base font-semibold text-zinc-950">Filter catalog</h2>
+                    <button
+                      ref={closeDrawerBtnRef}
+                      type="button"
+                      onClick={() => setDrawerOpen(false)}
+                      aria-label="Close filters"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-5">{renderFilterForm('drawer')}</div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[270px_1fr]">
+        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start rounded-xl border border-zinc-200 bg-white p-5">
+          {renderFilterForm('desktop')}
+        </aside>
+
+        <div>
+          {/* Top results bar: count + quick sort on desktop */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-zinc-600 tabular-nums">
+              {loading
+                ? 'Updating catalog…'
+                : `${formatCountLabel(meta?.total ?? items.length, 'product')} found`}
+            </p>
+            <div className="hidden items-center gap-2 lg:flex">
+              <label htmlFor="desktop-quick-sort" className="text-xs font-medium text-zinc-500">
+                Sort
+              </label>
+              <select
+                id="desktop-quick-sort"
+                value={activeSort}
+                onChange={(e) => pushOverrides({ sort: e.target.value })}
+                className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 outline-none focus:border-ink"
+              >
+                {SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {activeChips.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Active filters">
+              <AnimatePresence initial={false}>
+                {activeChips.map((chip) => (
+                  <motion.button
+                    key={chip.label}
+                    layout={!prefersReducedMotion}
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                    type="button"
+                    onClick={chip.onClear}
+                    className="btn-motion inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:border-ink"
+                  >
+                    <span>{chip.label}</span>
+                    <X className="h-3 w-3 text-zinc-500" aria-hidden />
+                  </motion.button>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+
+          <div key={loading ? 'loading' : 'results'} className="tab-fade">
+            {loading && <ResultsSkeleton />}
+            {!loading && error && <ErrorState message={error} />}
+            {!loading && !error && items.length === 0 && (
+              <EmptyState
+                title="No products match your filters"
+                description="Try removing a filter or searching for something broader — Shop Guide can also help you find what you need."
+              />
+            )}
+            {!loading && !error && items.length > 0 && (
+              <div>
+                {isSemanticFallbackResults(q, meta) && (
+                  <p className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-700">
+                    No exact matches for &ldquo;{q}&rdquo; — showing closest matches from across
+                    the marketplace. Try different wording or ask Shop Guide.
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+                  {items.map((p, i) => (
+                    <Reveal key={p.id} index={i} className="h-full">
+                      <ProductCard product={p} />
+                    </Reveal>
+                  ))}
+                </div>
+                {(meta?.totalPages ?? 1) > 1 && (
+                  <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
+                    {Number(activePage) > 1 && (
+                      <Link
+                        href={pageHref(Number(activePage) - 1)}
+                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                      >
+                        ← Previous
+                      </Link>
+                    )}
+                    <span className="text-sm text-zinc-500 tabular-nums">
+                      Page {activePage} of {meta?.totalPages ?? 1}
+                    </span>
+                    {Number(activePage) < (meta?.totalPages ?? 1) && (
+                      <Link
+                        href={pageHref(Number(activePage) + 1)}
+                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                      >
+                        Next →
+                      </Link>
+                    )}
+                  </nav>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -531,23 +715,18 @@ function SearchInner() {
   }
 }
 
-const SORTS = [
-  { value: 'relevance', label: 'Relevance' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'best_selling', label: 'Best selling' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'top_rated', label: 'Highest rated' },
-];
-
 function ResultsSkeleton() {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
       {[...Array(8)].map((_, i) => (
-        <div key={i} className="rounded-xl border border-zinc-200 bg-white p-3">
-          <Skeleton className="aspect-[4/3] w-full" />
-          <Skeleton className="mt-3 h-4 w-3/4" />
-          <Skeleton className="mt-2 h-4 w-1/2" />
+        <div key={i} className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+          <Skeleton className="aspect-[4/3] w-full rounded-none" />
+          <div className="p-3.5">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="mt-2 h-4 w-4/5" />
+            <Skeleton className="mt-2 h-4 w-1/3" />
+            <Skeleton className="mt-4 h-9 w-full rounded-lg" />
+          </div>
         </div>
       ))}
     </div>
