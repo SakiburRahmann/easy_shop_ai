@@ -32,8 +32,23 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {/* WCAG 2.4.1 Bypass Blocks (A): first tabbable element on every
+      marketplace route so keyboard users can jump straight past the full
+      header/nav. Invisible until focused (sr-only + focus:not-sr-only is the
+      canonical Tailwind skip-link pattern); z-[60] sits above the sticky
+      header (z-40) and its dropdown (z-50). Target is the <main> below. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Skip to content
+      </a>
       <SiteHeader />
-      <main className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-16 sm:px-6">{children}</main>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-16 outline-none sm:px-6"
+      >{children}</main>
       <SiteFooter />
       <PlatformAiWidget />
       <CompareTray />
@@ -98,9 +113,12 @@ function SiteFooter() {
           </div>
           {columns.map((col) => (
             <nav key={col.heading} aria-label={`Footer — ${col.heading}`}>
-              <h3 className="text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase">
+              {/* h2 not h3: on h1-only routes (search/stores/compare/auth) an
+              h3 here skipped a heading level (h1→h3, axe heading-order).
+              Same classes → zero visual change. */}
+              <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase">
                 {col.heading}
-              </h3>
+              </h2>
               <ul className="mt-3 space-y-2">
                 {col.links.map((link) => (
                   <li key={link.href}>
