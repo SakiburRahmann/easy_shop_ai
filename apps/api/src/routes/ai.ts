@@ -82,7 +82,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       .limit(40),
     admin
       .from('products')
-      .select('id, store_id, slug, title, brand, category_id, subcategory_id, fulfillment_type, price_cents, rating_avg, sales_count, tags')
+      .select('id, store_id, slug, title, brand, category_id, subcategory_id, fulfillment_type, price_cents, rating_avg, sales_count, tags, stores!inner(status)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .order('sales_count', { ascending: false })

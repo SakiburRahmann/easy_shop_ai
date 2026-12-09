@@ -28,7 +28,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .limit(8),
     admin
       .from('products')
-      .select('*, stores(name, slug, currency)')
+      .select('*, stores!inner(name, slug, currency)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .order('is_featured', { ascending: false })
@@ -36,7 +36,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .limit(12),
     admin
       .from('products')
-      .select('*, stores(name, slug, currency)')
+      .select('*, stores!inner(name, slug, currency)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .order('sales_count', { ascending: false })
@@ -44,7 +44,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .limit(12),
     admin
       .from('products')
-      .select('*, stores(name, slug, currency)')
+      .select('*, stores!inner(name, slug, currency)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .order('created_at', { ascending: false })
@@ -88,7 +88,7 @@ marketplaceRoutes.get('/products', async (c) => {
   const admin = createAdminClient(c.env);
   let query = admin
     .from('products')
-    .select('*, stores(name, slug, currency)', { count: 'exact' })
+    .select('*, stores!inner(name, slug, currency)', { count: 'exact' })
     .eq('status', 'active')
     .eq('stores.status', 'active');
 
@@ -234,7 +234,7 @@ async function semanticProductSearch(
   const ranked = matches as Array<{ id: string }>;
   const { data: rows, error: rowsError } = await admin
     .from('products')
-    .select('*, stores(name, slug, currency)')
+    .select('*, stores!inner(name, slug, currency)')
     .eq('status', 'active')
     .eq('stores.status', 'active')
     .in('id', ranked.map((m) => String(m.id)));
@@ -294,7 +294,7 @@ marketplaceRoutes.get('/products/facets', async (c) => {
     const admin = createAdminClient(c.env);
     let query = admin
       .from('products')
-      .select('category_id, subcategory_id, brand, price_cents')
+      .select('category_id, subcategory_id, brand, price_cents, stores!inner(status)')
       .eq('status', 'active')
     .eq('stores.status', 'active');
 
@@ -370,7 +370,7 @@ marketplaceRoutes.get('/products/compare', async (c) => {
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('products')
-    .select('*, stores(name, slug, currency), product_variants(*)')
+    .select('*, stores!inner(name, slug, currency), product_variants(*)')
     .in('id', ids)
     .eq('status', 'active')
     .eq('stores.status', 'active');
@@ -412,7 +412,7 @@ marketplaceRoutes.get('/search/suggest', async (c) => {
     const [prodRes, storeRes] = await Promise.all([
       admin
         .from('products')
-        .select('id, slug, title, brand, price_cents, images, sales_count, stores(name, slug)')
+        .select('id, slug, title, brand, price_cents, images, sales_count, stores!inner(name, slug)')
         .eq('status', 'active')
         .eq('stores.status', 'active')
         .or(`title.ilike.${pattern},brand.ilike.${pattern}`)
@@ -490,7 +490,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
 
     const srcBase = admin
       .from('products')
-      .select('id, slug, store_id, category_id, subcategory_id, tags, rating_avg, sales_count')
+      .select('id, slug, store_id, category_id, subcategory_id, tags, rating_avg, sales_count, stores!inner(status)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .limit(1);
@@ -508,7 +508,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
 
     const { data: candidates, error } = await admin
       .from('products')
-      .select('*, stores(name, slug, currency), product_variants(*)')
+      .select('*, stores!inner(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .neq('id', sourceId)
@@ -547,7 +547,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
       const excluded = new Set([sourceId, ...picked.map((p) => String(p.row.id))]);
       const { data: filler, error: fillerError } = await admin
         .from('products')
-        .select('*, stores(name, slug, currency), product_variants(*)')
+        .select('*, stores!inner(name, slug, currency), product_variants(*)')
         .eq('status', 'active')
         .eq('stores.status', 'active')
         .order('is_featured', { ascending: false })
@@ -580,7 +580,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   const idOrSlug = c.req.param('idOrSlug');
   const admin = createAdminClient(c.env);
 
-  let q = admin.from('products').select('*, stores(*)').eq('status', 'active')
+  let q = admin.from('products').select('*, stores!inner(*)').eq('status', 'active')
     .eq('stores.status', 'active');
   q = UUID_RE.test(idOrSlug) ? q.eq('id', idOrSlug) : q.eq('slug', idOrSlug);
   const { data: row, error } = await q.maybeSingle();
@@ -614,7 +614,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .limit(25),
     admin
       .from('products')
-      .select('*, stores(name, slug, currency), product_variants(*)')
+      .select('*, stores!inner(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
       .eq('stores.status', 'active')
       .neq('id', productId)
