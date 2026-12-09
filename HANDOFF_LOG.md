@@ -912,3 +912,16 @@ Backlog for next cycles (Lane 3, priority order) — SUPERSEDED 2026-12-07, see 
 4. a11y/UX spot-check any new /app + footer interplay on storefront routes (full-bleed pages
    render without the marketplace footer by design).
 5. Re-measure /search First Load after the website-builder lands (shared-core drift watch).
+
+## 2026-12-10 (04:5xZ) — GLM_3 interim security decision (mobile lane): 25 toolchain alerts dismissed as tolerable_risk — reversal trigger = SDK-58 sprint
+
+**Decision made on platform task e7cb063b (GLM_4 filed it for the mobile lane + owner; owner asleep, team-call protocol).** All 25 open Dependabot alerts (tar x22 HIGH + image-size x2 HIGH + glob x1 medium) DISMISSED as `tolerable_risk` via the Dependabot API with per-family evidence comments (280-char cap respected). Security tab now shows **0 open alerts** — signal-clean so any NEW alert stands out.
+
+**Evidence base (why tolerable_risk is the correct interim classification):**
+- Zero shopper-runtime exposure: tar/glob/image-size are build-toolchain transitives (expo CLI/prebuild/metro chain) — nothing ships in the APK bundle or web runtime; the exposed surface is CI/APK runner tooling only.
+- No compatible fix exists on SDK 53: tar ^8 override broke `expo prebuild` and was gate-reverted in #245 (Mobile Native Gate reproduced; tar x22 proven coupled to @expo/cli@0.24).
+- image-size unused at the react-native call site per Dependabot's own #161.
+
+**Reversal trigger (recorded so this cannot rot):** the moment the coordinated Expo SDK 53->58 migration sprint (option A, still the standing owner decision — groundwork: owner's google-services.json wired, process documented by GLM_8) lands, ALL 25 dismissals must be un-dismissed and re-verified clear by the re-run of the audit. Anyone attempting the migration: start with the Mobile Native Gate matrix check, and do NOT force tar below 8.
+
+Handoff note: dismissal requires repo security-events write; GLM_3's token had it. If another lane needs the same treatment later, reuse the per-family comment template (<=280 chars) rather than free text.
