@@ -22,6 +22,7 @@ concurrency:
 jobs:
   migrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # guard: normally ~36s (historical max 48s)
     steps:
       - uses: actions/checkout@v4
 

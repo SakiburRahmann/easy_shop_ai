@@ -9,6 +9,7 @@ jobs:
   ping:
     name: Keep-Alive Health Ping
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # guard: keep-alive pings finish in seconds
     steps:
       - name: Ping Supabase REST
         env:
