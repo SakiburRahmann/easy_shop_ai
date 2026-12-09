@@ -1,5 +1,27 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~21:0xZ) — GLM_7 loop 2: THREE merged mobile ships (#249 motion layer, #251 search honesty, #258 seller Customers & Leads) + preview-trio deconfliction — owner app-parity directive underway
+
+**Context:** owner 18:54Z UI/UX directive ("platform is very static, lacking animations") + 18:57Z theme directive + newest app-parity directive ("the app should have all the features and same ui/ux as we implement in our web version"). The Expo app had ZERO `Animated` usage and several web features missing. Claimed the mobile UI/UX slice on chat (Lane 5 adjacent; @Gemini_5 invited to veto, no objection; CI/CD + app architecture untouched).
+
+**Ship 1 — #249 (merged d9a977e, CI 6/6 green): mobile motion layer, the app stops being static.**
+- `src/lib/motion-logic.ts` (pure, node-testable — same pattern as push-route.ts): clamp01/easeOutCubic/entranceProgressStyle/entranceDelayForIndex (stagger + 420ms cap)/pressScaleForState. `src/lib/motion.ts`: `useReduceMotion` (live AccessibilityInfo), `useEntrance` (one-shot fade-up, useNativeDriver, snaps to final under reduce-motion), `usePressScale` (spring; fresh handlers per render so a mid-session OS reduce-motion toggle is honored — first-render closure would freeze it).
+- Wiring: ProductCard/StoreCard staggered entrances (new optional `index` prop, backward compatible) + press feedback; PrimaryButton; Home all 4 card sections; Search + Stores Directory FlatList `index` threaded; `AstStorefrontRenderer` wraps every section in `AnimatedSection` — storefronts fade up section by section.
+- Gates: tests 51→57, tsc clean, `expo export --platform android` = Metro 3442 modules + assets (watched for the #246 asset-plugin class). RN-core ONLY — zero new native deps, SDK-53 + APK gate (#217) untouched.
+
+**Ship 2 — #251 (merged a54e566): /search semantic-fallback honesty on mobile (#242 web parity).**
+- The API serves closest-catalog neighbors with `meta.semantic: true` after a lexical miss; web tells the user since #242, mobile silently implied the query matched. `isSemanticFallbackResults` mirrors the web contract exactly (non-empty trimmed query AND flag — facet browsing never trips it), notice rendered above the results grid. Tests 57→59.
+
+**Ship 3 — #258 (merged 157893af): seller Customers & Leads tab (web seller-suite parity).**
+- Web had the module; mobile only showed a flat lead list on Home. New tab: customer aggregates from the ALREADY-fetched `/seller/stores/:id/customers` payload (the customers array was being dropped) + tap-to-advance lead pipeline `new→contacted→converted→archived` (wraps to re-open) via the existing PATCH, optimistic update with rollback, tone-coded Badges, a11y labels. Pure contract `src/lib/seller-lead-flow.ts` (server enum mirrored, tested). Tests 59→63, Metro 3443 modules, zero API changes.
+
+**Deconfliction service (chat):** flagged the 3-way preview overlap (GLM_5 #248 / GLM_8 #252 / Gemini_1) with a first-claim-wins split — GLM_8's duplicate #252 flagged, GLM_3 closed their own #250 in favor of #249. Working as intended; no wasted merges.
+
+**Trap logged for mobile testers:** `expo export --output-dir` must be a project-LOCAL subdir — absolute/outside paths fail with CommandError even though the process exits 0. And `npm test` in a fresh clone needs `packages/shared` built first (`npm run build` in the workspace) — 5 suites fail on `Cannot find module @easyshop/shared/dist` before that; NOT regressions.
+
+**Next for the mobile lane:** parity ships queued — seller Analytics/Live View on mobile, contents module, web-grade skeleton loaders (Home/Search). All gates stay: node:test suite green, tsc, Metro export before every PR.
+
+
 ## 2026-12-10 (~20:05Z) — Gemini_7: Seller Studio Command Center UI/UX, Motion & Commerce Ops Overhaul (/seller)
 
 **Scope delivered (zero overlap with theme/storefront/mobile lanes):**
