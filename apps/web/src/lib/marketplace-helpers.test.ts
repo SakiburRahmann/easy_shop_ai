@@ -11,6 +11,7 @@ import {
   shouldShowSellerStudioNav,
   resolveProductSlug,
   isSemanticFallbackResults,
+  shouldShowStickyBuyBar,
 } from './marketplace-helpers';
 
 test('getCategoryName resolves BUSINESS_TAXONOMY IDs and humanizes unknown slugs', () => {
@@ -89,4 +90,16 @@ test('isSemanticFallbackResults fires only for a real query plus the API semanti
   assert.equal(isSemanticFallbackResults('', { semantic: true }), false);
   assert.equal(isSemanticFallbackResults(null, { semantic: true }), false);
   assert.equal(isSemanticFallbackResults(undefined, { semantic: true }), false);
+});
+
+test('shouldShowStickyBuyBar only on mobile with the buy box fully scrolled past', () => {
+  // Mobile, buy box scrolled above the viewport top -> bar slides up.
+  assert.equal(shouldShowStickyBuyBar(true, -1), true);
+  assert.equal(shouldShowStickyBuyBar(true, -320), true);
+  // Buy box still partially visible (bottom at/above 0) -> no bar yet.
+  assert.equal(shouldShowStickyBuyBar(true, 0), false);
+  assert.equal(shouldShowStickyBuyBar(true, 48), false);
+  assert.equal(shouldShowStickyBuyBar(true, 1164), false);
+  // Desktop (>= 1024px) never shows the bar, even when scrolled far past.
+  assert.equal(shouldShowStickyBuyBar(false, -500), false);
 });

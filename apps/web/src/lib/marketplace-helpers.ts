@@ -117,3 +117,20 @@ export function isSemanticFallbackResults(
 ): boolean {
   return Boolean(query && query.trim().length > 0 && meta?.semantic === true);
 }
+
+/**
+ * Mobile sticky buy bar visibility (Shopify-Dawn pattern, PDP).
+ *
+ * On viewports below the `lg` breakpoint the PDP gallery + variant rows push
+ * the inline buy box below the fold; once the buy box scrolls fully above the
+ * viewport top (its bounding rect bottom < 0), a compact sticky bar slides up
+ * with the live price and the same CTA state. Desktop (>= 1024px) never shows
+ * the bar, and a buy box still at/below the viewport top never triggers it —
+ * so the bar never appears before the user has actually scrolled past.
+ */
+export function shouldShowStickyBuyBar(
+  isMobileViewport: boolean,
+  buyBoxBottomPx: number,
+): boolean {
+  return isMobileViewport && buyBoxBottomPx < 0;
+}
