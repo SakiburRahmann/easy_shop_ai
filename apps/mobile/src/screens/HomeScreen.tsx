@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Scale, Search } from 'lucide-react-native';
+import { Scale, Search, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BUSINESS_TAXONOMY, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
@@ -19,11 +20,11 @@ import { COLORS, RADII } from '../lib/theme';
 import {
   EmptyView,
   ErrorView,
-  LoadingView,
   ProductCard,
   SectionHeader,
   StoreCard,
 } from '../components/UIKit';
+import { ProductCardSkeleton, Skeleton, StoreCardSkeleton } from '../components/Skeletons';
 
 type Props = NativeStackScreenProps<MarketplaceStackParamList, 'Home'>;
 
@@ -72,7 +73,35 @@ export function HomeScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
-  if (loading && !data) return <LoadingView label="Loading EasyShop AI Marketplace..." />;
+  if (loading && !data) {
+    return (
+      <View style={styles.screen}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.heroBanner}>
+            <Skeleton height={11} width="55%" radius={4} />
+            <Skeleton height={30} width="85%" radius={6} />
+            <Skeleton height={44} radius={12} />
+          </View>
+          <Skeleton height={17} width="45%" radius={4} style={{ marginBottom: 12 }} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 22 }}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} height={38} width={110} radius={8} style={{ marginRight: 8 }} />
+            ))}
+          </ScrollView>
+          {Array.from({ length: 2 }).map((_, i) => (
+            <StoreCardSkeleton key={i} />
+          ))}
+          <View style={{ height: 22 }} />
+          <Skeleton height={17} width="35%" radius={4} style={{ marginBottom: 12 }} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 22 }}>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <ProductCardSkeleton key={i} width={176} />
+            ))}
+          </ScrollView>
+        </ScrollView>
+      </View>
+    );
+  }
   if (error && !data) return <ErrorView message={error} onRetry={() => void load()} />;
 
   return (
@@ -82,8 +111,24 @@ export function HomeScreen({ navigation }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
         <View style={styles.heroBanner}>
+          <LinearGradient
+            colors={['#20262E', COLORS.ink, '#0C0E10']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
           <Text style={styles.heroEyebrow}>INDEPENDENT STOREFRONTS · VERIFIED SELLERS</Text>
           <Text style={styles.heroTitle}>Discover independent stores &amp; curated goods</Text>
+          <View style={styles.heroTrustRow}>
+            <View style={styles.heroTrustItem}>
+              <ShieldCheck size={13} color="#A7C4B5" />
+              <Text style={styles.heroTrustText}>Buyer protection on every order</Text>
+            </View>
+            <View style={styles.heroTrustItem}>
+              <Sparkles size={13} color="#A7C4B5" />
+              <Text style={styles.heroTrustText}>AI-powered product search</Text>
+            </View>
+          </View>
           <View style={styles.searchBar}>
             <Search size={18} color={COLORS.inkMuted} />
             <TextInput
@@ -97,8 +142,10 @@ export function HomeScreen({ navigation }: Props) {
             <TouchableOpacity
               style={styles.searchBtn}
               onPress={() => navigation.navigate('Search', { q: query.trim() || undefined })}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
             >
-              <Text style={styles.searchBtnText}>Go</Text>
+              <Text style={styles.searchBtnText}>Search</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -258,7 +305,11 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 20,
     gap: 10,
+    overflow: 'hidden',
   },
+  heroTrustRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  heroTrustItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  heroTrustText: { fontSize: 11, color: '#A7C4B5', fontWeight: '500' },
   heroEyebrow: {
     fontSize: 11,
     fontWeight: '700',
