@@ -10,6 +10,7 @@ import {
   pickFirstAvailableServiceSlot,
   shouldShowSellerStudioNav,
   resolveProductSlug,
+  isSemanticFallbackResults,
 } from './marketplace-helpers';
 
 test('getCategoryName resolves BUSINESS_TAXONOMY IDs and humanizes unknown slugs', () => {
@@ -73,4 +74,19 @@ test('shouldShowSellerStudioNav only exposes Seller Studio for seller/admin prof
   assert.equal(shouldShowSellerStudioNav({ role: 'customer' }), false);
   assert.equal(shouldShowSellerStudioNav({ role: 'seller' }), true);
   assert.equal(shouldShowSellerStudioNav({ role: 'super_admin' }), true);
+});
+
+test('isSemanticFallbackResults fires only for a real query plus the API semantic flag', () => {
+  // Gibberish query, API confirmed the lexical miss served semantic neighbors.
+  assert.equal(isSemanticFallbackResults('zzxq qqzz', { semantic: true }), true);
+  assert.equal(isSemanticFallbackResults('  ', { semantic: true }), false);
+  // Lexical hits never carry the flag — and a missing/undefined flag must not trip it.
+  assert.equal(isSemanticFallbackResults('headphones', { semantic: false }), false);
+  assert.equal(isSemanticFallbackResults('headphones', {}), false);
+  assert.equal(isSemanticFallbackResults('headphones', null), false);
+  assert.equal(isSemanticFallbackResults('headphones', undefined), false);
+  // Facet/filter browsing has no query — never shows the notice.
+  assert.equal(isSemanticFallbackResults('', { semantic: true }), false);
+  assert.equal(isSemanticFallbackResults(null, { semantic: true }), false);
+  assert.equal(isSemanticFallbackResults(undefined, { semantic: true }), false);
 });
