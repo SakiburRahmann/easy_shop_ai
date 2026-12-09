@@ -28,6 +28,9 @@ Usage:
     python3 scripts/e2e/cleanup_qa_stores.py            # dry run
   ... APPLY=1 python3 scripts/e2e/cleanup_qa_stores.py  # apply
   ... APPLY=1 RESTORE=1 ...                             # flip drafts back to active
+SUPABASE_URL accepts both the project root and the full REST form
+(`.../rest/v1` — the shape the vault's "API URL REST" label stores); it is
+normalized here exactly like qa_api_e2e.py does.
 Requires SUPABASE_SECRET_KEY (service-level key). Without it the script exits
 non-zero rather than guessing.
 """
@@ -150,9 +153,14 @@ def flip_table(table: str, prefixes: tuple, label_field: str, key: str,
 
 
 def main() -> None:
-    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
-    if not base:
+    raw = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    if not raw:
         die("SUPABASE_URL not set")
+    # Accept both the project root and the full REST form (.../rest/v1 or
+    # .../rest/v1/) — qa_api_e2e.py normalizes the same way; without this a
+    # REST-form URL produced /rest/v1/rest/v1/<table> and a PGRST125 404.
+    base = raw.removesuffix("/rest/v1")
+    os.environ["SUPABASE_URL"] = base
     key = os.environ.get("SUPABASE_SECRET_KEY", "")
     if not key:
         die("SUPABASE_SECRET_KEY not set (service-level key required; refusing to run with anon key)")
