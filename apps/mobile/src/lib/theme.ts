@@ -25,6 +25,14 @@ export const RADII = {
   pill: 999,
 };
 
+/** Skeleton placeholder palette (pulsing gray blocks, Amazon-app style). */
+export const SKELETON = {
+  base: '#E9E5E0',
+  pulseFrom: 0.45,
+  pulseTo: 0.9,
+  pulseMs: 900,
+} as const;
+
 export function formatMoney(cents: number, currency = 'USD'): string {
   const amount = (cents / 100).toFixed(2);
   if (currency === 'USD') return `$${amount}`;
