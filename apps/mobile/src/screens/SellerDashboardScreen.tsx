@@ -31,8 +31,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
+import {
+  nextLeadStatus,
+  type CustomersLeadsPayload,
+  type SellerCustomerRow,
+  type SellerLeadRow,
+} from '../lib/seller-lead-flow';
 
-type SellerTab = 'home' | 'products' | 'orders' | 'chats' | 'discounts' | 'ai' | 'store';
+type SellerTab = 'home' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'ai' | 'store';
 
 interface SellerReturnRow {
   id: string;
@@ -75,7 +81,8 @@ export function SellerDashboardScreen() {
   } | null>(null);
   const [replyText, setReplyText] = useState('');
   const [discounts, setDiscounts] = useState<any[]>([]);
-  const [leads, setLeads] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<SellerCustomerRow[]>([]);
+  const [leads, setLeads] = useState<SellerLeadRow[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Order / Quote / Nudge inputs
@@ -143,7 +150,7 @@ export function SellerDashboardScreen() {
         apiGet<RawAbandonedCartItemRow[]>(`/seller/stores/${activeStoreId}/abandoned-carts`),
         apiGet<ChatConversationDTO[]>(`/seller/stores/${activeStoreId}/chats`),
         apiGet<any[]>(`/seller/stores/${activeStoreId}/discounts`),
-        apiGet<{ leads?: any[] }>(`/seller/stores/${activeStoreId}/customers`),
+        apiGet<CustomersLeadsPayload>(`/seller/stores/${activeStoreId}/customers`),
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/ai-config`),
       ]);
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
@@ -154,7 +161,10 @@ export function SellerDashboardScreen() {
       if (ab.status === 'fulfilled') setAbandonedCartRows(ab.value.data ?? []);
       if (ch.status === 'fulfilled') setChats(ch.value.data ?? []);
       if (di.status === 'fulfilled') setDiscounts(di.value.data ?? []);
-      if (cu.status === 'fulfilled') setLeads(cu.value.data?.leads ?? []);
+      if (cu.status === 'fulfilled') {
+        setCustomers(cu.value.data?.customers ?? []);
+        setLeads(cu.value.data?.leads ?? []);
+      }
       if (cfg.status === 'fulfilled' && cfg.value.data) {
         const d = cfg.value.data;
         setStoreAiEnabled(Boolean(d.enabled ?? true));
@@ -404,6 +414,19 @@ export function SellerDashboardScreen() {
     }
   }
 
+  async function handleSetLeadStatus(leadId: string) {
+    const lead = leads.find((l) => l.id === leadId);
+    const status = nextLeadStatus(lead?.status);
+    const prev = leads;
+    setLeads((rows) => rows.map((l) => (l.id === leadId ? { ...l, status } : l)));
+    try {
+      await apiPatch(`/seller/stores/${activeStoreId}/leads/${leadId}`, { status });
+    } catch (err) {
+      setLeads(prev);
+      Alert.alert('Lead update failed', err instanceof Error ? err.message : 'Could not update lead');
+    }
+  }
+
   async function toggleHandoff(conv: ChatConversationDTO) {
     if (!activeStoreId) return;
     const path =
@@ -513,7 +536,7 @@ export function SellerDashboardScreen() {
         </ScrollView>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {(['home', 'products', 'orders', 'chats', 'discounts', 'ai', 'store'] as SellerTab[]).map(
+          {(['home', 'products', 'orders', 'customers', 'chats', 'discounts', 'ai', 'store'] as SellerTab[]).map(
             (t) => (
               <TouchableOpacity
                 key={t}
@@ -963,6 +986,77 @@ export function SellerDashboardScreen() {
             </View>
           )}
 
+          {tab === 'customers' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.title}>Customers ({customers.length})</Text>
+                {customers.length === 0 ? (
+                  <Text style={styles.muted}>No customers yet — orders will land here.</Text>
+                ) : (
+                  customers.map((cust) => (
+                    <View key={cust.customerId} style={styles.clRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontWeight: '700', color: COLORS.ink }} numberOfLines={1}>
+                          {cust.fullName || cust.email || 'Customer'}
+                        </Text>
+                        <Text style={styles.muted} numberOfLines={1}>
+                          {cust.email}
+                          {cust.phone ? ` · ${cust.phone}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontWeight: '800', color: COLORS.ink }}>
+                          {formatMoney(cust.lifetimeSpendCents)}
+                        </Text>
+                        <Text style={styles.muted}>
+                          {cust.ordersCount} {cust.ordersCount === 1 ? 'order' : 'orders'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.title}>Leads ({leads.length})</Text>
+                <Text style={styles.muted}>Tap a lead to advance it: new → contacted → converted → archived.</Text>
+                {leads.length === 0 ? (
+                  <Text style={styles.muted}>No contact-form leads yet.</Text>
+                ) : (
+                  leads.map((lead) => {
+                    const statusTone =
+                      lead.status === 'converted'
+                        ? 'success'
+                        : lead.status === 'contacted'
+                          ? 'warning'
+                          : lead.status === 'archived'
+                            ? 'neutral'
+                            : 'primary';
+                    return (
+                      <TouchableOpacity
+                        key={lead.id}
+                        style={styles.clRow}
+                        onPress={() => void handleSetLeadStatus(lead.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Lead ${lead.name || lead.email}, status ${lead.status || 'new'}. Tap to advance.`}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontWeight: '700', color: COLORS.ink }} numberOfLines={1}>
+                            {lead.name || 'Walk-in lead'} · {lead.subject || 'Inquiry'}
+                          </Text>
+                          <Text style={styles.muted} numberOfLines={2}>
+                            {lead.message || lead.email || ''}
+                          </Text>
+                        </View>
+                        <Badge label={lead.status || 'new'} tone={statusTone} />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+              </View>
+            </View>
+          )}
+
           {tab === 'ai' && (
             <View style={{ gap: 12 }}>
               <View style={styles.card}>
@@ -1199,5 +1293,13 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
+  },
+  clRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
 });
