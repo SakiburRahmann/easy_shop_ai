@@ -37,8 +37,14 @@ import {
   type SellerCustomerRow,
   type SellerLeadRow,
 } from '../lib/seller-lead-flow';
+import {
+  buildAnalyticsCards,
+  setupChecklistProgress,
+  type SellerOverviewKpis,
+  type SellerSetupChecklist,
+} from '../lib/seller-analytics';
 
-type SellerTab = 'home' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'ai' | 'store';
+type SellerTab = 'home' | 'analytics' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'ai' | 'store';
 
 interface SellerReturnRow {
   id: string;
@@ -69,6 +75,8 @@ export function SellerDashboardScreen() {
   const [tab, setTab] = useState<SellerTab>('home');
 
   const [overview, setOverview] = useState<Record<string, any> | null>(null);
+  const overviewKpis = overview?.kpis as SellerOverviewKpis | undefined;
+  const overviewChecklist = overview?.setupChecklist as SellerSetupChecklist | undefined;
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [orders, setOrders] = useState<OrderDTO[]>([]);
   const [returnsList, setReturnsList] = useState<SellerReturnRow[]>([]);
@@ -536,7 +544,7 @@ export function SellerDashboardScreen() {
         </ScrollView>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {(['home', 'products', 'orders', 'customers', 'chats', 'discounts', 'ai', 'store'] as SellerTab[]).map(
+          {(['home', 'analytics', 'products', 'orders', 'customers', 'chats', 'discounts', 'ai', 'store'] as SellerTab[]).map(
             (t) => (
               <TouchableOpacity
                 key={t}
@@ -986,6 +994,72 @@ export function SellerDashboardScreen() {
             </View>
           )}
 
+          {tab === 'analytics' && (() => {
+            const checklist = setupChecklistProgress(overviewChecklist);
+            const cards = buildAnalyticsCards(overviewKpis, orders);
+            return (
+              <View style={{ gap: 12 }}>
+                <View style={styles.card}>
+                  <Text style={styles.title}>Setup checklist</Text>
+                  <Text style={styles.muted}>
+                    {checklist.done}/{checklist.total} complete ({checklist.pct}%)
+                  </Text>
+                  <View style={styles.checklistTrack}>
+                    <View style={[styles.checklistFill, { width: `${checklist.pct}%` }]} />
+                  </View>
+                  {[
+                    { label: 'Add your first product', ok: Boolean(overviewChecklist?.hasProducts) },
+                    { label: 'Publish your website', ok: Boolean(overviewChecklist?.hasPublishedWebsite) },
+                    { label: 'Upload branding (logo or cover)', ok: Boolean(overviewChecklist?.hasBranding) },
+                  ].map((item) => (
+                    <View key={item.label} style={styles.checklistRow}>
+                      <Text style={{ color: item.ok ? COLORS.success : COLORS.inkMuted, fontWeight: '700' }}>
+                        {item.ok ? '✓' : '○'}
+                      </Text>
+                      <Text style={[styles.muted, item.ok ? { color: COLORS.ink } : null]}>{item.label}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={styles.card}>
+                  <Text style={styles.title}>Performance</Text>
+                  <View style={styles.kpiGrid}>
+                    {cards.map((card) => (
+                      <View key={card.label} style={styles.kpiTile}>
+                        <Text style={styles.kpiValue}>
+                          {card.kind === 'money'
+                            ? formatMoney(card.value)
+                            : card.kind === 'pct'
+                              ? `${card.value}%`
+                              : String(card.value)}
+                        </Text>
+                        <Text style={styles.kpiLabel}>{card.label}</Text>
+                        {card.hint ? <Text style={styles.kpiHint}>{card.hint}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                {Array.isArray(overview?.recentOrders) && overview.recentOrders.length > 0 ? (
+                  <View style={styles.card}>
+                    <Text style={styles.title}>Recent orders</Text>
+                    {overview.recentOrders.slice(0, 8).map((o: { id: string; orderNumber?: string; status?: string; totalCents?: number }) => (
+                      <View key={o.id} style={styles.clRow}>
+                        <Text style={{ fontWeight: '600', color: COLORS.ink, flex: 1 }} numberOfLines={1}>
+                          {o.orderNumber || o.id}
+                        </Text>
+                        <Badge label={o.status || 'pending'} tone={o.status === 'cancelled' || o.status === 'refunded' ? 'danger' : o.status === 'delivered' || o.status === 'paid' ? 'success' : 'primary'} />
+                        <Text style={{ fontWeight: '700', color: COLORS.ink }}>
+                          {formatMoney(Number(o.totalCents ?? 0))}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })()}
+
           {tab === 'customers' && (
             <View style={{ gap: 12 }}>
               <View style={styles.card}>
@@ -1302,4 +1376,24 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
+  checklistTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.surfaceAlt,
+    marginVertical: 8,
+    overflow: 'hidden',
+  },
+  checklistFill: { height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  kpiTile: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    backgroundColor: COLORS.bg,
+    borderRadius: RADII.md,
+    padding: 10,
+  },
+  kpiValue: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
+  kpiLabel: { fontSize: 11, color: COLORS.inkMuted, marginTop: 2, fontWeight: '600' },
+  kpiHint: { fontSize: 10, color: COLORS.inkMuted, marginTop: 1 },
 });
