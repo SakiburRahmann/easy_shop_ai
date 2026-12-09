@@ -133,11 +133,11 @@ export function TemplatePreviewModal({
             <h2 id="template-preview-title" className="truncate text-sm font-semibold text-stone-100">
               {template.name}
             </h2>
-            <span className="hidden shrink-0 text-[11px] font-medium text-stone-400 sm:inline">
+            <span className="hidden shrink-0 text-[11px] font-medium text-stone-500 sm:inline">
               {template.badge}
             </span>
           </div>
-          <p className="mt-0.5 hidden text-[11px] text-stone-400 md:block">
+          <p className="mt-0.5 hidden text-[11px] text-stone-500 md:block">
             {template.theme.typography.displayFont} · {template.theme.typography.bodyFont} · demo catalog
             data — your products replace these after apply
           </p>

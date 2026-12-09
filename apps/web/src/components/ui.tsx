@@ -128,14 +128,14 @@ export function SectionHeading({
           </span>
         )}
         {eyebrow && (
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
             {eyebrow}
           </span>
         )}
         <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-zinc-900">
           {title}
         </h2>
-        {meta && <span className="text-xs tabular-nums text-zinc-400">{meta}</span>}
+        {meta && <span className="text-xs tabular-nums text-zinc-500">{meta}</span>}
         {actionHref && actionLabel && (
           <Link
             href={actionHref}

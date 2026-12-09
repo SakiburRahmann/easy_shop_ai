@@ -543,7 +543,7 @@ function SummaryLine({
     <div className="flex items-center justify-between gap-4">
       <dt className="text-stone-600">
         {label}
-        {hint ? <span className="ml-1 text-xs text-stone-400">({hint})</span> : null}
+        {hint ? <span className="ml-1 text-xs text-stone-500">({hint})</span> : null}
       </dt>
       <dd className={`tabular-nums ${valueClass}`}>{value}</dd>
     </div>

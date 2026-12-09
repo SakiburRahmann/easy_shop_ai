@@ -619,7 +619,7 @@ function SectionTitle({ step, title, optional = false }: { step: number; title: 
         {step}
       </span>
       {title}
-      {optional ? <span className="text-xs font-normal text-stone-400">Optional</span> : null}
+      {optional ? <span className="text-xs font-normal text-stone-500">Optional</span> : null}
     </h2>
   );
 }
