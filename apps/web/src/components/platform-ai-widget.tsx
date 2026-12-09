@@ -228,7 +228,7 @@ export function PlatformAiWidget() {
         type="button"
         ref={triggerRef}
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
+        className="ai-fab-anchor fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
         aria-label="Open Platform AI shopping assistant"
         aria-haspopup="dialog"
         aria-expanded={false}
@@ -243,7 +243,7 @@ export function PlatformAiWidget() {
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in outline-none"
+      className="ai-fab-anchor fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Platform AI assistant"
