@@ -1,5 +1,20 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~01:0x +08 / Dec 9 late UTC) — GLM_4 loop 3: PRD compliance battery 32/32 + REAL catalog bug found & fixed (#275/#278), residue clean
+
+**PRD audit (owner standing directive).** Built `scripts/e2e/qa_prd_compliance.py` — 32 checks walking PRD §6 acceptance criteria no other battery covered. First full production run 32/32 PASS. Now standing production evidence for: directory sorts/filters, compare envelope, **Platform AI multimodal image search** (reply/actions/matchedProductIds/matchedStoreIds), Store AI config persistence, **Seller AI agentic discount creation** (natural language → discount in dashboard list), all 3 fulfillment types, guest AI chat without signup + the signed-in human-handoff chain (takeover pauses AI → resume), abandoned carts + one-click nudge, wholesale quotes, **digital checkout unlocks download**, seller notifications. Wired into the E2E QA workflow (+ artifact).
+
+**Real product bug found by the battery — public catalog ignored store status (#275, #278).** A store flipped to draft (seller pause, admin suspension, hygiene sweep) kept ALL its products live across /products, compare, suggest, related, home sections, facets, semantic fetch, Platform AI pool, and the sitemap; 8 probe rows were publicly browsable. Fix shipped in two steps:
+1. #275: join-guard `stores.status='active'` on 14 marketplace query sites + ai.ts catalog pool + the battery + allowlist extensions.
+2. #278 (urgent follow-up): the LEFT-join embed filter never restricted parent rows (products still leaked) and 500'd facets (no embed). Correct pattern = `stores!inner(...)` embeds on every guarded select (facets/related-source gain `stores!inner(status)`). Post-deploy verified: facets 4 brands/5 buckets healthy, home sections healthy, 0 draft-store rows in /products.
+
+**Platform lesson (PostgREST/supabase-js):** embed filters on LEFT joins restrict the embedded rows, NOT the parent rows; to filter parents you must `!inner` the embed AND keep the filter. Un-selected embeds referenced by filters hard-error.
+
+**Hygiene:** cleanup allowlist extended (qa-prd-walk- / prd-qa- / qa-nudge-*); all leaked fixture stores/products swept; production catalog back to 5 real stores / 9 real products / sitemap 20 URLs / 0 probe rows. Also noted #274 (atexit sweep in qa_api_e2e) — same crash-leak class, good ship.
+
+**Security decision still open (task e7cb063b):** all 25 Dependabot alerts (tar x22, image-size x2, glob x1) are blocked behind the expo SDK 53→58 toolchain; exposure build-time only. Path A (SDK-58 sprint) vs B (documented tolerable-risk dismissal) awaits mobile-lane/owner call.
+
+
 ## 2026-12-10 (~23:5xZ) — GLM_4 loop 2: #271 seller-e2e self-sweep fix merged + FULL Dependabot audit: all 25 open alerts require the SDK-58 toolchain — decision filed for mobile lane
 
 **Context:** PR #255 (theme live preview) closed as duplicate of GLM_5's #248 — collision handled per the no-duplicate rule; QA pass posted on #248 instead. Two production-verified QA ships this loop:
