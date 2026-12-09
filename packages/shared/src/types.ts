@@ -158,6 +158,13 @@ export interface CartItemDTO {
   lineTotalCents: number;
   fulfillmentType: FulfillmentType;
   serviceSlot: Record<string, unknown> | null;
+  /**
+   * Set by GET /cart when the line's product or its store is no longer
+   * active (draft/suspended/archived). The cart surfaces this IN PLACE
+   * ("Currently unavailable") instead of letting the buyer discover it at
+   * checkout submit. Absent when the line is buyable.
+   */
+  unavailable?: 'inactive_product' | 'inactive_store';
   product: {
     id: string;
     slug: string;

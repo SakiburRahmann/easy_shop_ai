@@ -18,7 +18,11 @@ import {
   writeStoredPromoCodes,
   type PromoDiscountState,
 } from '@/features/commerce/cart-discounts';
-import { isOutsideViewport } from '@/features/commerce/cart-presentation';
+import {
+  cartHasUnavailableItems,
+  cartUnavailabilityNotice,
+  isOutsideViewport,
+} from '@/features/commerce/cart-presentation';
 import {
   hasSelectableVariants,
   isDirectUpsellAddEligible,
@@ -68,6 +72,11 @@ function CartView() {
   // bottom while that link is out of view, and hide it again once the inline
   // link is on screen (rAF-throttled, same contract as the PDP sticky buy bar).
   const isEmpty = cart.items.length === 0;
+  // Lines whose product or store is no longer active: shown in place with a
+  // "Currently unavailable" badge and checkout is gated until they are removed
+  // (the server 409 stays as the authoritative backstop).
+  const unavailableNotice = cartUnavailabilityNotice(cart.items);
+  const hasUnavailable = cartHasUnavailableItems(cart.items);
   useEffect(() => {
     const node = checkoutLinkRef.current;
     if (!node) return;
@@ -547,13 +556,32 @@ function CartView() {
               <p className="mt-3 text-xs leading-5 text-zinc-500">
                 Shipping, tax, and promo codes are recalculated by each store and carried straight into checkout.
               </p>
-              <Link
-                ref={checkoutLinkRef}
-                href="/checkout"
-                className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
-              >
-                Checkout <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
+              {unavailableNotice ? (
+                <p
+                  role="status"
+                  className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium leading-5 text-red-700"
+                >
+                  {unavailableNotice}
+                </p>
+              ) : null}
+              {hasUnavailable ? (
+                <span
+                  ref={checkoutLinkRef}
+                  aria-disabled="true"
+                  title="Remove unavailable items to continue"
+                  className="mt-3 inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-zinc-300 px-5 py-2.5 text-sm font-medium text-zinc-500"
+                >
+                  Checkout <ArrowRight className="h-4 w-4" aria-hidden />
+                </span>
+              ) : (
+                <Link
+                  ref={checkoutLinkRef}
+                  href="/checkout"
+                  className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+                >
+                  Checkout <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              )}
               <ul className="mt-5 grid grid-cols-3 gap-3 border-t border-zinc-200 pt-4 text-center text-[11px] leading-4 text-zinc-500">
                 <li className="flex flex-col items-center gap-1">
                   <Lock className="h-4 w-4 text-zinc-400" aria-hidden />
@@ -595,12 +623,22 @@ function CartView() {
                   </p>
                   <p className="text-base font-semibold text-zinc-900 tabular-nums">{formatMoney(estimatedTotalCents)}</p>
                 </div>
-                <Link
-                  href="/checkout"
-                  className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-strong"
-                >
-                  Checkout <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
+                {hasUnavailable ? (
+                  <span
+                    aria-disabled="true"
+                    title="Remove unavailable items to continue"
+                    className="inline-flex min-h-10 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-zinc-300 px-4 py-2 text-sm font-medium text-zinc-500"
+                  >
+                    Checkout <ArrowRight className="h-4 w-4" aria-hidden />
+                  </span>
+                ) : (
+                  <Link
+                    href="/checkout"
+                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+                  >
+                    Checkout <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                )}
               </div>
             </div>,
             document.body,

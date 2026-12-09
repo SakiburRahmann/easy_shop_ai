@@ -1,3 +1,5 @@
+import type { CartItemDTO } from '@easyshop/shared';
+
 export interface FreeShippingProgress {
   /** Share of the threshold already in the cart, as a whole number 0–100. */
   percent: number;
@@ -37,4 +39,44 @@ export function freeShippingProgress(subtotalCents: number, thresholdCents: numb
 export function isOutsideViewport(top: number, bottom: number, viewportHeight: number): boolean {
   if (viewportHeight <= 0) return false;
   return bottom <= 0 || top >= viewportHeight;
+}
+
+/**
+ * Cart availability (task: checkout with items from draft/suspended stores).
+ *
+ * GET /cart marks every line whose product or store is no longer active with
+ * `unavailable` — the server-side truth from the same policy the checkout 409
+ * backstop uses. The cart surfaces unavailability IN PLACE (Amazon pattern)
+ * instead of letting the buyer hit a dead-end at submit.
+ */
+export interface UnavailableCartItem {
+  id: string;
+  title: string;
+  storeId: string;
+  reason: 'inactive_product' | 'inactive_store';
+}
+
+export function selectUnavailableCartItems(items: CartItemDTO[]): UnavailableCartItem[] {
+  return items
+    .filter((item) => item.unavailable === 'inactive_product' || item.unavailable === 'inactive_store')
+    .map((item) => ({
+      id: item.id,
+      title: item.product.title || 'An item in your cart',
+      storeId: item.storeId,
+      reason: item.unavailable!,
+    }));
+}
+
+export function cartHasUnavailableItems(items: CartItemDTO[]): boolean {
+  return items.some((item) => item.unavailable === 'inactive_product' || item.unavailable === 'inactive_store');
+}
+
+/** One sentence naming the first unavailable lines — used on cart + checkout. */
+export function cartUnavailabilityNotice(items: CartItemDTO[]): string | null {
+  const unavailable = selectUnavailableCartItems(items);
+  if (unavailable.length === 0) return null;
+  const named = unavailable.slice(0, 2).map((u) => `"${u.title}"`);
+  const rest = unavailable.length - named.length;
+  const list = `${named.join(' and ')}${rest > 0 ? ` and ${rest} more item${rest === 1 ? '' : 's'}` : ''}`;
+  return `${list} ${unavailable.length === 1 ? 'is' : 'are'} no longer available. Remove ${unavailable.length === 1 ? 'it' : 'them'} to continue with checkout.`;
 }
