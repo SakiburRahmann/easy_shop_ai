@@ -121,16 +121,16 @@ export function AddressForm({ initial, submitLabel = 'Save address', cancelLabel
         </Field>
       </div>
       {showDefaultToggle ? (
-        <label className="flex items-center gap-2 text-sm text-stone-700">
-          <input type="checkbox" className="h-4 w-4 rounded border-stone-300 accent-stone-900" checked={Boolean(form.isDefault)} onChange={(e) => update('isDefault', e.target.checked)} />
+        <label className="flex items-center gap-2 text-sm text-zinc-700">
+          <input type="checkbox" className="h-4 w-4 rounded border-zinc-300 accent-ink" checked={Boolean(form.isDefault)} onChange={(e) => update('isDefault', e.target.checked)} />
           Use as my default address
         </label>
       ) : null}
       {initial ? (
-        <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-600">Current: {formatAddressLines(parseAddress(initial)).join(' · ') || 'not completed yet'}</p>
+        <p className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600">Current: {formatAddressLines(parseAddress(initial)).join(' · ') || 'not completed yet'}</p>
       ) : null}
       {failure ? (
-        <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
           {failure}
         </p>
       ) : null}
