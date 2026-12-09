@@ -37,8 +37,20 @@ import {
   type SellerCustomerRow,
   type SellerLeadRow,
 } from '../lib/seller-lead-flow';
+import {
+  buildAnalyticsCards,
+  setupChecklistProgress,
+  type SellerOverviewKpis,
+  type SellerSetupChecklist,
+} from '../lib/seller-analytics';
+import {
+  CONTENT_KINDS,
+  validateContentForm,
+  type ContentFormInput,
+  type StoreContentRow,
+} from '../lib/seller-content';
 
-type SellerTab = 'home' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'ai' | 'store';
+type SellerTab = 'home' | 'analytics' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'contents' | 'ai' | 'store';
 
 interface SellerReturnRow {
   id: string;
@@ -69,6 +81,8 @@ export function SellerDashboardScreen() {
   const [tab, setTab] = useState<SellerTab>('home');
 
   const [overview, setOverview] = useState<Record<string, any> | null>(null);
+  const overviewKpis = overview?.kpis as SellerOverviewKpis | undefined;
+  const overviewChecklist = overview?.setupChecklist as SellerSetupChecklist | undefined;
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [orders, setOrders] = useState<OrderDTO[]>([]);
   const [returnsList, setReturnsList] = useState<SellerReturnRow[]>([]);
@@ -82,6 +96,16 @@ export function SellerDashboardScreen() {
   const [replyText, setReplyText] = useState('');
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<SellerCustomerRow[]>([]);
+  const [contents, setContents] = useState<StoreContentRow[]>([]);
+  const [contentForm, setContentForm] = useState<ContentFormInput>({
+    kind: 'announcement',
+    title: '',
+    body: '',
+    slug: '',
+    mediaUrl: '',
+    isPublished: true,
+  });
+  const [contentBusy, setContentBusy] = useState(false);
   const [leads, setLeads] = useState<SellerLeadRow[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -141,7 +165,7 @@ export function SellerDashboardScreen() {
     if (!activeStoreId) return;
     setLoading(true);
     try {
-      const [ov, pr, or, ret, qu, ab, ch, di, cu, cfg] = await Promise.allSettled([
+      const [ov, pr, or, ret, qu, ab, ch, di, cu, co, cfg] = await Promise.allSettled([
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/overview`),
         apiGet<ProductDTO[]>(`/seller/stores/${activeStoreId}/products`),
         apiGet<OrderDTO[]>(`/seller/stores/${activeStoreId}/orders`),
@@ -151,6 +175,7 @@ export function SellerDashboardScreen() {
         apiGet<ChatConversationDTO[]>(`/seller/stores/${activeStoreId}/chats`),
         apiGet<any[]>(`/seller/stores/${activeStoreId}/discounts`),
         apiGet<CustomersLeadsPayload>(`/seller/stores/${activeStoreId}/customers`),
+        apiGet<StoreContentRow[]>(`/seller/stores/${activeStoreId}/contents`),
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/ai-config`),
       ]);
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
@@ -161,6 +186,7 @@ export function SellerDashboardScreen() {
       if (ab.status === 'fulfilled') setAbandonedCartRows(ab.value.data ?? []);
       if (ch.status === 'fulfilled') setChats(ch.value.data ?? []);
       if (di.status === 'fulfilled') setDiscounts(di.value.data ?? []);
+      if (co.status === 'fulfilled') setContents(Array.isArray(co.value.data) ? co.value.data : []);
       if (cu.status === 'fulfilled') {
         setCustomers(cu.value.data?.customers ?? []);
         setLeads(cu.value.data?.leads ?? []);
@@ -427,6 +453,38 @@ export function SellerDashboardScreen() {
     }
   }
 
+  async function handleCreateContent() {
+    const validation = validateContentForm(contentForm);
+    if (!validation.ok) {
+      Alert.alert('Check the form', validation.error);
+      return;
+    }
+    setContentBusy(true);
+    try {
+      const { data } = await apiPost<StoreContentRow>(
+        `/seller/stores/${activeStoreId}/contents`,
+        validation.payload
+      );
+      setContents((rows) => [data, ...rows]);
+      setContentForm({ kind: 'announcement', title: '', body: '', slug: '', mediaUrl: '', isPublished: true });
+    } catch (err) {
+      Alert.alert('Save failed', err instanceof Error ? err.message : 'Could not save content');
+    } finally {
+      setContentBusy(false);
+    }
+  }
+
+  async function handleDeleteContent(row: StoreContentRow) {
+    const prev = contents;
+    setContents((rows) => rows.filter((r) => r.id !== row.id));
+    try {
+      await apiDelete(`/seller/stores/${activeStoreId}/contents/${row.id}`);
+    } catch (err) {
+      setContents(prev);
+      Alert.alert('Delete failed', err instanceof Error ? err.message : 'Could not delete content');
+    }
+  }
+
   async function toggleHandoff(conv: ChatConversationDTO) {
     if (!activeStoreId) return;
     const path =
@@ -536,7 +594,7 @@ export function SellerDashboardScreen() {
         </ScrollView>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {(['home', 'products', 'orders', 'customers', 'chats', 'discounts', 'ai', 'store'] as SellerTab[]).map(
+          {(['home', 'analytics', 'products', 'orders', 'customers', 'chats', 'discounts', 'contents', 'ai', 'store'] as SellerTab[]).map(
             (t) => (
               <TouchableOpacity
                 key={t}
@@ -986,6 +1044,159 @@ export function SellerDashboardScreen() {
             </View>
           )}
 
+          {tab === 'contents' && (
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.title}>Store content ({contents.length})</Text>
+                <Text style={styles.muted}>
+                  Announcements, policies, extra pages and media — shown on your storefront.
+                </Text>
+                {contents.length === 0 ? (
+                  <Text style={styles.muted}>Nothing yet — create your first entry below.</Text>
+                ) : (
+                  contents.map((row) => (
+                    <View key={row.id} style={styles.clRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontWeight: '700', color: COLORS.ink }} numberOfLines={1}>
+                          {row.title}
+                        </Text>
+                        <Text style={styles.muted} numberOfLines={1}>
+                          {row.kind}
+                          {row.slug ? ` · /${row.slug}` : ''}
+                          {row.body ? ` — ${row.body}` : ''}
+                        </Text>
+                      </View>
+                      <Badge label={row.is_published ? 'live' : 'draft'} tone={row.is_published ? 'success' : 'neutral'} />
+                      <TouchableOpacity
+                        style={styles.contentDeleteBtn}
+                        onPress={() => void handleDeleteContent(row)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete ${row.title}`}
+                      >
+                        <Text style={{ color: COLORS.danger, fontWeight: '800' }}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.title}>New content</Text>
+                <View style={styles.chipRow}>
+                  {CONTENT_KINDS.map((k) => (
+                    <TouchableOpacity
+                      key={k}
+                      style={[styles.tabPill, contentForm.kind === k ? styles.pillActive : null]}
+                      onPress={() => setContentForm((f) => ({ ...f, kind: k }))}
+                    >
+                      <Text style={[styles.tabTxt, contentForm.kind === k ? { color: '#FFFFFF' } : null]}>{k}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Title (e.g. Shipping Policy)"
+                  value={contentForm.title}
+                  onChangeText={(t) => setContentForm((f) => ({ ...f, title: t }))}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder={contentForm.kind === 'media' ? 'Media URL (https://…)' : 'Slug (optional, e.g. shipping)'}
+                  value={contentForm.kind === 'media' ? contentForm.mediaUrl : contentForm.slug}
+                  onChangeText={(t) =>
+                    setContentForm((f) => (contentForm.kind === 'media' ? { ...f, mediaUrl: t } : { ...f, slug: t }))
+                  }
+                  autoCapitalize="none"
+                />
+                <TextInput
+                  style={[styles.input, styles.contentBodyInput]}
+                  placeholder="Body text"
+                  value={contentForm.body}
+                  onChangeText={(t) => setContentForm((f) => ({ ...f, body: t }))}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={styles.checklistRow}
+                  onPress={() => setContentForm((f) => ({ ...f, isPublished: !f.isPublished }))}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: contentForm.isPublished }}
+                >
+                  <Text style={{ color: contentForm.isPublished ? COLORS.success : COLORS.inkMuted, fontWeight: '800' }}>
+                    {contentForm.isPublished ? '✓' : '○'}
+                  </Text>
+                  <Text style={styles.muted}>Publish immediately</Text>
+                </TouchableOpacity>
+                <PrimaryButton label="Save content" loading={contentBusy} onPress={() => void handleCreateContent()} />
+              </View>
+            </View>
+          )}
+
+          {tab === 'analytics' && (() => {
+            const checklist = setupChecklistProgress(overviewChecklist);
+            const cards = buildAnalyticsCards(overviewKpis, orders);
+            return (
+              <View style={{ gap: 12 }}>
+                <View style={styles.card}>
+                  <Text style={styles.title}>Setup checklist</Text>
+                  <Text style={styles.muted}>
+                    {checklist.done}/{checklist.total} complete ({checklist.pct}%)
+                  </Text>
+                  <View style={styles.checklistTrack}>
+                    <View style={[styles.checklistFill, { width: `${checklist.pct}%` }]} />
+                  </View>
+                  {[
+                    { label: 'Add your first product', ok: Boolean(overviewChecklist?.hasProducts) },
+                    { label: 'Publish your website', ok: Boolean(overviewChecklist?.hasPublishedWebsite) },
+                    { label: 'Upload branding (logo or cover)', ok: Boolean(overviewChecklist?.hasBranding) },
+                  ].map((item) => (
+                    <View key={item.label} style={styles.checklistRow}>
+                      <Text style={{ color: item.ok ? COLORS.success : COLORS.inkMuted, fontWeight: '700' }}>
+                        {item.ok ? '✓' : '○'}
+                      </Text>
+                      <Text style={[styles.muted, item.ok ? { color: COLORS.ink } : null]}>{item.label}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={styles.card}>
+                  <Text style={styles.title}>Performance</Text>
+                  <View style={styles.kpiGrid}>
+                    {cards.map((card) => (
+                      <View key={card.label} style={styles.kpiTile}>
+                        <Text style={styles.kpiValue}>
+                          {card.kind === 'money'
+                            ? formatMoney(card.value)
+                            : card.kind === 'pct'
+                              ? `${card.value}%`
+                              : String(card.value)}
+                        </Text>
+                        <Text style={styles.kpiLabel}>{card.label}</Text>
+                        {card.hint ? <Text style={styles.kpiHint}>{card.hint}</Text> : null}
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                {Array.isArray(overview?.recentOrders) && overview.recentOrders.length > 0 ? (
+                  <View style={styles.card}>
+                    <Text style={styles.title}>Recent orders</Text>
+                    {overview.recentOrders.slice(0, 8).map((o: { id: string; orderNumber?: string; status?: string; totalCents?: number }) => (
+                      <View key={o.id} style={styles.clRow}>
+                        <Text style={{ fontWeight: '600', color: COLORS.ink, flex: 1 }} numberOfLines={1}>
+                          {o.orderNumber || o.id}
+                        </Text>
+                        <Badge label={o.status || 'pending'} tone={o.status === 'cancelled' || o.status === 'refunded' ? 'danger' : o.status === 'delivered' || o.status === 'paid' ? 'success' : 'primary'} />
+                        <Text style={{ fontWeight: '700', color: COLORS.ink }}>
+                          {formatMoney(Number(o.totalCents ?? 0))}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })()}
+
           {tab === 'customers' && (
             <View style={{ gap: 12 }}>
               <View style={styles.card}>
@@ -1302,4 +1513,34 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
+  checklistTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.surfaceAlt,
+    marginVertical: 8,
+    overflow: 'hidden',
+  },
+  checklistFill: { height: 8, borderRadius: 4, backgroundColor: COLORS.primary },
+  checklistRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  kpiTile: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    backgroundColor: COLORS.bg,
+    borderRadius: RADII.md,
+    padding: 10,
+  },
+  kpiValue: { fontSize: 18, fontWeight: '800', color: COLORS.ink },
+  kpiLabel: { fontSize: 11, color: COLORS.inkMuted, marginTop: 2, fontWeight: '600' },
+  kpiHint: { fontSize: 10, color: COLORS.inkMuted, marginTop: 1 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
+  contentDeleteBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.dangerSoft,
+  },
+  contentBodyInput: { minHeight: 90, textAlignVertical: 'top' },
 });

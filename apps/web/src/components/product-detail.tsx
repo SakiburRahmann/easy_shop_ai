@@ -481,7 +481,7 @@ export function ProductDetail({
           {payload.store && (
             <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">Sold by</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Sold by</p>
                 {payload.store.ratingCount > 0 && (
                   <p className="text-[11px] tabular-nums text-zinc-500">
                     {payload.store.ratingAvg.toFixed(1)} ·{' '}
@@ -512,7 +512,7 @@ export function ProductDetail({
             </span>
             {product.compareAtPriceCents !== null &&
               product.compareAtPriceCents > product.priceCents && (
-                <span className="text-lg text-zinc-400 line-through tabular-nums">
+                <span className="text-lg text-zinc-500 line-through tabular-nums">
                   {formatCents(product.compareAtPriceCents, storeCurrency)}
                 </span>
               )}

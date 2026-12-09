@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
-  Alert,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -13,13 +13,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Send, UserCheck, X } from 'lucide-react-native';
+import { CheckCircle2, Send, Sparkles, UserCheck, X } from 'lucide-react-native';
 import type {
   ChatConversationDTO,
   ChatMessageDTO,
   StoreAISuggestedAction,
 } from '@easyshop/shared';
 import { apiGet, apiPost } from '../lib/api';
+import {
+  formatChatRoleLabel,
+  getStoreChatStarterPrompts,
+  mergeConversationMessages,
+} from '../lib/chat-and-booking-helpers';
+import { useEntrance } from '../lib/motion';
 import { getSupabaseClient } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -54,20 +60,6 @@ interface SendMessagePayload {
   aiResponse?: { suggestedActions?: StoreAISuggestedAction[] };
 }
 
-function mergeConversationMessages(
-  prev: ChatMessageDTO[],
-  incoming: Array<ChatMessageDTO | null | undefined>
-): ChatMessageDTO[] {
-  const byId = new Map<string, ChatMessageDTO>();
-  for (const m of prev) byId.set(m.id, m);
-  for (const m of incoming) {
-    if (m && m.id) byId.set(m.id, m);
-  }
-  return Array.from(byId.values()).sort(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-  );
-}
-
 export function StoreChatModal({
   visible,
   storeId,
@@ -78,6 +70,7 @@ export function StoreChatModal({
 }: Props) {
   const { user } = useAuth();
   const { addItem } = useCart();
+  const bodyEntrance = useEntrance({ delayMs: 40 });
   const [conversation, setConversation] = useState<ChatConversationDTO | null>(null);
   const [messages, setMessages] = useState<ChatMessageDTO[]>([]);
   const [personaName, setPersonaName] = useState<string>('Store Concierge');
@@ -87,7 +80,10 @@ export function StoreChatModal({
   const [addingActionIdx, setAddingActionIdx] = useState<number | null>(null);
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
+
+  const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
 
   const loadChat = useCallback(
     async (silent = false) => {
@@ -97,7 +93,6 @@ export function StoreChatModal({
         setError(null);
       }
       try {
-        // Guest shoppers use the stable X-Guest-Token automatically attached by apiGet.
         const { data } = await apiGet<StoreChatPayload>(`/stores/${storeId}/chat`);
         setConversation(data.conversation);
         if ((data.messages?.length ?? 0) > 0) {
@@ -123,13 +118,9 @@ export function StoreChatModal({
     [visible, storeId]
   );
 
-  // Owner directive 2026-12-07: chat history must survive closing the modal and
-  // navigating away. Hydrate the cached thread before the server fetch so the
-  // conversation is visible instantly, and never let an empty server response
-  // wipe a non-empty cache (offline-friendly). Server messages always win when
-  // present.
   useEffect(() => {
     if (!visible) return;
+    setStatusNotice(null);
     const cacheKey = `esai_chat_${storeId}`;
     void (async () => {
       try {
@@ -176,19 +167,21 @@ export function StoreChatModal({
         }
       )
       .subscribe();
+
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [visible, user, conversation?.id, loadChat]);
 
-  async function sendMessage(requestHuman = false) {
+  async function sendMessage(requestHuman = false, overrideContent?: string) {
     if (sending) return;
-    const draft = input;
+    const draft = overrideContent !== undefined ? overrideContent : input;
     const text = draft.trim() || (requestHuman ? 'I would like to speak with the store owner.' : '');
     if (!text) return;
     setSending(true);
     setError(null);
-    if (!requestHuman) setInput('');
+    setStatusNotice(null);
+    if (!requestHuman && overrideContent === undefined) setInput('');
     try {
       const { data } = await apiPost<SendMessagePayload>(`/stores/${storeId}/chat/messages`, {
         content: text,
@@ -203,8 +196,6 @@ export function StoreChatModal({
       if (returnedMsgs.some(Boolean)) {
         setMessages((prev) => {
           const next = mergeConversationMessages(prev, returnedMsgs);
-          // Persist locally-sent turns immediately so a fast close/navigation
-          // never loses them (owner directive: history must survive anything).
           if (next.length > 0) {
             void AsyncStorage.setItem(
               `esai_chat_${storeId}`,
@@ -220,8 +211,11 @@ export function StoreChatModal({
       if (actions) {
         setSuggestedActions(actions);
       }
+      if (requestHuman) {
+        setStatusNotice(`Escalated to ${storeName} owner for direct reply.`);
+      }
     } catch (err) {
-      if (!requestHuman && draft.trim()) {
+      if (!requestHuman && overrideContent === undefined && draft.trim()) {
         setInput((current) => (current ? current : draft));
       }
       setError(err instanceof Error ? err.message : 'Failed to send message');
@@ -247,7 +241,7 @@ export function StoreChatModal({
       try {
         await addItem({ productId: act.payload.productId, quantity: 1 });
         setSuggestedActions((prev) => prev.filter((a) => a !== act));
-        Alert.alert('Added to cart', `${act.label || 'Product'} has been added to your shopping cart.`);
+        setStatusNotice(`Added ${act.label || 'item'} to your cart.`);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to add suggested item to cart');
       } finally {
@@ -278,22 +272,26 @@ export function StoreChatModal({
               />
             </View>
           </View>
-          <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close chat">
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeBtn}
+            accessibilityLabel="Close chat"
+            accessibilityRole="button"
+          >
             <X size={22} color={COLORS.ink} />
           </TouchableOpacity>
         </View>
 
         {!user && (
           <View style={styles.guestBar}>
-            <Text style={styles.guestText}>
-              Guest chat session active. No sign-up required.
-            </Text>
+            <Text style={styles.guestText}>Guest chat session active. No sign-up required.</Text>
             <TouchableOpacity
               onPress={() => {
                 onClose();
                 onRequireSignIn();
               }}
               accessibilityRole="button"
+              accessibilityLabel="Sign in to sync chat"
             >
               <Text style={styles.guestLink}>Sign in</Text>
             </TouchableOpacity>
@@ -306,7 +304,15 @@ export function StoreChatModal({
             <Text style={styles.loadingText}>Connecting to {storeName}...</Text>
           </View>
         ) : (
-          <>
+          <Animated.View
+            style={[
+              { flex: 1 },
+              {
+                opacity: bodyEntrance.style.opacity,
+                transform: [{ translateY: bodyEntrance.style.translateY }],
+              },
+            ]}
+          >
             <View style={styles.handoffBar}>
               <Text style={styles.handoffText}>Need direct help?</Text>
               <TouchableOpacity
@@ -314,12 +320,22 @@ export function StoreChatModal({
                 onPress={() => void sendMessage(true)}
                 disabled={sending}
                 accessibilityRole="button"
+                accessibilityLabel="Talk to human store owner"
               >
                 <UserCheck size={14} color={COLORS.primary} />
                 <Text style={styles.handoffBtnText}>Talk to Human Owner</Text>
               </TouchableOpacity>
             </View>
+
             {error ? <Text style={styles.errBanner}>{error}</Text> : null}
+
+            {statusNotice ? (
+              <View style={styles.noticeBanner}>
+                <CheckCircle2 size={14} color={COLORS.success} />
+                <Text style={styles.noticeText}>{statusNotice}</Text>
+              </View>
+            ) : null}
+
             <FlatList
               ref={listRef}
               data={messages}
@@ -327,22 +343,47 @@ export function StoreChatModal({
               contentContainerStyle={styles.msgList}
               onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
-                <Text style={styles.emptyChat}>
-                  Ask about products, wholesale pricing, shipping, or booking slots with {storeName}.
-                </Text>
+                <View style={styles.emptyWrap}>
+                  <View style={styles.emptyIcon}>
+                    <Sparkles size={20} color={COLORS.primary} />
+                  </View>
+                  <Text style={styles.emptyTitle}>Ask {personaName}</Text>
+                  <Text style={styles.emptyChat}>
+                    Ask about products, wholesale pricing, shipping, or booking slots with{' '}
+                    {storeName}.
+                  </Text>
+                  <View style={styles.starterGrid}>
+                    {starterPrompts.map((prompt) => (
+                      <TouchableOpacity
+                        key={prompt}
+                        style={styles.starterChip}
+                        disabled={sending}
+                        onPress={() => void sendMessage(false, prompt)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Send prompt: ${prompt}`}
+                      >
+                        <Text style={styles.starterChipText}>{prompt}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              }
+              ListFooterComponent={
+                sending ? (
+                  <View style={[styles.bubble, styles.bubbleBot, styles.thinkingBubble]}>
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                    <Text style={styles.thinkingText}>
+                      {personaName} is checking {storeName}...
+                    </Text>
+                  </View>
+                ) : null
               }
               renderItem={({ item }) => {
                 const isCustomer = item.senderRole === 'customer';
                 return (
                   <View style={[styles.bubble, isCustomer ? styles.bubbleUser : styles.bubbleBot]}>
                     <Text style={[styles.senderTag, isCustomer ? { color: '#CBD5E1' } : null]}>
-                      {isCustomer
-                        ? 'You'
-                        : item.senderRole === 'seller'
-                          ? `${storeName} Owner`
-                          : item.senderRole === 'system'
-                            ? 'System'
-                            : personaName}
+                      {formatChatRoleLabel(item.senderRole, storeName, personaName)}
                     </Text>
                     <Text style={[styles.msgText, isCustomer ? { color: '#FFFFFF' } : null]}>
                       {item.content}
@@ -351,14 +392,17 @@ export function StoreChatModal({
                 );
               }}
             />
+
             {suggestedActions.length > 0 && (
               <View style={styles.actionRow}>
                 {suggestedActions.map((act, idx) => (
                   <TouchableOpacity
-                    key={idx}
+                    key={`${act.type}-${idx}`}
                     style={[styles.actionChip, addingActionIdx === idx ? { opacity: 0.6 } : null]}
                     disabled={addingActionIdx !== null}
                     onPress={() => void handleSuggestedAction(act, idx)}
+                    accessibilityRole="button"
+                    accessibilityLabel={act.label}
                   >
                     <Text style={styles.actionChipText}>
                       {addingActionIdx === idx ? 'Adding...' : act.label}
@@ -367,19 +411,23 @@ export function StoreChatModal({
                 ))}
               </View>
             )}
+
             <View style={styles.composer}>
               <TextInput
                 style={styles.input}
                 placeholder="Ask a question..."
+                placeholderTextColor={COLORS.inkMuted}
                 value={input}
                 onChangeText={setInput}
                 onSubmitEditing={() => void sendMessage(false)}
+                accessibilityLabel="Message input"
               />
               <TouchableOpacity
-                style={[styles.sendBtn, sending ? { opacity: 0.65 } : null]}
+                style={[styles.sendBtn, sending || !input.trim() ? { opacity: 0.65 } : null]}
                 onPress={() => void sendMessage(false)}
-                disabled={sending}
+                disabled={sending || !input.trim()}
                 accessibilityLabel="Send message"
+                accessibilityRole="button"
               >
                 {sending ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -388,7 +436,7 @@ export function StoreChatModal({
                 )}
               </TouchableOpacity>
             </View>
-          </>
+          </Animated.View>
         )}
       </KeyboardAvoidingView>
     </Modal>
@@ -450,8 +498,44 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
+  noticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: COLORS.successSoft,
+  },
+  noticeText: { fontSize: 12, fontWeight: '600', color: COLORS.success },
   msgList: { padding: 16, gap: 10 },
-  emptyChat: { color: COLORS.inkMuted, textAlign: 'center', marginTop: 40, fontSize: 14 },
+  emptyWrap: {
+    alignItems: 'center',
+    paddingTop: 28,
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: COLORS.ink },
+  emptyChat: { color: COLORS.inkMuted, textAlign: 'center', fontSize: 13, lineHeight: 19 },
+  starterGrid: { width: '100%', gap: 8, marginTop: 12 },
+  starterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  starterChipText: { fontSize: 13, fontWeight: '600', color: COLORS.ink },
   bubble: {
     maxWidth: '82%',
     padding: 12,
@@ -465,6 +549,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  thinkingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  thinkingText: { fontSize: 12, color: COLORS.inkMuted, fontWeight: '600' },
   senderTag: { fontSize: 10, fontWeight: '700', color: COLORS.inkMuted, textTransform: 'uppercase' },
   msgText: { fontSize: 14, color: COLORS.ink, lineHeight: 20 },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
@@ -494,6 +585,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
+    color: COLORS.ink,
   },
   sendBtn: {
     width: 44,

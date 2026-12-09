@@ -3,10 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, ImagePlus, MessageSquare, Send, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  ArrowUpRight,
+  Check,
+  Compass,
+  ImagePlus,
+  Package,
+  RotateCcw,
+  Send,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
+import { thumbnailUrl } from '@/lib/img-variants';
 import { cx, formatCents } from '@/lib/utils';
 import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
 import type { ProductDTO } from '@easyshop/shared';
@@ -22,14 +33,15 @@ interface ChatTurn {
 }
 
 const SUGGESTIONS = [
-  'How can you help?',
-  'Show me the highest selling wireless headphones',
+  'How can you help me shop?',
+  'Show top-rated wireless headphones',
   'Find artisanal home decor stores',
-  'Show me minimalist desk accessories under $100',
+  'Desk accessories under $100',
 ];
 
 export function PlatformAiWidget() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const { addItem } = useCart();
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -39,7 +51,7 @@ export function PlatformAiWidget() {
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -49,9 +61,7 @@ export function PlatformAiWidget() {
   }, []);
 
   // Dialog semantics (WCAG 2.1.2): Escape closes, focus moves into the dialog
-  // on open and returns to the launcher on close. Focus is only moved when a
-  // transition happens (never on initial mount — that would steal focus from
-  // the page on load).
+  // on open and returns to the launcher on close.
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (!open) {
@@ -60,7 +70,7 @@ export function PlatformAiWidget() {
       return;
     }
     wasOpenRef.current = true;
-    dialogRef.current?.focus();
+    closeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -72,8 +82,11 @@ export function PlatformAiWidget() {
   }, [open]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  }, [turns, busy]);
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [turns, busy, prefersReducedMotion]);
 
   const executeActions = useCallback(
     (response: PlatformAIResponse) => {
@@ -140,7 +153,10 @@ export function PlatformAiWidget() {
     }
   }
 
-  async function confirmAddToCart(turnIndex: number, action: Extract<PlatformAIAction, { type: 'add_to_cart' }>) {
+  async function confirmAddToCart(
+    turnIndex: number,
+    action: Extract<PlatformAIAction, { type: 'add_to_cart' }>,
+  ) {
     try {
       await addItem({
         productId: action.productId,
@@ -222,201 +238,271 @@ export function PlatformAiWidget() {
     reader.readAsDataURL(file);
   }
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        ref={triggerRef}
-        onClick={() => setOpen(true)}
-        className="ai-fab-anchor fixed right-4 bottom-4 z-50 flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-12 sm:px-5 sm:text-sm"
-        aria-label="Open Platform AI shopping assistant"
-        aria-haspopup="dialog"
-        aria-expanded={false}
-      >
-        <MessageSquare className="h-4 w-4" aria-hidden />
-        <span>Shop Guide</span>
-      </button>
-    );
-  }
-
   return (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className="ai-fab-anchor fixed right-4 bottom-4 sm:right-5 sm:bottom-5 z-50 flex h-[min(540px,calc(100vh-2rem))] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl rise-in outline-none"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Platform AI assistant"
-    >
-      <div className="flex items-center justify-between bg-ink px-4 py-3 text-white">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold">EasyShop Assistant</span>
-          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white/90">
-            Text &amp; Photo
-          </span>
-        </div>
-        <button
+    <AnimatePresence>
+      {!open ? (
+        <motion.button
+          key="launcher"
           type="button"
-          onClick={() => setOpen(false)}
-          aria-label="Close assistant"
-          className="rounded p-1 hover:bg-white/20"
+          ref={triggerRef}
+          onClick={() => setOpen(true)}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94, y: 8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="ai-fab-anchor btn-motion fixed right-4 bottom-4 z-50 flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-xs font-semibold text-white shadow-lg ring-1 ring-white/10 hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-11 sm:text-sm"
+          aria-label="Open Platform AI shopping assistant"
+          aria-haspopup="dialog"
+          aria-expanded={false}
         >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-zinc-50 px-3 py-3">
-        {turns.length === 0 && (
-          <div className="space-y-2 px-1 py-2">
-            <p className="text-sm font-medium text-zinc-700">
-              Hi! Ask me to search products, match a photo, compare items, or take you straight to a store.
-            </p>
-            <p className="text-xs text-zinc-500">Try one of these:</p>
-            <div className="flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
+          <Compass className="h-4 w-4 text-teal-300" aria-hidden />
+          <span className="whitespace-nowrap">Shop Guide</span>
+        </motion.button>
+      ) : (
+        <motion.div
+          key="drawer"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: 14, scale: 0.97 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+          className="ai-fab-anchor fixed right-4 bottom-4 z-50 flex h-[min(560px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl outline-none sm:right-5 sm:bottom-5"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Platform AI assistant"
+        >
+          <div className="flex items-center justify-between border-b border-zinc-800 bg-ink px-4 py-3 text-white">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-teal-300">
+                <Compass className="h-4 w-4" aria-hidden />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold leading-none">Shop Guide</h2>
+                <p className="mt-1 text-[11px] leading-none text-zinc-300">
+                  Catalog search · Photo match
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {turns.length > 0 && (
                 <button
-                  key={s}
                   type="button"
-                  onClick={() => void send(s)}
-                  className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-left text-xs text-zinc-700 hover:bg-accent-soft hover:text-accent-strong"
+                  onClick={() => {
+                    setTurns([]);
+                    setError(null);
+                  }}
+                  aria-label="Start new conversation"
+                  title="New conversation"
+                  className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/15 hover:text-white"
                 >
-                  {s}
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                 </button>
-              ))}
+              )}
+              <button
+                ref={closeBtnRef}
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close assistant"
+                className="rounded-md p-1.5 text-zinc-300 transition-colors hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
             </div>
           </div>
-        )}
 
-        {turns.map((turn, i) => (
-          <div key={i} className={cx('flex flex-col', turn.role === 'user' ? 'items-end' : 'items-start')}>
-            <div
-              className={cx(
-                'bubble-in max-w-[88%] rounded-2xl px-3 py-2 text-sm',
-                turn.role === 'user'
-                  ? 'bg-ink text-white'
-                  : 'border border-zinc-200 bg-white text-zinc-800 shadow-sm',
-              )}
-            >
-              {turn.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={turn.imageUrl} alt="attached" referrerPolicy="no-referrer" className="mb-2 max-h-28 rounded-lg object-cover" />
-              )}
-              <p className="whitespace-pre-wrap">{turn.content}</p>
-              {turn.actedOn && actedLabel(turn.actedOn) && (
-                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                  <Check className="h-3.5 w-3.5" aria-hidden /> {actedLabel(turn.actedOn)}
-                </p>
-              )}
-              {turn.pendingAdd && (
-                <div className="mt-2">
-                  <button
-                    type="button"
-                    disabled={turn.addedConfirmed}
-                    onClick={() => void confirmAddToCart(i, turn.pendingAdd!)}
-                    className={cx(
-                      'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
-                      turn.addedConfirmed ? 'bg-emerald-600' : 'bg-ink hover:bg-ink-strong',
-                    )}
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden />
-                    {turn.addedConfirmed ? 'Added to cart' : 'Confirm add to cart'}
-                  </button>
+          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-zinc-50 px-3.5 py-3.5">
+            {turns.length === 0 && (
+              <div className="space-y-3 py-1">
+                <div className="rounded-xl border border-zinc-200 bg-white p-3.5">
+                  <p className="text-sm font-medium leading-relaxed text-zinc-800">
+                    Ask me to track down a product, match a photo from your device, compare specs,
+                    or open any independent store.
+                  </p>
                 </div>
-              )}
-            </div>
-
-            {turn.matchedProducts && turn.matchedProducts.length > 0 && (
-              <div className="mt-1.5 grid w-[88%] grid-cols-1 gap-1.5">
-                {turn.matchedProducts.slice(0, 3).map((p) => (
-                  <Link
-                    key={p.id}
-                    href={`/product/${p.slug}`}
-                    className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-sm transition hover:border-accent/40"
-                  >
-                    {p.images[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.images[0]} alt={p.title} referrerPolicy="no-referrer" className="h-10 w-10 rounded-md object-cover" />
-                    ) : (
-                      <div className="h-10 w-10 rounded-md bg-zinc-100" />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-zinc-900">{p.title}</p>
-                      <p className="text-zinc-500">{formatCents(p.priceCents, (p as { storeCurrency?: string | null }).storeCurrency ?? undefined)}</p>
-                    </div>
-                  </Link>
-                ))}
+                <div>
+                  <p className="mb-2 text-xs font-medium text-zinc-500">Suggested prompts</p>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {SUGGESTIONS.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => void send(s)}
+                        className="group/sug btn-motion flex items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium text-zinc-700 hover:border-accent-border hover:bg-accent-soft hover:text-accent-strong"
+                      >
+                        <span className="truncate">{s}</span>
+                        <ArrowUpRight
+                          className="h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-150 group-hover/sug:translate-x-0.5 group-hover/sug:-translate-y-0.5 group-hover/sug:text-accent"
+                          aria-hidden
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
-          </div>
-        ))}
 
-        {busy && (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-sm">
-              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
-              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
-              <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
-              <span className="sr-only">Assistant is thinking</span>
+            {turns.map((turn, i) => (
+              <motion.div
+                key={i}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className={cx('flex flex-col', turn.role === 'user' ? 'items-end' : 'items-start')}
+              >
+                <div
+                  className={cx(
+                    'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                    turn.role === 'user'
+                      ? 'bg-ink text-white'
+                      : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs',
+                  )}
+                >
+                  {turn.imageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={turn.imageUrl}
+                      alt="Attached search reference"
+                      referrerPolicy="no-referrer"
+                      className="mb-2 max-h-28 rounded-lg object-cover"
+                    />
+                  )}
+                  <p className="whitespace-pre-wrap">{turn.content}</p>
+                  {turn.actedOn && actedLabel(turn.actedOn) && (
+                    <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                      <Check className="h-3.5 w-3.5" aria-hidden /> {actedLabel(turn.actedOn)}
+                    </p>
+                  )}
+                  {turn.pendingAdd && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        disabled={turn.addedConfirmed}
+                        onClick={() => void confirmAddToCart(i, turn.pendingAdd!)}
+                        className={cx(
+                          'btn-motion press inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white',
+                          turn.addedConfirmed ? 'bg-emerald-600' : 'bg-ink hover:bg-ink-strong',
+                        )}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                        {turn.addedConfirmed ? 'Added to cart' : 'Confirm add to cart'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {turn.matchedProducts && turn.matchedProducts.length > 0 && (
+                  <div className="mt-1.5 grid w-[88%] grid-cols-1 gap-1.5">
+                    {turn.matchedProducts.slice(0, 3).map((p) => (
+                      <Link
+                        key={p.id}
+                        href={`/product/${p.slug}`}
+                        className="group/prod flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-xs transition-colors hover:border-accent-border hover:bg-zinc-50"
+                      >
+                        {p.images[0] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumbnailUrl(p.images[0], 120)}
+                            alt={p.title}
+                            referrerPolicy="no-referrer"
+                            className="h-10 w-10 shrink-0 rounded-md border border-zinc-200 object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-zinc-400">
+                            <Package className="h-4 w-4" aria-hidden />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-zinc-900 group-hover/prod:text-accent">
+                            {p.title}
+                          </p>
+                          <p className="text-zinc-500 tabular-nums">
+                            {formatCents(
+                              p.priceCents,
+                              (p as { storeCurrency?: string | null }).storeCurrency ?? undefined,
+                            )}
+                          </p>
+                        </div>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover/prod:text-accent" aria-hidden />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+
+            {busy && (
+              <div className="flex justify-start">
+                <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-500 shadow-xs">
+                  <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+                  <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+                  <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
+                  <span className="sr-only">Assistant is thinking</span>
+                </div>
+              </div>
+            )}
+            {error && <p className="px-1 text-xs font-medium text-red-600">{error}</p>}
+          </div>
+
+          {imageData && (
+            <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50 px-3 py-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`data:${imageData.mimeType};base64,${imageData.base64}`}
+                alt="Attached preview"
+                className="h-10 w-10 rounded-md border border-zinc-200 object-cover"
+              />
+              <span className="text-xs text-zinc-600">Photo attached — describe what to find</span>
+              <button
+                type="button"
+                onClick={() => setImageData(null)}
+                className="ml-auto text-xs font-medium text-red-600 hover:underline"
+              >
+                Remove
+              </button>
             </div>
-          </div>
-        )}
-        {error && <p className="px-1 text-xs text-red-600">{error}</p>}
-      </div>
+          )}
 
-      {imageData && (
-        <div className="flex items-center gap-2 border-t border-zinc-200 px-3 py-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`data:${imageData.mimeType};base64,${imageData.base64}`}
-            alt="preview"
-            className="h-10 w-10 rounded object-cover"
-          />
-          <span className="text-xs text-zinc-500">Image attached — describe what to find</span>
-          <button
-            type="button"
-            onClick={() => setImageData(null)}
-            className="ml-auto text-xs text-red-600 hover:underline"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(input);
+            }}
+            className="flex items-center gap-2 border-t border-zinc-200 bg-white p-3"
           >
-            Remove
-          </button>
-        </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={(e) => e.target.files?.[0] && pickImage(e.target.files[0])}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="btn-motion flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-300 text-zinc-600 hover:border-ink hover:text-ink"
+              title="Search with a photo"
+              aria-label="Attach a photo"
+            >
+              <ImagePlus className="h-4 w-4" aria-hidden />
+            </button>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about products, stores, or prices…"
+              className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm text-zinc-900 outline-none transition-colors placeholder:text-zinc-500 focus:border-accent"
+              aria-label="Message the AI assistant"
+            />
+            <Button
+              size="sm"
+              type="submit"
+              disabled={busy || (!input.trim() && !imageData)}
+              aria-label="Send message"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden />
+            </Button>
+          </form>
+        </motion.div>
       )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(input);
-        }}
-        className="flex items-center gap-2 border-t border-zinc-200 p-3"
-      >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          hidden
-          onChange={(e) => e.target.files?.[0] && pickImage(e.target.files[0])}
-        />
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-300 text-zinc-500 hover:bg-zinc-50"
-          title="Search with a photo"
-          aria-label="Attach a photo"
-        >
-          <ImagePlus className="h-4 w-4" aria-hidden />
-        </button>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask me anything — or tell me what to find…"
-          className="h-9 flex-1 rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-accent"
-          aria-label="Message the AI assistant"
-        />
-        <Button size="sm" type="submit" disabled={busy || (!input.trim() && !imageData)}>
-          <Send className="h-3.5 w-3.5" aria-hidden />
-        </Button>
-      </form>
-    </div>
+    </AnimatePresence>
   );
 }
 

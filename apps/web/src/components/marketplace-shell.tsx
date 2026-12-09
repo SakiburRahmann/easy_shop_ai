@@ -47,8 +47,10 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-16 outline-none sm:px-6"
-      >{children}</main>
+        className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-24 outline-none sm:px-6"
+      >
+        {children}
+      </main>
       <SiteFooter />
       <PlatformAiWidget />
       <CompareTray />
@@ -86,7 +88,6 @@ function SiteFooter() {
       ],
     },
   ];
-
   return (
     <footer className="border-t border-zinc-200 bg-white">
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6">
@@ -106,7 +107,7 @@ function SiteFooter() {
             </p>
             <Link
               href="/app"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong"
+              className="link-underline mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong"
             >
               Get the Android app
             </Link>
@@ -119,10 +120,13 @@ function SiteFooter() {
               <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase">
                 {col.heading}
               </h2>
-              <ul className="mt-3 space-y-2">
+              <ul className="mt-3 space-y-2.5">
                 {col.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-sm text-zinc-500 hover:text-accent">
+                    <Link
+                      href={link.href}
+                      className="link-underline inline-block text-sm text-zinc-500 hover:text-accent"
+                    >
                       {link.label}
                     </Link>
                   </li>
@@ -135,7 +139,7 @@ function SiteFooter() {
           <p className="text-xs text-zinc-500">
             © {year} EasyShop AI — marketplace, storefronts &amp; agentic AI.
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-500">
             Built for sellers. Powered by store AIs that actually answer.
           </p>
         </div>

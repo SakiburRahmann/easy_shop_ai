@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Monitor, Smartphone, X } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
-import { buildTemplatePreviewPayload } from '@/lib/template-preview';
+import type { StorefrontPayload } from '@/lib/studio-api';
 
 // The storefront renderer is a heavy 2k-line tree; keep it out of the
 // wizard/gallery bundle and load it only when a preview actually opens.
@@ -50,6 +50,25 @@ export function TemplatePreviewModal({
   onClose,
 }: TemplatePreviewModalProps) {
   const [viewport, setViewport] = useState<Viewport>('desktop');
+  const [payload, setPayload] = useState<StorefrontPayload | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Bundle discipline: the payload builder pulls the full presets catalog +
+  // demo data, so it loads on first preview click instead of living in every
+  // host route (wizard / gallery / /sell) bundle.
+  useEffect(() => {
+    if (!template) {
+      setPayload(null);
+      return;
+    }
+    let cancelled = false;
+    void import('@/lib/template-preview').then(({ buildTemplatePreviewPayload: build }) => {
+      if (!cancelled) setPayload(build(template, { storeName }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [template, storeName]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -63,20 +82,59 @@ export function TemplatePreviewModal({
     document.addEventListener('keydown', handleKeyDown);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // A11y: move focus into the dialog and keep it there while open (Tab wraps
+    // within the dialog), then restore it to the trigger on close — the modal
+    // hosts (wizard/gallery/sell showcase) are inert backdrop underneath.
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusables = dialog
+      ? Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+      : [];
+    focusables[focusables.length - 1]?.focus(); // close (X) button is the last control
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
     };
-  }, [template, handleKeyDown]);
+    // payload is included: focus must move in only after the dialog actually renders
+  }, [template, payload, handleKeyDown]);
 
-  if (!template) return null;
+  // Tab wrap: keyboard focus must not reach the page behind the overlay.
+  const trapTab = useCallback((e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0]!;
+    const last = focusables[focusables.length - 1]!;
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !dialog.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }, []);
 
-  const payload = buildTemplatePreviewPayload(template, { storeName });
+  if (!template || !payload) return null;
+
   const ast = payload.website?.ast ?? null;
   if (!ast) return null;
 
   return (
     <div
+      ref={dialogRef}
+      onKeyDown={trapTab}
       className="page-fade fixed inset-0 z-[60] flex flex-col bg-stone-950/80 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
@@ -93,11 +151,11 @@ export function TemplatePreviewModal({
             <h2 id="template-preview-title" className="truncate text-sm font-semibold text-stone-100">
               {template.name}
             </h2>
-            <span className="hidden shrink-0 text-[11px] font-medium text-stone-400 sm:inline">
+            <span className="hidden shrink-0 text-[11px] font-medium text-stone-500 sm:inline">
               {template.badge}
             </span>
           </div>
-          <p className="mt-0.5 hidden text-[11px] text-stone-400 md:block">
+          <p className="mt-0.5 hidden text-[11px] text-stone-500 md:block">
             {template.theme.typography.displayFont} · {template.theme.typography.bodyFont} · demo catalog
             data — your products replace these after apply
           </p>

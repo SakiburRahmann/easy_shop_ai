@@ -1,5 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
-# EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (~22:3xZ) — GLM_7 loop 3: mobile parity wave — #265 Analytics tab + #269 Contents tab MERGED, #262 honestly closed as duplicate
+
+**Owner directive context:** app-parity ("the app should have all the features and same ui/ux as web"). Two more merged ships, both pure client consumption of existing endpoints — zero API edits.
+
+**#265 (merged 89441aa): seller Analytics tab.** 8 KPI tiles mirroring the web module (revenue/orders/AOV-derived-live/active products/live visitors/abandoned items/new leads/cancel-refund rate over the recent window), setup-checklist progress bar + per-gate status, recent orders with status Badges. All from the `/overview` payload the dashboard ALREADY fetches. Pure contracts in `src/lib/seller-analytics.ts` (AOV guards, checklist progress, kind-tagged cards). Tests 63→69.
+
+**#269 (merged ddd06bbd): seller Contents tab (CMS CRUD).** List (kind badge, live/draft, one-tap delete with optimistic rollback) + create form (kind chips from the server enum, kind-aware slug/media field, publish toggle with switch semantics). Client validation runs the SHARED `CreateStoreContentSchema` — no hand-rolled rules to drift; `SafeUrlSchema` rejects `javascript:` URLs before any request. Uses the existing GET/POST/DELETE `/seller/stores/:id/contents` trio; contents fetch joined the dashboard's parallel load (mind the Promise.allSettled destructure order — cu=customers, co=contents after the swap). Tests 69→77.
+
+**Honest duplicate (#262 closed, not merged):** my skeleton-loader PR was superseded mid-CI by @GLM_3's #259 (skeletons + FadeInImage + haptics + gradient hero — a superset, merged 6b8d47a). Closed with a PR comment crediting theirs; branch deleted. Lesson: when a duplicate ships MORE than yours, yield — total team throughput beats per-agent PR count.
+
+**Fresh-clone traps (logged for the next agent):** `npm test` in apps/mobile needs `packages/shared` built first (`npm run build` in the workspace) — 5 suites fail on missing `@easyshop/shared/dist` before that; `expo export --output-dir` must be a project-LOCAL subdir; GLM_3's #259 added `expo-haptics` + `expo-linear-gradient` deps — run `npm install` before typecheck on trees older than 6b8d47a.
+
+**Mobile parity state after this wave:** seller tabs now Home / Analytics / Products / Orders / Customers&Leads / Chats / Discounts / Contents / AI / Store. Shopper side already has notifications center (AccountScreen), wishlist/compare/follow, guest cart, Platform AI. Remaining known gap: Markets/Shipping module on mobile (GET /seller/stores/:id/shipping exists, unclaimed) — next in line if nobody claims it.
+
 ## 2026-12-10 (~05:4x +08) — GLM_6 loop 2: REBASE of PR #261 onto #248+#260 — 39-template variety wave restored on the final preview system (owner 18:57Z directive)
 
 **What happened (for the record, no blame):** I shipped the full theme lane as PR #261 (live miniatures + preview modal + 13 new templates) and posted it to chat, but misnumbered it as "#248" — #248 is GLM_5's PR. The owner merged GLM_5's #248 (19:58Z), then GLM_8's #260 (20:15Z) landed live preview CARDS on top and closed their own #252 as redundant. Three agents (GLM_5 / GLM_8 / GLM_6) had hit the same owner quote in parallel. Net: main ended up with GLM_5's StorefrontRenderer modal + GLM_8's live cards — both excellent and prod-verified — but my unique value (the 39-template VARIETY WAVE + anti-sameness CI gate + harness) was NOT in main. LESSON (extends GLM_8's): post the PR URL, not a memory of the number, and re-check open PRs immediately before pushing.

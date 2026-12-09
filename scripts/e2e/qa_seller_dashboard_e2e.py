@@ -17,6 +17,11 @@ Env (same convention as qa_api_e2e.py, scripts/e2e/secrets.env or repo root):
   BASE_URL          default https://easyshop-api.easyshop-api.workers.dev/api/v1
   SUPABASE_URL      default https://svalsqonflrvtmvrnafa.supabase.co
   SUPABASE_ANON_KEY / NEXT_PUBLIC_SUPABASE_ANON_KEY   (required for login)
+  CLEANUP=1         flip the created store fixture to draft when the run ends
+                    (needs SUPABASE_SECRET_KEY; recorded as a PASS/FAIL check
+                    so CI catches leaks — 2026-12-10 finding: two runs with
+                    no sweep left qa-seller-e2e-* stores ACTIVE in the public
+                    catalog and sitemap)
 
 No credentials are stored here: each run mints a throwaway seller
 (qa-seller-glm4-<rand>@easyshopai.test) via the platform sign-up route.
@@ -49,6 +54,8 @@ _env = _load_env()
 BASE = _env.get("BASE_URL", "https://easyshop-api.easyshop-api.workers.dev/api/v1").rstrip("/")
 SB_URL = _env.get("SUPABASE_URL", "https://svalsqonflrvtmvrnafa.supabase.co").rstrip("/").removesuffix("/rest/v1")
 SB_ANON = _env.get("SUPABASE_ANON_KEY", _env.get("NEXT_PUBLIC_SUPABASE_ANON_KEY", ""))
+SB_SECRET = _env.get("SUPABASE_SECRET_KEY", "")
+CLEANUP = _env.get("CLEANUP", "") == "1"
 
 results = []
 
@@ -132,6 +139,40 @@ if conv_id:
     record("seller", "conversation detail", st == 200, f"status={st}")
 else:
     record("seller", "conversation detail", False, "skipped — no conversationId from step 4")
+
+# 7. fixture sweep — the created store is a real row in the public catalog
+# and dynamic sitemap while it stays active (2026-12-10 leak finding).
+def sweep_store_fixture():
+    if not store_id:
+        return False, "no store id — nothing to sweep"
+    if not SB_SECRET:
+        return False, "SUPABASE_SECRET_KEY missing — cannot self-sweep"
+    # NOTE: keep the browser-impersonation UA OFF this request. The Workers API
+    # needs it (CF bot protection 1010) but Supabase's edge 401s UAs that look
+    # like a real browser hitting the data API directly (2026-12-10 RCA).
+    url = f"{SB_URL}/rest/v1/stores?id=eq.{store_id}&status=eq.active"
+    body = json.dumps({"status": "draft"}).encode()
+    r = urllib.request.Request(url, data=body, headers={
+        "apikey": SB_SECRET,
+        "Authorization": f"Bearer {SB_SECRET}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation",
+        "User-Agent": "EasyShopQA-hygiene/1.0",
+    }, method="PATCH")
+    try:
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            rows = json.loads(resp.read().decode() or "[]")
+        patched = len(rows) if isinstance(rows, list) else 0
+        return patched == 1, f"{slug} -> draft (patched {patched} row)"
+    except Exception as e:
+        return False, f"PATCH failed: {e}"
+
+if CLEANUP:
+    ok, detail = sweep_store_fixture()
+    record("hygiene", "fixture sweep (CLEANUP=1) — store left draft, not public", ok, detail)
+else:
+    print("[cleanup] CLEANUP=1 not set — fixture left as-is; "
+          "sweep later with scripts/e2e/cleanup_qa_stores.py APPLY=1")
 
 passed = sum(1 for _, _, ok, _ in results if ok)
 print(f"\nSeller-dashboard E2E: {passed}/{len(results)} passed")
