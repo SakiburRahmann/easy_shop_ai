@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Animated,
   Image,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { useEntrance } from '../lib/motion';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
 import {
   canQuickAddProduct,
@@ -19,6 +21,18 @@ import {
   resolveStorefrontSecondaryTarget,
 } from '../lib/mobile-ux-helpers';
 import { PrimaryButton, ProductCard } from './UIKit';
+
+/** Mount-entrance wrapper so each storefront section fades up with a slight stagger. */
+function AnimatedSection({ index, children }: { index: number; children: React.ReactNode }) {
+  const { style } = useEntrance({ index });
+  return (
+    <Animated.View
+      style={{ opacity: style.opacity, transform: [{ translateY: style.translateY }] }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
 
 interface Props {
   ast: PageBuilderAST;
@@ -564,7 +578,11 @@ export function AstStorefrontRenderer({
         </ScrollView>
       )}
 
-      {sections.map(renderSection)}
+      {sections.map((section, sectionIndex) => (
+        <AnimatedSection key={section.id} index={sectionIndex}>
+          {renderSection(section)}
+        </AnimatedSection>
+      ))}
 
       {ast.footer.copyrightText ? (
         <Text style={styles.footerText}>{ast.footer.copyrightText}</Text>

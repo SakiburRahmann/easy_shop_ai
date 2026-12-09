@@ -481,9 +481,10 @@ export function SearchScreen({ navigation, route }: Props) {
               onAction={resetAllFilters}
             />
           }
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <ProductCard
               product={item}
+              index={index}
               isWishlisted={wishlistIds.includes(item.id)}
               isCompared={compareIds.includes(item.id)}
               onToggleWishlist={user ? () => void toggleWishlist(item.id) : undefined}

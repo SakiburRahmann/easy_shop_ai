@@ -195,9 +195,10 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
               }}
             />
           }
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
             <StoreCard
               store={item}
+              index={index}
               isFollowing={followedStoreIds.includes(item.id)}
               onToggleFollow={user ? () => void toggleFollowStore(item.id) : undefined}
               onVisit={() =>

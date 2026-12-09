@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
   StyleSheet,
   Text,
@@ -12,6 +13,8 @@ import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
 import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { entranceDelayForIndex } from '../lib/motion-logic';
+import { useEntrance, usePressScale } from '../lib/motion';
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
   return (
@@ -139,6 +142,7 @@ export function PrimaryButton({
         : 'transparent';
   const borderWidth = variant === 'outline' ? 1 : 0;
   const textColor = variant === 'outline' ? COLORS.ink : '#FFFFFF';
+  const press = usePressScale();
 
   return (
     <TouchableOpacity
@@ -148,14 +152,18 @@ export function PrimaryButton({
         style,
       ]}
       onPress={onPress}
+      onPressIn={press.handlers.onPressIn}
+      onPressOut={press.handlers.onPressOut}
       disabled={disabled || loading}
       accessibilityRole="button"
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={textColor} />
-      ) : (
-        <Text style={[styles.primaryBtnText, { color: textColor }]}>{label}</Text>
-      )}
+      <Animated.View style={{ transform: [{ scale: press.style.scale }] }}>
+        {loading ? (
+          <ActivityIndicator size="small" color={textColor} />
+        ) : (
+          <Text style={[styles.primaryBtnText, { color: textColor }]}>{label}</Text>
+        )}
+      </Animated.View>
     </TouchableOpacity>
   );
 }
@@ -168,6 +176,7 @@ export function ProductCard({
   isWishlisted,
   isCompared,
   compact,
+  index,
 }: {
   product: ProductDTO;
   onPress: () => void;
@@ -176,74 +185,89 @@ export function ProductCard({
   isWishlisted?: boolean;
   isCompared?: boolean;
   compact?: boolean;
+  /** Position in the hosting grid/list — drives the staggered entrance. */
+  index?: number;
 }) {
   const imageUri = resolveProductImageUri(product.images);
+  const entrance = useEntrance({ index });
+  const press = usePressScale();
 
   return (
-    <TouchableOpacity
-      style={[styles.productCard, compact ? styles.productCardCompact : null]}
-      onPress={onPress}
-      activeOpacity={0.86}
-      accessibilityRole="button"
-      accessibilityLabel={product.title}
+    <Animated.View
+      style={[
+        compact ? styles.productCardCompact : styles.productCardCell,
+        { opacity: entrance.style.opacity, transform: [{ translateY: entrance.style.translateY }] },
+      ]}
     >
-      <View style={styles.productImageWrap}>
-        <Image source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
-        <View style={styles.cardActions}>
-          {onToggleWishlist && (
-            <TouchableOpacity
-              style={styles.iconCircle}
-              onPress={onToggleWishlist}
-              accessibilityLabel="Toggle wishlist"
-            >
-              <Heart
-                size={15}
-                color={isWishlisted ? COLORS.danger : COLORS.ink}
-                fill={isWishlisted ? COLORS.danger : 'transparent'}
-              />
-            </TouchableOpacity>
-          )}
-          {onToggleCompare && (
-            <TouchableOpacity
-              style={[styles.iconCircle, isCompared ? { backgroundColor: COLORS.primary } : null]}
-              onPress={onToggleCompare}
-              accessibilityLabel="Toggle compare"
-            >
-              <Scale size={14} color={isCompared ? '#FFFFFF' : COLORS.ink} />
-            </TouchableOpacity>
-          )}
-        </View>
-        {product.fulfillmentType !== 'physical' && (
-          <View style={styles.typePill}>
-            <Text style={styles.typePillText}>
-              {product.fulfillmentType === 'digital' ? 'Digital' : 'Bookable'}
-            </Text>
+      <TouchableOpacity
+        style={styles.productCard}
+        onPress={onPress}
+        onPressIn={press.handlers.onPressIn}
+        onPressOut={press.handlers.onPressOut}
+        activeOpacity={0.86}
+        accessibilityRole="button"
+        accessibilityLabel={product.title}
+      >
+        <Animated.View style={{ transform: [{ scale: press.style.scale }] }}>
+          <View style={styles.productImageWrap}>
+            <Image source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
+            <View style={styles.cardActions}>
+              {onToggleWishlist && (
+                <TouchableOpacity
+                  style={styles.iconCircle}
+                  onPress={onToggleWishlist}
+                  accessibilityLabel="Toggle wishlist"
+                >
+                  <Heart
+                    size={15}
+                    color={isWishlisted ? COLORS.danger : COLORS.ink}
+                    fill={isWishlisted ? COLORS.danger : 'transparent'}
+                  />
+                </TouchableOpacity>
+              )}
+              {onToggleCompare && (
+                <TouchableOpacity
+                  style={[styles.iconCircle, isCompared ? { backgroundColor: COLORS.primary } : null]}
+                  onPress={onToggleCompare}
+                  accessibilityLabel="Toggle compare"
+                >
+                  <Scale size={14} color={isCompared ? '#FFFFFF' : COLORS.ink} />
+                </TouchableOpacity>
+              )}
+            </View>
+            {product.fulfillmentType !== 'physical' && (
+              <View style={styles.typePill}>
+                <Text style={styles.typePillText}>
+                  {product.fulfillmentType === 'digital' ? 'Digital' : 'Bookable'}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-      </View>
-      <View style={styles.productBody}>
-        {product.storeName ? (
-          <Text style={styles.storeMeta} numberOfLines={1}>
-            {product.storeName}
-          </Text>
-        ) : null}
-        <Text style={styles.productTitle} numberOfLines={2}>
-          {product.title}
-        </Text>
-        <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatMoney(product.priceCents)}</Text>
-          {product.compareAtPriceCents && product.compareAtPriceCents > product.priceCents ? (
-            <Text style={styles.comparePrice}>{formatMoney(product.compareAtPriceCents)}</Text>
-          ) : null}
-        </View>
-        <View style={styles.ratingRow}>
-          <Star size={12} color="#D97706" fill="#D97706" />
-          <Text style={styles.ratingText}>
-            {product.ratingAvg.toFixed(1)} ({product.ratingCount})
-          </Text>
-        </View>
-      </View>
-    </TouchableOpacity>
+          <View style={styles.productBody}>
+            {product.storeName ? (
+              <Text style={styles.storeMeta} numberOfLines={1}>
+                {product.storeName}
+              </Text>
+            ) : null}
+            <Text style={styles.productTitle} numberOfLines={2}>
+              {product.title}
+            </Text>
+            <View style={styles.priceRow}>
+              <Text style={styles.price}>{formatMoney(product.priceCents)}</Text>
+              {product.compareAtPriceCents && product.compareAtPriceCents > product.priceCents ? (
+                <Text style={styles.comparePrice}>{formatMoney(product.compareAtPriceCents)}</Text>
+              ) : null}
+            </View>
+            <View style={styles.ratingRow}>
+              <Star size={12} color="#D97706" fill="#D97706" />
+              <Text style={styles.ratingText}>
+                {product.ratingAvg.toFixed(1)} ({product.ratingCount})
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
@@ -252,16 +276,25 @@ export function StoreCard({
   onVisit,
   onToggleFollow,
   isFollowing,
+  index,
 }: {
   store: StoreDTO;
   onVisit: () => void;
   onToggleFollow?: () => void;
   isFollowing?: boolean;
+  /** Position in the hosting list — drives the staggered entrance. */
+  index?: number;
 }) {
   const coverUri = resolveStoreCoverUri(store.coverUrl);
+  const entrance = useEntrance({ index });
 
   return (
-    <View style={styles.storeCard}>
+    <Animated.View
+      style={[
+        styles.storeCard,
+        { opacity: entrance.style.opacity, transform: [{ translateY: entrance.style.translateY }] },
+      ]}
+    >
       <Image source={{ uri: coverUri }} style={styles.storeCover} resizeMode="cover" />
       <View style={styles.storeBody}>
         <View style={styles.storeHeadRow}>
@@ -300,7 +333,7 @@ export function StoreCard({
           <Text style={styles.visitBtnText}>Visit Store</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -357,6 +390,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     flex: 1,
   },
+  productCardCell: { flex: 1 },
   productCardCompact: { width: 176, flex: 0, marginRight: 12 },
   productImageWrap: { height: 156, backgroundColor: COLORS.surfaceAlt, position: 'relative' },
   productImage: { width: '100%', height: '100%' },
