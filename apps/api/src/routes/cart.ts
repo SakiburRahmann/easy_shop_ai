@@ -25,6 +25,7 @@ import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
 import { discountValidateLimiter } from '../middleware/limiters.js';
 import type { AppEnv, Env } from '../lib/types.js';
+import { findUnavailableCartItem } from '../lib/cart-checkout-policy.js';
 
 export const cartRoutes = new Hono<AppEnv>();
 
@@ -108,7 +109,7 @@ export async function buildCartDTO(
   const { data: rawItems, error } = await admin
     .from('cart_items')
     .select(
-      '*, products(id, slug, title, images, price_cents, stock_qty, track_inventory, fulfillment_type, wholesale_tiers), product_variants(id, title, price_cents, stock_qty), stores(id, slug, name, logo_url, currency)'
+      '*, products(id, slug, title, images, price_cents, stock_qty, track_inventory, fulfillment_type, wholesale_tiers, status), product_variants(id, title, price_cents, stock_qty), stores(id, slug, name, logo_url, currency, status)'
     )
     .eq('cart_id', cartId)
     .order('created_at', { ascending: true });
@@ -148,6 +149,12 @@ export async function buildCartDTO(
     const variant = (row.product_variants as Record<string, unknown> | null) ?? null;
     const storeRow = (row.stores as Record<string, unknown>) ?? {};
     const quantity = Number(row.quantity ?? 1);
+    const unavailableLine = findUnavailableCartItem([
+      {
+        products: prod && typeof prod === 'object' ? prod : null,
+        stores: storeRow && typeof storeRow === 'object' ? storeRow : null,
+      },
+    ]);
     const wholesaleTiers = Array.isArray(prod.wholesale_tiers) ? (prod.wholesale_tiers as WholesaleTier[]) : [];
 
     const unitPriceCents = resolveUnitPriceCents({
@@ -167,6 +174,7 @@ export async function buildCartDTO(
       lineTotalCents,
       fulfillmentType: (prod.fulfillment_type as CartItemDTO['fulfillmentType']) ?? 'physical',
       serviceSlot: (row.service_slot as Record<string, unknown> | null) ?? null,
+      unavailable: unavailableLine?.reason,
       product: {
         id: String(prod.id ?? row.product_id),
         slug: String(prod.slug ?? ''),

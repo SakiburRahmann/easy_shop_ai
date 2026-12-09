@@ -37,6 +37,7 @@ import {
   type FieldErrors,
 } from '@/features/commerce/checkout-rules';
 import { getCheckoutPaymentStepNumber, sortAddressesDefaultFirst } from '@/features/commerce/checkout-presentation';
+import { cartHasUnavailableItems, cartUnavailabilityNotice } from '@/features/commerce/cart-presentation';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
@@ -110,6 +111,10 @@ function CheckoutView() {
 
   const missingSlots = itemsMissingServiceSlot(cart.items);
   const isEmpty = cart.items.length === 0;
+  // Store/product status may have changed after the item was added: surface it
+  // here instead of a dead-end 409 after the buyer fills the whole form.
+  const unavailableNotice = cartUnavailabilityNotice(cart.items);
+  const hasUnavailable = cartHasUnavailableItems(cart.items);
 
   async function applyCode(storeId: string, overrideCode?: string) {
     const group = cart.stores.find((candidate) => candidate.store.id === storeId);
@@ -202,6 +207,11 @@ function CheckoutView() {
         return;
       }
     }
+    if (hasUnavailable) {
+      setError(unavailableNotice ?? 'Some items are no longer available. Remove them to continue.');
+      document.getElementById('checkout-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (missingSlots.length > 0) {
       setError('Choose a date and time for every booked service before placing the order.');
       return;
@@ -274,6 +284,17 @@ function CheckoutView() {
 
   return (
     <>
+      {unavailableNotice ? (
+        <div
+          role="alert"
+          className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium leading-5 text-red-700"
+        >
+          {unavailableNotice}{' '}
+          <Link href="/cart" className="underline underline-offset-2">
+            Review your cart
+          </Link>
+        </div>
+      ) : null}
       <PageHeader
         eyebrow="Checkout"
         title="Almost yours"
@@ -648,8 +669,18 @@ function CheckoutView() {
                 payableTotal={payableTotal}
                 className="mt-4 border-t border-zinc-200 pt-4"
               />
-              <Button size="lg" className="mt-5 w-full" onClick={() => void placeOrder()} loading={submitting}>
-                {paymentMethod === 'simulated_card' ? `Pay ${formatMoney(payableTotal)}` : `Place order · ${formatMoney(payableTotal)}`}
+              <Button
+                size="lg"
+                className="mt-5 w-full"
+                onClick={() => void placeOrder()}
+                loading={submitting}
+                disabled={hasUnavailable}
+              >
+                {hasUnavailable
+                  ? 'Remove unavailable items first'
+                  : paymentMethod === 'simulated_card'
+                    ? `Pay ${formatMoney(payableTotal)}`
+                    : `Place order · ${formatMoney(payableTotal)}`}
               </Button>
               <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-zinc-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
