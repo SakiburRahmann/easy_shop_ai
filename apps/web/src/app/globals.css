@@ -136,6 +136,37 @@ body {
   border-radius: inherit;
 }
 
+/* ============================================================
+ * Mobile sticky buy bar (PDP) — Shopify-Dawn pattern.
+ *
+ * On <lg viewports the gallery + variant rows push the inline buy
+ * box below the fold; product-detail.tsx tracks the buy box rect and
+ * toggles data-visible once it scrolls fully above the viewport.
+ * The bar then slides up with the live price + CTA. Hidden state is
+ * translateY(100%) + `inert` (set in JSX) so it never intercepts
+ * taps or keyboard focus. While visible, body[data-sticky-buybar]
+ * shifts the two fixed-bottom surfaces (Platform AI FAB z-50, compare
+ * tray z-40) up so nothing overlaps the bar. Transform-only slide;
+ * collapsed instantly by the global prefers-reduced-motion switch.
+ * ============================================================ */
+.sticky-buybar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateY(100%);
+  transition: transform 0.24s ease;
+}
+.sticky-buybar[data-visible='true'] {
+  transform: translateY(0);
+}
+body[data-sticky-buybar='on'] .ai-fab-anchor,
+body[data-sticky-buybar='on'] .compare-tray-anchor {
+  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
 /*
  * Motion system v2 — scroll-triggered reveals.
  *

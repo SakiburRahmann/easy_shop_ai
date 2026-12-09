@@ -6,7 +6,8 @@
  * cart / buy now, and the mandatory "Visit Store" storefront link.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -15,7 +16,7 @@ import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
-import { formatCountLabel, getCategoryName } from '@/lib/marketplace-helpers';
+import { formatCountLabel, getCategoryName, shouldShowStickyBuyBar } from '@/lib/marketplace-helpers';
 import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
@@ -84,6 +85,19 @@ export function ProductDetail({
       : null,
   );
 
+  // Mobile sticky buy bar (Shopify-Dawn pattern): on <lg viewports the
+  // gallery + variant rows push the inline buy box below the fold, so once
+  // it scrolls out of view a compact bar slides up with the live price and
+  // the same CTA state. The inline row stays the canonical buy surface.
+  const buyBoxRef = useRef<HTMLDivElement | null>(null);
+  const [showStickyBuyBar, setShowStickyBuyBar] = useState(false);
+  // Portal target readiness: the bar mounts into document.body so the
+  // page-fade transition wrapper's identity transform cannot become its
+  // containing block (an ancestor with any non-none transform re-anchors
+  // position:fixed descendants to itself instead of the viewport).
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => setPortalReady(true), []);
+
   // Reviews, Q&A, Quote interactive state
   const [reviews, setReviews] = useState<PdpReview[]>(payload.reviews);
   const [questions, setQuestions] = useState<PdpQuestion[]>(payload.questions);
@@ -109,6 +123,38 @@ export function ProductDetail({
     setReviews(payload.reviews);
     setQuestions(payload.questions);
   }, [payload.reviews, payload.questions]);
+
+  // Track whether the inline buy box has scrolled fully above the viewport.
+  // rAF-throttled scroll + resize listeners (an IntersectionObserver with
+  // threshold 0 only fires at the crossing instant, where bottom ≈ 0 — the
+  // bar could then stay hidden for the rest of the scroll).
+  useEffect(() => {
+    const node = buyBoxRef.current;
+    if (!node) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const mobile = window.matchMedia('(max-width: 1023px)').matches;
+      const next = shouldShowStickyBuyBar(mobile, node.getBoundingClientRect().bottom);
+      setShowStickyBuyBar((prev) => (prev === next ? prev : next));
+      // Fixed-bottom surfaces (AI FAB z-50, compare tray z-40) shift up
+      // while the bar is visible so nothing overlaps it (globals.css).
+      if (next) document.body.setAttribute('data-sticky-buybar', 'on');
+      else document.body.removeAttribute('data-sticky-buybar');
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    update();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.body.removeAttribute('data-sticky-buybar');
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -580,7 +626,7 @@ export function ProductDetail({
             </p>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div ref={buyBoxRef} className="mt-4 flex flex-wrap gap-3">
             <Button
               size="lg"
               className={cx('flex-1', added && 'bg-emerald-600 hover:bg-emerald-700')}
@@ -964,6 +1010,50 @@ export function ProductDetail({
         </div>
       </Card>
       </Reveal>
+
+      {/* Mobile sticky buy bar — mirrors the inline CTA state exactly;
+          inert while hidden so keyboard users never tab into it offscreen.
+          Portaled to <body>: ancestors (page-fade) carry transforms that
+          would otherwise re-anchor this fixed element. */}
+      {portalReady &&
+        createPortal(
+          <div
+            className="sticky-buybar border-t border-zinc-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(24_24_27/0.3)] backdrop-blur-sm lg:hidden"
+            data-visible={showStickyBuyBar ? 'true' : 'false'}
+            inert={!showStickyBuyBar}
+          >
+            <div className="flex items-center gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs text-zinc-500">{product.title}</p>
+                <p className="text-sm font-bold text-zinc-900 tabular-nums">
+                  {formatCents(effectiveUnitPriceCents(), storeCurrency)}
+                  {quantity > 1 && (
+                    <span className="text-xs font-normal text-zinc-500"> × {quantity}</span>
+                  )}
+                </p>
+              </div>
+              <Button
+                className="shrink-0"
+                disabled={!purchaseCheck.purchasable || cartBusy}
+                onClick={() => void addToCart(false)}
+              >
+                {cartBusy ? (
+                  'Adding…'
+                ) : !purchaseCheck.purchasable ? (
+                  (purchaseCheck.reason ?? 'Unavailable')
+                ) : added ? (
+                  <>
+                    <Check key="bar-added" className="pop-in h-4 w-4" aria-hidden />
+                    Added
+                  </>
+                ) : (
+                  'Add to cart'
+                )}
+              </Button>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

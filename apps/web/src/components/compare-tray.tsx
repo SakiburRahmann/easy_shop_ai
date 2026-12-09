@@ -43,7 +43,7 @@ export function CompareTray() {
     <div
       role="region"
       aria-label={`Product comparison tray, ${count} ${count === 1 ? 'item' : 'items'}`}
-      className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
+      className="compare-tray-anchor fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/95 py-1.5 pl-3 pr-1.5 shadow-lg backdrop-blur-sm rise-in sm:bottom-5 sm:left-5"
     >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 sm:text-sm">
         <ArrowLeftRight className="h-4 w-4 text-accent" aria-hidden />
