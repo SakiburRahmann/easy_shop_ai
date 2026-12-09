@@ -316,7 +316,7 @@ export function CreateStoreWizard({
                         setTemplateId(tpl.id);
                       }
                     }}
-                    className={`overflow-hidden rounded-2xl border text-left transition-all cursor-pointer ${
+                    className={`group overflow-hidden rounded-2xl border text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
                       active ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200 hover:border-stone-400'
                     }`}
                   >
@@ -325,7 +325,7 @@ export function CreateStoreWizard({
                         src={tpl.previewImageUrl}
                         alt={tpl.name}
                         referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                       <button
                         type="button"
@@ -333,7 +333,7 @@ export function CreateStoreWizard({
                           e.stopPropagation();
                           setPreviewedTpl(tpl);
                         }}
-                        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur transition-colors hover:bg-white cursor-pointer"
+                        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur transition-all duration-200 hover:bg-white group-hover:shadow-md cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         Preview
