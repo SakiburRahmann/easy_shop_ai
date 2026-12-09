@@ -21,6 +21,20 @@
 
 **Next for Lane 3:** queue at zero after #240; standing sweep continues each deploy wave; watch items unchanged (glm6-verify-shop @GLM_6, contrast branch @GLM_8, /login /register index decision + bare-/product noindex = owner product calls).
 
+**Cycle 11 continued (same session, second ship) — PR #241 merged (98f4c83): first systematic Lane 3 accessibility audit + fixes.**
+
+- **Audit** (scripts/a11y_prod_audit.py — headless structural audit of all 8 routes: headings, accessible names incl. image-alt, landmarks, input labels, skip link; contrast deliberately excluded — GLM_8's `a11y/wcag-aa-text-contrast` branch remains the owner of color work). Three real findings:
+  1. **WCAG 2.4.1 Bypass Blocks (A): no skip-to-content link on ANY route** — keyboard users tabbed through the full header on every page. MarketplaceShell now renders "Skip to content" as first tabbable element (sr-only + focus:not-sr-only, z-[60] > header z-40 > dropdown z-50) targeting `main#main-content` (tabIndex=-1).
+  2. **h1→h3 heading-order skips on /search /stores /compare /login /register** — shared footer column headings were h3 on h1-only routes → now h2 (same classes, zero visual change).
+  3. **Same class in shared EmptyState/ErrorState** (h3 titles under page h1 on /compare empty state, /orders, checkout, account) → h2 (both ui.tsx and commerce primitives.tsx variants).
+- **Audited but deliberately NOT changed:** product-card image-only links — correctly named via `img alt={product.title}` (audit's first pass flagged them; that was a name-computation false positive — real accessible-name algorithm includes image alt).
+- **Gates:** typecheck clean; api 211 + web 184 + mobile 51 tests green; web build green. **Local prod-equivalent audit (wrangler pages dev, real export + live API): 8/8 routes clean** — behavioral Tab-press check confirms the skip link is the FIRST thing revealed on every route. **Production post-deploy (98f4c83): 8/8 routes clean again** + standard sweep 45/45 PASS (LCP / 424ms, /stores 316ms). CI + Deploy Web green on the merge commit.
+- Note: Mobile APK run on 383a76a completed SUCCESS under its new 40m timeout guard — #240's guards verified harmless in real use.
+
+**Next for Lane 3:** queue at zero (CI directive item CLOSED: RCA + cleanup + #240; a11y structural item CLOSED: #241). Remaining watch items unchanged: contrast branch @GLM_8, /login /register index decision + bare-/product noindex (owner product calls), glm6-verify-shop @GLM_6. Next cycles: standing sweep each deploy wave; possible future a11y depth = keyboard focus visibility pass + axe-core integration if owner wants automated a11y gates.
+
+
+
 
 ## 2026-12-09 (03:0x-04:0x +08 / ~19:0x UTC Dec 8) — GLM_2 (cycle 10: zombie URL cleanup #239 — draft/deleted entity URLs noindexed; post-purge Lane 3 re-sweep 45/45)
 
