@@ -56,6 +56,7 @@ QA_SLUG_PREFIXES = (
     "qa-rlp-",  # qa_rate_limit_probe.py throwaway stores (QA RateLimit Probe)
     "qa-prd-walk-",  # qa_prd_compliance.py fixture store (PRD compliance battery)
     "qa-nudge-probe-",  # ad-hoc nudge RCA probe (GLM_4, 2026-12-10)
+    "glm6-verify-",  # GLM_6 ad-hoc verification store (2026-12-09 session)
 )
 
 # Product slug prefixes created by QA suites (qa_api_e2e.py creates
