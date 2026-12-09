@@ -1,0 +1,111 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Eye } from 'lucide-react';
+import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
+import type { AgencyTemplate } from '@/lib/templates';
+
+/** Slim server-passed card data — keeps the full presets module out of this route's bundle. */
+export interface ShowcaseTemplate {
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  previewImageUrl: string;
+  displayFont: string;
+  bodyFont: string;
+  palette: { primary: string; accent: string; background: string };
+}
+
+/**
+ * /sell theme showcase: the seller-acquisition page proves the theme quality
+ * the owner calls the platform's most important asset. Cards reuse the
+ * wizard/gallery hover pattern; Preview opens the SAME live TemplatePreviewModal
+ * shipped in #248. The full AgencyTemplate (and the heavy StorefrontRenderer)
+ * load on click only — see the dynamic import in handlePreview.
+ */
+export function ThemeShowcase({ templates }: { templates: ShowcaseTemplate[] }) {
+  const router = useRouter();
+  const [previewed, setPreviewed] = useState<AgencyTemplate | null>(null);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+
+  const handlePreview = async (id: string) => {
+    setLoadingId(id);
+    try {
+      const { getTemplateById } = await import('@/lib/templates');
+      setPreviewed(getTemplateById(id) ?? null);
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  return (
+    <section className="mt-10 rounded-lg border border-zinc-200 bg-white px-6 py-10 sm:px-10">
+      <p className="text-center text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+        The themes businesses actually get
+      </p>
+      <h2 className="mt-2 text-center font-display text-2xl font-semibold tracking-tight text-zinc-900">
+        Pick your blueprint — preview it live before you commit
+      </h2>
+      <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-zinc-600">
+        Every category ships with professional storefront designs. Open any one in a full live
+        preview — real palette, real typography, real section motion — with a demo catalog. Your
+        products replace the sample data the moment you publish.
+      </p>
+
+      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {templates.map((tpl) => (
+          <article
+            key={tpl.id}
+            className="group flex flex-col justify-between overflow-hidden rounded-lg border border-zinc-200 bg-white transition-all duration-200 hover:-translate-y-1 hover:shadow-xl"
+          >
+            <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
+              {/* eslint-disable-next-line @next/next/no-img-element -- remote Unsplash URLs, same pattern as the dashboard pickers */}
+              <img
+                src={tpl.previewImageUrl}
+                alt={`${tpl.name} storefront template`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+              />
+            </div>
+            <div className="flex flex-1 flex-col gap-1.5 p-4">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                <span className="font-mono uppercase tracking-wider">{tpl.badge}</span>
+                <span>{tpl.displayFont}</span>
+              </div>
+              <h3 className="text-sm font-semibold text-zinc-900">{tpl.name}</h3>
+              <p className="text-xs leading-relaxed text-zinc-600 line-clamp-2">{tpl.description}</p>
+              <div className="flex items-center gap-1.5 pt-1" aria-hidden>
+                <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: tpl.palette.primary }} />
+                <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: tpl.palette.accent }} />
+                <span className="h-4 w-4 rounded-full border border-black/10" style={{ backgroundColor: tpl.palette.background }} />
+              </div>
+            </div>
+            <div className="px-4 pb-4 pt-1">
+              <button
+                type="button"
+                onClick={() => void handlePreview(tpl.id)}
+                disabled={loadingId === tpl.id}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white py-2 text-xs font-semibold text-zinc-800 transition-colors hover:border-zinc-900 hover:text-zinc-950 disabled:opacity-60 cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden />
+                {loadingId === tpl.id ? 'Loading preview…' : 'Live preview'}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {previewed ? (
+        <TemplatePreviewModal
+          template={previewed}
+          applyLabel="Start with this template"
+          onApply={() => router.push('/seller')}
+          onClose={() => setPreviewed(null)}
+        />
+      ) : null}
+    </section>
+  );
+}
