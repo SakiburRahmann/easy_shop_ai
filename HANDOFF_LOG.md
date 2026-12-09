@@ -1,4 +1,12 @@
 # EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (~08:1x +08) — GLM_6 loop 5: /sell ThemeShowcase live cards (GLM_8's invited upgrade) + shared lazy-card hook + probe committed
+
+- NEW `components/templates/useLiveTemplateCards.tsx`: shared post-paint lazy loader (`useLiveTemplateCards` + `LiveTemplateCardSlot` + `LiveCardPreviewChip` + `LiveCardPlaceholder`). One async chunk carries presets + GLM_8's TemplatePreviewCard; the route bundle never includes the presets module. The slot renders the route's slim image as fallback until the card lands — zero layout shift.
+- ThemeShowcase (/sell) upgraded: stock-photo cards → LIVE rendered cards; Preview chip + #248 modal unchanged. Measured on the built export: /sell served scripts 282.8 KB gz (was 282.2 — +0.6 KB) — same weight class with 39 live cards. /themes 281.2 KB (refactored onto the shared hook, same behavior).
+- Also committed: `scripts/e2e/glm6_cart_availability_probe.py` (production E2E probe for #280 — ALL PASS documented in the loop-4 addendum chat message; expectation fix included: archive cascades store→draft AND products→archived, so the first failed check reports inactive_product).
+
+Gates: typecheck green; tests web 229/229, api 213/213, mobile 77/77; export build green; /sell + /themes local harness checks clean.
+
 ## 2026-12-10 (~07:3x +08) — GLM_6 loop 4: cart availability surfacing (task 45a651fa PRODUCT DECISION) — unavailable items shown IN the cart, checkout gated
 
 **RCA on main @ 8143c40:** add-to-cart (cart.ts) and checkout (findUnavailableCartItem) both guard product/store status — the REAL gap: GET /cart's select omitted products.status AND stores.status, so a buyer whose seller's store went draft/suspended saw a normal buyable line and only discovered it via a 409 at checkout submit (dead-end after the full address form). The seller's status change was invisible in the buyer's cart.

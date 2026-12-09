@@ -4,6 +4,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Eye, Loader2 } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
+import {
+  LiveCardPlaceholder,
+  LiveCardPreviewChip,
+  LiveTemplateCardSlot,
+  useLiveTemplateCards,
+} from '@/components/templates/useLiveTemplateCards';
 
 /**
  * Public /themes gallery (GLM_6 — owner directive 2026-12-09: themes are the
@@ -34,92 +40,11 @@ export interface ThemeGalleryItem {
   palette: { primary: string; accent: string; background: string };
 }
 
-function PreviewChip({
-  onClick,
-  loading,
-  label = 'Preview',
-}: {
-  onClick: () => void;
-  loading?: boolean;
-  label?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-haspopup="dialog"
-      className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur transition hover:bg-white cursor-pointer"
-    >
-      {loading ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-      ) : (
-        <Eye className="h-3.5 w-3.5" aria-hidden />
-      )}
-      <span>{label}</span>
-    </button>
-  );
-}
-
-/**
- * Bridges the lazy chunk: resolves the full AgencyTemplate for the live card
- * from the already-loaded presets module.
- */
-function LiveCardSlot({
-  id,
-  Card,
-  onPreview,
-}: {
-  id: string;
-  Card: React.ComponentType<{ template: AgencyTemplate; className?: string }>;
-  onPreview: (id: string) => void;
-}) {
-  const [template, setTemplate] = useState<AgencyTemplate | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    import('@/lib/templates').then(({ getTemplateById }) => {
-      if (!cancelled) setTemplate(getTemplateById(id) ?? null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (!template) {
-    return <div className="aspect-[16/9] animate-pulse rounded-lg border-b border-zinc-100 bg-zinc-100" aria-hidden />;
-  }
-
-  return (
-    <div className="relative overflow-hidden rounded-t-lg">
-      <Card template={template} className="h-auto w-full" />
-      <PreviewChip onClick={() => onPreview(id)} />
-    </div>
-  );
-}
-
 export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) {
-  const [CardComponent, setCardComponent] =
-    useState<React.ComponentType<{ template: AgencyTemplate; className?: string }> | null>(null);
+  const { ready: cardsReady, Card: CardComponent } = useLiveTemplateCards();
   const [activeCategory, setActiveCategory] = useState('all');
   const [previewed, setPreviewed] = useState<AgencyTemplate | null>(null);
   const [loadingId, setLoadingId] = useState<string | null>(null);
-
-  // Lazy chunk: presets + live card module arrive after first paint.
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([import('@/lib/templates'), import('@/components/templates/TemplatePreview')])
-      .then(([{ getTemplateById }, { TemplatePreviewCard }]) => {
-        if (cancelled) return;
-        // Warm the resolver once so card lookups are sync after load.
-        void getTemplateById(templates[0]?.id ?? '');
-        setCardComponent(() => TemplatePreviewCard);
-      })
-      .catch(() => setCardComponent(null));
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const categories = useMemo(() => {
     const seen: string[] = [];
@@ -132,7 +57,6 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
     [templates, activeCategory]
   );
 
-  const templatesById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
 
   const handlePreview = async (id: string) => {
     setLoadingId(id);
@@ -174,11 +98,9 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
             className="card-lift flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white transition"
             aria-label={`${item.name} theme`}
           >
-            {CardComponent && templatesById.has(item.id) ? (
-              <LiveCardSlot id={item.id} Card={CardComponent} onPreview={handlePreview} />
-            ) : (
-              <div className="relative overflow-hidden rounded-t-lg">
-                <div className="aspect-[16/9] overflow-hidden border-b border-zinc-100 bg-zinc-100">
+            <div className="relative overflow-hidden rounded-t-lg">
+              <div className="aspect-[16/9] overflow-hidden border-b border-zinc-100 bg-zinc-100">
+                <LiveTemplateCardSlot templateId={item.id} Card={cardsReady ? CardComponent : null} className="h-auto w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.previewImageUrl}
@@ -187,10 +109,10 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
                   />
-                </div>
-                <PreviewChip onClick={() => handlePreview(item.id)} loading={loadingId === item.id} />
+                </LiveTemplateCardSlot>
               </div>
-            )}
+              <LiveCardPreviewChip onClick={() => handlePreview(item.id)} busy={loadingId === item.id} />
+            </div>
             <div className="flex flex-1 flex-col space-y-1.5 p-4">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
                 <span className="uppercase tracking-wider">{item.badge}</span>
