@@ -17,7 +17,8 @@ import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
-import { EmptyView, ErrorView, LoadingView, StoreCard } from '../components/UIKit';
+import { EmptyView, ErrorView, StoreCard } from '../components/UIKit';
+import { StoreCardSkeleton } from '../components/Skeletons';
 
 type Props = NativeStackScreenProps<StoresStackParamList, 'StoresDirectory'>;
 
@@ -171,7 +172,11 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
       </View>
 
       {loading && !stores.length ? (
-        <LoadingView label="Loading Stores Directory..." />
+        <View style={{ padding: 14 }}>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <StoreCardSkeleton key={i} />
+          ))}
+        </View>
       ) : error ? (
         <ErrorView message={error} onRetry={() => void loadStores()} />
       ) : (

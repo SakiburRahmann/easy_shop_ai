@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,6 +14,8 @@ import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { entranceDelayForIndex } from '../lib/motion-logic';
 import { useEntrance, usePressScale } from '../lib/motion';
+import { FadeInImage } from './FadeInImage';
+import { fireHapticLight } from '../lib/haptics';
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
   return (
@@ -201,7 +202,10 @@ export function ProductCard({
     >
       <TouchableOpacity
         style={styles.productCard}
-        onPress={onPress}
+        onPress={() => {
+          fireHapticLight();
+          onPress();
+        }}
         onPressIn={press.handlers.onPressIn}
         onPressOut={press.handlers.onPressOut}
         activeOpacity={0.86}
@@ -210,12 +214,15 @@ export function ProductCard({
       >
         <Animated.View style={{ transform: [{ scale: press.style.scale }] }}>
           <View style={styles.productImageWrap}>
-            <Image source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
+            <FadeInImage source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
             <View style={styles.cardActions}>
               {onToggleWishlist && (
                 <TouchableOpacity
                   style={styles.iconCircle}
-                  onPress={onToggleWishlist}
+                  onPress={() => {
+                    fireHapticLight();
+                    onToggleWishlist();
+                  }}
                   accessibilityLabel="Toggle wishlist"
                 >
                   <Heart
@@ -228,7 +235,10 @@ export function ProductCard({
               {onToggleCompare && (
                 <TouchableOpacity
                   style={[styles.iconCircle, isCompared ? { backgroundColor: COLORS.primary } : null]}
-                  onPress={onToggleCompare}
+                  onPress={() => {
+                    fireHapticLight();
+                    onToggleCompare();
+                  }}
                   accessibilityLabel="Toggle compare"
                 >
                   <Scale size={14} color={isCompared ? '#FFFFFF' : COLORS.ink} />
@@ -295,12 +305,12 @@ export function StoreCard({
         { opacity: entrance.style.opacity, transform: [{ translateY: entrance.style.translateY }] },
       ]}
     >
-      <Image source={{ uri: coverUri }} style={styles.storeCover} resizeMode="cover" />
+      <FadeInImage source={{ uri: coverUri }} style={styles.storeCover} resizeMode="cover" />
       <View style={styles.storeBody}>
         <View style={styles.storeHeadRow}>
           <View style={styles.storeAvatar}>
             {store.logoUrl ? (
-              <Image source={{ uri: store.logoUrl }} style={styles.storeAvatarImg} />
+              <FadeInImage source={{ uri: store.logoUrl }} style={styles.storeAvatarImg} />
             ) : (
               <StoreIcon size={18} color={COLORS.primary} />
             )}
@@ -316,7 +326,10 @@ export function StoreCard({
           {onToggleFollow && (
             <TouchableOpacity
               style={[styles.followBtn, isFollowing ? styles.followBtnActive : null]}
-              onPress={onToggleFollow}
+              onPress={() => {
+                fireHapticLight();
+                onToggleFollow();
+              }}
             >
               <Text style={[styles.followText, isFollowing ? { color: '#FFFFFF' } : null]}>
                 {isFollowing ? 'Following' : 'Follow'}
@@ -329,7 +342,14 @@ export function StoreCard({
             {store.tagline}
           </Text>
         ) : null}
-        <TouchableOpacity style={styles.visitBtn} onPress={onVisit} accessibilityRole="button">
+        <TouchableOpacity
+          style={styles.visitBtn}
+          onPress={() => {
+            fireHapticLight();
+            onVisit();
+          }}
+          accessibilityRole="button"
+        >
           <Text style={styles.visitBtnText}>Visit Store</Text>
         </TouchableOpacity>
       </View>
