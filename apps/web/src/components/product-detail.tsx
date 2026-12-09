@@ -990,8 +990,18 @@ function VariantGroups({
         const values = [...new Set(variants.map((v) => v.options[key]).filter(Boolean))];
         const selectedValue = variants.find((v) => v.id === selectedId)?.options[key];
         return (
-          <div key={key}>
-            <p className="mb-1.5 text-sm font-medium text-zinc-700">{key}</p>
+          <div key={key} role="group" aria-label={`${key} options`}>
+            <p className="mb-1.5 text-sm font-medium text-zinc-700">
+              {key}
+              {/* Live selection echo: the chosen chip's state is conveyed to
+                  sighted users by color only (accent border/soft fill), so
+                  WCAG 4.1.2 needs the value in the accessible name too — the
+                  buttons carry aria-pressed and this sr-only echo announces
+                  the current selection as it changes. */}
+              <span className="sr-only" aria-live="polite">
+                {selectedValue ? ` — ${selectedValue} selected` : ''}
+              </span>
+            </p>
             <div className="flex flex-wrap gap-2">
               {values.map((value) => {
                 const candidate =
@@ -1005,6 +1015,7 @@ function VariantGroups({
                     type="button"
                     onClick={() => candidate && onSelect(candidate.id)}
                     disabled={isUnavailable}
+                    aria-pressed={isChosen}
                     className={cx(
                       'rounded-lg border px-3 py-1.5 text-sm transition-colors',
                       isChosen
