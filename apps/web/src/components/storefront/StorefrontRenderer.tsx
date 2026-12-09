@@ -218,6 +218,15 @@ export function StorefrontRenderer({
 
   const page = useMemo(() => getPageBySlug(ast, activePageSlug), [ast, activePageSlug]);
   const radius = RADIUS_CLASS[ast.theme.radius] ?? 'rounded-xl';
+  /**
+   * Preview canvases (template modal, visual editor, growth modules) render the
+   * storefront at ~390px design width inside a normal desktop window, so
+   * Tailwind `md:` breakpoints evaluate against the WINDOW and never collapse
+   * the header — the desktop nav cramps into the logo. When a preview asks for
+   * mobile, force the mobile chrome regardless of window width. Real
+   * storefront visits keep the window-width responsive behavior untouched.
+   */
+  const mobileChrome = isMobilePreview;
 
   useEffect(() => {
     const fonts = Array.from(
@@ -318,13 +327,15 @@ export function StorefrontRenderer({
           <div className="flex items-center gap-3 min-w-0">
             <a
               href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium opacity-60 hover:opacity-100 transition-opacity shrink-0"
+              className={`items-center gap-1.5 text-xs font-medium opacity-60 hover:opacity-100 transition-opacity shrink-0 ${
+                mobileChrome ? 'hidden' : 'hidden sm:inline-flex'
+              }`}
               title="Back to EasyShop Marketplace"
             >
               <StoreIcon className="h-3.5 w-3.5" />
               <span>Marketplace</span>
             </a>
-            <span className="hidden sm:inline opacity-20">/</span>
+            <span className={mobileChrome ? 'hidden' : 'hidden sm:inline opacity-20'}>/</span>
             <div className="flex items-center gap-2.5 text-left min-w-0">
               {ast.header.logoUrl || store.logoUrl || interactiveEditorMode ? (
                 <EditableImage
@@ -367,7 +378,10 @@ export function StorefrontRenderer({
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Storefront navigation">
+          <nav
+            className={mobileChrome ? 'hidden' : 'hidden md:flex items-center gap-6'}
+            aria-label="Storefront navigation"
+          >
             {ast.header.navItems.map((item) => {
               const action = resolveStorefrontNavAction(item.href, ast.pages);
               const isActive = action.type === 'page' && action.slug === activePageSlug;
@@ -417,7 +431,7 @@ export function StorefrontRenderer({
                 style={{ backgroundColor: palette.accent }}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Store AI</span>
+                <span className={mobileChrome ? 'hidden' : 'hidden sm:inline'}>Store AI</span>
               </button>
             ) : null}
           </div>
@@ -426,12 +440,14 @@ export function StorefrontRenderer({
         {/* Mobile nav strip + expandable inline catalog search */}
         <nav
           aria-label="Mobile storefront navigation"
-          className="flex md:hidden items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs"
+          className={`items-center gap-4 overflow-x-auto border-t px-4 py-2 text-xs ${mobileChrome ? 'flex' : 'flex md:hidden'}`}
           style={{ borderColor: `${palette.text}10` }}
         >
           <a
             href="/"
-            className="sm:hidden inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity"
+            className={`inline-flex items-center gap-1 shrink-0 font-medium opacity-70 hover:opacity-100 transition-opacity ${
+              mobileChrome ? '' : 'sm:hidden'
+            }`}
           >
             <StoreIcon className="h-3 w-3" />
             <span>Marketplace</span>
