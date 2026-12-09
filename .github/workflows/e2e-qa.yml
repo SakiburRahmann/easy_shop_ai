@@ -45,6 +45,24 @@ jobs:
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
           python3 scripts/e2e/qa_api_e2e.py 2>&1 | tee e2e_output.txt
 
+      - name: Seller-dashboard E2E suite (PGRST201 regression guard, CLEANUP=1)
+        if: always()
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          # Walks the owner's original complaint flow (signup -> login -> create
+          # store -> seller chats empty/with-data -> conversation detail) and,
+          # with CLEANUP=1, records the store-fixture sweep as a PASS/FAIL check
+          # so a leaking run fails CI instead of publishing qa-seller-e2e-*
+          # stores into the live catalog (2026-12-10 finding).
+          python3 scripts/e2e/qa_seller_dashboard_e2e.py 2>&1 | tee seller_e2e_output.txt
+
 
       - name: Rate-limit burst probe (stable runner IP; informational)
         if: always()
@@ -106,6 +124,7 @@ jobs:
           name: e2e-qa-report
           path: |
             e2e_output.txt
+            seller_e2e_output.txt
             edge_battery.txt
             method_auth_battery.txt
             scripts/e2e/qa_report.json
