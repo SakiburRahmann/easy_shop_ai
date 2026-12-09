@@ -100,3 +100,20 @@ export function pickFirstAvailableServiceSlot(
 export function shouldShowSellerStudioNav(profile: { role?: string | null } | null | undefined): boolean {
   return Boolean(profile && profile.role && profile.role !== 'customer');
 }
+
+/**
+ * True when /search must tell the visitor the results are semantic-fallback
+ * neighbors rather than matches for their query.
+ *
+ * The API serves the closest catalog items with `meta.semantic: true` only
+ * after a lexical miss (a lexical hit never sets the flag — verified against
+ * production). Without this notice the grid renders as if the query matched,
+ * which silently lies to the user for any query the catalog can't answer.
+ * A non-empty query is required so pure facet/filter browsing never shows it.
+ */
+export function isSemanticFallbackResults(
+  query: string | undefined | null,
+  meta: { semantic?: boolean } | null | undefined,
+): boolean {
+  return Boolean(query && query.trim().length > 0 && meta?.semantic === true);
+}
