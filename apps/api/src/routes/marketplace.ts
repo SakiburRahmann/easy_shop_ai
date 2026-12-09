@@ -30,6 +30,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .from('products')
       .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .order('is_featured', { ascending: false })
       .order('sales_count', { ascending: false })
       .limit(12),
@@ -37,6 +38,7 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .from('products')
       .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .order('sales_count', { ascending: false })
       .order('rating_avg', { ascending: false })
       .limit(12),
@@ -44,9 +46,10 @@ marketplaceRoutes.get('/marketplace/home', async (c) => {
       .from('products')
       .select('*, stores(name, slug, currency)')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .order('created_at', { ascending: false })
       .limit(12),
-    admin.from('products').select('category_id').eq('status', 'active').limit(1000),
+    admin.from('products').select('category_id').eq('status', 'active').eq('stores.status', 'active').limit(1000),
   ]);
 
   const categoryCounts: Record<string, number> = {};
@@ -86,7 +89,8 @@ marketplaceRoutes.get('/products', async (c) => {
   let query = admin
     .from('products')
     .select('*, stores(name, slug, currency)', { count: 'exact' })
-    .eq('status', 'active');
+    .eq('status', 'active')
+    .eq('stores.status', 'active');
 
   if (q.categoryId) query = query.eq('category_id', q.categoryId);
   if (q.subcategoryId) query = query.eq('subcategory_id', q.subcategoryId);
@@ -232,6 +236,7 @@ async function semanticProductSearch(
     .from('products')
     .select('*, stores(name, slug, currency)')
     .eq('status', 'active')
+    .eq('stores.status', 'active')
     .in('id', ranked.map((m) => String(m.id)));
   if (rowsError) return null;
 
@@ -290,7 +295,8 @@ marketplaceRoutes.get('/products/facets', async (c) => {
     let query = admin
       .from('products')
       .select('category_id, subcategory_id, brand, price_cents')
-      .eq('status', 'active');
+      .eq('status', 'active')
+    .eq('stores.status', 'active');
 
     if (q) query = query.or(
       `title.ilike.%${q}%,subtitle.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%`
@@ -366,7 +372,8 @@ marketplaceRoutes.get('/products/compare', async (c) => {
     .from('products')
     .select('*, stores(name, slug, currency), product_variants(*)')
     .in('id', ids)
-    .eq('status', 'active');
+    .eq('status', 'active')
+    .eq('stores.status', 'active');
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   return jsonOk(c, { products: (data ?? []).map((r) => mapProductRow(r)) });
@@ -407,6 +414,7 @@ marketplaceRoutes.get('/search/suggest', async (c) => {
         .from('products')
         .select('id, slug, title, brand, price_cents, images, sales_count, stores(name, slug)')
         .eq('status', 'active')
+        .eq('stores.status', 'active')
         .or(`title.ilike.${pattern},brand.ilike.${pattern}`)
         .order('sales_count', { ascending: false })
         .order('rating_avg', { ascending: false })
@@ -484,6 +492,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
       .from('products')
       .select('id, slug, store_id, category_id, subcategory_id, tags, rating_avg, sales_count')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .limit(1);
     const srcQuery = UUID_RE.test(idOrSlug) ? srcBase.eq('id', idOrSlug) : srcBase.eq('slug', idOrSlug);
     const { data: srcRows, error: srcError } = await srcQuery;
@@ -501,6 +510,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
       .from('products')
       .select('*, stores(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .neq('id', sourceId)
       .or(`store_id.eq.${storeId},category_id.eq.${categoryId}`)
       .limit(48);
@@ -539,6 +549,7 @@ marketplaceRoutes.get('/products/:idOrSlug/related', async (c) => {
         .from('products')
         .select('*, stores(name, slug, currency), product_variants(*)')
         .eq('status', 'active')
+        .eq('stores.status', 'active')
         .order('is_featured', { ascending: false })
         .order('sales_count', { ascending: false })
         .limit(24);
@@ -569,7 +580,8 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   const idOrSlug = c.req.param('idOrSlug');
   const admin = createAdminClient(c.env);
 
-  let q = admin.from('products').select('*, stores(*)').eq('status', 'active');
+  let q = admin.from('products').select('*, stores(*)').eq('status', 'active')
+    .eq('stores.status', 'active');
   q = UUID_RE.test(idOrSlug) ? q.eq('id', idOrSlug) : q.eq('slug', idOrSlug);
   const { data: row, error } = await q.maybeSingle();
 
@@ -604,6 +616,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .from('products')
       .select('*, stores(name, slug, currency), product_variants(*)')
       .eq('status', 'active')
+      .eq('stores.status', 'active')
       .neq('id', productId)
       .or(`store_id.eq.${storeId},category_id.eq.${String(row.category_id)}`)
       .order('sales_count', { ascending: false })
