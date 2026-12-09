@@ -21,8 +21,10 @@ import { useCart } from '../context/CartContext';
 import {
   buildMobileFacetsQuery,
   buildMobileSearchQuery,
+  buildSemanticFallbackNotice,
   formatFacetCountLabel,
   formatPriceBucketLabel,
+  isSemanticFallbackResults,
   shouldFetchSuggestions,
   type ProductFacetsResponse,
   type SearchSuggestResponse,
@@ -59,6 +61,7 @@ export function SearchScreen({ navigation, route }: Props) {
   );
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [products, setProducts] = useState<ProductDTO[]>([]);
+  const [semanticNotice, setSemanticNotice] = useState<string | null>(null);
   const [facets, setFacets] = useState<ProductFacetsResponse | null>(null);
   const [suggestions, setSuggestions] = useState<SearchSuggestResponse | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
@@ -109,6 +112,9 @@ export function SearchScreen({ navigation, route }: Props) {
           ).catch(() => null),
         ]);
         setProducts(prodRes.data ?? []);
+        setSemanticNotice(
+          isSemanticFallbackResults(q, prodRes.meta) ? buildSemanticFallbackNotice(q) : null
+        );
         if (facetsRes?.data) {
           setFacets(facetsRes.data);
         }
@@ -473,6 +479,13 @@ export function SearchScreen({ navigation, route }: Props) {
               onRefresh={() => void fetchProductsAndFacets(true)}
             />
           }
+          ListHeaderComponent={
+            semanticNotice ? (
+              <View style={styles.semanticNotice}>
+                <Text style={styles.semanticNoticeText}>{semanticNotice}</Text>
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <EmptyView
               title="No matching products"
@@ -569,4 +582,11 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
   chipText: { fontSize: 12, fontWeight: '600', color: COLORS.ink, textTransform: 'capitalize' },
+  semanticNotice: {
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: RADII.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  semanticNoticeText: { fontSize: 13, color: COLORS.inkSoft, lineHeight: 18 },
 });
