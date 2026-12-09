@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Monitor, Smartphone, X } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
-import { buildTemplatePreviewPayload } from '@/lib/template-preview';
+import type { StorefrontPayload } from '@/lib/studio-api';
 
 // The storefront renderer is a heavy 2k-line tree; keep it out of the
 // wizard/gallery bundle and load it only when a preview actually opens.
@@ -50,7 +50,25 @@ export function TemplatePreviewModal({
   onClose,
 }: TemplatePreviewModalProps) {
   const [viewport, setViewport] = useState<Viewport>('desktop');
+  const [payload, setPayload] = useState<StorefrontPayload | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Bundle discipline: the payload builder pulls the full presets catalog +
+  // demo data, so it loads on first preview click instead of living in every
+  // host route (wizard / gallery / /sell) bundle.
+  useEffect(() => {
+    if (!template) {
+      setPayload(null);
+      return;
+    }
+    let cancelled = false;
+    void import('@/lib/template-preview').then(({ buildTemplatePreviewPayload: build }) => {
+      if (!cancelled) setPayload(build(template, { storeName }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [template, storeName]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -82,7 +100,8 @@ export function TemplatePreviewModal({
       document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
-  }, [template, handleKeyDown]);
+    // payload is included: focus must move in only after the dialog actually renders
+  }, [template, payload, handleKeyDown]);
 
   // Tab wrap: keyboard focus must not reach the page behind the overlay.
   const trapTab = useCallback((e: React.KeyboardEvent) => {
@@ -107,9 +126,8 @@ export function TemplatePreviewModal({
     }
   }, []);
 
-  if (!template) return null;
+  if (!template || !payload) return null;
 
-  const payload = buildTemplatePreviewPayload(template, { storeName });
   const ast = payload.website?.ast ?? null;
   if (!ast) return null;
 
