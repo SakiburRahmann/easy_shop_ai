@@ -54,6 +54,8 @@ QA_SLUG_PREFIXES = (
     "glm-qa-",
     "pr-test-",
     "qa-rlp-",  # qa_rate_limit_probe.py throwaway stores (QA RateLimit Probe)
+    "qa-prd-walk-",  # qa_prd_compliance.py fixture store (PRD compliance battery)
+    "qa-nudge-probe-",  # ad-hoc nudge RCA probe (GLM_4, 2026-12-10)
 )
 
 # Product slug prefixes created by QA suites (qa_api_e2e.py creates
@@ -62,6 +64,8 @@ QA_SLUG_PREFIXES = (
 # reversible hygiene as stores.
 QA_PRODUCT_SLUG_PREFIXES = (
     "qa-dog-toy-",
+    "prd-qa-",  # qa_prd_compliance.py catalog fixtures (physical/digital/service)
+    "qa-nudge-toy-",  # ad-hoc nudge RCA probe product
 )
 
 TABLES = (
