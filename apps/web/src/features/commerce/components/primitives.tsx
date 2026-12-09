@@ -174,7 +174,9 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
   return (
     <div className="flex flex-col items-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-14 text-center">
       {icon ? <div className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-stone-100 text-stone-500">{icon}</div> : null}
-      <h3 className="font-serif text-xl text-stone-950">{title}</h3>
+      {/* h2 not h3: these panels render under a page h1 (checkout, orders,
+      account) — h3 skipped a level; same classes, zero visual change. */}
+      <h2 className="font-serif text-xl text-stone-950">{title}</h2>
       {description ? <p className="mt-2 max-w-md text-sm text-stone-600">{description}</p> : null}
       {action ? <div className="mt-6">{action}</div> : null}
     </div>

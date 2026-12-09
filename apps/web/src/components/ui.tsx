@@ -212,7 +212,10 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
       {icon ? <div className="mb-3 text-zinc-500">{icon}</div> : <EmptyStateIllustration />}
-      <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+      {/* h2 not h3: empty states render directly under the page h1 on
+      /compare, /orders etc. — an h3 there skipped a heading level. Same
+      classes → zero visual change. */}
+      <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
       <p className="mt-1 max-w-md text-sm text-zinc-500">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -226,7 +229,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       aria-live="polite"
       className="flex flex-col items-center justify-center rounded-xl border border-red-200 bg-red-50 px-6 py-12 text-center"
     >
-      <h3 className="text-base font-semibold text-red-800">Something went wrong</h3>
+      <h2 className="text-base font-semibold text-red-800">Something went wrong</h2>
       <p className="mt-1 text-sm text-red-600">{message}</p>
       {onRetry && (
         <button
