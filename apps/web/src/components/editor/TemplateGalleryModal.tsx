@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Eye, X } from 'lucide-react';
 import { AGENCY_TEMPLATES, type AgencyTemplate } from '@/lib/templates';
+import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
 import { TemplatePreviewModal } from './TemplatePreviewModal';
 
 export interface TemplateGalleryModalProps {
@@ -95,11 +96,9 @@ export function TemplateGalleryModal({
                 >
                   <div>
                     <div className="relative aspect-[16/10] bg-stone-100 overflow-hidden">
-                      <img
-                        src={tpl.previewImageUrl}
-                        alt={tpl.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                      <TemplatePreviewCard
+                        template={tpl}
+                        className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                       <div
                         className="absolute bottom-2.5 left-2.5 flex items-center gap-1 bg-white/95 px-2 py-1 rounded border border-[#E5E4DF]"
