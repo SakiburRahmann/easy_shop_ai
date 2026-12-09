@@ -6,6 +6,11 @@
  * Top Rated / Most Followed / Best Selling / Newest, pagination.
  */
 
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { motion, useReducedMotion } from 'motion/react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
@@ -14,9 +19,6 @@ import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel } from '@/lib/marketplace-helpers';
 import { buildStoresJsonLd, useSeoHead } from '@/lib/seo-head';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
 
 const SORTS = [
   { value: 'featured', label: 'Featured' },
@@ -24,11 +26,11 @@ const SORTS = [
   { value: 'most_followed', label: 'Most Followed' },
   { value: 'best_selling', label: 'Best Selling' },
   { value: 'newest', label: 'Newest' },
-];
+] as const;
 
 export default function StoresDirectoryPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+    <Suspense fallback={<StoresDirectorySkeleton />}>
       <DirectoryInner />
     </Suspense>
   );
@@ -37,6 +39,7 @@ export default function StoresDirectoryPage() {
 function DirectoryInner() {
   const params = useSearchParams();
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
   const { user } = useAuth();
   const [stores, setStores] = useState<StoreWithPreviews[]>([]);
   const [meta, setMeta] = useState<{ total: number; totalPages: number } | null>(null);
@@ -44,11 +47,21 @@ function DirectoryInner() {
   const [error, setError] = useState<string | null>(null);
   const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
 
+  const urlQuery = params.get('q') ?? '';
+  const [searchDraft, setSearchDraft] = useState(urlQuery);
+
+  useEffect(() => {
+    setSearchDraft(urlQuery);
+  }, [urlQuery]);
+
   const page = Number(params.get('page') ?? '1') || 1;
+  const activeSort = params.get('sort') ?? 'featured';
   const activeCategoryId = params.get('categoryId') ?? '';
   const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === activeCategoryId);
   const activeSubcategoryId = params.get('subcategoryId') ?? '';
   const activeMinRating = params.get('minRating') ?? '';
+
+  const paramString = params.toString();
 
   const load = useCallback(() => {
     setLoading(true);
@@ -62,16 +75,20 @@ function DirectoryInner() {
       page: String(page),
       limit: '24',
     })
-      .then(({ data, meta }) => {
+      .then(({ data, meta: responseMeta }) => {
         setStores(data);
-        setMeta(meta ? { total: meta.total, totalPages: meta.totalPages } : null);
+        setMeta(
+          responseMeta
+            ? { total: responseMeta.total, totalPages: responseMeta.totalPages }
+            : null,
+        );
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : 'The stores directory is unavailable.'),
       )
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.toString(), page]);
+  }, [paramString, page]);
 
   useEffect(() => {
     void load();
@@ -95,12 +112,6 @@ function DirectoryInner() {
     };
   }, [user]);
 
-  // SEO (Backlog #7, 2026-12-07): sync a schema.org/ItemList block to the
-  // CURRENT directory results so crawlers see store names, canonical store
-  // URLs and ratings instead of the bare static shell. Null while loading so
-  // a stale block from a previous filter never lingers. Canonical stays
-  // "/stores" (static metadata) — filtered variants intentionally canonicalize
-  // to the clean URL; this block only DESCRIBES what the page currently shows.
   useSeoHead({
     jsonLd:
       stores.length > 0
@@ -118,65 +129,127 @@ function DirectoryInner() {
       if (v) sp.set(k, v);
       else sp.delete(k);
     }
-    return `/stores?${sp.toString()}`;
+    const qs = sp.toString();
+    return qs ? `/stores?${qs}` : '/stores';
   }
 
+  const hasFilters = Boolean(
+    urlQuery || activeCategoryId || activeSubcategoryId || activeMinRating,
+  );
+
   return (
-    <div className="py-6">
+    <div className="py-4 pb-16">
       {/* Header band: the H1 is the LCP element on this text-only band, so it
-          paints statically from first byte; only the subcopy and search form
-          play the entrance (same LCP rule as the homepage hero). */}
-      <header className="rounded-2xl bg-ink px-6 py-10 text-white sm:px-10">
-        <h1 className="font-display text-[28px] font-semibold tracking-tight sm:text-3xl">Browse All Stores</h1>
-        <p
-          data-hero
-          style={{ '--motion-delay': '90ms' } as React.CSSProperties}
-          className="mt-2 max-w-xl text-sm text-zinc-300"
-        >
-          Every store on the marketplace, independently owned. Search by name, category, or the
-          products they sell, then follow your favorites.
-        </p>
-        <form
-          data-hero
-          style={{ '--motion-delay': '170ms' } as React.CSSProperties}
-          key={params.get('q') ?? ''}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = new FormData(e.currentTarget).get('q');
-            router.push(buildHref({ q: typeof q === 'string' && q.trim() ? q.trim() : '', page: '' }));
-          }}
-          className="mt-6 flex max-w-xl gap-2"
-        >
-          <input
-            type="search"
-            name="q"
-            defaultValue={params.get('q') ?? ''}
-            placeholder="Search stores, brands, or products they sell…"
-            className="h-11 flex-1 rounded-lg border-0 bg-white px-4 text-sm text-zinc-900 placeholder:text-zinc-500 shadow-sm outline-none focus:ring-2 focus:ring-accent/40"
-            aria-label="Search stores"
-          />
-          <button
-            type="submit"
-            className="press h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+          paints statically from first byte; subcopy and search form play the entrance. */}
+      <header className="relative overflow-hidden rounded-2xl bg-ink px-6 py-6 text-white sm:px-8 sm:py-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-accent/25 blur-3xl"
+        />
+        <div className="relative max-w-2xl">
+          <p className="text-xs font-medium text-teal-300">
+            Independent storefronts · Curated marketplace directory
+          </p>
+          <h1 className="mt-2 font-display text-[30px] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+            Browse all stores
+          </h1>
+          <p
+            data-hero
+            style={{ '--motion-delay': '80ms' } as React.CSSProperties}
+            className="mt-2.5 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base"
           >
-            Search
-          </button>
-        </form>
+            Every storefront is independently owned. Search by store name, category, or the
+            products they craft, then follow your favorites.
+          </p>
+
+          <form
+            data-hero
+            style={{ '--motion-delay': '150ms' } as React.CSSProperties}
+            onSubmit={(e) => {
+              e.preventDefault();
+              router.push(buildHref({ q: searchDraft.trim(), page: '' }));
+            }}
+            className="mt-4 flex max-w-xl items-center gap-2"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                aria-hidden
+              />
+              <input
+                type="search"
+                name="q"
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
+                placeholder="Search stores, brands, or products they sell…"
+                className="h-11 w-full rounded-lg border-0 bg-white pr-9 pl-10 text-sm text-zinc-900 placeholder:text-zinc-500 shadow-sm outline-none focus:ring-2 focus:ring-accent"
+                aria-label="Search stores"
+              />
+              {searchDraft && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchDraft('');
+                    if (urlQuery) router.push(buildHref({ q: '', page: '' }));
+                  }}
+                  aria-label="Clear store search"
+                  className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              )}
+            </div>
+            <button
+              type="submit"
+              className="btn-motion press h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-white whitespace-nowrap hover:bg-accent-strong"
+            >
+              Search
+            </button>
+          </form>
+        </div>
       </header>
 
-      {/* Sort tabs + Secondary filters (PRD 3.1: Subcategory & Min Rating) */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex flex-wrap gap-2" aria-label="Sort stores">
+      {/* Single-row scrollable category rail (replaces noisy multi-row pill wrap) */}
+      <div className="mt-4 border-b border-zinc-200">
+        <nav
+          aria-label="Filter stores by category"
+          className="-mb-px flex items-center gap-1 overflow-x-auto pr-8 pb-0"
+        >
+          <CategoryTab
+            href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
+            active={!activeCategoryId}
+            label="All stores"
+            reducedMotion={Boolean(prefersReducedMotion)}
+          />
+          {BUSINESS_TAXONOMY.map((c) => (
+            <CategoryTab
+              key={c.id}
+              href={buildHref({ categoryId: c.id, subcategoryId: '', page: '' })}
+              active={activeCategoryId === c.id}
+              label={c.name}
+              reducedMotion={Boolean(prefersReducedMotion)}
+            />
+          ))}
+        </nav>
+      </div>
+
+      {/* Segmented sort switcher + secondary refinements */}
+      <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <nav
+          aria-label="Sort stores"
+          className="inline-flex items-center gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1"
+        >
           {SORTS.map((s) => {
-            const active = (params.get('sort') ?? 'featured') === s.value;
+            const active = activeSort === s.value;
             return (
               <Link
                 key={s.value}
                 href={buildHref({ sort: s.value, page: '' })}
+                aria-current={active ? 'page' : undefined}
                 className={
                   active
-                    ? 'rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white'
-                    : 'rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50'
+                    ? 'rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-xs whitespace-nowrap shrink-0'
+                    : 'rounded-md px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:text-zinc-950 whitespace-nowrap shrink-0'
                 }
               >
                 {s.label}
@@ -186,12 +259,16 @@ function DirectoryInner() {
         </nav>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500">
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+            Refine
+          </span>
           {activeCategory && activeCategory.subcategories.length > 0 && (
             <select
               aria-label="Filter by subcategory"
               value={activeSubcategoryId}
               onChange={(e) => router.push(buildHref({ subcategoryId: e.target.value, page: '' }))}
-              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-ink"
+              className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 outline-none focus:border-ink"
             >
               <option value="">All subcategories</option>
               {activeCategory.subcategories.map((sub) => (
@@ -205,17 +282,17 @@ function DirectoryInner() {
             aria-label="Filter by minimum rating"
             value={activeMinRating}
             onChange={(e) => router.push(buildHref({ minRating: e.target.value, page: '' }))}
-            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-ink"
+            className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 outline-none focus:border-ink"
           >
             <option value="">Any rating</option>
             <option value="4.5">4.5 &amp; up</option>
             <option value="4">4.0 &amp; up</option>
             <option value="3">3.0 &amp; up</option>
           </select>
-          {(params.get('q') || activeCategoryId || activeSubcategoryId || activeMinRating) && (
+          {hasFilters && (
             <Link
               href="/stores"
-              className="text-xs font-medium text-accent hover:text-accent-strong"
+              className="btn-motion rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-accent hover:border-accent-border hover:bg-accent-soft whitespace-nowrap"
             >
               Reset filters
             </Link>
@@ -223,37 +300,7 @@ function DirectoryInner() {
         </div>
       </div>
 
-      {/* Category chips — PRD 3.5 taxonomy */}
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        <Link
-          href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
-          className={
-            !activeCategoryId
-              ? 'rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-              : 'rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
-          }
-        >
-          All
-        </Link>
-        {BUSINESS_TAXONOMY.map((c) => {
-          const active = activeCategoryId === c.id;
-          return (
-            <Link
-              key={c.id}
-              href={buildHref({ categoryId: c.id, subcategoryId: '', page: '' })}
-              className={
-                active
-                  ? 'rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white'
-                  : 'rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-600 hover:bg-zinc-50'
-              }
-            >
-              {c.name}
-            </Link>
-          );
-        })}
-      </div>
-
-      {loading && <Skeleton className="mt-8 h-96 w-full" />}
+      {loading && <StoresDirectoryGridSkeleton />}
       {!loading && error && (
         <div className="mt-8">
           <ErrorState message={error} />
@@ -263,16 +310,19 @@ function DirectoryInner() {
         <div className="mt-8">
           <EmptyState
             title="No stores found"
-            description="No stores match your search yet. New stores open every day — try another category or reset your filters."
+            description="No stores match your filters yet. Try choosing another category or resetting your search."
           />
         </div>
       )}
       {!loading && !error && stores.length > 0 && (
         <>
-          <p className="mt-6 text-sm text-zinc-500">
-            {formatCountLabel(meta?.total ?? stores.length, 'store')}
-          </p>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+            <span className="tabular-nums font-medium">
+              {formatCountLabel(meta?.total ?? stores.length, 'store')}
+              {activeCategory ? ` in ${activeCategory.name}` : ''}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {stores.map((store, i) => (
               <Reveal key={store.id} index={i} className="h-full">
                 <StoreCard
@@ -295,18 +345,18 @@ function DirectoryInner() {
               {page > 1 && (
                 <Link
                   href={buildHref({ page: String(page - 1) })}
-                  className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                  className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                 >
                   ← Previous
                 </Link>
               )}
-              <span className="text-sm text-zinc-500">
+              <span className="text-sm text-zinc-500 tabular-nums">
                 Page {page} of {meta?.totalPages ?? 1}
               </span>
               {page < (meta?.totalPages ?? 1) && (
                 <Link
                   href={buildHref({ page: String(page + 1) })}
-                  className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm hover:bg-zinc-50"
+                  className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                 >
                   Next →
                 </Link>
@@ -315,6 +365,74 @@ function DirectoryInner() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function CategoryTab({
+  href,
+  active,
+  label,
+  reducedMotion,
+}: {
+  href: string;
+  active: boolean;
+  label: string;
+  reducedMotion: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={
+        active
+          ? 'relative inline-flex items-center px-3 py-2.5 text-sm font-semibold text-zinc-950 whitespace-nowrap shrink-0'
+          : 'relative inline-flex items-center px-3 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 whitespace-nowrap shrink-0'
+      }
+    >
+      {label}
+      {active && (
+        <motion.span
+          layoutId={reducedMotion ? undefined : 'stores-category-tab-underline'}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute right-2 bottom-0 left-2 h-0.5 rounded-full bg-accent"
+        />
+      )}
+    </Link>
+  );
+}
+
+function StoresDirectoryGridSkeleton() {
+  return (
+    <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[...Array(8)].map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+          <Skeleton className="h-28 w-full rounded-none" />
+          <div className="p-4 pt-6">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-2 h-5 w-2/3" />
+            <Skeleton className="mt-2 h-3.5 w-full" />
+            <div className="mt-3 grid grid-cols-4 gap-1.5">
+              {[...Array(4)].map((__, j) => (
+                <Skeleton key={j} className="aspect-square w-full rounded-md" />
+              ))}
+            </div>
+            <div className="mt-4 flex gap-2">
+              <Skeleton className="h-9 flex-1 rounded-lg" />
+              <Skeleton className="h-9 w-20 rounded-lg" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StoresDirectorySkeleton() {
+  return (
+    <div className="py-4 pb-16">
+      <Skeleton className="h-52 w-full rounded-2xl" />
+      <StoresDirectoryGridSkeleton />
     </div>
   );
 }
