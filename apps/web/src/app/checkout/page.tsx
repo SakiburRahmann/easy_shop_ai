@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Banknote, Check, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Banknote, Check, ChevronDown, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
+import type { CartDTO, CartItemDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
@@ -39,6 +40,7 @@ import { getCheckoutPaymentStepNumber, sortAddressesDefaultFirst } from '@/featu
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
+import { ProductThumb } from '@/features/commerce/components/cart-parts';
 import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
 import { Button, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Textarea } from '@/features/commerce/components/primitives';
 import { SignInPanel } from '@/features/commerce/components/sign-in-panel';
@@ -72,6 +74,7 @@ function CheckoutView() {
   const [notes, setNotes] = useState('');
   const [formErrors, setFormErrors] = useState<{ address: FieldErrors; card: FieldErrors }>({ address: {}, card: {} });
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [slotBusyId, setSlotBusyId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
@@ -92,6 +95,18 @@ function CheckoutView() {
     }
     setHydratedPromoStorage(true);
   }, []);
+
+  // The banner sits at the top of the page while "Place order" is at the end
+  // of the form, so a shopper who submits from there would never see it. Bring
+  // it into view and hand it focus (screen readers announce role="alert", the
+  // focus makes the context clear).
+  useEffect(() => {
+    if (!error) return;
+    const banner = errorRef.current;
+    if (!banner) return;
+    banner.scrollIntoView({ block: 'center', behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+    banner.focus({ preventScroll: true });
+  }, [error, prefersReducedMotion]);
 
   const missingSlots = itemsMissingServiceSlot(cart.items);
   const isEmpty = cart.items.length === 0;
@@ -259,7 +274,19 @@ function CheckoutView() {
 
   return (
     <>
-      <PageHeader eyebrow="Checkout" title="Almost yours" description="One checkout for every store in your cart. Each store receives its own order." />
+      <PageHeader
+        eyebrow="Checkout"
+        title="Almost yours"
+        description="One checkout for every store in your cart. Each store receives its own order."
+        actions={
+          <Link
+            href="/cart"
+            className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 hover:border-zinc-400 hover:bg-zinc-50"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Return to cart
+          </Link>
+        }
+      />
       {showSkeleton ? (
         <LoadingBlock label="Loading checkout" rows={3} />
       ) : isEmpty ? (
@@ -268,24 +295,72 @@ function CheckoutView() {
           title="Your cart is empty"
           description="Add something from the marketplace before checking out."
           action={
-            <Link href="/" className="btn-motion inline-flex items-center gap-2 rounded-lg bg-stone-950 px-5 py-2.5 text-sm font-medium text-white hover:bg-stone-800">
+            <Link
+              href="/"
+              className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+            >
               Browse the marketplace
             </Link>
           }
         />
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="space-y-6">
-            {error ? <ErrorState message={error} /> : null}
+            {/* Sticky: the place-order button lives in the summary column, often
+                below the fold from the section that raised the error, so the
+                message pins under the site header until it is resolved. The
+                wrapper paints the page background so the cards it floats over
+                do not show around the banner. */}
+            {error ? (
+              <div
+                ref={errorRef}
+                className="sticky top-20 z-10 -mx-2 rounded-lg bg-[var(--background,#fafafa)] px-2 py-2 outline-none"
+                tabIndex={-1}
+              >
+                <ErrorState message={error} />
+              </div>
+            ) : null}
 
-            <motion.section {...stepMotion(0)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+            {/* Shopify-style collapsed summary: on phones the full summary with
+                the pay button is at the end of the page, so the total and the
+                items stay one tap away at the top. */}
+            <details className="rounded-lg border border-zinc-200 bg-white lg:hidden">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
+                    <ChevronDown className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200 [details[open]_&]:rotate-180" aria-hidden />
+                    Order summary
+                  </span>
+                  <span className="pl-6 text-xs text-zinc-500 tabular-nums">
+                    {pluralize(cart.totals.itemCount, 'item')} · {pluralize(cart.stores.length, 'store')}
+                  </span>
+                </span>
+                <span className="shrink-0 text-base font-semibold text-zinc-900 tabular-nums">{formatMoney(payableTotal)}</span>
+              </summary>
+              <div className="space-y-5 border-t border-zinc-100 px-5 py-4">
+                {cart.stores.map((group) => (
+                  <div key={group.store.id}>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{group.store.name}</p>
+                    <SummaryItems items={group.items} currency={currencyOf(group.store.id)} />
+                  </div>
+                ))}
+                <SummaryTotals
+                  cart={cart}
+                  codeDiscountCents={codeDiscountCents}
+                  payableTotal={payableTotal}
+                  className="border-t border-zinc-100 pt-4"
+                />
+              </div>
+            </details>
+
+            <motion.section {...stepMotion(0)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
               <SectionTitle step={1} title="Account" />
               {user ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-stone-700">
-                    Signed in as <span className="font-medium text-stone-950">{profile?.email ?? user.email}</span>
+                  <p className="text-sm text-zinc-700">
+                    Signed in as <span className="font-medium text-zinc-900">{profile?.email ?? user.email}</span>
                   </p>
-                  <p className="text-xs text-stone-500">Order updates and digital downloads are saved to this account.</p>
+                  <p className="text-xs text-zinc-500">Order updates and digital downloads are saved to this account.</p>
                 </div>
               ) : (
                 <SignInPanel
@@ -295,16 +370,16 @@ function CheckoutView() {
               )}
             </motion.section>
 
-            <motion.section {...stepMotion(0.05)} id="checkout-address" className="scroll-mt-24 rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.05)} id="checkout-address" className="scroll-mt-24 rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
               <SectionTitle step={2} title={needsShipping ? 'Shipping address' : 'Delivery details'} />
               {!needsShipping ? (
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-zinc-600">
                   Nothing in this cart ships: digital items are delivered as download links and services are booked for a time.
                   No address is needed.
                 </p>
               ) : savedAddresses.length > 0 ? (
                 <>
-                  <div className="mb-4 inline-flex rounded-lg bg-stone-100 p-1" role="tablist" aria-label="Address source">
+                  <div className="mb-4 inline-flex rounded-lg bg-zinc-100 p-1" role="tablist" aria-label="Address source">
                     <Tab active={addressMode === 'saved'} onClick={() => setAddressMode('saved')}>
                       Saved addresses
                     </Tab>
@@ -317,24 +392,24 @@ function CheckoutView() {
                       {savedAddresses.map((address) => (
                         <li key={address.id ?? address.line1}>
                           <label
-                            className={`flex cursor-pointer gap-3 rounded-xl border p-4 text-sm transition ${
-                              selectedAddressId === address.id ? 'border-stone-950 bg-stone-50' : 'border-stone-200 hover:border-stone-400'
+                            className={`flex cursor-pointer gap-3 rounded-lg border p-4 text-sm transition ${
+                              selectedAddressId === address.id ? 'border-ink bg-zinc-50' : 'border-zinc-200 hover:border-zinc-400'
                             }`}
                           >
                             <input
                               type="radio"
                               name="saved-address"
-                              className="mt-1 accent-stone-900"
+                              className="mt-1 accent-ink"
                               checked={selectedAddressId === address.id}
                               onChange={() => setSelectedAddressId(address.id ?? '')}
                             />
                             <span>
-                              <span className="block font-medium text-stone-950">
+                              <span className="block font-medium text-zinc-900">
                                 {address.label}
-                                {address.isDefault ? <span className="ml-2 text-xs font-normal text-stone-500">Default</span> : null}
+                                {address.isDefault ? <span className="ml-2 text-xs font-normal text-zinc-500">Default</span> : null}
                               </span>
                               {formatAddressLines(address).map((line) => (
-                                <span key={line} className="block text-stone-600">
+                                <span key={line} className="block text-zinc-600">
                                   {line}
                                 </span>
                               ))}
@@ -358,12 +433,12 @@ function CheckoutView() {
                     submitLabel="Use this address"
                     showDefaultToggle={false}
                   />
-                  <label className="mt-4 flex items-center gap-2 text-sm text-stone-700">
-                    <input type="checkbox" className="h-4 w-4 accent-stone-900" checked={saveNewAddress} onChange={(e) => setSaveNewAddress(e.target.checked)} />
+                  <label className="mt-4 flex items-center gap-2 text-sm text-zinc-700">
+                    <input type="checkbox" className="h-4 w-4 accent-ink" checked={saveNewAddress} onChange={(e) => setSaveNewAddress(e.target.checked)} />
                     Save this address to my account
                   </label>
                   {parseAddress(draft) ? (
-                    <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                       Delivering to: {formatAddressLines(draft as Address).join(' · ')}
                     </p>
                   ) : null}
@@ -372,14 +447,14 @@ function CheckoutView() {
             </motion.section>
 
             {hasServiceItems ? (
-              <motion.section {...stepMotion(0.09)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+              <motion.section {...stepMotion(0.09)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
                 <SectionTitle step={3} title="Appointments" />
                 <div className="space-y-4">
                   {cart.items
                     .filter((item) => item.fulfillmentType === 'service')
                     .map((item) => (
                       <div key={item.id}>
-                        <p className="mb-2 text-sm font-medium text-stone-950">{item.product.title}</p>
+                        <p className="mb-2 text-sm font-medium text-zinc-900">{item.product.title}</p>
                         <ServiceSlotPicker
                           productId={item.productId}
                           selected={(item.serviceSlot as unknown as CartServiceSlot | null) ?? null}
@@ -397,9 +472,9 @@ function CheckoutView() {
               </motion.section>
             ) : null}
 
-            <motion.section {...stepMotion(0.12)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.12)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
               <SectionTitle step={paymentStepNumber} title="Payment" />
-              <p className="mb-4 text-xs text-stone-500">Payments on EasyShop AI are simulated: no real charge is made and no card data leaves this page.</p>
+              <p className="mb-4 text-xs text-zinc-500">Payments on EasyShop AI are simulated: no real charge is made and no card data leaves this page.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <PaymentOption
                   active={paymentMethod === 'cod'}
@@ -424,7 +499,7 @@ function CheckoutView() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-4 space-y-4 rounded-lg border border-stone-200 bg-stone-50 p-4"
+                    className="mt-4 space-y-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4"
                   >
                   <Field label="Card number" htmlFor="card-number" error={formErrors.card.number}>
                     <Input
@@ -473,19 +548,19 @@ function CheckoutView() {
                       />
                     </Field>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
                     <span>
                       {cardBrand(card.number) === 'other' ? 'Test card' : cardBrand(card.number).toUpperCase()} ·{' '}
                       <button
                         type="button"
-                        className="underline underline-offset-4 hover:text-stone-900"
+                        className="link-underline font-medium text-accent hover:text-accent-strong"
                         onClick={() => setCard((current) => ({ ...current, number: TEST_CARD_NUMBER }))}
                       >
                         Use the test card 4242…
                       </button>
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Lock className="h-3.5 w-3.5" /> Simulated payment
+                      <Lock className="h-3.5 w-3.5" aria-hidden /> Simulated payment
                     </span>
                   </div>
                   </motion.div>
@@ -493,7 +568,7 @@ function CheckoutView() {
               </AnimatePresence>
             </motion.section>
 
-            <motion.section {...stepMotion(0.15)} className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.15)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
               <SectionTitle step={paymentStepNumber + 1} title="Order notes" optional />
               <Field hint="Shared with every store in this order.">
                 <Textarea value={notes} maxLength={1000} placeholder="Delivery instructions, gift notes, …" onChange={(e) => setNotes(e.target.value)} />
@@ -502,27 +577,16 @@ function CheckoutView() {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <motion.div {...stepMotion(0.08)} className="rounded-lg border border-stone-200 bg-white p-6">
-              <h2 className="font-serif text-xl text-stone-950">Order summary</h2>
+            <motion.div {...stepMotion(0.08)} className="rounded-lg border border-zinc-200 bg-white p-6">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-900">Order summary</h2>
               <div className="mt-4 max-h-80 space-y-5 overflow-y-auto pr-1">
                 {cart.stores.map((group) => {
                   const currency = currencyOf(group.store.id);
                   const discount = discounts[group.store.id];
                   return (
                     <div key={group.store.id}>
-                      <p className="text-xs font-medium uppercase tracking-wider text-stone-500">{group.store.name}</p>
-                      <ul className="mt-2 space-y-1">
-                        {group.items.map((item) => (
-                          <li key={item.id} className="flex items-start justify-between gap-3 text-sm">
-                            <span className="min-w-0 text-stone-700">
-                              <span className="truncate">{item.product.title}</span>
-                              {item.variant ? <span className="text-stone-500"> · {item.variant.title}</span> : null}{' '}
-                              <span className="text-stone-500">× {item.quantity}</span>
-                            </span>
-                            <span className="shrink-0 tabular-nums text-stone-900">{formatMoney(item.lineTotalCents, currency)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{group.store.name}</p>
+                      <SummaryItems items={group.items} currency={currency} />
                       <Field
                         label="Discount code"
                         hint={
@@ -571,36 +635,29 @@ function CheckoutView() {
                       </Field>
                       {discount?.status === 'valid' ? (
                         <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                          <Check className="h-3.5 w-3.5" /> {discount.code} saves {formatMoney(discount.discountCents ?? 0, currency)}
+                          <Check className="h-3.5 w-3.5" aria-hidden /> {discount.code} saves {formatMoney(discount.discountCents ?? 0, currency)}
                         </p>
                       ) : null}
                     </div>
                   );
                 })}
               </div>
-              <dl className="mt-4 space-y-2 border-t border-stone-200 pt-4 text-sm">
-                <Row label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
-                {cart.totals.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" /> : null}
-                {codeDiscountCents > 0 ? (
-                  <Row label={cart.totals.discountCents > 0 ? 'Promo codes' : 'Discount'} value={formatSignedMoney(-codeDiscountCents)} valueClass="text-emerald-700" />
-                ) : null}
-                <Row label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
-                {cart.totals.taxCents > 0 ? <Row label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
-                <div className="flex items-center justify-between border-t border-stone-200 pt-3 text-base font-semibold text-stone-950">
-                  <dt>Total</dt>
-                  <dd className="tabular-nums">{formatMoney(payableTotal)}</dd>
-                </div>
-              </dl>
+              <SummaryTotals
+                cart={cart}
+                codeDiscountCents={codeDiscountCents}
+                payableTotal={payableTotal}
+                className="mt-4 border-t border-zinc-200 pt-4"
+              />
               <Button size="lg" className="mt-5 w-full" onClick={() => void placeOrder()} loading={submitting}>
                 {paymentMethod === 'simulated_card' ? `Pay ${formatMoney(payableTotal)}` : `Place order · ${formatMoney(payableTotal)}`}
               </Button>
-              <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-stone-500">
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-zinc-500">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 Prices, stock and totals are verified by the server when the order is placed. Submitting twice creates only one
                 order per store.
               </p>
               <div className="mt-3 text-center">
-                <Link href="/cart" className="link-underline text-xs text-stone-600 hover:text-stone-950">
+                <Link href="/cart" className="link-underline text-xs font-medium text-zinc-600 hover:text-zinc-900">
                   Back to cart
                 </Link>
               </div>
@@ -612,14 +669,63 @@ function CheckoutView() {
   );
 }
 
+/** Line items of one store as shown in both order summaries, with thumbnails. */
+function SummaryItems({ items, currency }: { items: CartItemDTO[]; currency?: string | null }) {
+  return (
+    <ul className="mt-3 space-y-3">
+      {items.map((item) => (
+        <li key={item.id} className="flex items-start gap-3 text-sm">
+          <ProductThumb images={item.product.images} title={item.product.title} className="h-10 w-10" />
+          <span className="min-w-0 flex-1 text-zinc-700">
+            <span className="line-clamp-2 break-words leading-5">{item.product.title}</span>
+            {item.variant ? <span className="block truncate text-zinc-500">{item.variant.title}</span> : null}
+            <span className="text-zinc-500 tabular-nums">× {item.quantity}</span>
+          </span>
+          <span className="shrink-0 tabular-nums text-zinc-900">{formatMoney(item.lineTotalCents, currency)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Subtotal → total block shared by the desktop summary card and the phone
+ *  summary, so the total shown on the collapsed phone header is explained. */
+function SummaryTotals({
+  cart,
+  codeDiscountCents,
+  payableTotal,
+  className = '',
+}: {
+  cart: CartDTO;
+  codeDiscountCents: number;
+  payableTotal: number;
+  className?: string;
+}) {
+  return (
+    <dl className={`space-y-2 text-sm ${className}`}>
+      <Row label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
+      {cart.totals.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-cart.totals.discountCents)} valueClass="text-emerald-700" /> : null}
+      {codeDiscountCents > 0 ? (
+        <Row label={cart.totals.discountCents > 0 ? 'Promo codes' : 'Discount'} value={formatSignedMoney(-codeDiscountCents)} valueClass="text-emerald-700" />
+      ) : null}
+      <Row label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
+      {cart.totals.taxCents > 0 ? <Row label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
+      <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-semibold text-zinc-900">
+        <dt>Total</dt>
+        <dd className="tabular-nums">{formatMoney(payableTotal)}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function SectionTitle({ step, title, optional = false }: { step: number; title: string; optional?: boolean }) {
   return (
-    <h2 className="mb-4 flex items-center gap-3 font-serif text-lg text-stone-950">
-      <span className="grid h-7 w-7 place-items-center rounded-md bg-stone-950 text-xs font-semibold tabular-nums text-white">
+    <h2 className="mb-4 flex items-center gap-3 font-display text-lg font-semibold tracking-tight text-zinc-900">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold tabular-nums text-white">
         {step}
       </span>
       {title}
-      {optional ? <span className="text-xs font-normal text-stone-500">Optional</span> : null}
+      {optional ? <span className="text-xs font-normal text-zinc-500">Optional</span> : null}
     </h2>
   );
 }
@@ -631,8 +737,8 @@ function Tab({ active, onClick, children }: { active: boolean; onClick: () => vo
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`btn-motion rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
-        active ? 'bg-white text-stone-950 shadow-xs' : 'text-stone-600 hover:text-stone-950'
+      className={`btn-motion focus-visible:outline-2 focus-visible:outline-accent rounded-md px-3.5 py-1.5 text-xs font-medium transition ${
+        active ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
       }`}
     >
       {children}
@@ -646,23 +752,33 @@ function PaymentOption({ active, onClick, icon, title, description }: { active: 
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`btn-motion rounded-lg border p-4 text-left transition ${
-        active ? 'border-stone-950 bg-stone-50 ring-1 ring-stone-950' : 'border-stone-200 hover:border-stone-400'
+      className={`btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent flex items-start gap-3 rounded-lg border p-4 text-left transition ${
+        active ? 'border-ink bg-zinc-50 ring-1 ring-ink' : 'border-zinc-200 hover:border-zinc-400'
       }`}
     >
-      <span className="flex items-center gap-2 text-sm font-medium text-stone-950">
+      <span className="mt-0.5 text-zinc-700" aria-hidden>
         {icon}
-        {title}
       </span>
-      <span className="mt-1 block text-xs text-stone-600">{description}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-zinc-900">{title}</span>
+        <span className="mt-1 block text-xs text-zinc-600">{description}</span>
+      </span>
+      <span
+        className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
+          active ? 'border-ink' : 'border-zinc-300'
+        }`}
+        aria-hidden
+      >
+        {active ? <span className="h-2 w-2 rounded-full bg-ink" /> : null}
+      </span>
     </button>
   );
 }
 
-function Row({ label, value, valueClass = 'text-stone-900' }: { label: string; value: string; valueClass?: string }) {
+function Row({ label, value, valueClass = 'text-zinc-900' }: { label: string; value: string; valueClass?: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <dt className="text-stone-600">{label}</dt>
+      <dt className="text-zinc-600">{label}</dt>
       <dd className={`tabular-nums ${valueClass}`}>{value}</dd>
     </div>
   );

@@ -95,7 +95,7 @@ export function ServiceSlotPicker({
     );
   } else if (!product) {
     body = (
-      <p className="flex items-center gap-2 text-sm text-stone-500">
+      <p className="flex items-center gap-2 text-sm text-zinc-500">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading available times…
       </p>
     );
@@ -122,8 +122,9 @@ export function ServiceSlotPicker({
                 setPicked(next);
                 void onConfirm(next);
               }}
-              className={`rounded-xl border px-3 py-2 text-left text-xs transition disabled:opacity-50 ${
-                active ? 'border-stone-950 bg-stone-950 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-500'
+              aria-pressed={active}
+              className={`btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-lg border px-3 py-2 text-left text-xs transition disabled:pointer-events-none disabled:opacity-50 ${
+                active ? 'border-ink bg-ink text-white' : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500'
               }`}
             >
               {dayLabel ? <span className="block font-medium">{dayLabel}</span> : null}
@@ -161,8 +162,8 @@ export function ServiceSlotPicker({
   }
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4">
-      <p className="mb-3 flex items-center gap-2 text-sm font-medium text-stone-900">
+    <div className="rounded-lg border border-zinc-200 bg-white p-4">
+      <p className="mb-3 flex items-center gap-2 text-sm font-medium text-zinc-900">
         <CalendarClock className="h-4 w-4" />
         {selected ? `Booked: ${formatServiceSlot(selected)}` : 'Choose a date and time'}
       </p>
@@ -173,7 +174,7 @@ export function ServiceSlotPicker({
         </p>
       ) : null}
       {slots.length === 0 && !loadError && product ? (
-        <p className="mt-3 text-xs text-stone-500">This service takes about {duration} minutes. The store confirms the exact time if needed.</p>
+        <p className="mt-3 text-xs text-zinc-500">This service takes about {duration} minutes. The store confirms the exact time if needed.</p>
       ) : null}
     </div>
   );
