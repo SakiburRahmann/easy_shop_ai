@@ -135,7 +135,7 @@ function SiteFooter() {
           <p className="text-xs text-zinc-500">
             © {year} EasyShop AI — marketplace, storefronts &amp; agentic AI.
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-500">
             Built for sellers. Powered by store AIs that actually answer.
           </p>
         </div>

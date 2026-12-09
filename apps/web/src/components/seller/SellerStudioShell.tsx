@@ -559,7 +559,7 @@ export function SellerStudioShell({
                 <button
                   type="button"
                   onClick={() => setShowAuthPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-500 hover:text-zinc-700 cursor-pointer"
                   aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
                 >
                   {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -842,7 +842,7 @@ export function SellerStudioShell({
                   }}
                   aria-label="Jump to studio module"
                   placeholder="Jump to orders, products, AI…"
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-accent focus:bg-white"
+                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-accent focus:bg-white"
                 />
               </div>
               {jumpOpen ? (

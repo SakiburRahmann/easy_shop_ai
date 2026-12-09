@@ -319,7 +319,7 @@ export function ChatsModule({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search shopper or message..."
               aria-label="Search conversations"
-              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-ink focus:bg-white"
+              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-ink focus:bg-white"
             />
           </div>
 
@@ -429,7 +429,7 @@ export function ChatsModule({
                         transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
                         className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'}`}
                       >
-                        <span className="mb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
+                        <span className="mb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
                           {m.senderRole === 'customer'
                             ? 'Customer'
                             : m.senderRole === 'seller'
@@ -587,7 +587,7 @@ export function GrowthSeoModule({
         </div>
         <div className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-2.5">
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               SEO Readiness
             </div>
             <div className="text-sm font-semibold text-zinc-900 tabular-nums">
@@ -635,7 +635,7 @@ export function GrowthSeoModule({
           <label className="block space-y-1 text-xs font-medium text-zinc-800">
             <div className="flex items-center justify-between">
               <span>SEO Meta Title</span>
-              <span className="text-[11px] text-zinc-400 tabular-nums">{seoTitle.trim().length} / 65</span>
+              <span className="text-[11px] text-zinc-500 tabular-nums">{seoTitle.trim().length} / 65</span>
             </div>
             <input
               value={seoTitle}
@@ -647,7 +647,7 @@ export function GrowthSeoModule({
           <label className="block space-y-1 text-xs font-medium text-zinc-800">
             <div className="flex items-center justify-between">
               <span>SEO Meta Description</span>
-              <span className="text-[11px] text-zinc-400 tabular-nums">{seoDescription.trim().length} / 160</span>
+              <span className="text-[11px] text-zinc-500 tabular-nums">{seoDescription.trim().length} / 160</span>
             </div>
             <textarea
               rows={3}
@@ -700,7 +700,7 @@ export function GrowthSeoModule({
 
         <div className="lg:col-span-5 space-y-4">
           <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Google Search Snippet Preview
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-1">
@@ -718,7 +718,7 @@ export function GrowthSeoModule({
           </div>
 
           <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Live Social Share Preview
             </div>
             <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
@@ -732,13 +732,13 @@ export function GrowthSeoModule({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-xs text-zinc-400">
+                  <div className="flex h-full items-center justify-center text-xs text-zinc-500">
                     Add an OpenGraph image URL to preview
                   </div>
                 )}
               </div>
               <div className="p-4 space-y-1">
-                <div className="text-[11px] uppercase tracking-wider text-zinc-400">
+                <div className="text-[11px] uppercase tracking-wider text-zinc-500">
                   {SITE_ORIGIN.replace(/^https?:\/\//, '')}/store/{store.slug}
                 </div>
                 <div className="font-semibold text-sm text-zinc-900 line-clamp-1">{seoTitle}</div>
@@ -1016,7 +1016,7 @@ export function ContentsModule({
                       setBusy(false);
                     }
                   }}
-                  className="text-zinc-400 hover:text-red-600 disabled:opacity-40 cursor-pointer shrink-0 p-1"
+                  className="text-zinc-500 hover:text-red-600 disabled:opacity-40 cursor-pointer shrink-0 p-1"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -1146,7 +1146,7 @@ export function AnalyticsModule({
         <div className="rounded-xl border border-zinc-200 bg-white p-5">
           <div className="flex items-center justify-between text-xs text-zinc-500">
             <span>Avg. Order Value</span>
-            <span className="text-[10px] font-medium text-zinc-400">30d</span>
+            <span className="text-[10px] font-medium text-zinc-500">30d</span>
           </div>
           <div className="mt-1.5 text-2xl font-semibold text-zinc-900 tabular-nums">
             {formatMoneyCents(summary.averageOrderValueCents, store.currency)}
@@ -1223,7 +1223,7 @@ export function AnalyticsModule({
         <div className="lg:col-span-5 rounded-xl border border-zinc-200 bg-white p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-zinc-900">Conversion Funnel</h3>
-            <span className="text-[11px] text-zinc-400">Session to order</span>
+            <span className="text-[11px] text-zinc-500">Session to order</span>
           </div>
           {funnelSteps.map(({ label, val }, idx) => {
             const width =
@@ -1236,7 +1236,7 @@ export function AnalyticsModule({
                   <span className="text-zinc-600">{label}</span>
                   <span className="font-semibold text-zinc-900 tabular-nums">
                     {val.toLocaleString()}{' '}
-                    <span className="text-[10px] font-normal text-zinc-400">({pctOfTop})</span>
+                    <span className="text-[10px] font-normal text-zinc-500">({pctOfTop})</span>
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
@@ -1259,7 +1259,7 @@ export function AnalyticsModule({
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3">
           <span className="text-sm font-semibold text-zinc-900">Top Products</span>
-          <span className="text-xs text-zinc-400 tabular-nums">
+          <span className="text-xs text-zinc-500 tabular-nums">
             {analytics.topProducts.length} ranked
           </span>
         </div>
@@ -1442,7 +1442,7 @@ export function NotificationsModule({
                     ) : null}
                   </div>
                   <p className="text-xs text-zinc-600">{n.body}</p>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-[11px] text-zinc-500">
                     {new Date(n.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -1808,7 +1808,7 @@ export function AgenticAiModule({
               </button>
             </div>
             {config.faqs.length === 0 ? (
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-zinc-500">
                 No training FAQs yet. Click Add FAQ to teach Store AI common customer answers.
               </p>
             ) : (
@@ -1846,7 +1846,7 @@ export function AgenticAiModule({
                           faqs: config.faqs.filter((_, i) => i !== idx),
                         })
                       }
-                      className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 cursor-pointer"
+                      className="rounded p-1 text-zinc-500 hover:bg-zinc-100 hover:text-red-600 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -2127,7 +2127,7 @@ export function OnlineStoreModule({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-semibold text-sm text-zinc-900">{tpl.name}</div>
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="text-[11px] text-zinc-500">
                           {tpl.theme.typography.displayFont} / {tpl.theme.typography.bodyFont}
                         </div>
                       </div>

@@ -77,7 +77,7 @@ export default function SellPage() {
         <p
           data-hero
           style={{ ['--motion-delay' as string]: '280ms' } as React.CSSProperties}
-          className="mt-6 text-xs text-zinc-400"
+          className="mt-6 text-xs text-zinc-500"
         >
           {AGENCY_TEMPLATES.length} curated storefront templates · {BUSINESS_TAXONOMY.length} business categories · no listing fees
         </p>
