@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -17,7 +16,8 @@ import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
-import { EmptyView, ErrorView, LoadingView, StoreCard } from '../components/UIKit';
+import { EmptyView, ErrorView, StoreCard } from '../components/UIKit';
+import { PressableScale, Reveal, StoreCardSkeleton } from '../components/Motion';
 
 type Props = NativeStackScreenProps<StoresStackParamList, 'StoresDirectory'>;
 
@@ -95,83 +95,93 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {(['featured', 'top_rated', 'most_followed', 'best_selling', 'newest'] as const).map((s) => (
-            <TouchableOpacity
+            <PressableScale
               key={s}
               style={[styles.chip, sort === s ? styles.chipActive : null]}
               onPress={() => setSort(s)}
+              accessibilityRole="button"
             >
               <Text style={[styles.chipText, sort === s ? { color: '#FFFFFF' } : null]}>
                 {s.replace('_', ' ')}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
           {MIN_RATINGS.map((mr) => {
             const active = minRating === mr.value;
             return (
-              <TouchableOpacity
+              <PressableScale
                 key={mr.label}
                 style={[styles.chip, active ? styles.chipActive : null]}
                 onPress={() => setMinRating(mr.value)}
+                accessibilityRole="button"
               >
                 <Text style={[styles.chipText, active ? { color: '#FFFFFF' } : null]}>
                   {mr.label}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             );
           })}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          <TouchableOpacity
+          <PressableScale
             style={[styles.chip, !categoryId ? styles.chipActive : null]}
             onPress={() => {
               setCategoryId(undefined);
               setSubcategoryId(undefined);
             }}
+            accessibilityRole="button"
           >
             <Text style={[styles.chipText, !categoryId ? { color: '#FFFFFF' } : null]}>All Verticals</Text>
-          </TouchableOpacity>
+          </PressableScale>
           {BUSINESS_TAXONOMY.map((c) => (
-            <TouchableOpacity
+            <PressableScale
               key={c.id}
               style={[styles.chip, categoryId === c.id ? styles.chipActive : null]}
               onPress={() => {
                 setCategoryId(categoryId === c.id ? undefined : c.id);
                 setSubcategoryId(undefined);
               }}
+              accessibilityRole="button"
             >
               <Text style={[styles.chipText, categoryId === c.id ? { color: '#FFFFFF' } : null]}>
                 {c.name}
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
           ))}
         </ScrollView>
         {activeCategory && activeCategory.subcategories.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-            <TouchableOpacity
+            <PressableScale
               style={[styles.chip, !subcategoryId ? styles.chipActive : null]}
               onPress={() => setSubcategoryId(undefined)}
+              accessibilityRole="button"
             >
               <Text style={[styles.chipText, !subcategoryId ? { color: '#FFFFFF' } : null]}>
                 All Subcategories
               </Text>
-            </TouchableOpacity>
+            </PressableScale>
             {activeCategory.subcategories.map((sub) => (
-              <TouchableOpacity
+              <PressableScale
                 key={sub.id}
                 style={[styles.chip, subcategoryId === sub.id ? styles.chipActive : null]}
                 onPress={() => setSubcategoryId(subcategoryId === sub.id ? undefined : sub.id)}
+                accessibilityRole="button"
               >
                 <Text style={[styles.chipText, subcategoryId === sub.id ? { color: '#FFFFFF' } : null]}>
                   {sub.name}
                 </Text>
-              </TouchableOpacity>
+              </PressableScale>
             ))}
           </ScrollView>
         )}
       </View>
 
       {loading && !stores.length ? (
-        <LoadingView label="Loading Stores Directory..." />
+        <View style={{ padding: 14 }}>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <StoreCardSkeleton key={i} />
+          ))}
+        </View>
       ) : error ? (
         <ErrorView message={error} onRetry={() => void loadStores()} />
       ) : (
@@ -195,15 +205,17 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
               }}
             />
           }
-          renderItem={({ item }) => (
-            <StoreCard
-              store={item}
-              isFollowing={followedStoreIds.includes(item.id)}
-              onToggleFollow={user ? () => void toggleFollowStore(item.id) : undefined}
-              onVisit={() =>
-                navigation.navigate('Storefront', { slug: item.slug, storeId: item.id })
-              }
-            />
+          renderItem={({ item, index }) => (
+            <Reveal index={index + 1}>
+              <StoreCard
+                store={item}
+                isFollowing={followedStoreIds.includes(item.id)}
+                onToggleFollow={user ? () => void toggleFollowStore(item.id) : undefined}
+                onVisit={() =>
+                  navigation.navigate('Storefront', { slug: item.slug, storeId: item.id })
+                }
+              />
+            </Reveal>
           )}
         />
       )}

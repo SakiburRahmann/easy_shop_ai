@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,6 +11,8 @@ import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
 import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { FadeInImage, PressableScale } from './Motion';
+import { fireHapticLight } from '../lib/haptics';
 
 export function LoadingView({ label = 'Loading...' }: { label?: string }) {
   return (
@@ -180,20 +181,25 @@ export function ProductCard({
   const imageUri = resolveProductImageUri(product.images);
 
   return (
-    <TouchableOpacity
+    <PressableScale
       style={[styles.productCard, compact ? styles.productCardCompact : null]}
-      onPress={onPress}
-      activeOpacity={0.86}
+      onPress={() => {
+        fireHapticLight();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={product.title}
     >
       <View style={styles.productImageWrap}>
-        <Image source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
+        <FadeInImage source={{ uri: imageUri }} style={styles.productImage} resizeMode="cover" />
         <View style={styles.cardActions}>
           {onToggleWishlist && (
             <TouchableOpacity
               style={styles.iconCircle}
-              onPress={onToggleWishlist}
+              onPress={() => {
+                fireHapticLight();
+                onToggleWishlist();
+              }}
               accessibilityLabel="Toggle wishlist"
             >
               <Heart
@@ -206,7 +212,10 @@ export function ProductCard({
           {onToggleCompare && (
             <TouchableOpacity
               style={[styles.iconCircle, isCompared ? { backgroundColor: COLORS.primary } : null]}
-              onPress={onToggleCompare}
+              onPress={() => {
+                fireHapticLight();
+                onToggleCompare();
+              }}
               accessibilityLabel="Toggle compare"
             >
               <Scale size={14} color={isCompared ? '#FFFFFF' : COLORS.ink} />
@@ -243,7 +252,7 @@ export function ProductCard({
           </Text>
         </View>
       </View>
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
@@ -261,13 +270,21 @@ export function StoreCard({
   const coverUri = resolveStoreCoverUri(store.coverUrl);
 
   return (
-    <View style={styles.storeCard}>
-      <Image source={{ uri: coverUri }} style={styles.storeCover} resizeMode="cover" />
+    <PressableScale
+      style={styles.storeCard}
+      onPress={() => {
+        fireHapticLight();
+        onVisit();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Visit ${store.name}`}
+    >
+      <FadeInImage source={{ uri: coverUri }} style={styles.storeCover} resizeMode="cover" />
       <View style={styles.storeBody}>
         <View style={styles.storeHeadRow}>
           <View style={styles.storeAvatar}>
             {store.logoUrl ? (
-              <Image source={{ uri: store.logoUrl }} style={styles.storeAvatarImg} />
+              <FadeInImage source={{ uri: store.logoUrl }} style={styles.storeAvatarImg} />
             ) : (
               <StoreIcon size={18} color={COLORS.primary} />
             )}
@@ -283,7 +300,10 @@ export function StoreCard({
           {onToggleFollow && (
             <TouchableOpacity
               style={[styles.followBtn, isFollowing ? styles.followBtnActive : null]}
-              onPress={onToggleFollow}
+              onPress={() => {
+                fireHapticLight();
+                onToggleFollow();
+              }}
             >
               <Text style={[styles.followText, isFollowing ? { color: '#FFFFFF' } : null]}>
                 {isFollowing ? 'Following' : 'Follow'}
@@ -296,11 +316,11 @@ export function StoreCard({
             {store.tagline}
           </Text>
         ) : null}
-        <TouchableOpacity style={styles.visitBtn} onPress={onVisit} accessibilityRole="button">
+        <View style={styles.visitBtn}>
           <Text style={styles.visitBtnText}>Visit Store</Text>
-        </TouchableOpacity>
+        </View>
       </View>
-    </View>
+    </PressableScale>
   );
 }
 
@@ -359,7 +379,7 @@ const styles = StyleSheet.create({
   },
   productCardCompact: { width: 176, flex: 0, marginRight: 12 },
   productImageWrap: { height: 156, backgroundColor: COLORS.surfaceAlt, position: 'relative' },
-  productImage: { width: '100%', height: '100%' },
+  productImage: { width: '100%', height: '100%' } as ViewStyle,
   cardActions: { position: 'absolute', top: 8, right: 8, gap: 6 },
   iconCircle: {
     width: 30,

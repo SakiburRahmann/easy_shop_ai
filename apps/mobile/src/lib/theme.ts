@@ -25,6 +25,28 @@ export const RADII = {
   pill: 999,
 };
 
+/**
+ * Motion tokens — one source of truth for timing/easing so every screen feels
+ * like the same app (the way Shopify/Amazon mobile apps hold a consistent feel).
+ * Values follow the iOS/Android convention: entrances 200-300ms with an
+ * ease-out curve, press feedback ~120ms, stagger 40-50ms per item.
+ */
+export const MOTION = {
+  pressScale: 0.97,
+  spring: { damping: 18, stiffness: 260, mass: 0.9 },
+  duration: { fast: 160, base: 260, slow: 420 },
+  staggerMs: 45,
+  entranceOffset: 14,
+} as const;
+
+/** Skeleton placeholder palette (pulsing gray blocks, Amazon-app style). */
+export const SKELETON = {
+  base: '#E9E5E0',
+  pulseFrom: 0.45,
+  pulseTo: 0.9,
+  pulseMs: 900,
+} as const;
+
 export function formatMoney(cents: number, currency = 'USD'): string {
   const amount = (cents / 100).toFixed(2);
   if (currency === 'USD') return `$${amount}`;
