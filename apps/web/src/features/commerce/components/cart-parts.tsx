@@ -31,8 +31,13 @@ export function ProductThumb({ images, title, className = 'h-20 w-20' }: { image
 export function CartLineRow({ item, currency, busy = false, onQuantityChange, onRemove, footer }: { item: CartItemDTO; currency?: string | null; busy?: boolean; onQuantityChange?: (quantity: number) => void; onRemove?: () => void; footer?: React.ReactNode }) {
   const maxQuantity = item.product.trackInventory && item.product.stockQty > 0 ? Math.min(999, item.product.stockQty) : 999;
   const outOfStock = item.product.trackInventory && item.product.stockQty <= 0;
+  // A line whose product or store is no longer active (draft/suspended):
+  // quantity changes are pointless because checkout refuses the line anyway.
+  const unavailable = item.unavailable === 'inactive_product' || item.unavailable === 'inactive_store';
+  const unavailableLabel =
+    item.unavailable === 'inactive_store' ? 'Store currently unavailable' : 'Currently unavailable';
   return (
-    <li className="flex gap-4 py-5">
+    <li className={`flex gap-4 py-5 ${unavailable ? 'opacity-75' : ''}`}>
       <ProductThumb images={item.product.images} title={item.product.title} />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
@@ -41,7 +46,12 @@ export function CartLineRow({ item, currency, busy = false, onQuantityChange, on
             {item.variant ? <p className="mt-0.5 text-xs text-zinc-500">{item.variant.title}</p> : null}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <FulfilmentBadge type={item.fulfillmentType} />
-              {outOfStock ? <span className="text-xs font-medium text-red-600">Out of stock</span> : null}
+              {unavailable ? (
+                <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700">
+                  {unavailableLabel}
+                </span>
+              ) : null}
+              {outOfStock && !unavailable ? <span className="text-xs font-medium text-red-600">Out of stock</span> : null}
             </div>
             <ServiceSlotLine slot={item.serviceSlot} />
           </div>
@@ -54,7 +64,7 @@ export function CartLineRow({ item, currency, busy = false, onQuantityChange, on
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          {onQuantityChange ? (
+          {onQuantityChange && !unavailable ? (
             <QuantityStepper value={item.quantity} onChange={onQuantityChange} max={maxQuantity} disabled={busy} />
           ) : (
             <p className="text-sm text-zinc-600">Qty {item.quantity}</p>

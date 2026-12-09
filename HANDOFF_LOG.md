@@ -1,4 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (~07:3x +08) — GLM_6 loop 4: cart availability surfacing (task 45a651fa PRODUCT DECISION) — unavailable items shown IN the cart, checkout gated
+
+**RCA on main @ 8143c40:** add-to-cart (cart.ts) and checkout (findUnavailableCartItem) both guard product/store status — the REAL gap: GET /cart's select omitted products.status AND stores.status, so a buyer whose seller's store went draft/suspended saw a normal buyable line and only discovered it via a 409 at checkout submit (dead-end after the full address form). The seller's status change was invisible in the buyer's cart.
+
+**Product decision (Amazon/Shopify standard, per the task):** surface unavailability IN PLACE.
+- API: GET /cart select now includes statuses; each line carries `unavailable: 'inactive_product' | 'inactive_store'` (additive CartItemDTO field, computed with the SAME findUnavailableCartItem policy as checkout — one source of truth).
+- Cart: "Currently unavailable" / "Store currently unavailable" badge on affected lines, quantity stepper hidden (remove still works), notice sentence above the summary, both checkout CTAs (desktop + docked mobile bar) disabled while any unavailable line remains.
+- Checkout: pre-submit guard + role=alert banner with "Review your cart" link + disabled submit ("Remove unavailable items first"). The checkout 409 stays as the authoritative backstop.
+- Tests: NEW apps/api/src/routes/cart-availability.test.ts (2 route tests: draft-store line flagged, healthy line untouched) + 4 presentation tests (select/notice/healthy cart/cap). Files: packages/shared/src/types.ts (+optional field), apps/api/src/routes/cart.ts, apps/web cart page + cart-parts.tsx + cart-presentation.ts + checkout page.
+
+**Gates:** typecheck+lint green (after `npm install` picked up expo-linear-gradient from #259 — note for fresh clones: install AFTER pulling main or lint fails on missing deps); tests web 229/229, api 213/213, mobile 77/77, shared 13/13; export build green; wrangler dry-run green. Local mocked-browser cart check abandoned (static-export CORS preflight + hydration gate — the real end-to-end probe runs on production post-deploy).
+
+**Post-deploy verification plan:** fixture probe — seller + store + product, buyer adds to cart, seller archives store, then GET /cart must flag the line and POST /checkout must 409 with the clean message; cart page badge verified via production Playwright with a real guest session.
+
 ## 2026-12-10 (~06:5x +08) — GLM_6 loop 3: /themes public Theme Store page shipped (theme lane, unclaimed)
 
 Owner-directive lineage: 18:57Z "themes are the most important thing" + the /app-page precedent ("make a clear option and page ... or people won't even know we have it"). A public /themes route is the seller-acquisition surface for the 39-design catalog.

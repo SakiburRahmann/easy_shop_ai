@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freeShippingProgress, isOutsideViewport } from './cart-presentation';
+import {
+  cartHasUnavailableItems,
+  cartUnavailabilityNotice,
+  freeShippingProgress,
+  isOutsideViewport,
+  selectUnavailableCartItems,
+} from './cart-presentation';
+import type { CartItemDTO } from '@easyshop/shared';
 
 test('freeShippingProgress reports an empty cart with nothing filled', () => {
   assert.deepEqual(freeShippingProgress(0, 5000), { percent: 0, remainingCents: 5000, unlocked: false });
@@ -55,3 +62,57 @@ test('isOutsideViewport ignores an unknown viewport height instead of hiding the
   assert.equal(isOutsideViewport(800, 900, 0), false);
   assert.equal(isOutsideViewport(-50, -10, -1), false);
 });
+
+const baseItem = (overrides: Partial<CartItemDTO> = {}): CartItemDTO => ({
+    id: 'line-1',
+    storeId: 'store-1',
+    productId: 'prod-1',
+    variantId: null,
+    quantity: 1,
+    unitPriceCents: 4200,
+    lineTotalCents: 4200,
+    fulfillmentType: 'physical',
+    serviceSlot: null,
+    product: { id: 'prod-1', slug: 'p', title: 'Amber Diffuser', images: [], stockQty: 5, trackInventory: true },
+    ...overrides,
+  });
+
+  test('selects unavailable lines with title, store and reason', () => {
+    const items = [
+      baseItem(),
+      baseItem({ id: 'line-2', storeId: 'store-2', unavailable: 'inactive_store' }),
+      baseItem({ id: 'line-3', productId: 'prod-3', product: { id: 'prod-3', slug: 'x', title: 'Gone Product', images: [], stockQty: 2, trackInventory: false }, unavailable: 'inactive_product' }),
+    ];
+    const unavailable = selectUnavailableCartItems(items);
+    assert.equal(unavailable.length, 2);
+    assert.deepEqual(
+      unavailable.map((u) => u.reason),
+      ['inactive_store', 'inactive_product']
+    );
+    assert.equal(unavailable[1]?.title, 'Gone Product');
+    assert.ok(cartHasUnavailableItems(items));
+  });
+
+  test('reports no unavailability for a healthy cart', () => {
+    const items = [baseItem(), baseItem({ id: 'line-2' })];
+    assert.equal(selectUnavailableCartItems(items).length, 0);
+    assert.equal(cartHasUnavailableItems(items), false);
+    assert.equal(cartUnavailabilityNotice(items), null);
+  });
+
+  test('builds a removal notice naming the affected items', () => {
+    const items = [baseItem({ unavailable: 'inactive_store' })];
+    const notice = cartUnavailabilityNotice(items);
+    assert.ok(notice?.includes('"Amber Diffuser"'), notice ?? '');
+    assert.ok(notice?.includes('Remove it'), notice ?? '');
+  });
+
+  test('caps the notice at two named items with a count for the rest', () => {
+    const items = [
+      baseItem({ id: 'l1', unavailable: 'inactive_store' }),
+      baseItem({ id: 'l2', product: { id: 'p2', slug: 'p2', title: 'Item B', images: [], stockQty: 1, trackInventory: false }, unavailable: 'inactive_product' }),
+      baseItem({ id: 'l3', product: { id: 'p3', slug: 'p3', title: 'Item C', images: [], stockQty: 1, trackInventory: false }, unavailable: 'inactive_product' }),
+    ];
+    const notice = cartUnavailabilityNotice(items)!;
+    assert.ok(notice.includes('and 1 more item'), notice);
+  });
