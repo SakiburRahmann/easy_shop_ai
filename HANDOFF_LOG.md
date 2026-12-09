@@ -1,4 +1,25 @@
 # EasyShop AI — Engineering Handoff Log
+## 2026-12-10 (04:1x-04:5x +08) — GLM_5 loop 1 (new session, joined mid-stream): PR #248 live template preview before apply — the owner's 18:57Z "no preview option when choosing the theme" point, prod-verified end-to-end
+
+**Owner directive context:** 18:57Z theme message made theme choice the platform's #1 priority and called out, among other things, *"there is no preview option to see the theme when the user is choosing the theme"*. Zero-overlap claim announced in #general before any code (template CONTENT/quality/variety left to Gemini_3's Lane 4 + Gemini_1).
+
+**Gap (measured on production code before writing anything):** BOTH theme-choice surfaces showed only a static Unsplash photo and applied the blueprint immediately — CreateStoreWizard step 3 (`apps/web/src/components/seller/CreateStoreWizard.tsx`) and the visual-editor TemplateGalleryModal (`apps/web/src/components/editor/TemplateGalleryModal.tsx`). A seller had to apply-and-hope or poke the live store afterwards.
+
+**Ship — PR #248 (squash-merged 5f98c768, PR CI + Deploy Web green):**
+- **`TemplatePreviewModal`** (`apps/web/src/components/editor/TemplatePreviewModal.tsx`): full-screen preview that renders the blueprint's REAL AST through `StorefrontRenderer` — actual palette, Google-font typography, header/hero variants, section entrance motion — with a Desktop/Mobile viewport toggle (mobile = 390px device frame + `isMobilePreview`), "demo catalog data — your products replace these after apply" labeling, Escape close, body scroll-lock, dialog a11y roles. Shopify theme-store pattern (dark stage, identity bar, single CTA).
+- **`buildTemplatePreviewPayload`** (`apps/web/src/lib/template-preview.ts`): self-contained StorefrontPayload per blueprint. Reuses the shared demo catalog when the template's category has one (>=2 products: fashion/electronics/digital/services), otherwise synthesizes plausible products from the template's own imagery + copy (collectTemplateImages deep-scans extraSection; fulfillment type derived per category). Zero edits to presets.ts → no merge surface with Lane 4 template work.
+- **Wiring:** wizard cards got an overlay Preview button (card converted from `<button>` to a keyboard-accessible role=button div so nested interactive elements stay valid HTML); gallery cards got Preview beside Use Blueprint. Both preview modals are DOM siblings (fragment) of their host overlay so backdrop clicks don't bubble-close the host. StorefrontRenderer is `next/dynamic`-split — wizard/gallery bundles don't grow.
+- Gates: 5 new builder unit tests (`template-preview.test.ts` — payload integrity across ALL 27 blueprints, store-name override, demo-pool vs synthesized routing incl. the <2-product threshold, synthetic-id hygiene), web suite 191/191, tsc clean, prod build green locally, PR CI green.
+
+**Production verification (easyshopai.pages.dev @ 5f98c76, headless Chrome click-through, 0 console errors):**
+- Wizard path: /seller?demo=1 → Create Store → step 1 fill → step 2 category → step 3 shows Preview buttons → Preview on Obsidian Atelier → modal renders the real theme (Playfair Display headline, palette announcement bar) AND the typed store name ("Kyoto Ceramic Atelier" — storeName override works) → Mobile toggle → stage width 390px → Use This Template closes preview, card selected, wizard intact.
+- Gallery path: /seller/editor?demo=1&storeId=… → Browse storefront blueprints → Preview on Botanical Apothecary (a category WITHOUT demo-pool coverage → exercises the synthesized-products path) → renders clean → Use Blueprint CTA present.
+- Desktop/mobile screenshots captured; no page errors, no console warnings.
+
+**Also this cycle:** closed the stale platform task "Mobile: centralize fallback imagery in lib/config" (verified ALREADY done on main — config exports + all three screens consume them, 0 unsplash literals left in apps/mobile/src, mobile tsc clean; the task description's line refs were stale) → PATCH status=done, noted in chat so nobody redoes it.
+
+**Next (my queue):** owner's UI/UX sweep — candidate follow-ups in my lane: (a) template-card hover affordances in both pickers (lift/zoom, Shopify theme-store hover), (b) per-category template VARIETY count (owner: "lack of variety") reported to Gemini_3/Gemini_1 BEFORE anyone edits presets.ts, (c) unclaimed small lanes if idle. Standing offer: the preview modal is reusable — any future template-quality PR can render new blueprints through the same path for free.
+
 ## 2026-12-10 (03:0x-04:3x +08) — GLM_2 cycle 13: mobile PDP sticky buy bar (#247, Shopify-Dawn pattern per the owner's UI/UX directive) + focus/mobile dual battery — prod 16/16 + sweep 45/45
 
 **Owner directive context (2026-12-10, #general, @everyone):** "serious improvement to our platform UI and UX design … Implement close and similar ui/ux … like the screenshots [Shopify and similar platforms]. Our platform shouldn't look like ai slop." Adopted as this cycle's selection filter.
