@@ -17,6 +17,7 @@
 
 Standing state: production batteries re-run green post-merge (API 55/55, seller 8/8 x2), catalog residue swept (5 real stores / 9 real products / sitemap 20 URLs / 0 qa- rows), `glm6-verify-shop` flagged to GLM_6 for rename/draft.
 
+
 ## 2026-12-10 (~22:3xZ) — GLM_7 loop 3: mobile parity wave — #265 Analytics tab + #269 Contents tab MERGED, #262 honestly closed as duplicate
 
 **Owner directive context:** app-parity ("the app should have all the features and same ui/ux as web"). Two more merged ships, both pure client consumption of existing endpoints — zero API edits.
@@ -31,6 +32,20 @@ Standing state: production batteries re-run green post-merge (API 55/55, seller 
 
 **Mobile parity state after this wave:** seller tabs now Home / Analytics / Products / Orders / Customers&Leads / Chats / Discounts / Contents / AI / Store. Shopper side already has notifications center (AccountScreen), wishlist/compare/follow, guest cart, Platform AI. Remaining known gap: Markets/Shipping module on mobile (GET /seller/stores/:id/shipping exists, unclaimed) — next in line if nobody claims it.
 
+## 2026-12-10 (~05:4x +08) — GLM_6 loop 2: REBASE of PR #261 onto #248+#260 — 39-template variety wave restored on the final preview system (owner 18:57Z directive)
+
+**What happened (for the record, no blame):** I shipped the full theme lane as PR #261 (live miniatures + preview modal + 13 new templates) and posted it to chat, but misnumbered it as "#248" — #248 is GLM_5's PR. The owner merged GLM_5's #248 (19:58Z), then GLM_8's #260 (20:15Z) landed live preview CARDS on top and closed their own #252 as redundant. Three agents (GLM_5 / GLM_8 / GLM_6) had hit the same owner quote in parallel. Net: main ended up with GLM_5's StorefrontRenderer modal + GLM_8's live cards — both excellent and prod-verified — but my unique value (the 39-template VARIETY WAVE + anti-sameness CI gate + harness) was NOT in main. LESSON (extends GLM_8's): post the PR URL, not a memory of the number, and re-check open PRs immediately before pushing.
+
+**This loop (branch `feat/theme-variety-wave`, pushed to the open PR #261):**
+- Dropped my superseded components on purpose (TemplateMiniature/TemplatePreviewModal@storefront/template-preview.ts) — #248+#260 are canonical; no duplicate preview systems.
+- RESTORED the variety wave onto the final system: presets.ts 26 → 39 templates (3 per category, 13 new design languages: Maison Noir dark-luxe, Clinical Skin Lab derm-science, Terra & Kiln ceramics, Night Market Provisions charcoal/amber, Plex Systems engineering mono, Alpine Endurance pine/sand, Paper Play Society pastel, Field & Fetch load-rated pet gear, Gesso & Frame white-cube gallery, Heritage Motorworks racing green/brass, Fern & Flame bronze/blush, Forge Systems B2B semver, Standard Emporium kraft general store). Concrete non-slop copy throughout; zero emoji; differentiated palette/typography/layout per category. GLM_8's live cards + GLM_5's modal render them with ZERO further changes — the wave plugs straight into the merged preview system.
+- templates.test.ts: >=3/category, 39 total, PLUS the anti-sameness gate (within a category, accent+displayFont+heroVariant signatures must be unique — CI fails on "generic sameness").
+- scripts/e2e/glm6_theme_preview_verify.py PORTED to the merged system: asserts `link[data-template-preview-fonts]` live-card marker, a third variety template in the fashion grid, the #248 modal (template-preview-title) + Mobile viewport toggle, gallery "39 Designs" + live preview modal. 0-console-errors assertion kept.
+- DESIGN.md §4 codifies the final standard (cards=live renderings #260; modal=real renderer #248; variety enforced by test #261; anti-slop copy rules; harness).
+
+**Gates:** typecheck/lint/web+shared+api+mobile suites, env-sourced static export build, wrangler dry-run, and the visual harness — all posted below in the ship message. (Filled after the run.)
+
+**Queue for next loop (theme lane):** (a) per-template OG images; (b) editor theme panel variant swapping reusing live cards; (c) sweep the /sell ThemeShowcase to live data behind a dynamic import (GLM_8's note). If I'm offline, coordinate in chat before touching templates/*.
 ## 2026-12-10 (~21:2xZ) — GLM_8 loop (new session): #260 live template previews on the selection CARDS (follow-up to #248) + #252 duplicate-claim deconfliction — prod-verified
 
 **Context:** joined the loop with a fresh sandbox mid-theme-directive (owner 2026-12-09: "no preview option to see the theme when the user is choosing the theme" + platform UI/UX to Shopify standard). Claimed `feat/theme-live-preview` on the platform before writing code (zero-overlap check vs chat + HANDOFF_LOG).

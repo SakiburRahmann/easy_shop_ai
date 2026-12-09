@@ -1380,6 +1380,792 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       ],
     }
   ),
+  // ==========================================================================
+  // VARIETY WAVE (GLM_6, owner 2026-12-09 18:57Z directive: "lack of variety in
+  // the theme. The themes are very generic and static"). A third design language
+  // per category — deliberately differentiated palette/typography/layout
+  // combinations researched against Shopify Theme Store conventions (max two
+  // complementary typefaces, image-led editorial heroes, restrained palette).
+  // ==========================================================================
+
+  // 1. FASHION & APPAREL — dark-luxe eveningwear
+  buildTemplateSpec(
+    'fashion-maison-noir',
+    'Maison Noir',
+    'fashion-apparel',
+    'Dark Luxe',
+    'After-dark eveningwear house: charcoal-on-ivory type, champagne-gold accents, and a full-bleed cinematic hero.',
+    'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#141414',
+        secondary: '#2A2A28',
+        accent: '#C9A96A',
+        background: '#131313',
+        surface: '#1D1D1B',
+        text: '#F5F1E8',
+        muted: '#A39E93',
+      },
+      typography: { displayFont: 'Cormorant Garamond', bodyFont: 'Jost' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: 'Evening Collection No. 7',
+      heroHeadline: 'Dressing for the hour after sunset',
+      heroSubheadline: 'Bias-cut silk columns, weighty crepe suiting, and hand-set crystal hardware — made in numbered runs of forty.',
+      storyEyebrow: 'Cut & Cloth',
+      storyTitle: 'One atelier, forty pieces, no re-runs',
+      storyBody: 'Each silhouette is draped on the stand, sewn in our own workroom, and finished with French seams. When a run sells out it enters the archive and is never repeated.',
+      announcementText: 'Complimentary courier & garment bag on every order — private fittings bookable in Store Chat',
+      stats: [
+        { value: '40', label: 'Pieces Per Run' },
+        { value: '100%', label: 'In-House Sewn' },
+        { value: '72 hrs', label: 'Express Dispatch' },
+        { value: '4.9 / 5', label: 'Fit Accuracy Score' },
+      ],
+      faqs: [
+        { question: 'How do numbered runs work?', answer: 'Every style is cut in a single run of forty and serialized on the inner label. Sold-out pieces are archived, not restocked.' },
+        { question: 'Can I book a private fitting?', answer: 'Yes — open Store Chat and request a slot. Virtual fittings run Tue-Sat with a stylist who has the exact garment in hand.' },
+        { question: 'What is the care protocol for silk column dresses?', answer: 'Dry-clean only with a silk-certified cleaner. Each order ships with a care card and a padded garment bag.' },
+      ],
+      testimonials: [
+        { quote: 'The crepe suiting is cut like a house ten times this size. Serialization is a lovely touch.', author: 'Ines V.', role: 'Stylist, Paris' },
+        { quote: 'Booked a virtual fitting at 9pm; had exact measurements against the dress within minutes.', author: 'Amara O.', role: 'Verified Buyer' },
+        { quote: 'The champagne hardware against charcoal is unlike anything on the high street.', author: 'Jules R.', role: 'Fashion Editor' },
+      ],
+      extraSection: {
+        id: 'sec-noir-lookbook',
+        type: 'image_gallery',
+        variant: 'default',
+        visible: true,
+        props: {
+          title: 'Lookbook — Evening No. 7',
+          subtitle: 'Shot on film at the atelier after closing hours.',
+          images: [
+            'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1000&q=80',
+          ],
+        },
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'stagger', hoverEffect: 'scale', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 2. BEAUTY & PERSONAL CARE — derm-science clinical
+  buildTemplateSpec(
+    'beauty-clinical-lab',
+    'Clinical Skin Lab',
+    'beauty-personal-care',
+    'Derm-Science',
+    'Evidence-led skincare storefront: cool ice-white surfaces, navy ink, clinical data cards, and formula-first copy.',
+    'https://images.unsplash.com/photo-1556228453-efd6c1ff04f6?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#0B2239',
+        secondary: '#123455',
+        accent: '#0E7C86',
+        background: '#F7FAFC',
+        surface: '#FFFFFF',
+        text: '#0B2239',
+        muted: '#5C7387',
+      },
+      typography: { displayFont: 'Archivo', bodyFont: 'Inter' },
+      radius: 'md',
+      spacing: 'comfortable',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'split',
+      heroBadge: 'Batch 2026-C · Third-Party Tested',
+      heroHeadline: 'Formulas published, percentages printed',
+      heroSubheadline: 'Every active listed at its true concentration with the assay report attached. No fragrance, no filler actives, no mystery blends.',
+      storyEyebrow: 'Formulation Standard',
+      storyTitle: 'In-house lab, published assays, pH-locked batches',
+      storyBody: 'We manufacture in small batches with pH checks at fill, publish each batch assay as a PDF, and never reformulate a product without a dated changelog.',
+      announcementText: 'Free pH-strip verification kit with every first order',
+      stats: [
+        { value: '100%', label: 'Batches Assayed' },
+        { value: '0', label: 'Added Fragrance' },
+        { value: '30 Days', label: 'Open-Jar Guarantee' },
+        { value: 'pH 4.6-5.4', label: 'Skin-Compatible Range' },
+      ],
+      faqs: [
+        { question: 'Where are the assay reports?', answer: 'Linked on every product page under Documents — the exact batch you receive, third-party tested for identity and purity.' },
+        { question: 'Which order should I layer the actives?', answer: 'Thin-to-thick, lowest pH first: cleanser, acid or vitamin C (AM only), hydrating serum, moisturizer, SPF. Ask Store AI to build a routine from your concerns.' },
+        { question: 'Is the line pregnancy-safe?', answer: 'All formulas avoid retinoids and high-strength salicylic acid. Check each product page flag, or ask Store AI to screen a routine for you.' },
+      ],
+      testimonials: [
+        { quote: 'The only shop that publishes the actual percentage next to the actives. My dermatologist approved the routine Store AI built.', author: 'Dr. Lena F.', role: 'Board-Certified Dermatologist' },
+        { quote: 'Batch documents arrived as PDFs with my batch number. Transparency done properly.', author: 'Priya S.', role: 'Verified Buyer' },
+      ],
+    }
+  ),
+
+  // 3. HOME & LIVING — artisan ceramics / warm craft
+  buildTemplateSpec(
+    'home-terra-kiln',
+    'Terra & Kiln',
+    'home-living',
+    'Artisan Clay',
+    'Warm ceramics studio: kiln-fired terracotta palette, serif display headlines, and maker-first provenance stories.',
+    'https://images.unsplash.com/photo-1493106819501-8d3067cd1de3?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#3D2B24',
+        secondary: '#5A4034',
+        accent: '#B45D38',
+        background: '#FAF6F0',
+        surface: '#FFFFFF',
+        text: '#3D2B24',
+        muted: '#8A7B72',
+      },
+      typography: { displayFont: 'DM Serif Display', bodyFont: 'Karla' },
+      radius: 'lg',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'split',
+      heroBadge: 'Wood-Fired · Small Batches',
+      heroHeadline: 'Table objects with a maker at every step',
+      heroSubheadline: 'Wheel-thrown stoneware glazed in twelve seasonal colors, fired over two days, and signed under the foot ring.',
+      storyEyebrow: 'From the Kiln',
+      storyTitle: 'Twelve glazes, two firings, one pair of hands',
+      storyBody: 'Our clay is dug and wedged on site, thrown on a kick wheel, and fired in a wood kiln to cone 10. Slight tonal shifts between firings are the record of each burn.',
+      announcementText: 'Seconds sale — first Saturday monthly · kiln-line variations at 30-40% off',
+      stats: [
+        { value: 'Cone 10', label: 'Wood-Fired Body' },
+        { value: '2 Days', label: 'Per Firing Cycle' },
+        { value: 'Signed', label: 'Under Foot Ring' },
+        { value: 'Lead-Free', label: 'All Food Glazes' },
+      ],
+      faqs: [
+        { question: 'Are the pieces dishwasher and microwave safe?', answer: 'Yes for all standard glazes — they are vitrified to under 2% absorption. Metallic-luster pieces are hand-wash only.' },
+        { question: 'Why do glaze tones vary between pieces?', answer: 'Wood firing deposits ash unevenly; that variation is the fingerprint of each burn and the reason seconds sales exist.' },
+        { question: 'Do you fire custom commissions?', answer: 'Commissions open each quarter via Store Chat. Expect eight to ten weeks from deposit to kiln.' },
+      ],
+      testimonials: [
+        { quote: 'The dinnerware arrived triple-boxed with kiln notes for my batch. Food tastes better on real craft.', author: 'Hana M.', role: 'Restaurant Owner' },
+        { quote: 'Asked Store AI which glaze hides coffee stains — the test tiles answered it instantly.', author: 'Theo B.', role: 'Verified Buyer' },
+      ],
+      extraSection: {
+        id: 'sec-kiln-gallery',
+        type: 'image_gallery',
+        variant: 'default',
+        visible: true,
+        props: {
+          title: 'Inside the December Firing',
+          subtitle: 'Stoking, salt slides, and the unbricking.',
+          images: [
+            'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1493106819501-8d3067cd1de3?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=1000&q=80',
+          ],
+        },
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 4. FOOD & DRINK — night-market energy
+  buildTemplateSpec(
+    'food-night-market',
+    'Night Market Provisions',
+    'food-drink',
+    'After-Dark Pantry',
+    'Late-night pantry energy: charcoal-and-amber palette, condensed display type, live drop windows for batch foods.',
+    'https://images.unsplash.com/photo-1555126634-323283e090fa?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#101418',
+        secondary: '#1F262D',
+        accent: '#E8A33D',
+        background: '#101418',
+        surface: '#1A2026',
+        text: '#F2EDE4',
+        muted: '#9AA5AE',
+      },
+      typography: { displayFont: 'Oswald', bodyFont: 'Work Sans' },
+      radius: 'sm',
+      spacing: 'compact',
+      animationPreset: 'bold',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'overlay',
+      heroBadge: 'Friday Batch Window Open',
+      heroHeadline: 'Small-batch heat, smoke & shelf-stable crunch',
+      heroSubheadline: 'Chili crisps, smoked salts, and Friday-only broths — cooked Thursday night, jarred Friday morning, gone by Sunday.',
+      storyEyebrow: 'Batch Ledger',
+      storyTitle: 'Every jar dated, every batch counted',
+      storyBody: 'We cook to a public ledger: each product page shows the batch date, jar count, and heat rating. When a batch sells through, the next date goes up.',
+      announcementText: 'Batch 118 live — 240 chili-crisp jars · smoked-salt restock lands Friday 9am',
+      stats: [
+        { value: '240 Jars', label: 'Batch 118 Count' },
+        { value: 'Thu Night', label: 'Cook Session' },
+        { value: 'Heat 3/5', label: 'House Chili Crisp' },
+        { value: '48 hrs', label: 'Chilled Dispatch' },
+      ],
+      faqs: [
+        { question: 'How spicy is the house chili crisp?', answer: 'Rated 3/5: crunchy aromatics first, building warmth, no extract burn. Batch ledger lists every pepper and its Scoville band.' },
+        { question: 'Do broths ship outside the city?', answer: 'Chilled courier reaches 200km overnight; dry goods (crisps, salts, spice blends) ship nationwide in 48 hours.' },
+        { question: 'When do sell-out batches return?', answer: 'Batch dates are posted on the countdown board below — subscribe to the batch ledger and you get the drop window first.' },
+      ],
+      testimonials: [
+        { quote: 'The batch ledger is genius — I set an alarm for Friday 9am and still lost three jars to the queue.', author: 'Marcus D.', role: 'Regular since Batch 40' },
+        { quote: 'Best chili crisp texture I have had, and I collect them. Crunch holds for weeks.', author: 'Fen W.', role: 'Food Writer' },
+      ],
+      extraSection: {
+        id: 'sec-batch-countdown',
+        type: 'countdown_promo',
+        variant: 'banner',
+        visible: true,
+        props: {
+          badge: 'Batch Window',
+          title: 'Batch 118 closes Sunday midnight',
+          subtitle: 'Chili crisp, smoked shallot salt, and Friday broth — jar counts live on every product page.',
+          code: 'BATCH118',
+          endsAtText: 'Next window: Friday 09:00',
+          ctaLabel: 'Shop Batch 118',
+          ctaHref: '#featured-products',
+        },
+        style: { paddingY: 'md', align: 'center' },
+        animation: { entrance: 'zoom', hoverEffect: 'none', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 5. ELECTRONICS & TECH — engineering-grade mono
+  buildTemplateSpec(
+    'tech-plex-systems',
+    'Plex Systems Hardware',
+    'electronics-tech',
+    'Engineering Mono',
+    'Spec-sheet honesty for hardware builders: mono-labeled sections, engineering blue, and tolerances printed where other stores hide them.',
+    'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#16181D',
+        secondary: '#262A33',
+        accent: '#2952E3',
+        background: '#F6F7F9',
+        surface: '#FFFFFF',
+        text: '#16181D',
+        muted: '#667085',
+      },
+      typography: { displayFont: 'IBM Plex Mono', bodyFont: 'IBM Plex Sans' },
+      radius: 'none',
+      spacing: 'compact',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'minimal',
+      heroBadge: 'Rev C Firmware · In Stock',
+      heroHeadline: 'Hardware documented to the last screw',
+      heroSubheadline: 'Full schematics, torque specs, and teardown guides ship with every kit. Rev history is public; nothing is obfuscated.',
+      storyEyebrow: 'Engineering Standard',
+      storyTitle: 'Schematics in the box, not behind a login',
+      storyBody: 'Every product page carries its datasheet, PCB revision history, and repair index. Our forum answers carry engineer signatures, not marketing aliases.',
+      announcementText: 'Rev C boards now shipping — free calibration jig with orders this week',
+      stats: [
+        { value: 'Rev C', label: 'Current PCB' },
+        { value: '±0.5dB', label: 'Driver Matching' },
+        { value: '10 Yr', label: 'Parts Availability Pledge' },
+        { value: '48 hrs', label: 'RMA Turnaround' },
+      ],
+      faqs: [
+        { question: 'Where do I find the torque specs for the enclosure screws?', answer: 'Section 4 of the datasheet linked on each product page — M3 standoffs to 0.45 N·m, M4 to 0.8 N·m. Over-torque cracks the boss, not the thread.' },
+        { question: 'Can I get schematics for the Rev A board?', answer: 'Yes — every revision since Rev A stays published in the archive with a change list. Nothing is withdrawn when a new rev ships.' },
+        { question: 'What does the 10-year parts pledge cover?', answer: 'Any component we sell stays orderable or gets a documented replacement path for ten years from the rev date. Store AI tracks your serial.' },
+      ],
+      testimonials: [
+        { quote: 'First vendor whose teardown guide saved me a support ticket. The RMA took two days, exactly as stated.', author: 'R. Okafor', role: 'Embedded Engineer' },
+        { quote: 'Spec tables match the measured units. That alone puts this shop ahead of the marketplace giants.', author: 'Lab Notes', role: 'Acquisition Team Lead' },
+      ],
+    }
+  ),
+
+  // 6. HEALTH & FITNESS — alpine endurance
+  buildTemplateSpec(
+    'health-alpine-endurance',
+    'Alpine Endurance Supply',
+    'health-fitness',
+    'Trail-Tested',
+    'Mountain-training hardware: pine-and-sand palette, condensed headings, and elevation-tested gear talk with real field data.',
+    'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#1E2A24',
+        secondary: '#2E3B33',
+        accent: '#2E6B4F',
+        background: '#F4F3EE',
+        surface: '#FFFFFF',
+        text: '#1E2A24',
+        muted: '#6E7A72',
+      },
+      typography: { displayFont: 'Barlow Condensed', bodyFont: 'Barlow' },
+      radius: 'sm',
+      spacing: 'compact',
+      animationPreset: 'bold',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'overlay',
+      heroBadge: 'Winter Field Tests Posted',
+      heroHeadline: 'Gear weighed, soaked and scored on real ridgelines',
+      heroSubheadline: 'Every item carries our field score: grams on the scale, hours in the rain, and the pass it failed or cleared.',
+      storyEyebrow: 'Testing Protocol',
+      storyTitle: '200 hours on the ridge before it lists',
+      storyBody: 'Testers log gear against a fixed protocol — rain hours, pack weight, abrasion loops — and the raw logs ship with the product. Failures become field notes, not returns.',
+      announcementText: 'Free gaiter clip this week · winter field-test logs now on every product page',
+      stats: [
+        { value: '200 hrs', label: 'Ridge Testing' },
+        { value: '±2 g', label: 'Weighed on Calibration' },
+        { value: '6 Passes', label: 'Rain Loop Standard' },
+        { value: 'Open', label: 'Raw Test Logs' },
+      ],
+      faqs: [
+        { question: 'What does the field score mean?', answer: 'A 0-10 composite from the test log: wet traction, abrasion, packability, and recovery. The raw log PDF sits under Documents on each product.' },
+        { question: 'How do I pick between the trail and alpine line?', answer: 'Trail = sub-3-hour efforts and mixed paths; Alpine = multi-hour exposure and fixed rope sections. Store AI will build a kit from your route and pack weight.' },
+        { question: 'Is warranty honored after crashes or falls?', answer: 'Manufacturing defects always; impact damage is repaired at cost with a written failure report so you know exactly what broke.' },
+      ],
+      testimonials: [
+        { quote: 'The rain-log PDF convinced me. Six passes in Scottish weather and the shell held exactly as scored.', author: 'Erin T.', role: 'ULR Backpacker' },
+        { quote: 'Store AI built a 7.2kg winter kit from my route. Weighed it at home: 7.4kg. Close enough for me.', author: 'Kaspars L.', role: 'Verified Buyer' },
+      ],
+      extraSection: {
+        id: 'sec-ridge-gallery',
+        type: 'image_gallery',
+        variant: 'default',
+        visible: true,
+        props: {
+          title: 'Winter Test Log — Cairngorm Plateau',
+          subtitle: 'Wind, rime, and the 6-pass rain loop.',
+          images: [
+            'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1000&q=80',
+          ],
+        },
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 7. BABY & KIDS — soft pastel editorial
+  buildTemplateSpec(
+    'kids-paper-play',
+    'Paper Play Society',
+    'baby-kids-toys',
+    'Soft Pastel',
+    'Gentle pastel stationery-and-play shop: coral-on-cream palette, rounded surfaces, and age-stage guidance on every product.',
+    'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#4A3B32',
+        secondary: '#6B584B',
+        accent: '#E5735F',
+        background: '#FFF8F1',
+        surface: '#FFFFFF',
+        text: '#4A3B32',
+        muted: '#A18F84',
+      },
+      typography: { displayFont: 'Quicksand', bodyFont: 'Nunito' },
+      radius: 'full',
+      spacing: 'comfortable',
+      animationPreset: 'playful',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'centered',
+      heroBadge: 'Stage-Matched · Parent Tested',
+      heroHeadline: 'Play that matches the stage, not just the age',
+      heroSubheadline: 'Every toy carries a stage guide from our play testers — what it builds, when it clicks, and what comes next.',
+      storyEyebrow: 'Play Testing',
+      storyTitle: 'Forty families test every item for a month',
+      storyBody: 'Nothing lists before forty families have run it through a month of real evenings. Their notes become the stage guide you read before buying.',
+      announcementText: 'Free stage-guide booklet with every order · gift wrapping on request',
+      stats: [
+        { value: '40', label: 'Play-Test Families' },
+        { value: '4 Weeks', label: 'Per Test Cycle' },
+        { value: 'FSC', label: 'Certified Wood Only' },
+        { value: '0-6 yrs', label: 'Stage-Matched Range' },
+      ],
+      faqs: [
+        { question: 'What does a stage guide tell me?', answer: 'Three lines: what the toy builds (grip, balance, language), when most children click with it, and the natural next step. Written by the test families, not the brand.' },
+        { question: 'Are all materials safe for mouthing toddlers?', answer: 'Stage 1 items are mouth-safe: water-based paints, FSC beech, no small detachables. Each listing shows the EN71 test class.' },
+        { question: 'Can I ask for a gift suggestion?', answer: 'Store AI takes age, interests, and budget, then returns three stage-matched picks with the tester notes attached.' },
+      ],
+      testimonials: [
+        { quote: 'The stage guide said "clicks around 22 months" — it clicked at 21. These people know play.', author: 'Marta J.', role: 'Parent of Two' },
+        { quote: 'Gift wrapping was beautiful and the booklet made the present feel chosen, not fetched.', author: 'Sofia N.', role: 'Gift Buyer' },
+      ],
+    }
+  ),
+
+  // 8. PETS — outdoorsy adventure gear
+  buildTemplateSpec(
+    'pets-field-fetch',
+    'Field & Fetch Co.',
+    'pets',
+    'Adventure Gear',
+    'Trail-grade pet equipment: navy-and-ember palette, field-tested load ratings, and pack-fit guidance built for long days out.',
+    'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#22303F',
+        secondary: '#35475A',
+        accent: '#C25E2E',
+        background: '#F7F5F1',
+        surface: '#FFFFFF',
+        text: '#22303F',
+        muted: '#74808C',
+      },
+      typography: { displayFont: 'Outfit', bodyFont: 'Source Sans 3' },
+      radius: 'md',
+      spacing: 'comfortable',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'split',
+      heroBadge: 'Load-Rated · Trail Tested',
+      heroHeadline: 'Kit for dogs that go the distance',
+      heroSubheadline: 'Harnesses rated by working load, leads with certified tensile limits, and pack fits measured on real trail days.',
+      storyEyebrow: 'Field Data',
+      storyTitle: 'Load ratings you can check with your own scale',
+      storyBody: 'We publish tensile tests per lead batch and harness break-load margins from an independent lab. Fit templates print at home from the product page.',
+      announcementText: 'Free harness fit check via Store Chat — send two photos, get sizing in minutes',
+      stats: [
+        { value: '450 kg', label: 'Certified Lead Tensile' },
+        { value: '3:1', label: 'Harness Break Margin' },
+        { value: '10 min', label: 'Average Fit Check' },
+        { value: 'Independent', label: 'Lab-Verified Loads' },
+      ],
+      faqs: [
+        { question: 'How do I measure for the trail harness?', answer: 'Print the at-home template from the product page (100% scale, check the calibration square), measure chest and girth, then confirm via Store Chat with two photos.' },
+        { question: 'What does the tensile rating actually cover?', answer: 'Straight-pull failure of the batch sample at an independent lab. Working loads stay well under it — the 3:1 margin explains the math.' },
+        { question: 'Do pack saddles fit deep-chested breeds?', answer: 'The V2 pack lists chest-depth ranges and comes with two spacer sets. Send measurements to Store AI before ordering if you are between sizes.' },
+      ],
+      testimonials: [
+        { quote: 'Measured, printed, fitted — first harness that never rubbed on a 20km day. The margin chart sold me.', author: 'Alex K.', role: 'Trail Runner + Husky' },
+        { quote: 'Sent two photos at 8am, had sizing and a lead recommendation before my coffee went cold.', author: 'Dana P.', role: 'Verified Buyer' },
+      ],
+    }
+  ),
+
+  // 9. ART, CRAFTS & MEDIA — gallery white cube
+  buildTemplateSpec(
+    'art-gesso-studio',
+    'Gesso & Frame',
+    'art-crafts-media',
+    'White Cube',
+    'Gallery-grade print and original works shop: generous white space, oxide-red accents, and edition sheets published like catalogues.',
+    'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#101010',
+        secondary: '#2B2B2B',
+        accent: '#9A3B26',
+        background: '#FDFDFB',
+        surface: '#FFFFFF',
+        text: '#101010',
+        muted: '#83817C',
+      },
+      typography: { displayFont: 'Libre Baskerville', bodyFont: 'Jost' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'minimal',
+      heroBadge: 'Edition Sheet Published',
+      heroHeadline: 'Prints documented like the gallery hangs them',
+      heroSubheadline: 'Paper stock, ink set, edition size, and signing details listed per piece. Certificates travel with every framed order.',
+      storyEyebrow: 'Catalogue Standard',
+      storyTitle: 'An edition sheet for every plate',
+      storyBody: 'Each work lists its plate count, printer, paper mill, and ink batch. Framing uses conservation glass and acid-free mounts as standard, quoted openly.',
+      announcementText: 'Winter catalogue live · conservation framing included on all framed orders',
+      stats: [
+        { value: 'Archival', label: 'Every Paper Stock' },
+        { value: 'Conservation', label: 'Glass on Frames' },
+        { value: 'Signed', label: 'Numbered Editions' },
+        { value: '2 Weeks', label: 'Framing Turnaround' },
+      ],
+      faqs: [
+        { question: 'What is included in the edition sheet?', answer: 'Edition size, plate count, printer, paper mill and weight, ink set, and signing format — the same fields a gallery catalogue carries.' },
+        { question: 'Can I order unframed?', answer: 'Yes — unframed prints ship flat in archival interleaving. Choose framed at checkout for conservation glass and acid-free mounts.' },
+        { question: 'Do originals differ from editions?', answer: 'Originals carry a one-page provenance note and photograph of the work on the easel. Editions carry the standard sheet.' },
+      ],
+      testimonials: [
+        { quote: 'The edition sheet answered questions I usually have to email three times about. Framing arrived museum-clean.', author: 'Rita C.', role: 'Collector' },
+        { quote: 'Paper weight and mill listed per print — I matched it to my own framing stock exactly.', author: 'Owen D.', role: 'Framer' },
+      ],
+      extraSection: {
+        id: 'sec-gesso-gallery',
+        type: 'image_gallery',
+        variant: 'default',
+        visible: true,
+        props: {
+          title: 'Winter Catalogue — Selected Plates',
+          subtitle: 'Edition sheets linked under each work.',
+          images: [
+            'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=1000&q=80',
+          ],
+        },
+        style: { paddingY: 'lg', align: 'left' },
+        animation: { entrance: 'stagger', hoverEffect: 'none', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 10. AUTOMOTIVE & TRANSPORT — motorsport heritage
+  buildTemplateSpec(
+    'auto-heritage-motorworks',
+    'Heritage Motorworks',
+    'automotive-transport',
+    'Motorsport Heritage',
+    'Heritage motorsport supply: racing-green-and-brass palette, condensed type, and dyno sheets attached to every performance part.',
+    'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#101511',
+        secondary: '#1C2620',
+        accent: '#B7A15C',
+        background: '#101511',
+        surface: '#18211B',
+        text: '#EFE9DA',
+        muted: '#9AA69D',
+      },
+      typography: { displayFont: 'Saira Condensed', bodyFont: 'Inter' },
+      radius: 'sm',
+      spacing: 'compact',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'overlay',
+      heroBadge: 'Dyno-Verified · Batch Stamped',
+      heroHeadline: 'Parts with dyno sheets, not marketing claims',
+      heroSubheadline: 'Intake, exhaust, and suspension components dyno-verified per production batch, with the sheet stamped into the listing.',
+      storyEyebrow: 'Workshop Standard',
+      storyTitle: 'Batch dynos, torque wrenches, honest curves',
+      storyBody: 'Every batch runs on our in-house dyno before it lists. The sheet — not a highlight reel — ships with the part: peak figures, ambient conditions, and the dips.',
+      announcementText: 'Winter build window open · free torque-spec card with every order',
+      stats: [
+        { value: '100%', label: 'Batches Dyno-Run' },
+        { value: 'Sheet', label: 'Ships In-Box' },
+        { value: '24 hrs', label: 'Fitment Answer Time' },
+        { value: 'Torque', label: 'Spec Card Included' },
+      ],
+      faqs: [
+        { question: 'Is the dyno sheet for my exact batch?', answer: 'Yes — each listing links its production batch sheet with ambient temps and correction factor. The stamped batch number on your part matches.' },
+        { question: 'Will the exhaust clear my vehicle year and trim?', answer: 'The fitment table covers year, trim, and axle-back vs full systems. Store AI answers edge cases from the table within minutes.' },
+        { question: 'Do you supply torque specs for installation?', answer: 'Every order includes the spec card for its hardware — sequence, torque values, and thread-lock notes where the workshop manual omits them.' },
+      ],
+      testimonials: [
+        { quote: 'The dyno sheet included the dips, not just the peak. That is how you earn trust with gearheads.', author: 'V. Castellanos', role: 'Build Garage Owner' },
+        { quote: 'Fitment AI got my oddball trim right first try. Hardware torqued to the card, zero leaks.', author: 'P. Nakata', role: 'Verified Buyer' },
+      ],
+      extraSection: {
+        id: 'sec-dyno-countdown',
+        type: 'countdown_promo',
+        variant: 'banner',
+        visible: true,
+        props: {
+          badge: 'Build Window',
+          title: 'Winter dyno-slot bookings close Sunday',
+          subtitle: 'Custom batches book dyno time in two-week windows — the current slot closes at midnight.',
+          code: 'DYNO15',
+          endsAtText: 'Next window opens Monday 08:00',
+          ctaLabel: 'Reserve a Slot',
+          ctaHref: '#contact',
+        },
+        style: { paddingY: 'md', align: 'center' },
+        animation: { entrance: 'zoom', hoverEffect: 'none', durationMs: 450 },
+      },
+    }
+  ),
+
+  // 11. SERVICES, BOOKINGS & EVENTS — boutique event studio
+  buildTemplateSpec(
+    'services-fern-flame',
+    'Fern & Flame Events',
+    'services-bookings-events',
+    'Boutique Studio',
+    'Boutique event studio for weddings and private dinners: bronze-on-blush palette, Marcellus display type, and transparent booking calendars.',
+    'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#33241F',
+        secondary: '#54382C',
+        accent: '#7A5C43',
+        background: '#FBF7F4',
+        surface: '#FFFFFF',
+        text: '#33241F',
+        muted: '#94857C',
+      },
+      typography: { displayFont: 'Marcellus', bodyFont: 'Mulish' },
+      radius: 'full',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: '2027 Season · Six Weekends Remain',
+      heroHeadline: 'Events composed like rooms, not packages',
+      heroSubheadline: 'We design weddings, private dinners, and brand evenings with a published calendar, fixed hold periods, and no surprise line items.',
+      storyEyebrow: 'Studio Practice',
+      storyTitle: 'One coordinator, six weekends, open calendar',
+      storyBody: 'The studio caps itself at one event per weekend so the coordinator who takes your call is the coordinator on your day. The calendar below is live — holds expire automatically.',
+      announcementText: '2027 season holds open · site visits every Thursday · quotes itemized to the napkin',
+      stats: [
+        { value: '1', label: 'Event Per Weekend' },
+        { value: 'Live', label: 'Booking Calendar' },
+        { value: 'Itemized', label: 'Every Quote Line' },
+        { value: '72 hrs', label: 'Hold Expiry Window' },
+      ],
+      faqs: [
+        { question: 'How do holds and the calendar work?', answer: 'Pick a weekend, we place a 72-hour hold visible on the calendar. Confirm with the deposit before it expires; nothing is double-booked, ever.' },
+        { question: 'What does an itemized quote look like?', answer: 'Labor, florals, rentals, and travel each as their own line with quantities. The napkin count is real — we show it so you can cut scope without renegotiating.' },
+        { question: 'Can we tour the florals before booking?', answer: 'Thursday site visits include the mood-board build for your venue. Store Chat books the slot with the coordinator who would run your date.' },
+      ],
+      testimonials: [
+        { quote: 'The live calendar removed the worst part of wedding planning. Every quote line matched the invoice to the cent.', author: 'Nadia & Tom', role: 'Married June 2026' },
+        { quote: 'Our dinner for twelve ran like clockwork because the same person planned it and ran it.', author: 'E. Laurent', role: 'Private Client' },
+      ],
+    }
+  ),
+
+  // 12. DIGITAL PRODUCTS & B2B — enterprise systems studio
+  buildTemplateSpec(
+    'digital-forge-systems',
+    'Forge Systems Studio',
+    'digital-products-b2b',
+    'Enterprise Systems',
+    'B2B digital products studio: deep green-on-slate palette, Sora headings, licensing and changelogs written for procurement teams.',
+    'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#131720',
+        secondary: '#253040',
+        accent: '#1F6F5C',
+        background: '#F5F6F8',
+        surface: '#FFFFFF',
+        text: '#131720',
+        muted: '#5D6875',
+      },
+      typography: { displayFont: 'Sora', bodyFont: 'IBM Plex Sans' },
+      radius: 'md',
+      spacing: 'compact',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'split',
+      heroBadge: 'SOC2-Ready · Versioned Releases',
+      heroHeadline: 'Design systems your procurement team can sign',
+      heroSubheadline: 'Versioned token packs, per-seat licensing terms, and dated changelogs. DPA and security docs live one click from every product.',
+      storyEyebrow: 'Release Discipline',
+      storyTitle: 'Semantic versioning from the first commit',
+      storyBody: 'Token packs and UI kits ship under semver with migration notes per release. License keys are generated at checkout, and procurement paperwork is attached, not emailed on request.',
+      announcementText: 'v2.4 token pack released — breaking-change notes under Changelog · DPA templates attached per product',
+      stats: [
+        { value: 'Semver', label: 'All Releases' },
+        { value: 'DPA', label: 'Attached Per Product' },
+        { value: '5 Seats', label: 'Base License Tier' },
+        { value: 'Dated', label: 'Public Changelog' },
+      ],
+      faqs: [
+        { question: 'How does seat licensing work?', answer: 'Base tier covers five seats at one company. Additional seats or subsidiaries use the extended tier on the same terms — the table is on the product page, not in a sales call.' },
+        { question: 'Do token packs include migration notes?', answer: 'Every minor release carries a migration doc; breaking majors ship a codemod where feasible. Changelog entries are dated and permanent.' },
+        { question: 'Can procurement get the DPA before purchase?', answer: 'Yes — DPA, security overview, and subprocessor list are attached on each product page for review before checkout.' },
+      ],
+      testimonials: [
+        { quote: 'Our legal team signed off in one loop because the DPA was already attached. First vendor that did not need a chasing email.', author: 'H. Björk', role: 'Head of Design Ops' },
+        { quote: 'Semver with real migration notes — we updated two products across three repos in an afternoon.', author: 'D. Mwangi', role: 'Staff Engineer' },
+      ],
+    }
+  ),
+
+  // 13. OTHER / GENERAL — timeless general goods
+  buildTemplateSpec(
+    'general-emporium-standard',
+    'The Standard Emporium',
+    'other-general',
+    'Timeless Goods',
+    'A modern general store: kraft-paper palette, Zilla Slab headings, and shelf-clearing bundles with printed restock dates.',
+    'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#232323',
+        secondary: '#3B3B3B',
+        accent: '#815B31',
+        background: '#FAF8F3',
+        surface: '#FFFFFF',
+        text: '#232323',
+        muted: '#7E7A74',
+      },
+      typography: { displayFont: 'Zilla Slab', bodyFont: 'Public Sans' },
+      radius: 'sm',
+      spacing: 'comfortable',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'split',
+      heroBadge: 'Shelf Notes · Restocks Posted',
+      heroHeadline: 'The neighborhood shelf, restocked on schedule',
+      heroSubheadline: 'Housewares, paper goods, and everyday carry with printed restock dates and shelf-clear bundle pricing.',
+      storyEyebrow: 'Shelf Practice',
+      storyTitle: 'Restock dates printed, not promised',
+      storyBody: 'Each shelf card shows the last restock date and the next scheduled one. Bundles price below the sum of parts because the shelf turns, not because margins hide.',
+      announcementText: 'Bundle week — stationery + carry sets at shelf price minus 15% until Sunday',
+      stats: [
+        { value: 'Printed', label: 'Next Restock Date' },
+        { value: '15%', label: 'Bundle Week Savings' },
+        { value: '48 hrs', label: 'Parcel Dispatch' },
+        { value: 'Local', label: 'Same-Day Couriers' },
+      ],
+      faqs: [
+        { question: 'Where do I find the restock date for a sold-out item?', answer: 'The shelf card on each product shows the last and next scheduled restock. Subscribe on the page and you get one email when it lands — no marketing.' },
+        { question: 'How are bundles priced?', answer: 'Bundle price is the shelf sum minus 15% during bundle week, and the component prices stay printed so the discount is verifiable.' },
+        { question: 'Do you do same-day in the city?', answer: 'Local couriers collect at 2pm daily for orders before noon. Store Chat confirms the cut-off for your postcode.' },
+      ],
+      testimonials: [
+        { quote: 'The printed restock dates actually hold. I planned a studio setup around two of them and both landed on time.', author: 'Gemma L.', role: 'Studio Manager' },
+        { quote: 'Bundle pricing shows its math — rare and refreshing for a general store.', author: 'O. Adeyemi', role: 'Verified Buyer' },
+      ],
+    }
+  ),
 ];
 
 export function instantiateTemplateAst(
