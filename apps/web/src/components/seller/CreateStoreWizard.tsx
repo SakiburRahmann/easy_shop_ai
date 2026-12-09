@@ -6,6 +6,7 @@ import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
 import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
+import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
 import { sellerApi } from '@/lib/studio-api';
 
 interface CreateStoreWizardProps {
@@ -321,11 +322,9 @@ export function CreateStoreWizard({
                     }`}
                   >
                     <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
-                      <img
-                        src={tpl.previewImageUrl}
-                        alt={tpl.name}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                      <TemplatePreviewCard
+                        template={tpl}
+                        className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]"
                       />
                       <button
                         type="button"
