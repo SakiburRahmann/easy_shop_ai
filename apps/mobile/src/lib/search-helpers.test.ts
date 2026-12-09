@@ -4,7 +4,9 @@ import {
   buildMobileFacetsQuery,
   buildMobileSearchQuery,
   formatFacetCountLabel,
+  buildSemanticFallbackNotice,
   formatPriceBucketLabel,
+  isSemanticFallbackResults,
   shouldFetchSuggestions,
 } from './search-helpers';
 
@@ -66,4 +68,23 @@ test('formatFacetCountLabel and formatPriceBucketLabel produce readable chip tex
     formatPriceBucketLabel({ label: '$250_and_up', minPriceCents: 25000, maxPriceCents: null }),
     '$250+'
   );
+});
+
+test('isSemanticFallbackResults mirrors the #242 web contract exactly', () => {
+  assert.equal(isSemanticFallbackResults('zzxq qqzz', { semantic: true }), true);
+  assert.equal(isSemanticFallbackResults('  headphones  ', { semantic: true }), true, 'trimmed query counts');
+  assert.equal(isSemanticFallbackResults('headphones', { semantic: false }), false, 'lexical hit never trips it');
+  assert.equal(isSemanticFallbackResults('headphones', undefined), false, 'missing meta never trips it');
+  assert.equal(isSemanticFallbackResults('', { semantic: true }), false, 'empty query = facet browsing, never trips');
+  assert.equal(isSemanticFallbackResults('   ', { semantic: true }), false, 'whitespace query = facet browsing');
+  assert.equal(isSemanticFallbackResults(null, { semantic: true }), false);
+  assert.equal(isSemanticFallbackResults(undefined, null), false);
+});
+
+test('buildSemanticFallbackNotice names the query and the fallback honestly', () => {
+  const notice = buildSemanticFallbackNotice('  zzxq  ');
+  assert.ok(notice.includes('zzxq'), 'notice must echo the query');
+  assert.ok(notice.includes('No exact matches'), 'notice must admit the miss');
+  assert.ok(notice.includes('closest matches'), 'notice must explain the fallback');
+  assert.equal(buildSemanticFallbackNotice('headphones').includes('headphones'), true);
 });
