@@ -129,11 +129,12 @@ export function HomeScreen({ navigation }: Props) {
               onAction={() => navigation.navigate('Search', {})}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {recentlyViewed.map((prod) => (
+              {recentlyViewed.map((prod, i) => (
                 <ProductCard
                   key={prod.id}
                   product={prod}
                   compact
+                  index={i}
                   isWishlisted={wishlistIds.includes(prod.id)}
                   isCompared={compareIds.includes(prod.id)}
                   onToggleWishlist={() => void toggleWishlist(prod.id)}
@@ -160,10 +161,11 @@ export function HomeScreen({ navigation }: Props) {
           }}
         />
         {data?.featuredStores.length ? (
-          data.featuredStores.slice(0, 4).map((store) => (
+          data.featuredStores.slice(0, 4).map((store, i) => (
             <StoreCard
               key={store.id}
               store={store}
+              index={i}
               onVisit={() =>
                 navigation.navigate('Storefront', { slug: store.slug, storeId: store.id })
               }
@@ -180,11 +182,12 @@ export function HomeScreen({ navigation }: Props) {
             onAction={() => navigation.navigate('Search', { sort: 'best_selling' })}
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 22 }}>
-            {(data?.trendingProducts ?? []).map((prod) => (
+            {(data?.trendingProducts ?? []).map((prod, i) => (
               <ProductCard
                 key={prod.id}
                 product={prod}
                 compact
+                index={i}
                 isWishlisted={wishlistIds.includes(prod.id)}
                 isCompared={compareIds.includes(prod.id)}
                 onToggleWishlist={user ? () => void toggleWishlist(prod.id) : undefined}
@@ -206,11 +209,12 @@ export function HomeScreen({ navigation }: Props) {
           onAction={() => navigation.navigate('Search', { sort: 'top_rated' })}
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 24 }}>
-          {(data?.bestSellingProducts ?? []).map((prod) => (
+          {(data?.bestSellingProducts ?? []).map((prod, i) => (
             <ProductCard
               key={prod.id}
               product={prod}
               compact
+              index={i}
               isWishlisted={wishlistIds.includes(prod.id)}
               isCompared={compareIds.includes(prod.id)}
               onToggleWishlist={user ? () => void toggleWishlist(prod.id) : undefined}
