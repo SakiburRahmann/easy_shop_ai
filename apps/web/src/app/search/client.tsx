@@ -17,6 +17,7 @@ import {
   formatCountLabel,
   formatFacetPriceBucketLabel,
   getCategoryName,
+  isSemanticFallbackResults,
 } from '@/lib/marketplace-helpers';
 import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 import { X } from 'lucide-react';
@@ -480,6 +481,12 @@ function SearchInner() {
               <p className="mb-4 text-sm text-zinc-500 tabular-nums">
                 {formatCountLabel(meta?.total ?? items.length, 'product')} found
               </p>
+              {isSemanticFallbackResults(q, meta) && (
+                <p className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+                  No exact matches for “{q}” — showing the closest matches from across the
+                  marketplace. Try a different wording, or ask the AI assistant below.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
                 {items.map((p, i) => (
                   <Reveal key={p.id} index={i} className="h-full">

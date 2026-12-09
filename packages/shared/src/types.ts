@@ -34,6 +34,13 @@ export interface PaginatedMeta {
   limit: number;
   total: number;
   totalPages: number;
+  /**
+   * True when the products list was served by the semantic (pgvector) fallback
+   * instead of a lexical query match — i.e. the results are the closest
+   * catalog neighbors, NOT exact matches for the query. Clients should say so
+   * (search UI renders a fallback notice instead of implying the query matched).
+   */
+  semantic?: boolean;
 }
 
 export interface StoreDTO {
