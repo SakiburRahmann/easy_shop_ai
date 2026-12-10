@@ -134,3 +134,40 @@ export function shouldShowStickyBuyBar(
 ): boolean {
   return isMobileViewport && buyBoxBottomPx < 0;
 }
+
+/** Canonical /stores directory sort values — mirrors StoresDirectoryQuerySchema. */
+export const STORE_SORTS = [
+  'featured',
+  'top_rated',
+  'most_followed',
+  'best_selling',
+  'newest',
+] as const;
+
+export type StoreSort = (typeof STORE_SORTS)[number];
+
+/**
+ * Same hostile-param discipline as normalizeSearchSort, for /stores: the API
+ * 400s an unknown sort (correct server behavior), but the directory must not
+ * turn a stale/hostile URL into an error page. Unknown → 'featured'.
+ */
+export function normalizeStoreSort(value: string | null | undefined): StoreSort {
+  const candidate = (value ?? '').trim().toLowerCase();
+  for (const s of STORE_SORTS) {
+    if (s === candidate) return s;
+  }
+  return 'featured';
+}
+
+/**
+ * Normalizes a `?page=` URL param onto a positive integer: non-numeric,
+ * zero, negative and hostile values degrade to page 1 instead of a 400
+ * round-trip. Values beyond the result count stay legal — the API decides
+ * (server-authoritative) whether that is an empty page or an error.
+ */
+export function normalizePageParam(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  if (!/^[0-9]+$/.test(raw)) return '1'; // full-string digits only — '12abc' is page 1
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 ? String(n) : '1';
+}
