@@ -5,23 +5,18 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowUpRight,
   Compass,
   Menu,
-  Package,
   Search,
   ShoppingCart,
   Smartphone,
-  Store,
   X,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/notification-bell';
 import { Badge, Button } from '@/components/ui';
-import { formatMoney } from '@/features/commerce/format';
 import { API_BASE_URL } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
-import { thumbnailUrl } from '@/lib/img-variants';
 import { shouldShowSellerStudioNav } from '@/lib/marketplace-helpers';
 import {
   EMPTY_SUGGEST_RESPONSE,
@@ -34,6 +29,7 @@ import {
   suggestStatusMessage,
   type SuggestResponse,
 } from '@/lib/search-suggest';
+import { buildOptionId, SearchSuggestPanel } from '@/components/search-suggest-panel';
 
 const NAV_LINKS = [
   { href: '/', label: 'Marketplace' },
@@ -56,6 +52,10 @@ export function SiteHeader() {
   const [suggestions, setSuggestions] = useState<SuggestResponse>(EMPTY_SUGGEST_RESPONSE);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [scrolled, setScrolled] = useState(false);
+  // Which search field (desktop bar | mobile drawer) currently owns the
+  // combobox - only that field renders its suggest panel, so there is never a
+  // hidden duplicate listbox in the DOM.
+  const [suggestField, setSuggestField] = useState<'desktop' | 'mobile' | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -65,11 +65,13 @@ export function SiteHeader() {
   }, []);
 
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const mobileSearchBoxRef = useRef<HTMLDivElement>(null);
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
-  const listboxId = useId();
-  const productsLabelId = useId();
-  const storesLabelId = useId();
+  // One suggest-panel instance per search field (desktop bar + mobile drawer);
+  // unique id scopes keep option/listbox/status ids collision-free in the DOM.
+  const desktopScope = useId();
+  const mobileScope = useId();
 
   const cleanQuery = useMemo(() => normalizeSuggestQuery(query), [query]);
   const flatOptions = useMemo(() => flattenSuggestOptions(suggestions), [suggestions]);
@@ -77,8 +79,8 @@ export function SiteHeader() {
     activeIndex >= 0 && activeIndex < flatOptions.length ? flatOptions[activeIndex] : null;
   const showSuggestPopover = suggestOpen && shouldFetchSuggestions(query);
   const hasSuggestions = hasAnySuggestions(suggestions);
-  // Announced through the polite status region; empty while the popover is
-  // closed so the live region stays silent.
+  // Announced through each instance's polite status region; empty while the
+  // popover is closed so the live regions stay silent.
   const statusMessage = showSuggestPopover
     ? suggestStatusMessage(suggestLoading, flatOptions.length)
     : '';
@@ -87,6 +89,7 @@ export function SiteHeader() {
     setSuggestOpen(false);
     setMobileOpen(false);
     setActiveIndex(-1);
+    setSuggestField(null);
   }, [pathname]);
 
   useEffect(() => {
@@ -181,6 +184,7 @@ export function SiteHeader() {
   function closeSuggest() {
     setSuggestOpen(false);
     setActiveIndex(-1);
+    setSuggestField(null);
   }
 
   /**
@@ -195,7 +199,6 @@ export function SiteHeader() {
       closeSuggest();
     }
   }
-
   function isNavActive(href: string) {
     return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
   }
@@ -269,12 +272,19 @@ export function SiteHeader() {
                 role="combobox"
                 aria-expanded={showSuggestPopover}
                 aria-controls={
-                  showSuggestPopover && hasSuggestions ? listboxId : undefined
+                  showSuggestPopover && hasSuggestions
+                    ? `${desktopScope}-listbox`
+                    : undefined
                 }
                 aria-autocomplete="list"
-                aria-activedescendant={activeOption ? activeOption.id : undefined}
+                aria-activedescendant={
+                  activeOption
+                    ? buildOptionId(desktopScope, activeOption.id)
+                    : undefined
+                }
                 value={query}
                 onFocus={() => {
+                  setSuggestField('desktop');
                   if (shouldFetchSuggestions(query)) setSuggestOpen(true);
                 }}
                 onChange={(e) => {
@@ -300,6 +310,7 @@ export function SiteHeader() {
                     setQuery('');
                     setSuggestOpen(false);
                     setActiveIndex(-1);
+                    setSuggestField(null);
                     desktopInputRef.current?.focus();
                   }}
                   aria-label="Clear search query"
@@ -312,152 +323,18 @@ export function SiteHeader() {
           </form>
 
           <AnimatePresence>
-            {showSuggestPopover && (
-              <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-xl"
-              >
-                <p aria-live="polite" role="status" className="sr-only">
-                  {statusMessage}
-                </p>
-                {suggestLoading && !hasSuggestions ? (
-                  <p className="px-4 py-3 text-xs text-zinc-500">Searching catalog…</p>
-                ) : !hasSuggestions ? (
-                  <div className="px-4 py-3 text-xs text-zinc-500">
-                    No instant matches for &ldquo;{cleanQuery}&rdquo;. Press Enter to run full
-                    search.
-                  </div>
-                ) : (
-                  <div
-                    id={listboxId}
-                    role="listbox"
-                    aria-label="Search suggestions"
-                    className="max-h-96 divide-y divide-zinc-100 overflow-y-auto"
-                  >
-                    {suggestions.products.length > 0 && (
-                      <div
-                        role="group"
-                        aria-labelledby={productsLabelId}
-                        className="p-2"
-                      >
-                        <p
-                          id={productsLabelId}
-                          className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
-                        >
-                          Products
-                        </p>
-                        {suggestions.products.map((product) => {
-                          const optionId = `product:${product.id}`;
-                          const isSelected = activeOption?.id === optionId;
-                          return (
-                            <Link
-                              key={product.id}
-                              id={optionId}
-                              role="option"
-                              aria-selected={isSelected}
-                              href={`/product/${encodeURIComponent(product.slug)}`}
-                              onClick={() => setSuggestOpen(false)}
-                              className={`flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors ${
-                                isSelected ? 'bg-accent-soft text-zinc-950' : 'hover:bg-zinc-50'
-                              }`}
-                            >
-                              {product.image ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={thumbnailUrl(product.image, 120)}
-                                  alt=""
-                                  referrerPolicy="no-referrer"
-                                  className="h-9 w-9 shrink-0 rounded border border-zinc-200 object-cover"
-                                />
-                              ) : (
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-zinc-200 bg-zinc-100 text-zinc-500">
-                                  <Package className="h-4 w-4" aria-hidden />
-                                </span>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-zinc-900">
-                                  {product.title}
-                                </p>
-                                <p className="truncate text-xs text-zinc-500">
-                                  {product.storeName || product.brand || 'EasyShop catalog'}
-                                </p>
-                              </div>
-                              <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-900">
-                                {formatMoney(product.priceCents)}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {suggestions.stores.length > 0 && (
-                      <div role="group" aria-labelledby={storesLabelId} className="p-2">
-                        <p
-                          id={storesLabelId}
-                          className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
-                        >
-                          Stores
-                        </p>
-                        {suggestions.stores.map((store) => {
-                          const optionId = `store:${store.id}`;
-                          const isSelected = activeOption?.id === optionId;
-                          return (
-                            <Link
-                              key={store.id}
-                              id={optionId}
-                              role="option"
-                              aria-selected={isSelected}
-                              href={`/store/${encodeURIComponent(store.slug)}`}
-                              onClick={() => setSuggestOpen(false)}
-                              className={`flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors ${
-                                isSelected ? 'bg-accent-soft text-zinc-950' : 'hover:bg-zinc-50'
-                              }`}
-                            >
-                              {store.logoUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={thumbnailUrl(store.logoUrl, 96)}
-                                  alt=""
-                                  referrerPolicy="no-referrer"
-                                  className="h-8 w-8 shrink-0 rounded border border-zinc-200 object-cover"
-                                />
-                              ) : (
-                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-zinc-200 bg-zinc-100 text-zinc-500">
-                                  <Store className="h-4 w-4" aria-hidden />
-                                </span>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-zinc-900">
-                                  {store.name}
-                                </p>
-                                {store.tagline ? (
-                                  <p className="truncate text-xs text-zinc-500">{store.tagline}</p>
-                                ) : null}
-                              </div>
-                              <span className="shrink-0 text-xs tabular-nums text-zinc-500">
-                                {store.productCount} items
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <Link
-                  href={`/search?q=${encodeURIComponent(cleanQuery)}`}
-                  onClick={() => setSuggestOpen(false)}
-                  className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50 px-4 py-2.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft hover:text-accent-strong"
-                >
-                  <span>View all results for &ldquo;{cleanQuery}&rdquo;</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              </motion.div>
+            {showSuggestPopover && suggestField === 'desktop' && (
+              <SearchSuggestPanel
+                idScope={desktopScope}
+                suggestions={suggestions}
+                loading={suggestLoading}
+                cleanQuery={cleanQuery}
+                statusMessage={statusMessage}
+                activeOptionId={
+                  activeOption ? buildOptionId(desktopScope, activeOption.id) : null
+                }
+                onOptionNavigate={() => setSuggestOpen(false)}
+              />
             )}
           </AnimatePresence>
         </div>
@@ -578,12 +455,38 @@ export function SiteHeader() {
             className="border-t border-zinc-200 bg-white px-4 py-3 lg:hidden"
           >
             <form onSubmit={submitSearch} className="mb-3 md:hidden">
-              <div className="relative">
+              <div
+                ref={mobileSearchBoxRef}
+                className="relative"
+                onBlur={handleSearchBoxBlur}
+              >
                 <input
                   ref={mobileInputRef}
                   type="search"
+                  role="combobox"
+                  aria-expanded={showSuggestPopover}
+                  aria-controls={
+                    showSuggestPopover && hasSuggestions
+                      ? `${mobileScope}-listbox`
+                      : undefined
+                  }
+                  aria-autocomplete="list"
+                  aria-activedescendant={
+                    activeOption ? buildOptionId(mobileScope, activeOption.id) : undefined
+                  }
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => {
+                    setSuggestField('mobile');
+                    if (shouldFetchSuggestions(query)) setSuggestOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setSuggestOpen(true);
+                    // Stale-selection guard: the highlighted option belongs to
+                    // the previous query (Enter must not follow a ghost).
+                    setActiveIndex(-1);
+                  }}
+                  onKeyDown={handleSearchKeyDown}
                   placeholder="Search products, stores, brands…"
                   className="header-search-input h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                   aria-label="Mobile search"
@@ -597,6 +500,9 @@ export function SiteHeader() {
                     type="button"
                     onClick={() => {
                       setQuery('');
+                      setSuggestOpen(false);
+                      setActiveIndex(-1);
+                      setSuggestField(null);
                       mobileInputRef.current?.focus();
                     }}
                     aria-label="Clear mobile search query"
@@ -605,6 +511,21 @@ export function SiteHeader() {
                     <X className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 )}
+                <AnimatePresence>
+                  {mobileOpen && showSuggestPopover && suggestField === 'mobile' && (
+                    <SearchSuggestPanel
+                      idScope={mobileScope}
+                      suggestions={suggestions}
+                      loading={suggestLoading}
+                      cleanQuery={cleanQuery}
+                      statusMessage={statusMessage}
+                      activeOptionId={
+                        activeOption ? buildOptionId(mobileScope, activeOption.id) : null
+                      }
+                      onOptionNavigate={() => setSuggestOpen(false)}
+                    />
+                  )}
+                </AnimatePresence>
               </div>
             </form>
             <div className="flex flex-wrap gap-2">
