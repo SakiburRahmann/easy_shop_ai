@@ -13,7 +13,12 @@ import {
   shouldAttachCatalogMatches,
   shouldFallbackToSearch,
 } from '../lib/ai/intent.js';
-import { cleanSearchQuery, enrichPlatformAiMatches } from '../lib/ai/match.js';
+import {
+  cleanSearchQuery,
+  enrichPlatformAiMatches,
+  normalizePlatformPriceBounds,
+  resolveGroundedSearchQuery,
+} from '../lib/ai/match.js';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import { sanitizeAiPromptField, wrapUntrustedAiData } from '../lib/ai/tools.js';
 import {
@@ -137,6 +142,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     'Action selection guide:',
     '- Use navigate_to_product when user asks for one specific product or an exact visual match to a single product.',
     '- Use navigate_to_search when user asks to browse/filter products (e.g. "red t-shirt", "headphones under $50", "highest selling").',
+    '- For navigate_to_search, NEVER emit 0 for minPriceCents or maxPriceCents (omit unless positive), and keep searchQuery to short literal product keywords (use sort for "top-rated" or "best selling").',
     '- Use navigate_to_stores when user asks to find stores in a category or browse stores.',
     '- Use navigate_to_store when user asks to visit a specific named store.',
     '- Use open_compare when user asks to compare 2-4 products.',
@@ -183,14 +189,37 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
             .filter((id): id is string => typeof id === 'string' && storeById.has(id))
             .slice(0, 4)
         : [];
+    const { minPriceCents, maxPriceCents } = normalizePlatformPriceBounds(
+      parsed.minPriceCents,
+      parsed.maxPriceCents
+    );
+    const validTaxonomyCats = new Set(BUSINESS_TAXONOMY.map((c) => c.id));
+    const validTaxonomySubs = new Set(
+      BUSINESS_TAXONOMY.flatMap((c) => c.subcategories.map((s) => s.id))
+    );
+    const validatedCategoryId =
+      typeof parsed.categoryId === 'string' &&
+      (validTaxonomyCats.has(parsed.categoryId) ||
+        productList.some((p) => p.category_id === parsed.categoryId) ||
+        storeList.some((s) => s.category_id === parsed.categoryId))
+        ? parsed.categoryId
+        : undefined;
+    const validatedSubcategoryId =
+      typeof parsed.subcategoryId === 'string' &&
+      (validTaxonomySubs.has(parsed.subcategoryId) ||
+        productList.some((p) => p.subcategory_id === parsed.subcategoryId) ||
+        storeList.some((s) => s.subcategory_id === parsed.subcategoryId))
+        ? parsed.subcategoryId
+        : undefined;
+
     const { matchedProductIds, matchedStoreIds } = attachMatches
       ? enrichPlatformAiMatches(productList, storeList, {
           userMessage: body.message,
           searchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : undefined,
-          categoryId: typeof parsed.categoryId === 'string' ? parsed.categoryId : undefined,
-          subcategoryId: typeof parsed.subcategoryId === 'string' ? parsed.subcategoryId : undefined,
-          minPriceCents: typeof parsed.minPriceCents === 'number' ? parsed.minPriceCents : undefined,
-          maxPriceCents: typeof parsed.maxPriceCents === 'number' ? parsed.maxPriceCents : undefined,
+          categoryId: validatedCategoryId,
+          subcategoryId: validatedSubcategoryId,
+          minPriceCents,
+          maxPriceCents,
           existingProductIds: rawMatchedProductIds,
           existingStoreIds: rawMatchedStoreIds,
         })
@@ -221,11 +250,15 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       }
     } else if (actionType === 'navigate_to_stores') {
       const validSorts = new Set(['featured', 'top_rated', 'most_followed', 'best_selling', 'newest']);
+      const storeQuery =
+        typeof parsed.searchQuery === 'string' && parsed.searchQuery.trim()
+          ? cleanSearchQuery(parsed.searchQuery)
+          : undefined;
       actions.push({
         type: 'navigate_to_stores',
-        ...(typeof parsed.searchQuery === 'string' && parsed.searchQuery ? { query: parsed.searchQuery } : {}),
-        ...(typeof parsed.categoryId === 'string' && parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
-        ...(typeof parsed.subcategoryId === 'string' && parsed.subcategoryId ? { subcategoryId: parsed.subcategoryId } : {}),
+        ...(storeQuery ? { query: storeQuery } : {}),
+        ...(validatedCategoryId ? { categoryId: validatedCategoryId } : {}),
+        ...(validatedSubcategoryId ? { subcategoryId: validatedSubcategoryId } : {}),
         ...(typeof parsed.sort === 'string' && validSorts.has(parsed.sort)
           ? { sort: parsed.sort as 'featured' | 'top_rated' | 'most_followed' | 'best_selling' | 'newest' }
           : {}),
@@ -248,13 +281,22 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       }
     } else if (actionType === 'navigate_to_search') {
       const validSorts = new Set(['relevance', 'best_selling', 'price_asc', 'price_desc', 'top_rated', 'newest']);
+      const groundedQuery = resolveGroundedSearchQuery(productList, {
+        rawSearchQuery: typeof parsed.searchQuery === 'string' ? parsed.searchQuery : undefined,
+        userMessage: body.message,
+        categoryId: validatedCategoryId,
+        subcategoryId: validatedSubcategoryId,
+        minPriceCents,
+        maxPriceCents,
+        matchedProductIds,
+      });
       actions.push({
         type: 'navigate_to_search',
-        ...(typeof parsed.searchQuery === 'string' && parsed.searchQuery ? { query: parsed.searchQuery } : {}),
-        ...(typeof parsed.categoryId === 'string' && parsed.categoryId ? { categoryId: parsed.categoryId } : {}),
-        ...(typeof parsed.subcategoryId === 'string' && parsed.subcategoryId ? { subcategoryId: parsed.subcategoryId } : {}),
-        ...(typeof parsed.maxPriceCents === 'number' ? { maxPriceCents: Math.max(0, Math.round(parsed.maxPriceCents)) } : {}),
-        ...(typeof parsed.minPriceCents === 'number' ? { minPriceCents: Math.max(0, Math.round(parsed.minPriceCents)) } : {}),
+        ...(groundedQuery ? { query: groundedQuery } : {}),
+        ...(validatedCategoryId ? { categoryId: validatedCategoryId } : {}),
+        ...(validatedSubcategoryId ? { subcategoryId: validatedSubcategoryId } : {}),
+        ...(maxPriceCents !== undefined ? { maxPriceCents } : {}),
+        ...(minPriceCents !== undefined ? { minPriceCents } : {}),
         ...(typeof parsed.sort === 'string' && validSorts.has(parsed.sort)
           ? { sort: parsed.sort as 'relevance' | 'best_selling' | 'price_asc' | 'price_desc' | 'top_rated' | 'newest' }
           : {}),
@@ -264,9 +306,17 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     // Only fall back to a raw search page when the shopper actually wants
     // products; conversational turns must not navigate anywhere.
     if (actions.length === 0 && shouldFallbackToSearch(actionType, hasImage, body.message)) {
+      const groundedFallback = resolveGroundedSearchQuery(productList, {
+        userMessage: body.message,
+        categoryId: validatedCategoryId,
+        subcategoryId: validatedSubcategoryId,
+        minPriceCents,
+        maxPriceCents,
+        matchedProductIds,
+      });
       actions.push({
         type: 'navigate_to_search',
-        query: body.message.slice(0, 120),
+        ...(groundedFallback ? { query: groundedFallback } : { query: cleanSearchQuery(body.message) }),
       });
     }
 
@@ -330,7 +380,12 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
         storeSlug: storeById.get(matchedProds[0].store_id)?.slug ?? '',
       });
     } else {
-      actions.push({ type: 'navigate_to_search', query: cleanQuery });
+      const groundedCatch = resolveGroundedSearchQuery(productList, {
+        rawSearchQuery: cleanQuery,
+        userMessage: body.message,
+        matchedProductIds: matchedProds.map((p) => p.id),
+      });
+      actions.push({ type: 'navigate_to_search', query: groundedCatch ?? cleanQuery });
     }
 
     const isUnavailable = err instanceof AIUnavailableError;
