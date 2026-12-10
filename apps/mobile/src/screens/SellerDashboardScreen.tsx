@@ -17,6 +17,7 @@ import {
   type ChatMessageDTO,
   type OrderDTO,
   type ProductDTO,
+  type SellerAIPlannedMutation,
   type SellerAIResponse,
   type StoreDTO,
 } from '@easyshop/shared';
@@ -36,6 +37,7 @@ import { formatTimeAgo } from '../lib/time-ago';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
+import { SellerAIConfirmSheet } from '../components/SellerAIConfirmSheet';
 import {
   nextLeadStatus,
   type CustomersLeadsPayload,
@@ -160,6 +162,13 @@ export function SellerDashboardScreen() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLog, setAiLog] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
+  // Audit D7: dry-run result awaiting the seller's confirm — no mutation is
+  // applied until they explicitly accept it in the sheet.
+  const [aiPendingPlan, setAiPendingPlan] = useState<{
+    message: string;
+    planned: SellerAIPlannedMutation[];
+  } | null>(null);
+  const [aiApplying, setAiApplying] = useState(false);
   const [storeAiEnabled, setStoreAiEnabled] = useState(true);
   const [storeAiPersona, setStoreAiPersona] = useState('');
   const [storeAiTone, setStoreAiTone] = useState('warm, helpful, concise');
@@ -643,12 +652,24 @@ export function SellerDashboardScreen() {
     setAiPrompt('');
     setAiBusy(true);
     try {
+      // Audit D7 (charter: state-changing AI tools require explicit user
+      // confirmation): always dry-run first. If the assistant plans mutations
+      // we show them for review; only pure Q&A skips the confirm step.
       const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${activeStoreId}/ai`, {
         message: prompt,
-        applyMutations: true,
+        applyMutations: false,
       });
-      setAiLog((prev) => [`You: ${prompt}`, `Seller AI: ${data.reply}`, ...prev]);
-      await loadStoreData();
+      if (data.plannedMutations && data.plannedMutations.length > 0) {
+        const planned = data.plannedMutations;
+        setAiPendingPlan({ message: prompt, planned });
+        setAiLog((prev) => [
+          `You: ${prompt}`,
+          `Seller AI: proposes ${planned.length} change(s) — review below.`,
+          ...prev,
+        ]);
+      } else {
+        setAiLog((prev) => [`You: ${prompt}`, `Seller AI: ${data.reply}`, ...prev]);
+      }
     } catch (err) {
       setAiLog((prev) => [
         `Error: ${err instanceof Error ? err.message : 'Seller AI unavailable'}`,
@@ -657,6 +678,34 @@ export function SellerDashboardScreen() {
     } finally {
       setAiBusy(false);
     }
+  }
+
+  async function confirmApplySellerAI() {
+    if (!activeStoreId || !aiPendingPlan || aiApplying) return;
+    const { message } = aiPendingPlan;
+    setAiApplying(true);
+    try {
+      const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${activeStoreId}/ai`, {
+        message,
+        applyMutations: true,
+      });
+      const changeLines = (data.appliedChanges ?? []).map((c) => `Applied: ${c.summary}`);
+      setAiLog((prev) => [`You: ${message} (confirmed)`, `Seller AI: ${data.reply}`, ...changeLines, ...prev]);
+      setAiPendingPlan(null);
+      await loadStoreData();
+    } catch (err) {
+      setAiLog((prev) => [
+        `Error: ${err instanceof Error ? err.message : 'Seller AI unavailable — plan kept for retry'}`,
+        ...prev,
+      ]);
+    } finally {
+      setAiApplying(false);
+    }
+  }
+
+  function cancelPlannedSellerAI() {
+    setAiPendingPlan(null);
+    setAiLog((prev) => ['Cancelled — no changes applied.', ...prev]);
   }
 
   async function publishTemplateAst() {
@@ -1665,6 +1714,16 @@ export function SellerDashboardScreen() {
           <PrimaryButton label="Cancel" variant="outline" onPress={() => setCreateStoreOpen(false)} />
         </ScrollView>
       </Modal>
+
+
+      {/* Audit D7: nothing the Seller AI proposes is applied without this confirm. */}
+      <SellerAIConfirmSheet
+        visible={aiPendingPlan !== null}
+        planned={aiPendingPlan?.planned ?? []}
+        applying={aiApplying}
+        onConfirm={() => void confirmApplySellerAI()}
+        onCancel={cancelPlannedSellerAI}
+      />
     </View>
   );
 }

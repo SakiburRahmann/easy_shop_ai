@@ -37,6 +37,34 @@ import { aiLimiter } from '../middleware/limiters.js';
 
 export const sellerAiRoutes = new Hono<AppEnv>();
 
+/**
+ * One-line human description of a proposed AST edit, for the confirmation UX
+ * (mobile/web render plannedMutations summaries verbatim).
+ */
+function describeAstOp(op: AstMutationOp): string {
+  switch (op.op) {
+    case 'update_theme':
+      return 'update theme';
+    case 'update_header':
+      return 'update header';
+    case 'update_footer':
+      return 'update footer';
+    case 'update_section':
+      return `update section ${op.sectionId}`;
+    case 'add_section': {
+      const type = typeof op.section?.type === 'string' ? op.section.type : 'section';
+      return `add ${type} section`;
+    }
+    case 'remove_section':
+      return `remove section ${op.sectionId}`;
+    case 'reorder_sections':
+      return 'reorder sections';
+    default:
+      // Exhaustive switch over AstMutationOp — future ops still get a label.
+      return String((op as { op: string }).op);
+  }
+}
+
 sellerAiRoutes.get('/seller/stores/:storeId/website', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   const store = await assertStoreOwner(c, storeId);
@@ -287,10 +315,66 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
     }
     const parsed = (accepted ?? {}) as Record<string, any>;
     const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
+    const plannedMutations: Array<{
+      kind: 'ast_update' | 'discount_create' | 'product_create';
+      summary: string;
+      data?: Record<string, unknown>;
+    }> = [];
     const persistenceNotices: string[] = [];
     let updatedDraftAst = currentAst;
 
     const rawAstOps = parsed.astOpsJson ?? parsed.astOps;
+
+    // Dry-run pass (applyMutations: false): describe what WOULD change without
+    // touching any row. Mirrors the apply branches below so the confirmation
+    // screen shows exactly what a confirm would do, and reports invalid
+    // patches with the same honesty notice the apply path uses.
+    if (!body.applyMutations && rawAstOps) {
+      try {
+        const ops = parseAiAstOps(rawAstOps) as AstMutationOp[];
+        if (ops.length > 0) {
+          plannedMutations.push({
+            kind: 'ast_update',
+            summary: `Apply ${ops.length} storefront visual edit(s): ${ops.map(describeAstOp).join('; ')}`,
+          });
+        }
+      } catch (astErr) {
+        console.warn('[SELLER_AI_AST_DRYRUN]', astErr);
+        persistenceNotices.push('Some storefront visual edits were skipped because the layout patch was invalid.');
+      }
+    }
+    if (!body.applyMutations && parsed.createDiscount) {
+      const normalized = normalizeAiDiscountInput(parsed.createDiscount);
+      if (normalized) {
+        plannedMutations.push({
+          kind: 'discount_create',
+          summary: `Create promo code ${normalized.code} (${normalized.type === 'fixed' ? `${storeCurrency} ${normalized.value}` : `${normalized.value}%`}${normalized.minOrderCents ? `, min order ${normalized.minOrderCents}` : ''})`,
+          data: {
+            code: normalized.code,
+            type: normalized.type,
+            value: normalized.value,
+            minOrderCents: normalized.minOrderCents ?? null,
+          },
+        });
+      }
+    }
+    if (!body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
+      const title = String(parsed.createProduct.title).trim().slice(0, 140);
+      if (title) {
+        const defaults = resolveAiProductDefaults(parsed.createProduct);
+        plannedMutations.push({
+          kind: 'product_create',
+          summary: `Create product "${title}" (${defaults.fulfillmentType}${defaults.trackInventory ? `, price ${defaults.priceCents}, stock ${defaults.stockQty}` : ', inventory untracked'})`,
+          data: {
+            title,
+            priceCents: defaults.priceCents,
+            stockQty: defaults.stockQty,
+            fulfillmentType: defaults.fulfillmentType,
+          },
+        });
+      }
+    }
+
     if (body.applyMutations && rawAstOps) {
       try {
         const ops = parseAiAstOps(rawAstOps) as AstMutationOp[];
@@ -409,6 +493,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       SellerAIResponseSchema.parse({
         reply: appendPersistenceNotices(baseReply, persistenceNotices),
         appliedChanges,
+        ...(plannedMutations.length > 0 ? { plannedMutations } : {}),
         updatedDraftAst,
       })
     );
