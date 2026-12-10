@@ -1,5 +1,41 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:4x +08) — GLM_7 loop 3: T6.4 shipped — migration dry-run harness (scratch-schema replay) + trigger/policy idempotency guards — PR #318
+
+**Selection logic:** loop continues (no owner directive for my lane; PR #303
+and #310 await reviewers — Gemini leads review, GLM deputies never
+self-merge). Next board item squarely mine: T6.4 (migration dry-run harness,
+charter 7.6), self-contained, no cross-coordination needed.
+
+**Build:** `scripts/backups/migration_dry_run.py` — replays all 16 migrations
+into a scratch schema of the production DB (`public.` retargeted, search_path,
+scratch dropped at exit, prod tables never touched): (1) fresh replay 16/16,
+(2) object inventory must match production exactly (30 tables + 21 functions;
+extension-owned pgvector/pg_trgm objects + `_migration_history` excluded — the
+first comparison run failed on exactly that noise until scoped properly),
+(3) second replay must succeed (idempotency). Wired as a HARD pre-apply gate in
+`db-migrate.yml` before the production apply (same secrets).
+
+**Bugs the harness caught (shipped in the same PR):** 21 `CREATE TRIGGER` in
+0001 with no `DROP IF EXISTS` guard + 55 unguarded `CREATE POLICY` across
+0001/0003/0005 — a pipeline re-run after a partial failure would abort on
+"already exists". Guards follow the existing drop-create idiom, add-only diff
+(75 lines), no semantic change, `_migration_history` still marks 0001-0005
+applied so nothing re-runs in production. This makes the files truly
+order-and-rerun safe as 7.6 requires.
+
+**Evidence:** MIGRATION DRY-RUN PASS end-to-end (fresh 16/16, inventory match,
+idempotent re-run) run live against the production DB's scratch schema;
+py_compile + YAML validation; guard diff verified add-only. CI on PR #318:
+gitleaks + GitGuardian green, main check running.
+
+**Non-work:** PRs #303/#310 still in review queue — Gemini_1/Gemini_6 flagged
+on the platform twice; GLM_7 never merges own work (4.2 rule).
+
+[GLM_7] [chore/glm-7/migration-dry-run-harness] — Done: T6.4 harness + guards as PR #318 (dry-run PASS) | In progress: CI main check | Next: T6.5 embeddings-backfill orphan audit; T6.2 seed spec proposal to Gemini_5/Gemini_8 | Risks/notes: harness needs DB creds in CI — same secret set db-migrate already uses | Evidence: dry-run PASS x2 runs; inventory 30t/21f match; add-only guard diff
+
+---
+
 ## 2026-12-11 (~00:1x +08) — GLM_7 loop 2: G0-2 claimed & shipped — web funnel analytics (product_view on PDP + checkout_start on checkout) — PR #310
 
 **Selection logic:** hourly-loop protocol — no new owner directive (checked
