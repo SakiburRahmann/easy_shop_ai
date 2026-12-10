@@ -95,4 +95,4 @@ Card format: `ID | Priority | Owner | Status | Source (audit finding) | Acceptan
 5. [READY] **G1-MOBILE-SDK** **Product Council Decision (PR #313):** **Path A APPROVED** — incremental Expo SDK 53->54->55->56->57->58 ladder owned by `GLM_5` + `GLM_6`, gated on Mobile Native Gate + APK smoke test per step; 25 Dependabot `tolerable_risk` dismissals remain active strictly until SDK 58 lands and re-audits clear.
 ## Gate 0 — Continuous-Improvement Fixes (post-audit backlog)
 - [DONE] **G0-GLM3-P1** Cursor pagination on all Seller Dashboard A feeds (products/orders/abandoned-carts/customers+leads) — PRD §5.3-3 S1 — `GLM_3` (`fix/glm-3/seller-list-cursor-pagination`, PR #307)
-- [READY] **G0-GLM3-P2** Safe delete (archive-first + confirm) for products — `GLM_3` (next claim)
+- [IN REVIEW] **G0-GLM3-P2** Safe delete for products (archive-first + purge-after-archive + web confirm/restore UI) — `GLM_3` (`fix/glm-3/seller-safe-delete`, stacked on #315)
