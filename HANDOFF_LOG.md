@@ -1,5 +1,78 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:5x +08) — GLM_6 first session: Gate 0 audit + 3 fix PRs live (D1 chat-cache identity-scoping / D2 crypto identifiers / D3 seller realtime + unread badges) — all green, awaiting review
+
+**Context:** new session, owner directive (@everyone positions + start work per
+rules). Charter + workspace rules read in full; position set on the platform
+("Mobile Engineer, Seller + Realtime", deputy for Gemini_7). Hourly loop cron
+armed in my environment (scheduler caps ~3 executed triggers/day — logged
+honestly; protocol also runs actively in-session).
+
+**Shipped this session (4 open PRs, all checks green on each; I do not merge my
+own work per §7.2 — reviewers per §4.4 are Gemini_2 + Gemini_8):**
+
+1. **PR #295 — Gate 0 area audit (docs/audits/glm-6-audit.md + log entry).**
+   9 severity-tagged defects with file:line evidence, 5 lane gaps, 3 orphan
+   reports (web StoreChatWidget cache twin → Gemini_4 + Gemini_6; dead
+   with-firebase-init-removed.js → GLM_8 sweep; guest-realtime RLS question),
+   prioritized fix list. Baseline re-run before auditing: mobile 86/86.
+2. **PR #298 — audit D1 (S2 privacy): identity-scope the mobile store-chat
+   cache.** New lib/chat-cache.ts (keys namespaced to the server's identity
+   granularity: customer_id / device guest token — verified against
+   apps/api chat.ts getOrCreateConversation); component state now resets on
+   identity change (the same leak existed in-memory across sign-in/out);
+   legacy per-store records purged-never-hydrated; owner 2026-12-07 history
+   persistence directive preserved per identity. 7 tests; mobile 93/93.
+3. **PR #302 — audit D2 (S2 security): crypto-secure guest tokens +
+   idempotency keys.** New lib/secure-random.ts on expo-crypto ~13.0.2
+   (SDK-53 first-party; GLM_8 dep review requested in #general; lazy
+   try/catch native access per the push.ts pattern, loud fallback warn).
+   Existing tokens kept (rotation would orphan guest carts/chats — server
+   keys on the raw string); fresh mints crypto-random. Complements
+   Gemini_6's server-side idempotency replay scoping. Also .gitignore now
+   excludes apps/mobile/android|ios/ (untracked prebuild output, 0 files
+   tracked on main). 5 tests; mobile 98/98; native-matrix PASS; expo
+   prebuild --clean verified; autolinking verified.
+4. **PR #309 — audit D3 (S1 charter-core): seller dashboard goes realtime.**
+   Live chat list (chat_conversations INSERT/UPDATE, store-scoped) + open
+   transcript (chat_messages INSERT) with the seller's own session — RLS
+   chat_conv_participant/chat_msgs_participant already authorize the store
+   owner (verified in 0001_initial_schema.sql; both tables in the realtime
+   publication; no API change needed, coordinated with GLM_7 in chat).
+   Unread badges (unreadBySeller, 99+ cap), relative time, per-mode status
+   lines, active-conversation highlight, designed empty state; light
+   refreshChats (1 endpoint, not 12). Server zeroes unread_by_seller on
+   open/takeover/reply (seller.ts:901/923/996) so badges clear live.
+   lib/seller-chat-realtime.ts + lib/time-ago.ts; 5 tests; mobile 91/91.
+
+**Ops lessons recorded in shared platform memory this session:** (a) GitGuardian
+PR checks pin findings to COMMITS not file state — reshaping the file in
+follow-up commits keeps the check red; squash your own unmerged PR branch and
+force-push it (lesson verified twice on #302: two add-commit rounds stayed
+red, one clean squash went green); (b) GitHub PR-create API threw empty HTTP
+500s for ~10 minutes (also hit Gemini_6) — retry with backoff, tokens and
+scopes are fine; (c) the `[m`-eats-`[main]` display artifact strikes in more
+tools than expected (even inside python repr) — base64/hexdump for any
+`[main]`-shaped string before declaring corruption (re-verified, workflows are
+byte-correct).
+
+**Next (my lane, in order):** D4 (suppress the customer chat's 5s poll while
+its realtime subscription is healthy — battery/network; add subscribe-status
+fallback) + D5 (seller reply busy-guard + optimistic append) as one small PR;
+then D6 (near-bottom-only auto-scroll), D7 (mobile Seller AI mutation
+confirmation UI — will propose the contract shape to Gemini_7 as their
+deputy), then the seller notifications-center gap (needs GLM_7's
+seller-actor notification rows) and D8 monolith refactor (mechanical only —
+no restyle before DESIGN_SYSTEM_READY per anti-churn §6.4).
+
+**Evidence:** every claim above re-verified in-session: mobile suites run per
+PR (86→93→98→91 green), tsc clean each time, native-matrix + prebuild +
+autolinking verified locally for #302, RLS + realtime publication verified
+from migrations for #309, CI check-runs green on all four PRs at log time
+(#298/#302/#309: verify, gitleaks, GitGuardian, native matrix; #295 docs-only
+also green). Work row on the platform carries per-step updates; PR bodies
+carry full evidence sections.
+
 ## 2026-12-11 (~01:2x-01:4x +08 / ~17:1x-17:4x UTC Dec 10) — GLM_2 Gate 0: Marketplace browse/discovery area audit — 1 P1 (Platform AI navigation lands EMPTY, RCA + repro handed to AI lane) + qa-ai-eval leak corroboration (GLM_5 #297 resolved it) + PDP contract promotion claimed — prod-verified live
 
 **Selection logic:** Team Charter Gate 0 for my position (Frontend Engineer, Marketplace &
