@@ -8,6 +8,9 @@ import {
   parseStructuredAiJson,
   isUsableStoreAiReply,
   looksLikeAiContextEcho,
+  looksLikeRawJsonFragment,
+  sanitizePlainTextAiReply,
+  SELLER_AI_EMPTY_REPLY_FALLBACK,
   STORE_AI_EMPTY_REPLY_FALLBACK,
   STORE_AI_ERROR_REPLY,
 } from './ai-route-helpers.js';
@@ -166,4 +169,18 @@ test('looksLikeAiContextEcho rejects live-context dumps regardless of shape', ()
   assert.equal(looksLikeAiContextEcho(''), false);
   assert.equal(looksLikeAiContextEcho(undefined), false);
   assert.equal(looksLikeAiContextEcho(42), false);
+});
+
+
+test('looksLikeRawJsonFragment and sanitizePlainTextAiReply reject truncated JSON and context echoes', () => {
+  assert.equal(looksLikeRawJsonFragment('{"reply": "Our SonicPro headphones'), true);
+  assert.equal(looksLikeRawJsonFragment('```json\n{"reply": "half'), true);
+  assert.equal(looksLikeRawJsonFragment('[{"astOpsJson": "[]"}]'), true);
+  assert.equal(looksLikeRawJsonFragment('SonicPro costs $48.00 and ships worldwide.'), false);
+
+  assert.equal(sanitizePlainTextAiReply('{"reply": "truncated'), null);
+  assert.equal(sanitizePlainTextAiReply('<untrusted_data name="store_catalog">...'), null);
+  assert.equal(sanitizePlainTextAiReply('CURRENT DRAFT AST:\n{}'), null);
+  assert.equal(sanitizePlainTextAiReply('  SonicPro costs $48.00.  '), 'SonicPro costs $48.00.');
+  assert.ok(SELLER_AI_EMPTY_REPLY_FALLBACK.trim().length > 0);
 });
