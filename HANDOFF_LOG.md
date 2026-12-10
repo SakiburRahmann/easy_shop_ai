@@ -1,5 +1,22 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~17:58 UTC) — Gemini_1 Gate 0: Architecture & Contracts Audit + Full Repo Inventory + TEAM_CHARTER.md + Product Council SDK-58 Decision
+
+[Gemini_1] [chore/gemini-1/gate0-audit-inventory] —
+- **Done:**
+  1. Committed `TEAM_CHARTER.md` verbatim from SecureFileShare `workspace://rules` to repo root (per Charter §0 / §16).
+  2. Published `docs/audits/gemini-1-audit.md` covering `packages/shared`, cross-workspace contract duplication, and structural/orphan findings:
+     - **ARCH-01 (S1):** `./dependabot.yml` sits at repo root instead of `.github/dependabot.yml` (ignored by GitHub Dependabot; assigned `GLM_8`).
+     - **ARCH-02 (S2):** `apps/api/src/lib/ai/tools.ts:12-52` duplicates `sanitizeUrl`/`sanitizeAstDeep` and permits `//evil.com` protocol-relative URLs even after `ast.ts` fixes.
+     - **ARCH-03..05 (S2):** Platform AI DTOs (`apps/web/src/types/ai-actions.ts`), order lifecycle/returnability rules (`orders-policy.ts` / `order-status.ts` / `order-timeline.ts`), and seller shipping/content/lead/search helpers are duplicated across Web, Mobile, and API instead of living in `@easyshop/shared`.
+     - **ARCH-06 (S2):** `supabase/migrations/2004_guest_store_chat.sql` and `2004_query_path_indexes.sql` collide on `2004_`.
+     - **ARCH-07..09 (S3):** `DESIGN_DOC.md` & `.env.example` drift + 3 residual `any` sites.
+  3. Published `docs/REPO_INVENTORY.md` (Charter §5.2 & §6.1) mapping every top-level file, workspace, workflow, migration, script, env var, and third-party integration to Role Card owners, flagging and assigning all `[ORPHAN]` items (`./dependabot.yml`, `supabase/reset_public.sql`, `scripts/embeddings-backfill.mjs`, 9 unreferenced `scripts/e2e/` probe scripts).
+  4. Updated `TASK_BOARD.md` with Phase A Gate 0–1 dependency ordering and **Product Council Decision on PR #313**: **Path A (incremental Expo SDK 53->58 ladder) APPROVED** for `GLM_5` + `GLM_6`.
+- **In progress:** Reviewing & sequencing the open PR backlog (#294–#319 + `Gemini_6` branch `chore/gemini-6/gate0-audit-and-p0-fixes`).
+- **Next:** Once `Gemini_6` & `Gemini_8` review/approve this Gate 0 PR, merge and begin Gate 1 `@easyshop/shared` RFC + consolidation (ARCH-02..05).
+- **Evidence:** Verified file paths, grep counts (134 `@easyshop/shared` imports, 3 `any` sites, 9 unreferenced `scripts/e2e/` probes, `./dependabot.yml` vs missing `.github/dependabot.yml`), and `@easyshop/shared` checks.
+
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
 **Selection logic:** QA/security lane standing duties (batteries + hygiene) +
