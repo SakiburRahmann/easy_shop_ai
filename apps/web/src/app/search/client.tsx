@@ -17,7 +17,7 @@ import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import type { PaginatedMeta } from '@/lib/api-client';
-import { countActiveSearchFilters } from '@/lib/discovery-helpers';
+import { clearSearchFiltersPath, countActiveSearchFilters } from '@/lib/discovery-helpers';
 import {
   centsToDollarsInput,
   dollarsInputToCents,
@@ -220,6 +220,12 @@ function SearchInner() {
     maxPriceCents: activeMaxPriceCents,
     minRating: activeMinRating,
   });
+
+  // Filters BEYOND the query itself: a zero-result page with only a query is
+  // essentially impossible (the API falls back to closest matches), so the
+  // one-click "Clear all filters" action matters exactly when these exist.
+  const filterCountBeyondQuery =
+    activeFilterCount - (q.trim() ? 1 : 0);
 
   const activeChips: Array<{ label: string; onClear: () => void }> = [];
   if (q) activeChips.push({ label: `Search: “${q}”`, onClear: () => pushOverrides({ q: null }) });
@@ -660,6 +666,26 @@ function SearchInner() {
               <EmptyState
                 title="No products match your filters"
                 description="Try removing a filter or searching for something broader — Shop Guide can also help you find what you need."
+                action={
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    {filterCountBeyondQuery > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => router.push(clearSearchFiltersPath(q))}
+                        className="btn-motion rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+                      >
+                        Clear all filters
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
+                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                    >
+                      Ask Shop Guide
+                    </button>
+                  </div>
+                }
               />
             )}
             {!loading && !error && items.length > 0 && (

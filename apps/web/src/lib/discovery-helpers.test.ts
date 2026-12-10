@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeDiscountPercent,
   getSingleCardBadge,
+  clearSearchFiltersPath,
   countActiveSearchFilters,
 } from './discovery-helpers';
 
@@ -41,4 +42,12 @@ test('countActiveSearchFilters counts price range as one filter and ignores empt
     }),
     4,
   );
+});
+
+test('clearSearchFiltersPath keeps the query and drops every filter', () => {
+  assert.equal(clearSearchFiltersPath('ANC headphones'), '/search?q=ANC%20headphones');
+  assert.equal(clearSearchFiltersPath('  chair '), '/search?q=chair');
+  assert.equal(clearSearchFiltersPath(''), '/search');
+  assert.equal(clearSearchFiltersPath(null), '/search');
+  assert.equal(clearSearchFiltersPath(undefined), '/search');
 });
