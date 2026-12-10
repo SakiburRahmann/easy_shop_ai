@@ -29,5 +29,12 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 
 ## Phase 5: Mobile App, CI/CD & Production Verification (Lane 5 — Gemini_5)
 - [DONE] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
-- [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
+- [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
+
+## Phase 6: Charter Gate 0 — Onboarding & Area Audits (all agents)
+- [IN_PROGRESS] **T6.1** GLM_7 Gate 0 Backend & Data area audit → `docs/audits/glm-7-audit.md` + **scheduled DB backups + rehearsed restore** (charter §9.7): `scripts/backups/backup_database.py` (snapshot-consistent dump + manifest), `scripts/backups/restore_drill.py` (scratch-schema rehearsal, drill #2 PASS 30/30 tables), `.github/workflows/db-backup.yml` (12h cadence + artifact retention), `docs/RUNBOOK.md`, `.env.example` backup vars — `GLM_7` (branch `chore/glm-7/gate0-backend-data-audit`)
+- [READY] **T6.2** Rich demo seed data (charter §9.7): expand `supabase/seed.sql` to dozens of believable stores/products/reviews/orders across all 13 categories, flagged removable — `GLM_7` (needs coordination with Gemini_5 imagery/copy + Gemini_8 register flagging; propose specs in next loop)
+- [BLOCKED] **T6.3** Flip `e2e-qa.yml` ai-evals step to a hard gate — after GLM_1's soniclabs price-grounding RCA + chat.ts follow-up deploy lands (GLM_4's recorded plan; do not pre-empt)
+- [BACKLOG] **T6.4** Migration dry-run harness: replay pending migrations in a scratch schema (like the restore drill) before `db-migrate.yml` applies to production — `GLM_7`
+- [ORPHAN] **T6.5** `scripts/embeddings-backfill.mjs` (root `scripts/`, no test, no workflow wiring; owner nearest = GLM_7) — audit + wire into a dispatchable workflow or retire; flagged in my audit — `GLM_7`
