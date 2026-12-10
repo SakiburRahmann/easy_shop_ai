@@ -12,6 +12,8 @@ import {
   resolveProductSlug,
   isSemanticFallbackResults,
   shouldShowStickyBuyBar,
+  normalizeSearchSort,
+  SEARCH_SORTS,
   normalizeStoreSort,
   normalizePageParam,
 } from './marketplace-helpers';
@@ -107,6 +109,42 @@ test('shouldShowStickyBuyBar only on mobile with the buy box fully scrolled past
 });
 
 // ---------------------------------------------------------------------------
+// normalizeSearchSort — /search must never render a lying zero-result page
+// for a hostile or stale ?sort= value (lane sweep S1 finding, 2026-12-11).
+// ---------------------------------------------------------------------------
+
+test('normalizeSearchSort passes every canonical API sort through', () => {
+  assert.equal(normalizeSearchSort('relevance'), 'relevance');
+  assert.equal(normalizeSearchSort('newest'), 'newest');
+  assert.equal(normalizeSearchSort('best_selling'), 'best_selling');
+  assert.equal(normalizeSearchSort('price_asc'), 'price_asc');
+  assert.equal(normalizeSearchSort('price_desc'), 'price_desc');
+  assert.equal(normalizeSearchSort('top_rated'), 'top_rated');
+});
+
+test('normalizeSearchSort falls back to relevance for garbage, injection and empty', () => {
+  assert.equal(normalizeSearchSort('!@#$garbage'), 'relevance');
+  assert.equal(normalizeSearchSort('price_asc DROP TABLE'), 'relevance');
+  assert.equal(normalizeSearchSort(''), 'relevance');
+  assert.equal(normalizeSearchSort(null), 'relevance');
+  assert.equal(normalizeSearchSort(undefined), 'relevance');
+});
+
+test('normalizeSearchSort is case- and whitespace-forgiving for real intents', () => {
+  assert.equal(normalizeSearchSort('  newest  '), 'newest');
+  assert.equal(normalizeSearchSort('Top_Rated'), 'top_rated');
+  // 'NEW' is not an API sort token (the API sort is 'newest') — it must fall
+  // back to relevance rather than guessing.
+  assert.equal(normalizeSearchSort('NEW'), 'relevance');
+});
+
+test('SEARCH_SORTS labels are unique and values match the API enum set', () => {
+  const values = SEARCH_SORTS.map((s) => s.value);
+  assert.equal(new Set(values).size, values.length);
+  assert.deepEqual(
+    [...values].sort(),
+    ['best_selling', 'newest', 'price_asc', 'price_desc', 'relevance', 'top_rated']
+  );
 // normalizeStoreSort + normalizePageParam — /stores hostile-param hardening
 // (lane sweep cycle-2 findings, 2026-12-11).
 // ---------------------------------------------------------------------------
