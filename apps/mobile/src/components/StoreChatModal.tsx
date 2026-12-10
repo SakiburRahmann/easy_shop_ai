@@ -27,6 +27,11 @@ import {
 } from '../lib/chat-and-booking-helpers';
 import { useEntrance } from '../lib/motion';
 import { getSupabaseClient } from '../lib/supabase';
+import {
+  isRealtimeDegraded,
+  isRealtimeLive,
+  resolveChatPollIntervalMs,
+} from '../lib/chat-polling';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
@@ -81,6 +86,9 @@ export function StoreChatModal({
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  // Audit D4: realtime channel health drives the polling fallback.
+  const [rtSubscribed, setRtSubscribed] = useState(false);
+  const [connDegraded, setConnDegraded] = useState(false);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
 
   const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
@@ -135,11 +143,23 @@ export function StoreChatModal({
       } catch {}
     })();
     void loadChat(false);
+  }, [visible, storeId, loadChat]);
+
+  // Audit D4: polling is the FALLBACK transport, not a constant companion.
+  // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
+  // backoff; guest -> 5s (guests have no realtime by design, see chat-polling.ts).
+  useEffect(() => {
+    if (!visible) return;
+    const pollMs = resolveChatPollIntervalMs({
+      signedIn: Boolean(user),
+      realtimeSubscribed: rtSubscribed,
+    });
+    if (pollMs === 0) return;
     const timer = setInterval(() => {
       void loadChat(true);
-    }, 5000);
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [visible, storeId, loadChat]);
+  }, [visible, user, rtSubscribed, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
@@ -166,10 +186,23 @@ export function StoreChatModal({
           void loadChat(true);
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        // Audit D4: realtime failures were previously swallowed — the poll kept
+        // running with no backoff and the customer never knew. Degrade loudly.
+        if (isRealtimeLive(status)) {
+          setRtSubscribed(true);
+          setConnDegraded(false);
+          void loadChat(true); // catch up on anything missed while offline
+        } else if (isRealtimeDegraded(status)) {
+          setRtSubscribed(false);
+          setConnDegraded(true);
+        }
+      });
 
     return () => {
       void supabase.removeChannel(channel);
+      setRtSubscribed(false);
+      setConnDegraded(false);
     };
   }, [visible, user, conversation?.id, loadChat]);
 
@@ -333,6 +366,14 @@ export function StoreChatModal({
               <View style={styles.noticeBanner}>
                 <CheckCircle2 size={14} color={COLORS.success} />
                 <Text style={styles.noticeText}>{statusNotice}</Text>
+              </View>
+            ) : null}
+
+            {/* Audit D4: realtime is degraded — say so, quietly, no alarm copy. */}
+            {connDegraded ? (
+              <View style={styles.noticeBanner}>
+                <ActivityIndicator size="small" color={COLORS.inkMuted} />
+                <Text style={styles.noticeText}>Connection unstable — retrying…</Text>
               </View>
             ) : null}
 

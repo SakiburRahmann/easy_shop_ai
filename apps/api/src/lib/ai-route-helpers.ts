@@ -205,22 +205,26 @@ export const STORE_AI_EMPTY_REPLY_FALLBACK =
 export const STORE_AI_ERROR_REPLY =
   'I am having trouble answering right now and the store owner has been notified. Try again in a moment, or ask me something else.';
 
+export const SELLER_AI_EMPTY_REPLY_FALLBACK =
+  'I could not complete that request cleanly just now — please rephrase your request or use the Visual Editor, Products, and Discounts controls directly.';
+
 /**
- * A structured Store AI response is usable only when `reply` is a non-blank
- * string. `reply: ""` is schema-legal (STRING accepts the empty string) but
- * useless — callers must fall back instead of rendering an empty bubble.
+ * A structured Store/Seller AI response is usable only when `reply` is a
+ * non-blank string. `reply: ""` is schema-legal (STRING accepts the empty
+ * string) but useless — callers must fall back instead of rendering an empty
+ * bubble.
  */
 export function isUsableStoreAiReply(reply: unknown): boolean {
   return typeof reply === 'string' && reply.trim().length > 0;
 }
 
 /**
- * Live-context echo markers (GLM_4 finding, 2026-12-11).
+ * Live-context echo markers (GLM_4 finding, 2026-12-11 + Gemini_7 Gate 0).
  *
- * The Store AI's live context embeds these labeled sections before the model
- * turn. A degenerate generation sometimes ECHOES that context verbatim as the
- * reply — leaking catalog/variant JSON, wholesale tiers, active discount
- * codes and internal instructions straight into the customer-visible chat
+ * The Store/Seller/Platform AI contexts embed these labeled sections before the
+ * model turn. A degenerate generation sometimes ECHOES that context verbatim as
+ * the reply — leaking catalog/variant JSON, wholesale tiers, active discount
+ * codes, draft AST JSON, or internal instructions straight into the chat
  * bubble. Callers must treat any reply containing one of these markers as
  * unusable (retry once, then fall back) instead of rendering it.
  */
@@ -229,6 +233,10 @@ const AI_CONTEXT_ECHO_MARKERS = [
   'STORE CATALOG:',
   'ACTIVE DISCOUNTS:',
   'CUSTOMER ORDERS IN THIS STORE:',
+  'CURRENT DRAFT AST:',
+  '<UNTRUSTED_DATA',
+  '</UNTRUSTED_DATA>',
+  'SAFETY, ANTI-INJECTION & ACCURACY RULES:',
   '"product_variants"',
   '"wholesale_tiers"',
 ] as const;
@@ -237,4 +245,36 @@ export function looksLikeAiContextEcho(text: unknown): boolean {
   if (typeof text !== 'string' || !text) return false;
   const upper = text.toUpperCase();
   return AI_CONTEXT_ECHO_MARKERS.some((m) => upper.includes(m.toUpperCase()));
+}
+
+/**
+ * Detects truncated or malformed JSON schema payloads (e.g. `{"reply": "The ...`)
+ * that `parseStructuredAiJson` rejected so routes never fall back to rendering
+ * raw broken JSON syntax into a customer or seller chat bubble.
+ */
+export function looksLikeRawJsonFragment(text: unknown): boolean {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const stripped = trimmed.replace(/^```(?:json)?\s*/i, '').trim();
+  if (stripped.startsWith('{') || stripped.startsWith('[')) {
+    return /"(?:reply|actionType|escalated|astOpsJson|astOps|createDiscount|createProduct|citedProductIds|matchedProductIds)"\s*:|^\{\s*"/.test(
+      stripped
+    );
+  }
+  return false;
+}
+
+/**
+ * Validates a plain-text fallback when the model bypassed JSON formatting:
+ * rejects empty text, context echoes, and raw JSON fragments.
+ */
+export function sanitizePlainTextAiReply(text: unknown): string | null {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (looksLikeAiContextEcho(trimmed) || looksLikeRawJsonFragment(trimmed)) {
+    return null;
+  }
+  return trimmed;
 }
