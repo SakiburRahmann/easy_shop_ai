@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import {
   BUSINESS_TAXONOMY,
-  isValidCategoryPair,
   type FulfillmentType,
   type OrderDTO,
   type ProductDTO,
@@ -2447,7 +2446,6 @@ function StoreAssetPicker({
       <div className="flex items-center gap-3">
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
           {value ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt={`${label} preview`} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-400">
@@ -2533,6 +2531,9 @@ export function StoreSettingsModule({
     setCloseStage('idle');
     setCloseSlugInput('');
     setCloseError(null);
+    // Field-scoped deps are intentional: a background store refresh that only
+    // bumps object identity (same fields) must NOT wipe the operator's draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.id, store.name, store.tagline, store.description, store.categoryId, store.subcategoryId, store.logoUrl, store.coverUrl, store.currency]);
 
   const errors: StoreSettingsErrors = useMemo(() => validateStoreSettingsDraft(draft), [draft]);
