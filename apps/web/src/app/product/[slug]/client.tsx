@@ -13,32 +13,16 @@ import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { trackStorefrontEvent } from '@/lib/studio-api';
-import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
-import type { ProductDTO } from '@easyshop/shared';
+import type { PdpPayloadDTO, ProductDTO } from '@easyshop/shared';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 
-/** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A + crossSell. */
-interface ApiPdpQuestion {
-  id: string;
-  question: string;
-  answer: string | null;
-  answeredBy?: string | null;
-  answeredByAi?: boolean;
-  askedByName?: string;
-  createdAt: string;
-}
-
-interface ApiPdpPayload {
-  product: ProductDTO;
-  store: PdpPayload['store'];
-  variants: PdpPayload['variants'];
-  reviews: PdpPayload['reviews'];
-  qna: ApiPdpQuestion[];
-  crossSellProducts: ProductDTO[];
-}
+/** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A +
+ *  crossSellProducts. The wire contract is @easyshop/shared's PdpPayloadDTO
+ *  (promoted from this file's local copy in Gate 0 F3, GLM_2); the local
+ *  PdpPayload in product-detail.tsx is the presentational view-model. */
 
 export function ProductPageClient() {
   return (
@@ -102,7 +86,7 @@ function ProductPageInner() {
     let cancelled = false;
     setError(null);
     setNotFound(false);
-    apiGet<ApiPdpPayload>(`/products/${slug}`)
+    apiGet<PdpPayloadDTO>(`/products/${slug}`)
       .then(async ({ data }) => {
         if (cancelled) return;
         const baseCross = data.crossSellProducts ?? [];
@@ -134,11 +118,17 @@ function ProductPageInner() {
             variants: data.variants ?? [],
             reviews: (data.reviews ?? []).map((r) => ({
               ...r,
-              customerName: r.customerName ?? (r as { authorName?: string }).authorName,
+              customerName: r.authorName,
             })),
             questions: (data.qna ?? []).map((q) => ({
-              ...q,
-              answeredByAi: q.answeredByAi ?? q.answeredBy === 'ai',
+              id: q.id,
+              question: q.question,
+              answer: q.answer,
+              // 'store_ai' is the DB CHECK value the Store AI answerer writes;
+              // comparing against 'ai' (an older version) never matched, so
+              // the "Store AI" badge could not render (Gate 0 F3, GLM_2).
+              answeredByAi: q.answeredBy === 'store_ai',
+              createdAt: q.createdAt,
             })),
             crossSell,
           },

@@ -29,6 +29,7 @@ import {
   type ProductFacetsResponse,
   type SearchSuggestResponse,
 } from '../lib/search-helpers';
+import { sanitizePriceFilterCents } from '../lib/search-filters';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { EmptyView, ErrorView, ProductCard } from '../components/UIKit';
 import { ProductCardSkeleton } from '../components/Skeletons';
@@ -57,8 +58,11 @@ export function SearchScreen({ navigation, route }: Props) {
   const [fulfillmentType, setFulfillmentType] = useState<string | undefined>(undefined);
   const [sort, setSort] = useState<string>(route.params?.sort ?? 'relevance');
   const [minPriceCents, setMinPriceCents] = useState<number | undefined>(undefined);
+  // Route params can come from Platform AI actions, deep links and push links:
+  // sanitize price bounds at the boundary so a zero/invalid bound (the PR #307
+  // planner-bug class) reads as "no filter" instead of an eternally-empty page.
   const [maxPriceCents, setMaxPriceCents] = useState<number | undefined>(
-    route.params?.maxPriceCents
+    sanitizePriceFilterCents(route.params?.maxPriceCents)
   );
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [products, setProducts] = useState<ProductDTO[]>([]);
@@ -76,7 +80,7 @@ export function SearchScreen({ navigation, route }: Props) {
     setCategoryId(route.params?.categoryId);
     setSubcategoryId(undefined);
     setMinPriceCents(undefined);
-    setMaxPriceCents(route.params?.maxPriceCents);
+    setMaxPriceCents(sanitizePriceFilterCents(route.params?.maxPriceCents));
     if (route.params?.sort) setSort(route.params.sort);
   }, [route.params]);
 

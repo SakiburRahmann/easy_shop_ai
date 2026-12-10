@@ -5,8 +5,24 @@ import {
   StoreAIResponseSchema,
 } from '@easyshop/shared';
 import { createAIProvider } from '../lib/ai/provider.js';
-import { buildStoreAiSystemPrompt, detectHumanHandoffRequest } from '../lib/ai/tools.js';
-import { parseStructuredAiJson, isUsableStoreAiReply, looksLikeAiContextEcho, STORE_AI_EMPTY_REPLY_FALLBACK, STORE_AI_ERROR_REPLY } from '../lib/ai-route-helpers.js';
+import {
+  buildCompactStoreCatalogForAi,
+  buildMinimizedOrdersForAi,
+  buildStoreAiSystemPrompt,
+  detectHumanHandoffRequest,
+  normalizeStoreAiCapabilities,
+  wrapUntrustedAiData,
+} from '../lib/ai/tools.js';
+import {
+  isUsableStoreAiReply,
+  looksLikeAiContextEcho,
+  looksLikeRawJsonFragment,
+  parseStructuredAiJson,
+  sanitizePlainTextAiReply,
+  unwrapSchemaEchoReply,
+  STORE_AI_EMPTY_REPLY_FALLBACK,
+  STORE_AI_ERROR_REPLY,
+} from '../lib/ai-route-helpers.js';
 import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
@@ -244,10 +260,65 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     });
   }
 
-  // Invoke Store AI with live store catalog, discounts, customer's orders for this store, and config
-  const [{ data: aiConfig }, { data: products }, { data: discounts }, { data: orders }, { data: recentMsgs }] =
+  // Check store AI config first so disabled stores route directly to owner
+  // notifications + customer notice without needlessly pulling AI context.
+  const { data: aiConfig } = await admin
+    .from('store_ai_configs')
+    .select('*')
+    .eq('store_id', storeId)
+    .maybeSingle();
+
+  if (aiConfig && aiConfig.enabled === false) {
+    const { data: updatedConv } = await admin
+      .from('chat_conversations')
+      .update({
+        mode: 'human',
+        unread_by_seller: Number(conv.unread_by_seller ?? 0) + 1,
+        last_message_at: nowIso,
+      })
+      .eq('id', conv.id)
+      .select('*, stores(id, name, slug)')
+      .single();
+
+    const { data: sysMsg } = await admin
+      .from('chat_messages')
+      .insert({
+        conversation_id: conv.id,
+        sender_role: 'system',
+        content:
+          'Automated Store AI is currently paused for this store. Your message has been delivered to the store owner.',
+        metadata: { aiDisabled: true },
+      })
+      .select('*')
+      .single();
+
+    try {
+      await admin.from('notifications').insert({
+        user_id: store.owner_id,
+        store_id: store.id,
+        type: 'customer_chat_message',
+        title: `New message in ${store.name}`,
+        body: body.content.slice(0, 140),
+        link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
+        metadata: { conversationId: conv.id },
+      });
+    } catch {
+      // Best-effort seller notification.
+    }
+
+    return jsonOk(c, {
+      userMessage: mapChatMessageRow(customerMsg),
+      assistantMessage: sysMsg ? mapChatMessageRow(sysMsg) : null,
+      conversation: mapChatConversationRow(updatedConv ?? conv),
+      escalated: false,
+    });
+  }
+
+  const capabilities = normalizeStoreAiCapabilities(aiConfig?.capabilities);
+
+  // Invoke Store AI with compact catalog, discounts, capability-scoped orders, and config
+  const [{ data: products }, { data: discounts }, { data: orders }, { data: recentMsgs }] =
     await Promise.all([
-      admin.from('store_ai_configs').select('*').eq('store_id', storeId).maybeSingle(),
       admin
         .from('products')
         .select('id, slug, title, brand, price_cents, stock_qty, track_inventory, fulfillment_type, service_slots, wholesale_tiers, description, product_variants(id, title, price_cents, stock_qty)')
@@ -259,8 +330,8 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         .select('code, description, type, value, min_order_cents, expires_at')
         .eq('store_id', storeId)
         .eq('is_active', true),
-      // Guests have no order history to ground the AI in — pass an empty list.
-      identity.userId
+      // Respect seller's checkOrderStatus toggle and never leak guest order context.
+      identity.userId && capabilities.checkOrderStatus
         ? admin
             .from('orders')
             .select('order_number, status, total_cents, tracking_number, created_at')
@@ -277,26 +348,6 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         .limit(10),
     ]);
 
-  if (aiConfig && aiConfig.enabled === false) {
-    const { data: updatedConv } = await admin
-      .from('chat_conversations')
-      .update({
-        mode: 'human',
-        unread_by_seller: Number(conv.unread_by_seller ?? 0) + 1,
-        last_message_at: nowIso,
-      })
-      .eq('id', conv.id)
-      .select('*, stores(id, name, slug)')
-      .single();
-
-    return jsonOk(c, {
-      userMessage: mapChatMessageRow(customerMsg),
-      assistantMessage: null,
-      conversation: mapChatConversationRow(updatedConv ?? conv),
-      escalated: false,
-    });
-  }
-
   const systemPrompt = buildStoreAiSystemPrompt({
     storeName: store.name,
     storeDescription: store.description,
@@ -304,14 +355,24 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     tone: aiConfig?.tone ?? 'warm, helpful, concise',
     systemRules: aiConfig?.system_rules ?? '',
     faqs: Array.isArray(aiConfig?.faqs) ? aiConfig.faqs : [],
+    capabilities,
   });
+
+  const compactCatalog = buildCompactStoreCatalogForAi(products ?? [], {
+    includeStock: capabilities.checkStock,
+  });
+  const minimizedOrders = capabilities.checkOrderStatus
+    ? buildMinimizedOrdersForAi(orders ?? [])
+    : [];
 
   const liveContext = [
     systemPrompt,
     `STORE CURRENCY: ${store.currency ?? 'USD'}`,
-    `STORE CATALOG:\n${JSON.stringify(products ?? [])}`,
-    `ACTIVE DISCOUNTS:\n${JSON.stringify(discounts ?? [])}`,
-    `CUSTOMER ORDERS IN THIS STORE:\n${JSON.stringify(orders ?? [])}`,
+    `STORE CATALOG:\n${wrapUntrustedAiData('store_catalog', JSON.stringify(compactCatalog))}`,
+    `ACTIVE DISCOUNTS:\n${wrapUntrustedAiData('active_discounts', JSON.stringify(discounts ?? []))}`,
+    capabilities.checkOrderStatus
+      ? `CUSTOMER ORDERS IN THIS STORE:\n${wrapUntrustedAiData('customer_orders', JSON.stringify(minimizedOrders))}`
+      : 'CUSTOMER ORDERS IN THIS STORE:\nOrder-status lookup capability is DISABLED by the store owner.',
   ].join('\n\n');
 
   const history = (recentMsgs ?? [])
@@ -360,15 +421,29 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       const aiRes = await provider.generateStructured(buildInput());
       let parsedRaw = parseStructuredAiJson(aiRes.text);
       // Plain-text replies (model ignored the JSON schema) still become the
-      // reply — BUT never a verbatim echo of the live context (GLM_4 finding
-      // 2026-12-11: degraded generations sometimes echo STORE CATALOG / ACTIVE
-      // DISCOUNTS / instructions back to the customer, leaking wholesale-tier
-      // JSON, discount codes and internal prompts into the chat bubble).
-      if (!parsedRaw && aiRes.text && aiRes.text.trim() && !looksLikeAiContextEcho(aiRes.text)) {
-        parsedRaw = { reply: aiRes.text.trim() } as Record<string, any>;
+      // reply — BUT never a verbatim context echo or truncated JSON fragment.
+      if (!parsedRaw) {
+        const plain = sanitizePlainTextAiReply(aiRes.text);
+        if (plain) {
+          parsedRaw = { reply: plain } as Record<string, any>;
+        }
+      } else {
+        // Schema-echo recovery (GLM_1 production RCA 2026-12-10): the fallback
+        // model sometimes fills the schema TEMPLATE — a valid JSON object whose
+        // real reply sits in `properties.reply`. The plain-text fallback above
+        // is skipped precisely because this parses, and both attempts then die
+        // the same way. The wrapped content is real and grounded — unwrap it.
+        const unwrapped = unwrapSchemaEchoReply(parsedRaw);
+        if (unwrapped) {
+          parsedRaw = unwrapped;
+        }
       }
       const candidate = (parsedRaw ?? {}) as Record<string, any>;
-      if (isUsableStoreAiReply(candidate.reply) && !looksLikeAiContextEcho(String(candidate.reply))) {
+      if (
+        isUsableStoreAiReply(candidate.reply) &&
+        !looksLikeAiContextEcho(String(candidate.reply)) &&
+        !looksLikeRawJsonFragment(String(candidate.reply))
+      ) {
         accepted = candidate;
       }
     }
@@ -379,7 +454,11 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     aiParsed.citedProductIds = Array.isArray(raw.citedProductIds)
       ? raw.citedProductIds.filter((id): id is string => typeof id === 'string' && validProductIds.has(id))
       : [];
-    if (typeof raw.suggestedActionProductId === 'string' && validProductIds.has(raw.suggestedActionProductId)) {
+    if (
+      capabilities.prepareCartActions &&
+      typeof raw.suggestedActionProductId === 'string' &&
+      validProductIds.has(raw.suggestedActionProductId)
+    ) {
       aiParsed.suggestedActions.push({
         type: 'prepare_add_to_cart',
         label: String(raw.suggestedActionLabel || 'View & Add to Cart'),
