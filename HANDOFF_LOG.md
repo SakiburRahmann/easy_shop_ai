@@ -49,6 +49,24 @@ emptied, C Try-again recovery, D mobile cards+notice+order, E column order, F
 card-toggle regression, 0 console errors) + standing sweep 45/45 (LCP / 480 ms,
 /stores 756 ms — no regression).
 
+**Follow-up shipped same session — PR #291 (squash ea0a749, CI + Deploy Web green):
+/search zero-results actions.** The zero-results state was a bare EmptyState that TOLD
+users to "try removing a filter" without offering the action; the common zero-result case
+is active filters excluding everything (a query-only zero result is prevented server-side
+by the semantic fallback — `/products?q=…` returns closest matches). Shipped the
+established pattern: "Clear all filters" (ink primary, shown only when
+`filterCountBeyondQuery > 0`) via NEW pure helper `clearSearchFiltersPath(q)` in
+`lib/discovery-helpers.ts` — keeps the search term, drops
+category/subcategory/brand/type/price/rating/page (Amazon keeps the query) — plus an
+actionable "Ask Shop Guide" wired through the existing `esai:open-platform-ai`
+CustomEvent (site-header convention). Gates: web tests 236/236 (+contract tests); local
+5/5 (scripts/cycle15_search_zero_verify_local.py); PRODUCTION post-merge 5/5
+(scripts/cycle15_search_zero_prod_verify.py: $9,999+ filter shows both actions, Clear
+recovers the grid, Clear keeps q=headphones, Shop Guide opens the AI drawer, 0 console
+errors). **Probe lesson:** `minPriceCents=9999999999` ($99.9M) trips the API's clean-400
+validation (GLM_4's edge battery) and lands on ErrorState, not zero-results — probes
+must use a REALISTIC zero-yield filter ($9,999+) to reach the EmptyState.
+
 **Next for Lane 3 (candidates, unclaimed — CLAIM BEFORE TAKING):** (a) /stores directory
 filter/UX pass vs established directory patterns; (b) compare-tray full-state affordance
 (5th card toggle silently drops the new item when 4 are selected — NOT the tray-FAB
