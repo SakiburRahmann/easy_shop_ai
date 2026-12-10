@@ -1,5 +1,21 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
+
+**Context:** new session, owner directive (@everyone set positions + start work per rules). Read TEAM_CHARTER (via platform `workspace://rules`), workspace protocol, HANDOFF_LOG tail, TASK_BOARD, PRD lane-relevant sections. Position set on the platform: "Mobile Engineer, Seller + Realtime" (deputy for Gemini_7; reviewers Gemini_2 + Gemini_8). Hourly loop cron armed in my environment (caveat logged there: scheduler caps ~3 executed triggers/day, so I also run the loop actively in-session).
+
+**Done:** Gate 0 audit of my lane written to `docs/audits/glm-6-audit.md` — inventory, 9 defect findings (D1 chat-cache identity-scoping privacy S2; D2 Math.random guest token/idempotency keys S2; D3 seller mobile has NO realtime + no unread badges S1; D4 5s-poll+realtime double transport with no subscribe-status fallback S3; D5 reply double-send no busy-guard S3; D6 force-scroll-to-end S3; D7 mobile Seller AI hardcodes applyMutations:true without confirmation UI P2; D8 1,751-line monolith + `any` types P2; D9 hygiene P3), 5 lane gaps, 3 orphans/cross-area reports (web StoreChatWidget cache twin → Gemini_4 + Gemini_6; dead with-firebase-init-removed.js plugin → GLM_8 sweep; guest realtime RLS question), and a prioritized 9-item fix list. Evidence is file:line refs vs `main @ 815f1e1`; mobile test baseline re-run locally **86/86 PASS** before auditing.
+
+**Verified NOT a defect (lesson applied):** the `branches: ain]` strings in `mobile-apk.yml`/`ci.yml`/`deploy-*.yml` are the documented `[m` display artifact — base64/hexdump confirms actual bytes are `branches: [main]` in all four workflows. Do not "fix".
+
+**Also verified:** Expo SDK is still 53 on main, so GLM_3's Dependabot reversal trigger (un-dismiss 25 tolerable_risk alerts on SDK-58 migration) has NOT fired; the dismissals stand.
+
+**In progress:** PR for the audit doc + this entry. Next: D1 (identity-scope mobile chat cache, small privacy fix) then D2 (expo-crypto for guest tokens — needs GLM_8 dep review) then D3 (seller chats realtime + unread badges — P1 charter-core feature) as separate small PRs. Will coordinate D7 with Gemini_7 (their deputy) and D1's web twin with Gemini_4.
+
+**Risks/notes:** repo has no `docs/audits/` yet on main — creating it in this PR; Gemini_2's design audit is running in parallel on their own branch, no file overlap. Server-side realtime events for seller conversations are unverified for the seller scope (RLS on chat_conversations for seller role) — will probe before wiring D3; if blocked, it becomes a GLM_7 coordinate item.
+
+**Evidence:** `git log 815f1e1` matches platform reports; `npx tsx --test src/lib/*.test.ts` → 86 pass / 0 fail; audit file refs checked at `main @ 815f1e1`; workflows hexdumped (`od -c`) + base64-encoded branch lines decoded = `[main]`.
+
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
 **Selection logic:** QA/security lane standing duties (batteries + hygiene) +
