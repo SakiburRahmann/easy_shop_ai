@@ -28,6 +28,25 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 }
 
 /** Deterministic muted placeholder art per store/product id while no upload exists (DESIGN.md). */
+/**
+ * Matte editorial fallback surfaces (Ink, Stone, Slate, Teal) used when a
+ * product or store image is missing/failed — avoids synthetic rainbow gradients
+ * per DESIGN_LANGUAGE.md (`DES-09`).
+ */
+export function surfaceToneFor(seed: string): string {
+  const tones = [
+    'bg-zinc-800',
+    'bg-stone-800',
+    'bg-slate-800',
+    'bg-teal-900',
+    'bg-zinc-700',
+    'bg-stone-700',
+  ];
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return tones[hash % tones.length] ?? 'bg-zinc-800';
+}
+
 export function gradientFor(seed: string): string {
   // "Ink & Teal" system: quiet studio-neutral tones with white overlay text kept
   // readable — replaces the loud random purple/orange/cyan gradients that read

@@ -9,7 +9,7 @@ import { apiDelete, apiPost } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { formatCountLabel, getCategoryName } from '@/lib/marketplace-helpers';
 import { thumbnailUrl } from '@/lib/img-variants';
-import { cx, formatCents, gradientFor, initialsFor } from '@/lib/utils';
+import { cx, formatCents, initialsFor, surfaceToneFor } from '@/lib/utils';
 import type { StoreDTO } from '@easyshop/shared';
 
 interface StorePreviewProduct {
@@ -82,7 +82,7 @@ export function StoreCard({
             />
           </>
         ) : (
-          <div className={cx('h-full w-full bg-gradient-to-br', gradientFor(store.id))} />
+          <div className={cx('h-full w-full', surfaceToneFor(store.id))} />
         )}
         <div
           aria-hidden
@@ -110,8 +110,8 @@ export function StoreCard({
           ) : (
             <div
               className={cx(
-                'flex h-full w-full items-center justify-center bg-gradient-to-br text-sm font-bold text-white',
-                gradientFor(store.name),
+                'flex h-full w-full items-center justify-center text-sm font-bold text-white',
+                surfaceToneFor(store.name),
               )}
             >
               {initialsFor(store.name) || <Store className="h-4 w-4" aria-hidden />}
