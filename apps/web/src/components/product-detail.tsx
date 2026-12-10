@@ -22,6 +22,12 @@ import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } fr
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
+// Presentational view-models for the PDP sections. The TRANSPORT contract
+// (what the API actually emits) lives in @easyshop/shared as PdpPayloadDTO /
+// PdpReviewDTO / PdpQnaDTO (promoted from duplicated local copies in Gate 0
+// F3, GLM_2 — see docs/audits/glm-2-audit.md); these local shapes are only
+// what this component renders (e.g. customerName instead of authorName).
+// Keep field names consistent with the mapper in app/product/[slug]/client.tsx.
 export interface PdpReview {
   id: string;
   rating: number;
@@ -399,7 +405,6 @@ export function ProductDetail({
         <div>
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
             {gallery[activeImage] && !failedImages.has(activeImage) ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={activeImage}
                 src={gallery[activeImage]}
@@ -434,7 +439,6 @@ export function ProductDetail({
                   )}
                   aria-label={`View image ${i + 1}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   {!failedImages.has(i) ? (
                     <img
                       src={url}
