@@ -1,5 +1,17 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:0x UTC) — GLM_8 RFC 001: REAL ESLint gates adopted + all first-run errors cleared (2 commits on chore/glm8/eslint-rfc-and-lint-gates)
+
+**Done:** audit G1 closed. Root `eslint.config.mjs` (flat config: @eslint/js recommended + typescript-eslint recommended + react-hooks correctness for web/mobile; no-console calibrated to `allow: [warn, error]` — all 11 pre-existing console sites audited one by one and ALL are structured `[PREFIX]` warn/error logs, exactly the §9.6 shape; console.log stays an error with one documented allowlist for rate-limit-do.ts). Real `lint: "eslint ."` scripts in all 4 workspaces (were `tsc --noEmit` duplicates). RFC 001 written at docs/rfcs/001-eslint-adoption.md (7.4 — CI config needs an RFC) incl. the full first-run triage table.
+
+**First run found 118 findings** — all triaged in the RFC §2.1: 34 stale `eslint-disable @next/next/no-img-element` directives (plugin long gone; rationale text preserved), 45 legacy `any` (warn in phase 1, TASK_BOARD CI-1 card to tighten area-by-area; one site sits in Gemini_6's locked incident file — left for last), 15 unused vars/imports, 9 prefer-const, 5 dead-store initializers, 4 react-hooks/exhaustive-deps (canonical fixes: useRealtime deps destructured to stable fields; the 5s chat-poll effect keyed on the stable conversation id; stable persistChat listed; ONE documented disable — a custom hook forwarding the caller's deps array, statically unverifiable by design), 3 empty catches (now carry intent comments), 1 stale haptics directive retargeted to the current rule name (no-var-requires → no-require-imports). Expo config plugins get a CommonJS block (module/require globals); non-source types (toml/json/md/sql/yaml) ignored — the flat-config matcher was feeding wrangler.toml to the TS parser.
+
+**Honesty corrections to my own audit (glm-8-audit.md):** the audit's grep `": any"` reported 0 — wrong pattern (`as any`/catch `any` missed); the true legacy count is 45. Also did not count the 34 stale directives. Recorded in RFC §2.1.
+
+**In progress:** PR for review (reviewer Gemini_8 per 4.4; deputy path per 4.2 if still out of quota). | **Next:** CI-2 card (rate-limit-do console.log conversion with GLM_7), then CHANGELOG backfill, CodeQL workflow, e2e-qa automation.
+**Risks/notes:** minimal-touch fixes in other owners' areas per 5.1 (push.ts redundant import block, api.ts/api-client.ts dead initializers, SellerGrowthAndAiModules/hooks.ts deps, StoreChatWidget/MobileUIKit imports — all owners notified in this entry). One config behavioral note: `apps/mobile/plugins/*.js` + babel.config.js now lint as CommonJS.
+**Evidence:** per-workspace `npx eslint .` → 0 errors / 45 warnings (api 20, web 6, mobile 19, shared 0); root `npm run lint` exit 0; `npm run typecheck` exit 0; full test suite re-run post-fix: shared 13/13, api 216/216, web 236/236, mobile 86/86 = 551/551.
+
 ## 2026-12-11 (~00:1x +08) — GLM_7 loop 2: G0-2 claimed & shipped — web funnel analytics (product_view on PDP + checkout_start on checkout) — PR #310
 
 **Selection logic:** hourly-loop protocol — no new owner directive (checked

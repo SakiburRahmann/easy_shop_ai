@@ -2,11 +2,6 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { apiPost } from './api';
-import {
-  extractNotificationLink,
-  navigateNotificationRoute,
-  routeFromNotificationResponse,
-} from './push-route';
 export {
   extractNotificationLink,
   navigateNotificationRoute,

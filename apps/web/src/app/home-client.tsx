@@ -217,7 +217,6 @@ export default function HomeClient() {
               {/* LCP element: prioritize it over the below-fold rail images and
                   pin the intrinsic size so the hero paints without layout shift.
                   Deliberately NOT wrapped in any entrance motion. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/marketplace-hero.jpg"
                 alt="Curated independent marketplace goods from electronics to ceramics and textiles"

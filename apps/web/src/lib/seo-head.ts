@@ -126,7 +126,6 @@ export function useSeoHead(input: SeoHeadInput): void {
         else robotsEl.setAttribute('content', prevRobotsContent);
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, description, canonicalPath, robots, jsonLdJson, jsonLdId]);
 }
 

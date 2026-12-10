@@ -172,7 +172,9 @@ export function StoreChatModal({
         if (cached && cached.messages.length > 0) {
           setMessages((prev) => (prev.length > 0 ? prev : cached.messages));
         }
-      } catch {}
+      } catch {
+        // cache read is best-effort; a corrupt entry is equivalent to no cache
+      }
     })();
     void loadChat(false);
   }, [visible, storeId, loadChat]);

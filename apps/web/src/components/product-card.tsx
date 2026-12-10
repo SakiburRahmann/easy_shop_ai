@@ -95,7 +95,6 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           {image && !imgFailed ? (
             <>
               {!imgLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 ref={imgRef}
                 src={thumbnailUrl(image, 640)}
