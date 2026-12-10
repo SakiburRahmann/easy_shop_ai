@@ -53,3 +53,13 @@ export function countActiveSearchFilters(filters: {
   if (filters.minRating?.trim()) count++;
   return count;
 }
+
+/**
+ * Path that keeps ONLY the search query (if any) and drops every filter +
+ * the page param — the one-click "try something broader" action a zero-results
+ * state needs (Amazon's "Clear all filters" keeps the search term).
+ */
+export function clearSearchFiltersPath(q?: string | null): string {
+  const clean = (q ?? '').trim();
+  return clean ? `/search?q=${encodeURIComponent(clean)}` : '/search';
+}
