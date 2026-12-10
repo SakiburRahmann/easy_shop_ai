@@ -220,10 +220,10 @@ function DirectoryInner() {
       </header>
 
       {/* Single-row scrollable category rail (replaces noisy multi-row pill wrap) */}
-      <div className="mt-4 border-b border-zinc-200">
+      <div className="relative mt-4 border-b border-zinc-200">
         <nav
           aria-label="Filter stores by category"
-          className="-mb-px flex items-center gap-1 overflow-x-auto pr-8 pb-0"
+          className="-mb-px flex items-center gap-1 overflow-x-auto pr-10 pb-0"
         >
           <CategoryTab
             href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
@@ -241,6 +241,10 @@ function DirectoryInner() {
             />
           ))}
         </nav>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-0 right-0 bottom-0 w-10 bg-gradient-to-l from-[#fafafa] to-transparent"
+        />
       </div>
 
       {/* Segmented sort switcher + secondary refinements */}
