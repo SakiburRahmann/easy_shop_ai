@@ -181,7 +181,9 @@ export function StoreChatModal({
       }
     })();
     void loadChat(false);
-  }, [visible, storeId, loadChat]);
+    // cacheKey included: an identity change (user id) must re-hydrate the
+    // right cache entry — the lastCacheKeyRef guard above resets state first.
+  }, [visible, storeId, cacheKey, loadChat]);
 
   // Audit D4: polling is the FALLBACK transport, not a constant companion.
   // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
