@@ -1833,16 +1833,4 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerSoft,
   },
   contentBodyInput: { minHeight: 90, textAlignVertical: 'top' },
-  subItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: RADII.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-  },
 });

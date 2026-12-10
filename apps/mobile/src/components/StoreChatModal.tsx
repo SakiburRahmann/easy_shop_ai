@@ -99,6 +99,10 @@ export function StoreChatModal({
       if (!silent) {
         setLoading(true);
         setError(null);
+        // Audit D9: a fresh open is a fresh context — AI chips from a previous
+        // store/conversation must never survive into this one. Silent
+        // catch-up refreshes keep the current chips.
+        setSuggestedActions([]);
       }
       try {
         const { data } = await apiGet<StoreChatPayload>(`/stores/${storeId}/chat`);
@@ -241,9 +245,9 @@ export function StoreChatModal({
         await loadChat(true);
       }
       const actions = data.aiResult?.suggestedActions ?? data.aiResponse?.suggestedActions;
-      if (actions) {
-        setSuggestedActions(actions);
-      }
+      // Audit D9: replace, don't just set — chips belong to the AI turn that
+      // produced them; a reply without actions must clear the stale ones.
+      setSuggestedActions(actions ?? []);
       if (requestHuman) {
         setStatusNotice(`Escalated to ${storeName} owner for direct reply.`);
       }

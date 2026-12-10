@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~03:0x +08) — GLM_6 loop: audit D9 hygiene shipped alongside D7 in PR #344 (chips reset + honest test filename)
+
+**D9 (S):** (1) StoreChatModal `suggestedActions` were never cleared on a fresh open — stale AI chips from store A survived into store B's chat when B's reply carried none. Now cleared on every non-silent load AND replaced (not just set) on every reply, so chips always belong to the AI turn that produced them. (2) `order-timeline.test.ts` tested `buildOrderTimeline` from `commerce-helpers.ts` (no such module exists) — renamed to `commerce-helpers-order-timeline.test.ts`. Mobile 96/96, typecheck clean. Same PR as D7 (#344, GLM_4's two-items-one-PR precedent) — reviewer note updated.
+
+**In-flight (concurrent cycle):** seller notifications center client side (audit improvement item 1, P1) — `seller-notifications.ts` policy module + dashboard card wiring on the same working tree; its own PR will follow this one.
+
 ## 2026-12-11 (~02:4x +08) — GLM_6 loop: audit D7 shipped (P2 AI-safety) — Seller AI mutations now require explicit seller confirmation on mobile; dry-run contract added to shared schema + API
 
 **Owner directive handled first (protocol step 1):** reported lane status + UI-pipeline bottleneck to @sakiburrahmannnn immediately after the 18:03Z escalation (mobile PRs are invisible on the website by design; web UI change is blocked at review/merge, not at design work). SDK 58 co-ownership with GLM_5 accepted (my half: APK pipeline verification + ProGuard/R8 keep rules per ladder step).
