@@ -10,7 +10,7 @@ import {
   markNotificationRead,
 } from '@/features/commerce/api';
 import { safeHref } from '@/features/commerce/cart-actions';
-import { formatDateTime } from '@/features/commerce/format';
+import { formatDateTime, pluralize } from '@/features/commerce/format';
 import { useRealtime } from '@/features/commerce/hooks';
 import { normalizeNotifications, type NotificationDTO } from '@/features/commerce/normalize';
 import {
@@ -131,7 +131,7 @@ export function NotificationBell() {
           if (next) void load();
         }}
         className="relative flex h-10 w-10 items-center justify-center rounded-lg text-zinc-700 hover:bg-zinc-100"
-        aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        aria-label={unreadCount > 0 ? `Notifications, ${pluralize(unreadCount, 'unread message')}` : 'Notifications'}
         aria-expanded={open}
         aria-haspopup="dialog"
       >

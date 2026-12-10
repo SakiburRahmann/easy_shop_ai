@@ -161,6 +161,24 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid categoryId and subcategoryId combination');
   }
 
+  // Reopen path (inverse of DELETE /seller/stores/:storeId): a closed store is
+  // `draft`, so only that state may transition to `active`. An admin-suspended
+  // store can never be reactivated self-serve. Re-opening on an active store is
+  // an idempotent no-op.
+  let reopenProducts = false;
+  if (body.status !== undefined) {
+    if (existing.status === 'suspended') {
+      throw new ApiError(
+        403,
+        'STORE_SUSPENDED',
+        'Suspended stores cannot be reactivated by the seller; contact support'
+      );
+    }
+    if (existing.status === 'draft') {
+      reopenProducts = true;
+    }
+  }
+
   const updates: Record<string, unknown> = {};
   if (body.name !== undefined) updates.name = body.name;
   if (body.tagline !== undefined) updates.tagline = body.tagline;
@@ -173,6 +191,7 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   if (body.seoTitle !== undefined) updates.seo_title = body.seoTitle;
   if (body.seoDescription !== undefined) updates.seo_description = body.seoDescription;
   if (body.ogImageUrl !== undefined) updates.og_image_url = body.ogImageUrl;
+  if (reopenProducts) updates.status = 'active';
 
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
@@ -182,6 +201,20 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
     .select('*')
     .single();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  // Mirror the close behavior: DELETE archives every product, so reopening
+  // restores exactly the archived ones (archived -> active). Products the
+  // seller kept in `draft` before closing cannot be distinguished after the
+  // close overwrote their state, so un-archiving targets only `archived` rows.
+  if (reopenProducts) {
+    const { error: unarchiveError } = await admin
+      .from('products')
+      .update({ status: 'active' })
+      .eq('store_id', storeId)
+      .eq('status', 'archived');
+    if (unarchiveError) throw new ApiError(500, 'DB_ERROR', unarchiveError.message);
+  }
+
   return jsonOk(c, mapStoreRow(data));
 });
 
