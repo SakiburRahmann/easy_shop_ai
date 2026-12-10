@@ -1,0 +1,86 @@
+name: E2E Post-Deploy (production batteries)
+
+# RFC 002 (docs/rfcs/002-ci-verification-expansion.md): run the self-minting
+# QA batteries automatically after every production deploy + nightly, instead
+# of relying on an agent remembering the manual dispatch (e2e-qa.yml).
+#
+# Runs the three batteries that create their own accounts/fixtures and sweep
+# them (CLEANUP=1, sweep is a PASS/FAIL check — the standing hygiene standard):
+#   - qa_seller_dashboard_e2e.py  (8 checks)
+#   - qa_prd_compliance.py        (32 checks)
+#   - qa_cross_tenant_security.py (58 checks, hard-fail on any tenant leak)
+#
+# qa_api_e2e.py is NOT automated: it needs a registered QA shopper
+# (QA_EMAIL/QA_PASSWORD repo secrets — founder decision, Founder Question
+# filed with RFC 002). The manual e2e-qa.yml workflow remains the full path.
+
+on:
+  workflow_run:
+    workflows:
+      - "Deploy API (Cloudflare Workers)"
+      - "Deploy Web (Cloudflare Pages)"
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "23 3 * * *" # nightly safety net (Dhaka 09:23)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # one battery run at a time — overlapping production-mutating runs are worse
+  # than a skipped one; an api+web deploy wave collapses into a single run.
+  group: e2e-post-deploy
+  cancel-in-progress: true
+
+jobs:
+  batteries:
+    # Only for successful deploys (a failed deploy has nothing new to verify).
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # guard: three batteries ~2m total (manual runs 1.7m-3.5m)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Seller-dashboard battery (CLEANUP=1)
+        env:
+          BASE_URL: https://easyshop-api.easyshop-api.workers.dev/api/v1
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          python3 scripts/e2e/qa_seller_dashboard_e2e.py
+
+      - name: PRD compliance battery (CLEANUP=1)
+        if: always()
+        env:
+          BASE_URL: https://easyshop-api.easyshop-api.workers.dev/api/v1
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          python3 scripts/e2e/qa_prd_compliance.py
+
+      - name: Cross-tenant security battery (FAILS on any leak)
+        if: always()
+        env:
+          BASE_URL: https://easyshop-api.easyshop-api.workers.dev/api/v1
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1" # drafts BOTH fixture stores AND their products (2026-12-10 leak lesson)
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          python3 scripts/e2e/qa_cross_tenant_security.py
