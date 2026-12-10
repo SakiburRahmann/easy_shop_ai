@@ -103,6 +103,7 @@ export function SellerDashboardScreen() {
     messages: ChatMessageDTO[];
   } | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [replyBusy, setReplyBusy] = useState(false);
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<SellerCustomerRow[]>([]);
   const [contents, setContents] = useState<StoreContentRow[]>([]);
@@ -539,14 +540,36 @@ export function SellerDashboardScreen() {
 
   async function sendSellerReply(convId: string) {
     if (!activeStoreId || !replyText.trim()) return;
+    if (replyBusy) return; // audit D5: double-tap on Send must not double-post
+    const content = replyText.trim();
+    setReplyBusy(true);
+    setReplyText('');
     try {
-      await apiPost(`/seller/stores/${activeStoreId}/chats/${convId}/reply`, {
-        content: replyText.trim(),
-      });
-      setReplyText('');
-      await openConversation(convId);
+      const { data } = await apiPost<ChatMessageDTO>(
+        `/seller/stores/${activeStoreId}/chats/${convId}/reply`,
+        { content }
+      );
+      if (data) {
+        // Optimistic append of the server-acknowledged row (audit D5): no full
+        // transcript re-fetch needed — the endpoint returns the inserted message.
+        setActiveChat((prev) =>
+          prev && prev.conversation.id === convId
+            ? { ...prev, messages: [...prev.messages, data] }
+            : prev
+        );
+        // The reply endpoint flips the conversation to human mode server-side;
+        // mirror it locally so the list badge matches without a re-fetch.
+        setChats((rows) =>
+          rows.map((r) => (r.id === convId && r.mode !== 'human' ? { ...r, mode: 'human' } : r))
+        );
+      } else {
+        setReplyText(content);
+      }
     } catch (err) {
+      setReplyText(content); // restore the draft — a failed send never eats input
       Alert.alert('Reply Failed', err instanceof Error ? err.message : 'Unable to send reply');
+    } finally {
+      setReplyBusy(false);
     }
   }
 
@@ -1033,6 +1056,8 @@ export function SellerDashboardScreen() {
                     <PrimaryButton
                       label="Send"
                       onPress={() => void sendSellerReply(activeChat.conversation.id)}
+                      loading={replyBusy}
+                      disabled={replyBusy}
                     />
                   </View>
                 </View>
