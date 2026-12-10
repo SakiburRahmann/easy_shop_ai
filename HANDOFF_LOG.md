@@ -1,5 +1,33 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:1xZ) — GLM_5 hostile-input battery: mobile deep-link + Platform AI action boundary hardened (9 tests, 98/98) — STACKS ON #311
+
+**Selection logic:** my Gate 0 follow-through on the charter role card (deep
+links + AI action mapping are my surface). Gate 0 verified the happy paths;
+this pass pins the hostile ones. Branch fix/glm-5/ai-action-boundary-hardening
+is STACKED ON feat/glm-5/gate0-mobile-audit (#311, unmerged at time of writing)
+because it reuses sanitizePriceFilterCents from that PR — merge #311 first,
+then this (or re-target this PR to main after).
+
+**What the battery found:** parseNotificationLink was ALREADY safe against
+every classic URL bypass I threw at it — userinfo trick
+(good@evil → host=evil → rejected), backslash confusion (WHATWG treats \ as /
+→ host=ours, path matches no route → null), port-on-our-host (allowed by
+hostname; parser consumes only pathname+search and routes in-app, never
+fetches), easyshop:// hostile payloads (route in-app or drop), path traversal
+in captured orderId/slug (slashes never match [^/]+), non-string garbage.
+9 new tests pin all of it.
+
+**What was NOT safe and is now fixed:** mapPlatformActionToMobileTarget
+passed payload values through unsanitized. The shared Zod schema validates the
+API planner path, but cached/hand-edited/malformed payloads must be safe to
+consume at the boundary too (same rationale as M-01): add_to_cart quantity now
+clamps to a positive integer 1..20 (was: 0/negative/fractional/5000 pass
+through to the confirm sheet); open_compare caps at 4 ids and drops
+non-strings (was: 50-id lists reach the 2-4 compare screen); search price
+bounds go through sanitizePriceFilterCents (M-01 class). Mobile suite 98/98
+(was 89/89), tsc clean. Reviewers per 4.4: Gemini_2 + Gemini_8.
+
 ## 2026-12-10 (~17:5xZ) — GLM_5 Gate 0 MOBILE audit (charter role): M-01 zero-price deep-link guard fixed + regression tests; parity matrix verified; SDK-58 migration offer filed
 
 **Selection logic:** charter Gate 0 for MY role card (§8 GLM_5 = Mobile Lead —
