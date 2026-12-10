@@ -19,9 +19,15 @@ import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
 import { readCompareIds, writeCompareIds } from '@/lib/compare-storage';
 import { formatCountLabel, getCategoryName, shouldShowStickyBuyBar } from '@/lib/marketplace-helpers';
 import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
-import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
+import { cx, formatCents, formatDate, fulfillmentLabel, surfaceToneFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
+// Presentational view-models for the PDP sections. The TRANSPORT contract
+// (what the API actually emits) lives in @easyshop/shared as PdpPayloadDTO /
+// PdpReviewDTO / PdpQnaDTO (promoted from duplicated local copies in Gate 0
+// F3, GLM_2 — see docs/audits/glm-2-audit.md); these local shapes are only
+// what this component renders (e.g. customerName instead of authorName).
+// Keep field names consistent with the mapper in app/product/[slug]/client.tsx.
 export interface PdpReview {
   id: string;
   rating: number;
@@ -399,7 +405,6 @@ export function ProductDetail({
         <div>
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
             {gallery[activeImage] && !failedImages.has(activeImage) ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={activeImage}
                 src={gallery[activeImage]}
@@ -413,8 +418,8 @@ export function ProductDetail({
             ) : (
               <div
                 className={cx(
-                  'flex aspect-square w-full items-center justify-center bg-gradient-to-br text-3xl font-bold text-white',
-                  gradientFor(product.id),
+                  'flex aspect-square w-full items-center justify-center px-6 text-center text-3xl font-bold text-white',
+                  surfaceToneFor(product.id),
                 )}
               >
                 {product.title}
@@ -434,7 +439,6 @@ export function ProductDetail({
                   )}
                   aria-label={`View image ${i + 1}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   {!failedImages.has(i) ? (
                     <img
                       src={url}
@@ -446,8 +450,8 @@ export function ProductDetail({
                   ) : (
                     <div
                       className={cx(
-                        'flex h-full w-full items-center justify-center bg-gradient-to-br text-xs font-bold text-white',
-                        gradientFor(product.id),
+                        'flex h-full w-full items-center justify-center text-xs font-bold text-white',
+                        surfaceToneFor(product.id),
                       )}
                     >
                       {i + 1}
@@ -491,7 +495,7 @@ export function ProductDetail({
                 )}
               </div>
               {/* Hairline provenance rule — same editorial rhythm as SectionHeading. */}
-              <div className="mt-2 h-px w-full bg-gradient-to-r from-zinc-200 via-zinc-200 to-transparent" aria-hidden />
+              <div className="mt-2 h-px w-full bg-zinc-200" aria-hidden />
               <Link
                 href={`/store/${payload.store.slug}`}
                 className="group mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"

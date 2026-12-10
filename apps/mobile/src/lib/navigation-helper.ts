@@ -4,6 +4,12 @@ import type {
   PageSection,
   PlatformAINavigationAction,
 } from '@easyshop/shared';
+import { sanitizePriceFilterCents } from './search-filters';
+
+/** Compare on mobile (and web) is a 2–4 product surface; more is a UI error. */
+const COMPARE_LIMIT = 4;
+/** Single-line add-to-cart ceiling shared with the web confirm sheet. */
+const MAX_ADD_QUANTITY = 20;
 
 export type MobileNavTarget =
   | { screen: 'ProductDetail'; params: { idOrSlug: string; storeSlug?: string } }
@@ -65,8 +71,8 @@ export function parseNotificationLink(
   const trimmed = link.trim();
   if (!trimmed) return null;
 
-  let pathname = '';
-  let searchParams = new URLSearchParams();
+  let pathname: string;
+  let searchParams: URLSearchParams;
   if (trimmed.startsWith('/')) {
     const [pathPart = '', queryPart = ''] = trimmed.split('?');
     pathname = pathPart.replace(/\/+$/, '') || '/';
@@ -150,6 +156,26 @@ export function validatePasswordChange(newPassword: string, confirmPassword: str
   return null;
 }
 
+/**
+ * Boundary hardening for payloads that reach the app from Platform AI actions.
+ * The shared Zod schemas validate the API planner's own output, but a cached,
+ * hand-edited or malformed payload must still be safe to consume: quantities
+ * clamp to a sane positive integer, compare lists cap at the UI limit with
+ * non-string ids dropped, and price bounds pass through the same sanitizer as
+ * search deep links (zero/negative bounds read as "no filter", never an
+ * eternally-empty results page — the M-01 class).
+ */
+function clampQuantity(value: number | undefined | null): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 1;
+  if (n < 1) return 1;
+  return Math.min(n, MAX_ADD_QUANTITY);
+}
+
+function normalizeCompareIds(value: string[] | undefined | null): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, COMPARE_LIMIT);
+}
+
 export function mapPlatformActionToMobileTarget(
   action: PlatformAINavigationAction
 ): MobileNavTarget {
@@ -166,8 +192,8 @@ export function mapPlatformActionToMobileTarget(
           q: action.query,
           categoryId: action.categoryId,
           subcategoryId: action.subcategoryId,
-          maxPriceCents: action.maxPriceCents,
-          minPriceCents: action.minPriceCents,
+          maxPriceCents: sanitizePriceFilterCents(action.maxPriceCents),
+          minPriceCents: sanitizePriceFilterCents(action.minPriceCents),
           sort: action.sort,
         },
       };
@@ -189,14 +215,14 @@ export function mapPlatformActionToMobileTarget(
     case 'open_cart':
       return { screen: 'Cart' };
     case 'open_compare':
-      return { screen: 'Compare', params: { productIds: action.productIds } };
+      return { screen: 'Compare', params: { productIds: normalizeCompareIds(action.productIds) } };
     case 'add_to_cart':
       return {
         screen: 'ConfirmAddToCart',
         params: {
           productId: action.productId,
           variantId: action.variantId,
-          quantity: action.quantity,
+          quantity: clampQuantity(action.quantity),
         },
       };
     case 'show_message':

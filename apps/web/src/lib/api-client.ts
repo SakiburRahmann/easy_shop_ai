@@ -77,7 +77,7 @@ export async function apiRequest<T, M = PaginatedMeta>(
     throw new ApiClientError('NETWORK_ERROR', 'Network error. Check your connection and try again.', 0);
   }
 
-  let json: ApiResponse<T, M> | null = null;
+  let json: ApiResponse<T, M>;
   try {
     json = (await res.json()) as ApiResponse<T, M>;
   } catch {

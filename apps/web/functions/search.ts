@@ -1,5 +1,6 @@
 import {
   buildRouteSeoMetadata,
+  canonicalizeSearchQueryParams,
   isFacetedSearchQuery,
   resolveSearchAssetCandidates,
 } from '../src/lib/pages-routing';
@@ -47,6 +48,20 @@ export const onRequest = async (context: {
   }
 
   const url = new URL(request.url);
+
+  // Legacy `?query=` alias (Gate 0 F4): every internal generator uses `q=`,
+  // but external links can still arrive with `query=`. 308 them onto the
+  // canonical form (all other facets preserved, `q` wins when both exist)
+  // instead of silently rendering the unfiltered catalog. GET and HEAD both
+  // redirect; a 308 has no body by definition for HEAD.
+  const canonicalQuery = canonicalizeSearchQueryParams(url.searchParams);
+  if (canonicalQuery !== null) {
+    return new Response(null, {
+      status: 308,
+      headers: { location: `/search?${canonicalQuery}` },
+    });
+  }
+
   const assetRes = await fetchFirstAsset(env, url.origin, resolveSearchAssetCandidates());
   const headers = new Headers(assetRes.headers);
   headers.set('content-type', 'text/html; charset=utf-8');
