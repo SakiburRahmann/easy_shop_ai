@@ -100,6 +100,22 @@ export function flattenSuggestOptions(payload: SuggestResponse): SuggestOptionIt
   ];
 }
 
+/**
+ * Screen-reader status text for the header search combobox, announced through
+ * an aria-live="polite" region (established platforms announce suggestion
+ * availability when the listbox updates; activedescendant alone stays silent
+ * until the user arrows through).
+ *
+ * Precedence: a non-zero count always wins (while a new fetch is in flight the
+ * previous results are still what is rendered, so re-announcing a count would
+ * be noise); then the first-load searching state; then the settled empty state.
+ */
+export function suggestStatusMessage(loading: boolean, count: number): string {
+  if (count > 0) return `${count} suggestion${count === 1 ? '' : 's'} available`;
+  if (loading) return 'Searching catalog…';
+  return 'No suggestions available';
+}
+
 export function stepSuggestIndex(current: number, delta: 1 | -1, total: number): number {
   if (total <= 0) return -1;
   if (current < 0 || current >= total) {
