@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
@@ -48,10 +49,19 @@ import {
 import {
   buildNewsletterLeadPayload,
   buildStorefrontMobileNavItems,
+  computeDiscountPercent,
+  filterAndSortStorefrontProducts,
   getCardHoverClass,
+  resolveReadableForeground,
   resolveStorefrontNavAction,
   sanitizeStorefrontImageUrl,
+  type StorefrontCatalogSort,
 } from '@/lib/storefront-helpers';
+
+const StorefrontQuickViewModal = dynamic(
+  () => import('./StorefrontQuickViewModal').then((m) => ({ default: m.StorefrontQuickViewModal })),
+  { ssr: false },
+);
 import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
 
 export interface StorefrontRendererProps {
@@ -221,6 +231,8 @@ export function StorefrontRenderer({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
+  const [sortOrder, setSortOrder] = useState<StorefrontCatalogSort>('featured');
+  const [quickViewProduct, setQuickViewProduct] = useState<ProductDTO | null>(null);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
 
   const page = useMemo(() => getPageBySlug(ast, activePageSlug), [ast, activePageSlug]);
@@ -231,6 +243,21 @@ export function StorefrontRenderer({
       new Set([ast.theme.typography.displayFont, ast.theme.typography.bodyFont].filter(Boolean))
     );
     if (fonts.length === 0) return;
+    if (!document.querySelector('link[data-storefront-preconnect="googleapis"]')) {
+      const pc1 = document.createElement('link');
+      pc1.rel = 'preconnect';
+      pc1.href = 'https://fonts.googleapis.com';
+      pc1.dataset.storefrontPreconnect = 'googleapis';
+      document.head.appendChild(pc1);
+    }
+    if (!document.querySelector('link[data-storefront-preconnect="gstatic"]')) {
+      const pc2 = document.createElement('link');
+      pc2.rel = 'preconnect';
+      pc2.href = 'https://fonts.gstatic.com';
+      pc2.crossOrigin = 'anonymous';
+      pc2.dataset.storefrontPreconnect = 'gstatic';
+      document.head.appendChild(pc2);
+    }
     const families = fonts
       .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700`)
       .join('&');
@@ -245,25 +272,17 @@ export function StorefrontRenderer({
     if (link.href !== href) link.href = href;
   }, [ast.theme.typography.displayFont, ast.theme.typography.bodyFont]);
 
-  const filteredProducts = useMemo(() => {
-    let list = products;
-    if (selectedCollectionId) {
-      const col = collections.find((c) => c.id === selectedCollectionId);
-      if (col && Array.isArray(col.productIds) && col.productIds.length > 0) {
-        list = list.filter((p) => col.productIds!.includes(p.id));
-      }
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.subtitle.toLowerCase().includes(q) ||
-          p.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    }
-    return list;
-  }, [products, collections, selectedCollectionId, searchQuery]);
+  const filteredProducts = useMemo(
+    () =>
+      filterAndSortStorefrontProducts({
+        products,
+        collections,
+        selectedCollectionId,
+        searchQuery,
+        sortOrder,
+      }),
+    [products, collections, selectedCollectionId, searchQuery, sortOrder],
+  );
 
   const mobileNavItems = useMemo(() => buildStorefrontMobileNavItems(ast), [ast]);
 
@@ -301,6 +320,8 @@ export function StorefrontRenderer({
   };
 
   const palette = ast.theme.palette;
+  const primaryFg = resolveReadableForeground(palette.primary);
+  const accentFg = resolveReadableForeground(palette.accent);
 
   return (
     <div
@@ -427,8 +448,8 @@ export function StorefrontRenderer({
               <button
                 type="button"
                 onClick={onOpenChat}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white transition-transform active:scale-[0.98] ${radius} cursor-pointer`}
-                style={{ backgroundColor: palette.accent }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold transition-transform active:scale-[0.98] ${radius} cursor-pointer`}
+                style={{ backgroundColor: palette.accent, color: accentFg }}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span className={isMobilePreview ? 'hidden' : 'hidden sm:inline'}>Store AI</span>
@@ -478,25 +499,92 @@ export function StorefrontRenderer({
 
         {searchOpen ? (
           <div className="border-t px-4 py-3 sm:px-6 lg:px-8" style={{ borderColor: `${palette.text}14` }}>
-            <div className="mx-auto flex max-w-3xl items-center gap-2">
-              <Search className="h-4 w-4 opacity-50 shrink-0" />
-              <input
-                type="search"
-                aria-label={`Search ${store.name} products`}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${store.name} products...`}
-                className="w-full bg-transparent text-sm outline-none placeholder:opacity-50"
-                autoFocus
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-xs opacity-60 hover:opacity-100"
+            <div className="mx-auto max-w-3xl space-y-2.5">
+              <div className="flex items-center gap-2 rounded-lg border px-3 py-2" style={{ borderColor: `${palette.text}20` }}>
+                <Search className="h-4 w-4 opacity-50 shrink-0" />
+                <input
+                  type="search"
+                  aria-label={`Search ${store.name} products`}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={`Search ${store.name} products...`}
+                  className="w-full bg-transparent text-sm outline-none placeholder:opacity-50"
+                  autoFocus
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="text-xs font-medium opacity-65 hover:opacity-100 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+              {searchQuery.trim() ? (
+                <div
+                  className={`border p-2 shadow-sm ${radius}`}
+                  style={{ borderColor: `${palette.text}16`, backgroundColor: palette.background }}
                 >
-                  Clear
-                </button>
+                  {filteredProducts.length === 0 ? (
+                    <p className="px-2 py-2 text-xs opacity-65">
+                      No products matched &ldquo;{searchQuery.trim()}&rdquo;.
+                    </p>
+                  ) : (
+                    <div className="space-y-1">
+                      {filteredProducts.slice(0, 5).map((item) => {
+                        const thumb = sanitizeStorefrontImageUrl(item.images[0]);
+                        return (
+                          <a
+                            key={item.id}
+                            href={`/product/${item.slug}`}
+                            className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-black/5"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt=""
+                                  loading="lazy"
+                                  className="h-9 w-9 shrink-0 rounded object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-black/5 opacity-45">
+                                  <Package className="h-4 w-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">{item.title}</div>
+                                {item.subtitle ? (
+                                  <div className="truncate text-[11px] opacity-60">{item.subtitle}</div>
+                                ) : null}
+                              </div>
+                            </div>
+                            <span className="shrink-0 font-semibold tabular-nums">
+                              {formatMoneyCents(item.priceCents, store.currency)}
+                            </span>
+                          </a>
+                        );
+                      })}
+                      <div className="flex items-center justify-between border-t px-2 pt-1.5 text-[11px]" style={{ borderColor: `${palette.text}10` }}>
+                        <span className="opacity-60 tabular-nums">
+                          {filteredProducts.length} {filteredProducts.length === 1 ? 'match' : 'matches'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchOpen(false);
+                            handleNavClick('#featured-products');
+                          }}
+                          className="font-semibold hover:underline cursor-pointer"
+                          style={{ color: palette.accent }}
+                        >
+                          View in catalog
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : null}
             </div>
           </div>
@@ -611,10 +699,15 @@ export function StorefrontRenderer({
                 reviews={reviews}
                 radius={radius}
                 reducedMotion={prefersReducedMotion}
+                totalCatalogCount={products.length}
                 selectedCollectionId={selectedCollectionId}
                 onSelectCollection={(colId) =>
                   setSelectedCollectionId((prev) => (prev === colId ? null : colId))
                 }
+                onClearCollection={() => setSelectedCollectionId(null)}
+                sortOrder={sortOrder}
+                onChangeSortOrder={setSortOrder}
+                onQuickView={(prod) => setQuickViewProduct(prod)}
                 onNavigateHref={handleNavClick}
                 onOpenChat={onOpenChat}
                 onQuickAdd={handleQuickAdd}
@@ -773,10 +866,34 @@ export function StorefrontRenderer({
               <a href="/seller" className="hover:underline">
                 Seller Studio
               </a>
+              <button
+                type="button"
+                onClick={() =>
+                  window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+                }
+                className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                aria-label="Back to top"
+              >
+                <ArrowUp className="h-3 w-3" />
+                <span>Top</span>
+              </button>
             </div>
           </div>
         </div>
       </footer>
+
+      {quickViewProduct && !interactiveEditorMode ? (
+        <StorefrontQuickViewModal
+          product={quickViewProduct}
+          store={store}
+          palette={palette}
+          displayFont={`"${ast.theme.typography.displayFont}", Georgia, serif`}
+          radiusClass={radius}
+          added={addedProductId === quickViewProduct.id}
+          onQuickAdd={onAddToCart ? handleQuickAdd : undefined}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -787,12 +904,17 @@ function SectionBlock({
   store,
   activePageSlug,
   products,
+  totalCatalogCount,
   collections,
   reviews,
   radius,
   reducedMotion,
   selectedCollectionId,
   onSelectCollection,
+  onClearCollection,
+  sortOrder,
+  onChangeSortOrder,
+  onQuickView,
   onNavigateHref,
   onOpenChat,
   onQuickAdd,
@@ -807,12 +929,17 @@ function SectionBlock({
   store: StoreDTO;
   activePageSlug: string;
   products: ProductDTO[];
+  totalCatalogCount: number;
   collections: CollectionDTO[];
   reviews: StoreReviewDTO[];
   radius: string;
   reducedMotion: boolean | null;
   selectedCollectionId: string | null;
   onSelectCollection: (colId: string) => void;
+  onClearCollection: () => void;
+  sortOrder: StorefrontCatalogSort;
+  onChangeSortOrder: (next: StorefrontCatalogSort) => void;
+  onQuickView: (product: ProductDTO) => void;
   onNavigateHref: (href: string) => void;
   onOpenChat?: () => void;
   onQuickAdd: (product: ProductDTO) => void;
@@ -823,6 +950,8 @@ function SectionBlock({
   onRequestImageEdit?: (title: string, currentUrl: string, onApply: (url: string) => void) => void;
 }) {
   const palette = ast.theme.palette;
+  const primaryFg = resolveReadableForeground(palette.primary);
+  const accentFg = resolveReadableForeground(palette.accent);
   const props = section.props as Record<string, unknown>;
   const pyClass = PADDING_Y[section.style.paddingY] ?? 'py-14 md:py-18';
   const alignClass =
@@ -850,7 +979,9 @@ function SectionBlock({
           className="px-4 py-2.5 text-xs sm:text-sm font-medium"
           style={{
             backgroundColor: section.style.backgroundColor || palette.primary,
-            color: section.style.textColor || '#FFFFFF',
+            color:
+              section.style.textColor ||
+              resolveReadableForeground(section.style.backgroundColor || palette.primary),
           }}
         >
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-3 text-center">
@@ -933,8 +1064,8 @@ function SectionBlock({
                     <button
                       type="button"
                       onClick={() => onNavigateHref(String(props.ctaPrimaryHref ?? '#featured-products'))}
-                      className={`sb-cta inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 ${radius} cursor-pointer`}
-                      style={{ backgroundColor: palette.accent }}
+                      className={`sb-cta inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold transition-transform hover:-translate-y-0.5 ${radius} cursor-pointer`}
+                      style={{ backgroundColor: palette.accent, color: accentFg }}
                     >
                       <span>{String(props.ctaPrimaryLabel)}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -1001,8 +1132,8 @@ function SectionBlock({
                     <button
                       type="button"
                       onClick={() => onNavigateHref(String(props.ctaPrimaryHref ?? '#featured-products'))}
-                      className={`inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold text-white transition-all hover:opacity-95 active:scale-[0.99] ${radius} cursor-pointer`}
-                      style={{ backgroundColor: palette.primary }}
+                      className={`inline-flex items-center gap-2 px-6 py-3.5 text-sm font-semibold transition-all hover:opacity-95 active:scale-[0.99] ${radius} cursor-pointer`}
+                      style={{ backgroundColor: palette.primary, color: primaryFg }}
                     >
                       <span>{String(props.ctaPrimaryLabel)}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -1113,6 +1244,7 @@ function SectionBlock({
       const visibleProducts = products.slice(0, limit);
       const showQuickAdd = props.showQuickAdd !== false;
       const showPrice = props.showPrice !== false;
+      const aspectClass = section.variant === 'compact' ? 'aspect-[4/3]' : 'aspect-[4/5]';
       const gridColsClass =
         section.variant === 'editorial_row'
           ? 'grid gap-6 md:grid-cols-2 lg:grid-cols-3'
@@ -1122,7 +1254,7 @@ function SectionBlock({
       return (
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className={`mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between ${alignClass}`}>
+            <div className={`mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between ${alignClass}`}>
               <div>
                 <InlineEditableText
                   as="h2"
@@ -1153,24 +1285,90 @@ function SectionBlock({
                   />
                 ) : null}
               </div>
-              {selectedCollectionId ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectCollection(selectedCollectionId)}
-                  className="text-xs font-semibold underline underline-offset-4 cursor-pointer"
-                  style={{ color: palette.accent }}
-                >
-                  Show All Catalog Items
-                </button>
+
+              {!interactiveEditorMode && totalCatalogCount > 0 ? (
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="opacity-60 tabular-nums">
+                    Showing {visibleProducts.length} of {products.length}
+                  </span>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span className="opacity-65">Sort:</span>
+                    <select
+                      aria-label="Sort store products"
+                      value={sortOrder}
+                      onChange={(e) => onChangeSortOrder(e.target.value as StorefrontCatalogSort)}
+                      className={`border px-2.5 py-1.5 text-xs font-medium outline-none cursor-pointer ${radius}`}
+                      style={{
+                        backgroundColor: palette.surface,
+                        borderColor: `${palette.text}20`,
+                        color: palette.text,
+                      }}
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="price_asc">Price: Low to High</option>
+                      <option value="price_desc">Price: High to Low</option>
+                      <option value="newest">Newest</option>
+                    </select>
+                  </label>
+                </div>
               ) : null}
             </div>
 
+            {!interactiveEditorMode && collections.length > 0 ? (
+              <div className="mb-7 flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter catalog by collection">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!selectedCollectionId}
+                  onClick={onClearCollection}
+                  className={`px-3.5 py-1.5 text-xs font-medium border transition-colors ${radius} cursor-pointer`}
+                  style={{
+                    backgroundColor: !selectedCollectionId ? palette.primary : palette.surface,
+                    color: !selectedCollectionId ? primaryFg : palette.text,
+                    borderColor: !selectedCollectionId ? palette.primary : `${palette.text}1C`,
+                  }}
+                >
+                  All Items
+                </button>
+                {collections.map((col) => {
+                  const active = selectedCollectionId === col.id;
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => onSelectCollection(col.id)}
+                      className={`px-3.5 py-1.5 text-xs font-medium border transition-colors ${radius} cursor-pointer`}
+                      style={{
+                        backgroundColor: active ? palette.primary : palette.surface,
+                        color: active ? primaryFg : palette.text,
+                        borderColor: active ? palette.primary : `${palette.text}1C`,
+                      }}
+                    >
+                      {col.title}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
             {visibleProducts.length === 0 ? (
               <div
-                className={`border border-dashed p-10 text-center text-sm opacity-70 ${radius}`}
+                className={`border border-dashed p-10 text-center text-sm opacity-75 space-y-3 ${radius}`}
                 style={{ borderColor: `${palette.text}25`, backgroundColor: palette.surface }}
               >
-                No matching products yet. Clear filters or add products in Seller Dashboard.
+                <p>No matching products yet. Clear active filters or check back soon.</p>
+                {selectedCollectionId ? (
+                  <button
+                    type="button"
+                    onClick={onClearCollection}
+                    className={`inline-flex items-center px-4 py-1.5 text-xs font-semibold ${radius} cursor-pointer`}
+                    style={{ backgroundColor: palette.primary, color: primaryFg }}
+                  >
+                    Show All Catalog Items
+                  </button>
+                ) : null}
               </div>
             ) : (
               <motion.div
@@ -1183,6 +1381,7 @@ function SectionBlock({
                 {visibleProducts.map((product) => {
                   const isAdded = addedProductId === product.id;
                   const outOfStock = product.trackInventory && product.stockQty <= 0;
+                  const discountPct = computeDiscountPercent(product.priceCents, product.compareAtPriceCents);
                   return (
                     <motion.article
                       key={product.id}
@@ -1193,19 +1392,21 @@ function SectionBlock({
                         borderColor: `${palette.text}14`,
                       }}
                     >
-                      <a
-                        href={`/product/${product.slug}`}
-                        className="relative block aspect-[4/3] overflow-hidden bg-black/5"
-                      >
-                        <SafeImage
-                          src={product.images[0]}
-                          alt={product.title}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
+                      <div className={`relative ${aspectClass} overflow-hidden bg-black/5`}>
+                        <a
+                          href={`/product/${product.slug}`}
+                          className="block h-full w-full"
+                        >
+                          <SafeImage
+                            src={product.images[0]}
+                            alt={product.title}
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                          />
+                        </a>
                         {product.fulfillmentType !== 'physical' ? (
                           <span
-                            className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-white"
-                            style={{ backgroundColor: palette.primary }}
+                            className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
+                            style={{ backgroundColor: palette.primary, color: primaryFg }}
                           >
                             {product.fulfillmentType === 'digital' ? (
                               <>
@@ -1218,19 +1419,40 @@ function SectionBlock({
                             )}
                           </span>
                         ) : null}
-                      </a>
-
+                        {discountPct ? (
+                          <span
+                            className="absolute right-3 top-3 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                            style={{ backgroundColor: palette.accent, color: accentFg }}
+                          >
+                            -{discountPct}%
+                          </span>
+                        ) : null}
+                        {!interactiveEditorMode ? (
+                          <button
+                            type="button"
+                            onClick={() => onQuickView(product)}
+                            className={`absolute inset-x-3 bottom-3 flex items-center justify-center gap-1.5 border py-2 text-xs font-semibold shadow-sm backdrop-blur-sm transition-all sm:translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 focus:translate-y-0 focus:opacity-100 ${radius} cursor-pointer`}
+                            style={{
+                              backgroundColor: `${palette.surface}F2`,
+                              color: palette.text,
+                              borderColor: `${palette.text}18`,
+                            }}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Quick View</span>
+                          </button>
+                        ) : null}
+                      </div>
                       <div className="flex flex-1 flex-col justify-between p-4">
-                        <div className="space-y-1.5">
+                        <div className="space-y-1">
                           <a href={`/product/${product.slug}`} className="block">
-                            <h3 className="font-semibold text-base leading-snug group-hover:underline">
+                            <h3 className="font-semibold text-[15px] leading-snug group-hover:underline">
                               {product.title}
                             </h3>
                           </a>
                           <p className="text-xs opacity-65 line-clamp-2">{product.subtitle}</p>
                         </div>
-
-                        <div className="mt-4 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: `${palette.text}10` }}>
+                        <div className="mt-3.5 pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: `${palette.text}10` }}>
                           {showPrice ? (
                             <div className="flex items-baseline gap-2">
                               <span className="text-base font-semibold tabular-nums">
@@ -1243,14 +1465,16 @@ function SectionBlock({
                               ) : null}
                             </div>
                           ) : <span />}
-
                           {showQuickAdd ? (
                             <button
                               type="button"
                               disabled={outOfStock}
                               onClick={() => onQuickAdd(product)}
-                              className={`sb-cta inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white transition-all disabled:opacity-40 ${radius} cursor-pointer`}
-                              style={{ backgroundColor: isAdded ? '#15803D' : palette.primary }}
+                              className={`sb-cta inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-40 ${radius} cursor-pointer`}
+                              style={{
+                                backgroundColor: isAdded ? '#15803D' : palette.primary,
+                                color: isAdded ? '#FFFFFF' : primaryFg,
+                              }}
                             >
                               {isAdded ? <Check className="h-3.5 w-3.5" /> : <ShoppingBag className="h-3.5 w-3.5" />}
                               <span>{outOfStock ? 'Sold Out' : isAdded ? 'Added' : 'Add'}</span>
@@ -1267,7 +1491,6 @@ function SectionBlock({
         </motion.section>
       );
     }
-
     case 'collections_grid': {
       return (
         <motion.section {...motionProps} style={sectionColors} className={pyClass}>
@@ -1600,28 +1823,28 @@ function SectionBlock({
               className={`border p-8 sm:p-12 flex flex-col gap-6 md:flex-row md:items-center md:justify-between ${radius}`}
               style={{
                 backgroundColor: palette.primary,
-                color: '#FFFFFF',
+                color: primaryFg,
                 borderColor: 'transparent',
               }}
             >
               <div className="max-w-2xl space-y-2">
                 {props.badge || props.eyebrow ? (
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/75">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] opacity-75">
                     {String(props.badge ?? props.eyebrow)}
                   </p>
                 ) : null}
                 <h2 className="text-2xl sm:text-3xl font-semibold" style={{ fontFamily: displayFont }}>
                   {String(props.title ?? '')}
                 </h2>
-                <p className="text-sm sm:text-base text-white/80">
+                <p className="text-sm sm:text-base opacity-85">
                   {String(props.body ?? props.subtitle ?? '')}
                 </p>
                 {props.code ? (
                   <div className="pt-2 flex flex-wrap items-center gap-3 text-xs">
-                    <span className="rounded bg-white/15 px-3 py-1 font-mono font-semibold tracking-wider">
+                    <span className="rounded bg-current/15 px-3 py-1 font-mono font-semibold tracking-wider">
                       CODE: {String(props.code)}
                     </span>
-                    {props.endsAtText ? <span className="text-white/75">{String(props.endsAtText)}</span> : null}
+                    {props.endsAtText ? <span className="opacity-75">{String(props.endsAtText)}</span> : null}
                   </div>
                 ) : null}
               </div>
@@ -1630,8 +1853,8 @@ function SectionBlock({
                 <button
                   type="button"
                   onClick={() => onNavigateHref(String(props.ctaHref ?? '#featured-products'))}
-                  className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 ${radius} cursor-pointer`}
-                  style={{ backgroundColor: palette.accent }}
+                  className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold transition-opacity hover:opacity-90 ${radius} cursor-pointer`}
+                  style={{ backgroundColor: palette.accent, color: accentFg }}
                 >
                   <span>{String(props.ctaLabel ?? 'Explore')}</span>
                   <ArrowRight className="h-4 w-4" />
@@ -2009,8 +2232,8 @@ function LeadContactSection({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50 ${radius} cursor-pointer`}
-                  style={{ backgroundColor: palette.primary }}
+                  className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold transition-opacity hover:opacity-95 disabled:opacity-50 ${radius} cursor-pointer`}
+                  style={{ backgroundColor: palette.primary, color: resolveReadableForeground(palette.primary) }}
                 >
                   <Mail className="h-4 w-4" />
                   <span>{submitting ? 'Sending...' : String(props.submitLabel ?? 'Send Inquiry')}</span>
@@ -2096,8 +2319,8 @@ function NewsletterBannerSection({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${radius} cursor-pointer`}
-                  style={{ backgroundColor: palette.primary }}
+                  className={`px-5 py-2.5 text-sm font-semibold disabled:opacity-50 ${radius} cursor-pointer`}
+                  style={{ backgroundColor: palette.primary, color: resolveReadableForeground(palette.primary) }}
                 >
                   {submitting ? 'Joining...' : String(props.ctaLabel ?? 'Join')}
                 </button>

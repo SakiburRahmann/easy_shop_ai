@@ -229,15 +229,19 @@ export function buildStorefrontAddToCartPlan(product: ProductDTO): StorefrontAdd
 
 
 const SAFE_RASTER_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i;
+const UNSAFE_IMAGE_CONTROL_OR_SLASH_RE = /[\u0000-\u001F\u007F]/;
 
 /**
  * Defense-in-depth image URL sanitizer for storefront rendering (charter §2.2 / §5.4).
- * Allows https:, http:, safe root-relative paths (not //), and base64 raster data URIs;
- * blocks javascript:, vbscript:, data:text/html, and data:image/svg+xml (XSS vector).
+ * Allows https:, http:, safe root-relative paths (not // or /\), and base64 raster data URIs;
+ * blocks javascript:, vbscript:, data:text/html, data:image/svg+xml, backslashes, and control chars.
  */
 export function sanitizeStorefrontImageUrl(raw?: string | null): string | null {
   const clean = (raw ?? "").trim();
   if (!clean) return null;
+  if (UNSAFE_IMAGE_CONTROL_OR_SLASH_RE.test(clean) || clean.includes("\\")) {
+    return null;
+  }
   if (clean.startsWith("/") && !clean.startsWith("//")) {
     return clean;
   }
@@ -288,4 +292,90 @@ export function extractStorefrontFaqItems(
     }
   }
   return out;
+}
+
+export type StorefrontCatalogSort = "featured" | "price_asc" | "price_desc" | "newest";
+
+/**
+ * Pure storefront catalog filtering & sorting across collection membership,
+ * search query (title, subtitle, tags), and deterministic sort order.
+ */
+export function filterAndSortStorefrontProducts(input: {
+  products: ProductDTO[];
+  collections?: Array<{ id: string; productIds?: string[] }>;
+  selectedCollectionId?: string | null;
+  searchQuery?: string;
+  sortOrder?: StorefrontCatalogSort;
+}): ProductDTO[] {
+  let list = [...input.products];
+  if (input.selectedCollectionId && Array.isArray(input.collections)) {
+    const col = input.collections.find((c) => c.id === input.selectedCollectionId);
+    if (col && Array.isArray(col.productIds) && col.productIds.length > 0) {
+      const idSet = new Set(col.productIds);
+      list = list.filter((p) => idSet.has(p.id));
+    }
+  }
+  const q = (input.searchQuery ?? "").trim().toLowerCase();
+  if (q) {
+    list = list.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        (p.subtitle ?? "").toLowerCase().includes(q) ||
+        (Array.isArray(p.tags) && p.tags.some((t) => t.toLowerCase().includes(q))),
+    );
+  }
+  const sortOrder = input.sortOrder ?? "featured";
+  if (sortOrder === "price_asc") {
+    list.sort((a, b) => a.priceCents - b.priceCents);
+  } else if (sortOrder === "price_desc") {
+    list.sort((a, b) => b.priceCents - a.priceCents);
+  } else if (sortOrder === "newest") {
+    list.sort((a, b) => {
+      const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
+      const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
+  }
+  return list;
+}
+
+/**
+ * Computes rounded percentage savings when compareAtPriceCents exceeds priceCents.
+ */
+export function computeDiscountPercent(
+  priceCents: number,
+  compareAtPriceCents?: number | null,
+): number | null {
+  if (
+    typeof compareAtPriceCents !== "number" ||
+    !Number.isFinite(compareAtPriceCents) ||
+    !Number.isFinite(priceCents) ||
+    compareAtPriceCents <= priceCents ||
+    compareAtPriceCents <= 0 ||
+    priceCents < 0
+  ) {
+    return null;
+  }
+  const pct = Math.round(((compareAtPriceCents - priceCents) / compareAtPriceCents) * 100);
+  return pct >= 1 ? pct : null;
+}
+
+/**
+ * Selects high-contrast foreground ink (#18181B or #FFFFFF) against a custom
+ * storefront hex color using WCAG relative luminance so custom theme buttons stay AA+.
+ */
+export function resolveReadableForeground(bgHex?: string | null): "#18181B" | "#FFFFFF" {
+  const raw = (bgHex ?? "").trim();
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw);
+  const digits = m?.[1];
+  if (!digits) return "#FFFFFF";
+  const hex = digits.length === 3
+    ? digits.split("").map((c) => c + c).join("")
+    : digits;
+  const r8 = parseInt(hex.slice(0, 2), 16) / 255;
+  const g8 = parseInt(hex.slice(2, 4), 16) / 255;
+  const b8 = parseInt(hex.slice(4, 6), 16) / 255;
+  const toLin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * toLin(r8) + 0.7152 * toLin(g8) + 0.0722 * toLin(b8);
+  return luminance > 0.42 ? "#18181B" : "#FFFFFF";
 }

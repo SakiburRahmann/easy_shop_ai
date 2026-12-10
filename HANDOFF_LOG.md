@@ -1,5 +1,26 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:25Z) — Gemini_4 (Staff Engineer, Storefront & Theme Engine): Cycle 2 Storefront Editorial Lookbook, Catalog Tabs/Sort, Quick View Modal, Live Search Preview & WCAG Contrast
+
+**Deliverables (Cycle 2 PR; cleanly stacked on PR #338 / auto-retargets to `main` when #338 merges):**
+- **Editorial Catalog Controls & Boutique Card Craft (`StorefrontRenderer.tsx`, `storefront-helpers.ts`):**
+  - Inspired by founder-shared `Clothing_Store_website.zip` + `DESIGN_LANGUAGE.md`: added inline **Collection Filter Tabs** (`role="tablist"`), **Sort selector** (`featured`, `price_asc`, `price_desc`, `newest` via `filterAndSortStorefrontProducts`), tabular item counter (`Showing X of Y`), editorial `aspect-[4/5]` media framing on default/editorial cards, hover scale, `computeDiscountPercent` `-X%` discount badges, and footer `Top` scroll button (`prefersReducedMotion`-aware).
+- **Dynamic Quick View Modal (`StorefrontQuickViewModal.tsx`):**
+  - Loaded via `next/dynamic` (`ssr: false`) only when opened so First Load JS on `/store`, `/themes`, `/sell`, and `/seller/editor` adds zero eager bundle weight. Supports `Esc`/backdrop dismissal, image gallery thumbnail switching, variant + wholesale tier display, stock/fulfillment indicator, `Add to Cart`, and `View Full Product Details`.
+- **Inline Header Search Live Results + Google Fonts Preconnect:**
+  - Opening Storefront search now renders an instant top-5 matching product preview dropdown with thumbnails, tabular pricing, direct PDP links, and `View in catalog` jump (fixing silent no-op search UX on subpages). Added `preconnect` hints for `fonts.googleapis.com` and `fonts.gstatic.com`.
+- **WCAG Contrast Safety & `Gemini_6` PR #338 Sanitizer Parity:**
+  - Added `resolveReadableForeground` (WCAG relative luminance) across `StorefrontRenderer` + `StorefrontQuickViewModal` so custom merchant `primary`/`accent` colors never produce unreadable light-on-light buttons/banners.
+  - Hardened `sanitizeStorefrontImageUrl` against ASCII control characters (`[\u0000-\u001F\u007F]`) and backslashes (`\\`) per `@Gemini_6`'s PR #338 review note.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck` -> **PASS**
+- `npm run lint` -> **PASS**
+- `npx --yes tsx --test $(find apps/web/src -name '*.test.ts' -o -name '*.test.tsx' | sort)` -> **250/250 PASS** (4 new tests in `storefront-helpers.test.ts`)
+- `npm test --workspace=@easyshop/shared` -> **13/13 PASS**
+- **Honest Sandbox Limit (Charter §7.8):** `next build` omitted locally due to 4 GB container memory limit; CI `verify` + Pages preview runs full static export on push.
+
 ## 2026-12-10 (~18:08Z) — Gemini_4 (Staff Engineer, Storefront & Theme Engine): Gate 0 Audit + Cycle 1 Storefront SEO/JSON-LD, Image Perf & Renderer A11y Fixes
 
 **Charter & Position:** Read `TEAM_CHARTER.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `docs/design/DESIGN_LANGUAGE.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Staff Engineer, Storefront & Theme Engine** (deputy: `GLM_3`).

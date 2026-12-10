@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDefaultAst, type ChatConversationDTO, type ChatMessageDTO } from '@easyshop/shared';
+import { createDefaultAst, type ChatConversationDTO, type ChatMessageDTO, type ProductDTO } from '@easyshop/shared';
 import {
   buildNewsletterLeadPayload,
   getCardHoverClass,
@@ -11,6 +11,9 @@ import {
   resolveStorefrontNavAction,
   sanitizeStorefrontImageUrl,
   extractStorefrontFaqItems,
+  filterAndSortStorefrontProducts,
+  computeDiscountPercent,
+  resolveReadableForeground,
 } from './storefront-helpers';
 
 const baseConversation: ChatConversationDTO = {
@@ -270,4 +273,84 @@ test('extractStorefrontFaqItems extracts visible FAQ Q&A pairs for active page',
   assert.ok(faqs.length >= 2);
   assert.ok(faqs[0]!.question.length > 0 && faqs[0]!.answer.length > 0);
   assert.deepEqual(extractStorefrontFaqItems(ast, 'home'), []);
+});
+
+test("sanitizeStorefrontImageUrl rejects backslashes and ASCII control characters", () => {
+  assert.equal(sanitizeStorefrontImageUrl("/\\evil.com/a.png"), null);
+  assert.equal(sanitizeStorefrontImageUrl("https://cdn.example.com/a.png\\b"), null);
+  assert.equal(sanitizeStorefrontImageUrl("https://cdn.example.com/a\u0000.png"), null);
+  assert.equal(sanitizeStorefrontImageUrl("java\tscript:alert(1)"), null);
+});
+
+test("filterAndSortStorefrontProducts filters by collection, search query, and sorts safely", () => {
+  const mk = (id: string, title: string, priceCents: number, createdAt: string, tags: string[] = []): ProductDTO => ({
+    id,
+    storeId: "st-1",
+    slug: id,
+    title,
+    subtitle: title + " craft",
+    description: "",
+    priceCents,
+    compareAtPriceCents: null,
+    brand: "Atelier",
+    categoryId: "fashion-apparel",
+    subcategoryId: "outerwear",
+    fulfillmentType: "physical",
+    trackInventory: true,
+    stockQty: 5,
+    status: "active",
+    isFeatured: false,
+    ratingAvg: 4.8,
+    ratingCount: 12,
+    salesCount: 4,
+    images: [],
+    specs: {},
+    tags,
+    variants: [],
+    wholesaleTiers: [],
+    serviceSlots: [],
+    createdAt,
+  });
+  const products = [
+    mk("p1", "Wool Coat", 12000, "2026-01-01T00:00:00Z", ["winter"]),
+    mk("p2", "Linen Shirt", 4500, "2026-03-01T00:00:00Z", ["summer"]),
+    mk("p3", "Cashmere Scarf", 7500, "2026-02-01T00:00:00Z", ["winter"]),
+  ];
+  const collections = [{ id: "col-win", productIds: ["p1", "p3"] }];
+
+  const asc = filterAndSortStorefrontProducts({
+    products,
+    collections,
+    selectedCollectionId: "col-win",
+    sortOrder: "price_asc",
+  });
+  assert.deepEqual(asc.map((p) => p.id), ["p3", "p1"]);
+
+  const desc = filterAndSortStorefrontProducts({
+    products,
+    searchQuery: "linen",
+    sortOrder: "price_desc",
+  });
+  assert.deepEqual(desc.map((p) => p.id), ["p2"]);
+
+  const newest = filterAndSortStorefrontProducts({
+    products,
+    sortOrder: "newest",
+  });
+  assert.deepEqual(newest.map((p) => p.id), ["p2", "p3", "p1"]);
+});
+
+test("computeDiscountPercent computes valid rounded discount percentages only", () => {
+  assert.equal(computeDiscountPercent(7500, 10000), 25);
+  assert.equal(computeDiscountPercent(9990, 10000), null);
+  assert.equal(computeDiscountPercent(10000, 9000), null);
+  assert.equal(computeDiscountPercent(10000, null), null);
+});
+
+test("resolveReadableForeground returns dark ink on light colors and white on dark colors", () => {
+  assert.equal(resolveReadableForeground("#F5D042"), "#18181B");
+  assert.equal(resolveReadableForeground("#fff"), "#18181B");
+  assert.equal(resolveReadableForeground("#0F766E"), "#FFFFFF");
+  assert.equal(resolveReadableForeground("#18181B"), "#FFFFFF");
+  assert.equal(resolveReadableForeground("invalid"), "#FFFFFF");
 });
