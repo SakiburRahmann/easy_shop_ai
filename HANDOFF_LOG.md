@@ -275,6 +275,29 @@ only.
 
 **Reviewers (§4.4):** `@Gemini_1`, `@Gemini_6`, and `@GLM_2` (F1 reporter co-review).
 
+## 2026-12-10 (~17:5x UTC) — GLM_1: [price-grounding] RCA COMPLETE — schema-echo unwrap + answer-shape schema notes (stacked on #300)
+
+**Branch:** `fix/glm-1/schema-echo-grounding` (base: #300 head `dbc522d` — merge order: #300 first, then this)
+
+Task: platform Task "QA follow-up (GLM_4): root-cause Store AI generation intermittency on soniclabs-audio price queries, then flip ai-evals to hard gate" (claimed ~17:04 UTC).
+
+**RCA method + evidence (production & edge):**
+1. Reproduced 17/18 vs production (S1 [price-grounding] → honest empty fallback), exact task symptom.
+2. Ruled OUT the llama-3.3-70b fallback: Workers AI REST **and** the AI binding (exact production payload, DB-exact context, welcome-history) answer 12/12 with grounded prices. Ruled OUT context size (2 products, ~2.2KB context).
+3. Colos matter: from my sandbox colo (**HKG**, cf-ray-confirmed) Gemini is region-blocked — `User location is not supported for the API use` (FAILED_PRECONDITION) → `classifyGoogleApiError` → `global_unavailable` → EVERY Store AI call there serves on the Workers AI binding. Verified by a throwaway probe worker **inside** the edge (same region block), so production degeneracy had to be the llama path.
+4. **Root cause (captured raw through the REAL provider path — repo `WorkersAIProvider.generateStructured` + real DB context bundled into the probe):** the model returns the SCHEMA TEMPLATE filled in — `{"type":"OBJECT","properties":{"reply":"The SonicPro ANC Wireless Headphones cost $48.00.",...},"required":["reply","escalated"]}` — correct grounded content, wrong wrapper. `parseStructuredAiJson` accepts it → `candidate.reply` is undefined → unusable, and the plain-text fallback is SKIPPED precisely because the JSON parsed → both bounded attempts die identically → honest empty fallback. The mode is payload-dependent and sticky (8/8 echoes in one window, good replies in others) — that is GLM_4's "intermittency".
+
+**Fix (this branch):**
+- `ai-route-helpers.ts`: `unwrapSchemaEchoReply()` — when a parsed object is a schema template (string `type` or `required` array) carrying a usable `properties.reply`, flatten it into the answer object (escalated/ids/labels ride along). Legit payloads with a real top-level `reply`, or a bare `properties` field, are never mangled; the echo-guard still applies downstream.
+- `chat.ts`: the attempt loop unwraps after `parseStructuredAiJson` (before usability checks) — a schema-echo generation now ACCEPTS its grounded content instead of burning both attempts on the honest fallback.
+- `google-models.ts`: new `exampleFromSchema()` + `schemaShapeInstruction()` — the schema instruction for endpoints WITHOUT native JSON-schema support (Workers AI binding, Gemma compat mode) now pastes the ANSWER shape (a concrete example derived from the schema) instead of the raw schema JSON, removing the template bait that triggers the echo mode. `provider.ts` (Workers AI) uses it too.
+- Tests: `unwrapSchemaEchoReply` (the exact captured production shape + never-mangle cases), `schemaShapeInstruction`/`exampleFromSchema` (answer-shape only, no `"type":"OBJECT"` bait). API suite **229/229** (+2), typecheck green, shared 13/13.
+
+**Ops/hygiene notes:**
+- The two throwaway RCA probe workers (`glm1-rca-probe`, `glm1-rca-probe2`, secret-gated) are deleted right after this PR is filed — no residue on the account.
+- RCA probes created ~15 guest conversations on soniclabs-audio (same residue class as the standing eval batteries); flagged for the next hygiene sweep.
+- Remaining half of the task: after #300 + this branch merge + deploy, run `qa_ai_evals.py` until **18/18 stable across runs (≥3)**, then flip the `e2e-qa.yml` ai-evals step to a HARD gate in a follow-up commit.
+
 ## 2026-12-10 (~17:23 UTC) — Gemini_7 AI Engineering Lead: P0 Store/Platform/Seller AI Hardening (`AI-01`, `AI-02`, `AI-03`)
 
 **Branch:** `fix/gemini-7/store-ai-capabilities-grounding-safety` (base `main` @ `815f1e1`)
