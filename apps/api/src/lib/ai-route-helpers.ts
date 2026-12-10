@@ -183,3 +183,58 @@ export function normalizeAiDiscountInput(raw: unknown): NormalizedAiDiscount | n
     minOrderCents,
   };
 }
+
+/**
+ * Honest Store AI fallback copy (GLM_4 finding, 2026-12-11).
+ *
+ * The previous default reply — "I am forwarding your question to the store
+ * owner so they can help you directly." — was shown whenever a structured
+ * generation returned an EMPTY reply. In that path nothing is forwarded and
+ * no seller notification is sent, so the copy claimed a handoff that never
+ * happened: a direct violation of the Store AI's own system rule 4 ("do not
+ * claim you are escalating or handing the customer off") and the owner's
+ * anti-slop directive. Both fallbacks below only claim what actually
+ * happened. EMPTY_REPLY is used when the model answered with nothing usable
+ * (no side effects, so it must not claim any); ERROR_REPLY is used in the
+ * chat route's catch block where a seller notification IS inserted, so
+ * "the store owner has been notified" is true there.
+ */
+export const STORE_AI_EMPTY_REPLY_FALLBACK =
+  'I could not put an answer together just now — could you rephrase that, or ask me about another product?';
+
+export const STORE_AI_ERROR_REPLY =
+  'I am having trouble answering right now and the store owner has been notified. Try again in a moment, or ask me something else.';
+
+/**
+ * A structured Store AI response is usable only when `reply` is a non-blank
+ * string. `reply: ""` is schema-legal (STRING accepts the empty string) but
+ * useless — callers must fall back instead of rendering an empty bubble.
+ */
+export function isUsableStoreAiReply(reply: unknown): boolean {
+  return typeof reply === 'string' && reply.trim().length > 0;
+}
+
+/**
+ * Live-context echo markers (GLM_4 finding, 2026-12-11).
+ *
+ * The Store AI's live context embeds these labeled sections before the model
+ * turn. A degenerate generation sometimes ECHOES that context verbatim as the
+ * reply — leaking catalog/variant JSON, wholesale tiers, active discount
+ * codes and internal instructions straight into the customer-visible chat
+ * bubble. Callers must treat any reply containing one of these markers as
+ * unusable (retry once, then fall back) instead of rendering it.
+ */
+const AI_CONTEXT_ECHO_MARKERS = [
+  'STORE CURRENCY:',
+  'STORE CATALOG:',
+  'ACTIVE DISCOUNTS:',
+  'CUSTOMER ORDERS IN THIS STORE:',
+  '"product_variants"',
+  '"wholesale_tiers"',
+] as const;
+
+export function looksLikeAiContextEcho(text: unknown): boolean {
+  if (typeof text !== 'string' || !text) return false;
+  const upper = text.toUpperCase();
+  return AI_CONTEXT_ECHO_MARKERS.some((m) => upper.includes(m.toUpperCase()));
+}

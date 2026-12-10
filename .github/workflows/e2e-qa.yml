@@ -83,6 +83,52 @@ jobs:
           python3 scripts/e2e/qa_prd_compliance.py 2>&1 | tee prd_compliance_output.txt
 
 
+      - name: Cross-tenant security battery (owner directive; FAILS on any leak)
+        if: always()
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          # Owner directive (2026-12-10 14:41Z): "Add automated tests proving
+          # seller A can't read or edit seller B's store, orders, or chats, and
+          # customer A can't see customer B's orders." Mints 4 fresh accounts +
+          # 2 stores + products + 2 orders + a guest conversation, then attacks
+          # every tenant boundary: seller read/write guards (expect 403),
+          # customer order isolation (403/404 + integrity re-checks proving a
+          # rejected mutation really did not happen), anonymous 401s, and the
+          # Store AI order-context scoping probes (customer id comes from the
+          # verified JWT; injection + caller-supplied customerId cannot widen
+          # the order scope). This battery is SECURITY, not informational:
+          # a leak FAILS the run. CLEANUP=1 drafts BOTH fixture stores AND
+          # their products (the 2026-12-10 store-only-sweep leak lesson).
+          python3 scripts/e2e/qa_cross_tenant_security.py 2>&1 | tee cross_tenant_output.txt
+
+      - name: AI evals battery (fixed prompt sets; informational until #store-ai-empty-reply ships)
+        if: always()
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
+          # Owner "quality and growth" directive: a small fixed set of test
+          # prompts per AI (Platform, Store, Seller) rerun after every change
+          # to catch regressions. Asserts on GROUND-TRUTH facts (real catalog
+          # prices, real codes, response contracts), never on wording.
+          # Informational until the store-ai empty-reply honesty fix deploys:
+          # the [price-grounding] eval currently FAILS by design on the 3
+          # degraded seed stores (see HANDOFF_LOG 2026-12-11 GLM_4 entry) —
+          # flip this to a hard gate after that PR lands.
+          python3 scripts/e2e/qa_ai_evals.py 2>&1 | tee ai_evals_output.txt ||            echo "::warning::AI eval regressions — inspect ai_evals_output.txt"
+
       - name: Rate-limit burst probe (stable runner IP; informational)
         if: always()
         env:
@@ -145,6 +191,8 @@ jobs:
             e2e_output.txt
             seller_e2e_output.txt
             prd_compliance_output.txt
+            cross_tenant_output.txt
+            ai_evals_output.txt
             edge_battery.txt
             method_auth_battery.txt
             scripts/e2e/qa_report.json

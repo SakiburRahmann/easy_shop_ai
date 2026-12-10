@@ -343,21 +343,46 @@ record("B8 notifications", "seller notifications non-empty after activity", st =
 
 # sweep
 def sweep_fixture():
+    """Draft the fixture store AND every product created in it.
+
+    2026-12-10 leak RCA (GLM_4): this sweep used to draft ONLY the store, so
+    the three B3 products (prd-qa-headphones/sample-pack/setup-session-*)
+    stayed status=active in the products table — a leak by the standing
+    hygiene definition even though the #275 join-guard hid them from
+    discovery, and they would resurface if the fixture store were restored.
+    The store PATCH keeps its &status=eq.active guard (an already-drafted
+    row can never be double-touched); the product PATCH is guarded the same
+    way per product id and is idempotent/crash-safe by construction.
+    """
     if not SB_SECRET or not store_id:
         return False, "SUPABASE_SECRET_KEY missing or no store id"
-    url = f"{SB_URL}/rest/v1/stores?id=eq.{store_id}&status=eq.active"
-    body = json.dumps({"status": "draft"}).encode()
-    r = urllib.request.Request(url, data=body, headers={
+    headers = {
         "apikey": SB_SECRET, "Authorization": f"Bearer {SB_SECRET}",
         "Content-Type": "application/json", "Prefer": "return=representation",
         "User-Agent": HYGIENE_UA,
-    }, method="PATCH")
-    try:
-        with urllib.request.urlopen(r, timeout=30) as resp:
-            rows = json.loads(resp.read().decode() or "[]")
-        return (isinstance(rows, list) and len(rows) == 1), f"{slug} -> draft"
-    except Exception as e:
-        return False, f"PATCH failed: {e}"
+    }
+    detail_parts, ok_all = [], True
+
+    def patch(table, query):
+        url = f"{SB_URL}/rest/v1/{table}?{query}"
+        r = urllib.request.Request(url, data=json.dumps({"status": "draft"}).encode(),
+                                   headers=headers, method="PATCH")
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                rows = json.loads(resp.read().decode() or "[]")
+            return isinstance(rows, list), f"{len(rows)} row(s)"
+        except Exception as e:
+            return False, f"PATCH failed: {str(e)[:120]}"
+
+    ok, msg = patch("stores", f"id=eq.{store_id}&status=eq.active")
+    ok_all = ok_all and ok
+    detail_parts.append(f"{slug} store: {msg}")
+    pid_csv = ",".join(pid for pid in products.values() if pid)
+    if pid_csv:
+        ok, msg = patch("products", f"id=in.({pid_csv})&status=eq.active")
+        ok_all = ok_all and ok
+        detail_parts.append(f"{len([p for p in products.values() if p])} products: {msg}")
+    return ok_all, "; ".join(detail_parts)
 
 
 if CLEANUP:

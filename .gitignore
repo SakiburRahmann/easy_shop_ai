@@ -36,3 +36,4 @@ npm-debug.log*
 Thumbs.db
 coverage/
 .playwright-cli/
+__pycache__

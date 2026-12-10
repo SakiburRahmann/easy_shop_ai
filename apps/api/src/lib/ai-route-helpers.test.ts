@@ -6,6 +6,10 @@ import {
   normalizeAiQuotes,
   parseAiAstOps,
   parseStructuredAiJson,
+  isUsableStoreAiReply,
+  looksLikeAiContextEcho,
+  STORE_AI_EMPTY_REPLY_FALLBACK,
+  STORE_AI_ERROR_REPLY,
 } from './ai-route-helpers.js';
 
 test('parseStructuredAiJson handles plain, fenced, and prose-wrapped JSON objects', () => {
@@ -115,4 +119,51 @@ test('parseAiAstOps handles arrays, JSON strings, fenced blocks, and single-quot
   assert.deepEqual(parseAiAstOps([{ notAnOp: true }]), []);
   assert.deepEqual(parseAiAstOps('invalid json'), []);
   assert.deepEqual(parseAiAstOps(null), []);
+});
+
+
+test('isUsableStoreAiReply accepts only non-blank string replies', () => {
+  assert.equal(isUsableStoreAiReply('Here is the price'), true);
+  assert.equal(isUsableStoreAiReply('  padded  '), true);
+  // schema-legal but useless shapes must be rejected
+  assert.equal(isUsableStoreAiReply(''), false);
+  assert.equal(isUsableStoreAiReply('   '), false);
+  assert.equal(isUsableStoreAiReply(undefined), false);
+  assert.equal(isUsableStoreAiReply(null), false);
+  assert.equal(isUsableStoreAiReply(42), false);
+});
+
+// Anti-slop regression guard (owner directive + Store AI rule 4): neither
+// fallback may claim a handoff/forwarding that does not happen, and the
+// empty-reply fallback must not claim a seller notification either (none is
+// sent on that path).
+test('Store AI fallback copy is honest — never claims forwarding or a handoff', () => {
+  for (const copy of [STORE_AI_EMPTY_REPLY_FALLBACK, STORE_AI_ERROR_REPLY]) {
+    assert.ok(!/forward/i.test(copy), `fallback must not claim forwarding: ${copy}`);
+    assert.ok(!/hand(ing|off)/i.test(copy), `fallback must not claim handoff: ${copy}`);
+    assert.ok(!/esc.lat/i.test(copy), `fallback must not claim escalation: ${copy}`);
+    assert.ok(copy.trim().length > 0);
+  }
+  // EMPTY_REPLY path has NO side effects, so it must not claim the owner was
+  // notified; ERROR_REPLY path DOES insert a notification, so it may.
+  assert.ok(!/notified/i.test(STORE_AI_EMPTY_REPLY_FALLBACK),
+    'empty-reply fallback must not claim a notification that is never sent');
+  assert.ok(/notified/i.test(STORE_AI_ERROR_REPLY),
+    'error fallback may truthfully reference the inserted seller notification');
+});
+
+
+test('looksLikeAiContextEcho rejects live-context dumps regardless of shape', () => {
+  // the exact degenerate generation observed on production 2026-12-11
+  assert.equal(looksLikeAiContextEcho('[{"id":"2222","slug":"x"}]\n\nACTIVE DISCOUNTS:\n[{"code":"SOUND10"}]'), true);
+  assert.equal(looksLikeAiContextEcho('STORE CATALOG:\n[{"id":"p1"}]'), true);
+  assert.equal(looksLikeAiContextEcho('CUSTOMER ORDERS IN THIS STORE:\n[]'), true);
+  // marker hidden deep inside an otherwise plausible reply is still an echo
+  assert.equal(looksLikeAiContextEcho('Sure! Here you go: "wholesale_tiers" ...'), true);
+  // normal conversational replies are fine
+  assert.equal(looksLikeAiContextEcho('Our SonicPro ANC Wireless Headphones cost $48.00.'), false);
+  assert.equal(looksLikeAiContextEcho('I could not put an answer together just now.'), false);
+  assert.equal(looksLikeAiContextEcho(''), false);
+  assert.equal(looksLikeAiContextEcho(undefined), false);
+  assert.equal(looksLikeAiContextEcho(42), false);
 });

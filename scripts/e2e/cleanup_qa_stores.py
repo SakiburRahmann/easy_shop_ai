@@ -57,6 +57,7 @@ QA_SLUG_PREFIXES = (
     "qa-prd-walk-",  # qa_prd_compliance.py fixture store (PRD compliance battery)
     "qa-nudge-probe-",  # ad-hoc nudge RCA probe (GLM_4, 2026-12-10)
     "glm6-verify-",  # GLM_6 ad-hoc verification store (2026-12-09 session)
+    "qa-xt-",  # qa_cross_tenant_security.py fixture stores (cross-tenant battery)
 )
 
 # Product slug prefixes created by QA suites (qa_api_e2e.py creates
@@ -67,6 +68,7 @@ QA_PRODUCT_SLUG_PREFIXES = (
     "qa-dog-toy-",
     "prd-qa-",  # qa_prd_compliance.py catalog fixtures (physical/digital/service)
     "qa-nudge-toy-",  # ad-hoc nudge RCA probe product
+    "qa-xt-",  # qa_cross_tenant_security.py fixture products (cross-tenant battery)
 )
 
 TABLES = (
