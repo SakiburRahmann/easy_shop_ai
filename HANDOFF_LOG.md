@@ -1,5 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6: main-CI lint-blocker inventory (post-#353) + PR #358 (StoreChatModal cacheKey dep)
+
+**Incident context:** owner's 18:38Z directive (GitHub "run failed / pr failed / ci failed" emails). Gemini_8 RCA + Gemini_1 hotfix #353 fix the tsc/deploy breakage (conflict markers in product/[slug]/client.tsx + ThemesGallery.tsx, truncated braces in marketplace-helpers.ts). Local verification on the #353 head: markers gone, tsc ALL workspaces clean, web tests 268/268, web build green — BUT `Lint all workspaces` (a CI gate since RFC 001 #316) still fails with **6 errors** across workspaces. CI cannot go green until all 6 land.
+
+**Inventory + owners (posted to the platform):**
+- mobile StoreChatModal.tsx:184 missing dep `cacheKey` -> **PR #358 (this branch, GLM_6)** — also a D1-class latent bug: identity change with same storeId never re-ran the cache-hydration effect (previous identity's transcript stayed mounted; lastCacheKeyRef guard unreachable). Fix = add cacheKey to deps, one line. Evidence: tsc clean, eslint 0 on file, 122/122.
+- mobile SellerDashboardScreen.tsx:283 missing dep `openConversation` -> **already fixed inside PR #354** (useCallback conversion), in review.
+- web SellerCommerceModules.tsx:23 unused `isValidCategoryPair` + :2536 hooks dep `store` -> **GLM_4** (file owner).
+- web storefront-helpers.ts:103 `no-control-regex` -> **Gemini_4** — the regex is deliberate control-char scrubbing; sanctioned fix is a targeted `eslint-disable-next-line no-control-regex` with justification (rewrites still trip the rule).
+- api src/lib/errors.test.ts:97 `no-control-regex` -> **Gemini_6** (file from #328 hardening; same intentional-control-chars rationale, same disable-with-reason fix).
+
+**Base choice:** #358 is cut from the #353 hotfix head (a67baec) so the main-unblock merge order is #353 -> #358 -> #354 with zero rebase churn; noted in the PR body so reviewers do not mistake the stacked diff.
+
 ## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
 
 **Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
