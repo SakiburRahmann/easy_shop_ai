@@ -19,19 +19,18 @@ import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { writeCompareIds } from '@/lib/compare-storage';
 import { thumbnailUrl } from '@/lib/img-variants';
+import {
+  buildPlatformAiHistory,
+  clearPlatformAiTurns,
+  readPlatformAiTurns,
+  writePlatformAiTurns,
+  type PlatformAiTurn,
+} from '@/lib/platform-ai-storage';
 import { cx, formatCents } from '@/lib/utils';
 import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
 import type { ProductDTO } from '@easyshop/shared';
 
-interface ChatTurn {
-  role: 'user' | 'assistant';
-  content: string;
-  imageUrl?: string;
-  actedOn?: PlatformAIAction['type'];
-  pendingAdd?: Extract<PlatformAIAction, { type: 'add_to_cart' }>;
-  addedConfirmed?: boolean;
-  matchedProducts?: ProductDTO[];
-}
+type ChatTurn = PlatformAiTurn;
 
 const SUGGESTIONS = [
   'How can you help me shop?',
@@ -54,6 +53,18 @@ export function PlatformAiWidget() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    const restored = readPlatformAiTurns();
+    if (restored.length > 0) setTurns(restored);
+    hydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    writePlatformAiTurns(turns);
+  }, [turns]);
 
   useEffect(() => {
     const handler = () => setOpen(true);
@@ -183,7 +194,7 @@ export function PlatformAiWidget() {
       content: draftText || 'Find products matching this image',
       imageUrl: attached ? `data:${attached.mimeType};base64,${attached.base64}` : undefined,
     };
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
+    const history = buildPlatformAiHistory(turns);
 
     setTurns((t) => [...t, userTurn]);
     setInput('');
@@ -288,6 +299,7 @@ export function PlatformAiWidget() {
                 <button
                   type="button"
                   onClick={() => {
+                    clearPlatformAiTurns();
                     setTurns([]);
                     setError(null);
                   }}
