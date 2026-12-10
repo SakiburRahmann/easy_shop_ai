@@ -68,10 +68,16 @@ export default function SellPage() {
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
           </Link>
           <Link
-            href="/stores"
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-white/30 px-7 text-sm font-semibold text-white transition hover:bg-white/10 whitespace-nowrap"
+            href="/seller?demo=1"
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-white/35 bg-white/10 px-7 text-sm font-semibold text-white transition hover:bg-white/20 whitespace-nowrap"
           >
-            See live storefronts
+            Try interactive demo
+          </Link>
+          <Link
+            href="/themes"
+            className="inline-flex h-11 items-center justify-center rounded-lg border border-white/25 px-7 text-sm font-semibold text-white transition hover:bg-white/10 whitespace-nowrap"
+          >
+            Explore themes
           </Link>
         </div>
         <p

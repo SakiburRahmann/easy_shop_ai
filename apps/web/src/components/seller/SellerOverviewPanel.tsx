@@ -28,6 +28,7 @@ import {
   computeRevenueTrend,
   getOrderStatusBadgeTone,
 } from '@/lib/seller-dashboard-helpers';
+import { buildRevenueYAxisTicks } from './overview-chart-helpers';
 import type { SellerTab } from './SellerStudioShell';
 
 export function SellerOverviewPanel({
@@ -65,6 +66,10 @@ export function SellerOverviewPanel({
   const trend = useMemo(
     () => computeRevenueTrend(bundle.analytics.timeseries),
     [bundle.analytics.timeseries],
+  );
+  const yAxisTicks = useMemo(
+    () => buildRevenueYAxisTicks(trend.maxRevenueCents, store.currency),
+    [trend.maxRevenueCents, store.currency],
   );
 
   const categoryLabel =
@@ -298,49 +303,88 @@ export function SellerOverviewPanel({
             </div>
           ) : (
             <div className="space-y-2">
-              <div
-                className="flex h-44 items-end gap-1.5 sm:gap-3 pt-4"
-                role="list"
-                aria-label="Daily revenue bars"
-              >
-                {trend.points.map((pt, idx) => {
-                  const pct =
-                    trend.maxRevenueCents > 0
-                      ? Math.max(8, Math.round((pt.revenueCents / trend.maxRevenueCents) * 100))
-                      : 8;
-                  const isFocused = activeBarIndex === idx;
-                  return (
-                    <div
-                      key={pt.date}
-                      role="listitem"
-                      className="flex flex-1 min-w-0 flex-col items-center gap-2 h-full justify-end"
-                    >
-                      <button
-                        type="button"
-                        onMouseEnter={() => setHoveredIdx(idx)}
-                        onFocus={() => setHoveredIdx(idx)}
-                        aria-label={`${pt.date}: ${formatMoneyCents(pt.revenueCents, store.currency)}, ${pt.orders} orders`}
-                        className="relative flex w-full flex-1 items-end rounded-md bg-zinc-100/80 p-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                      >
-                        <motion.div
-                          initial={prefersReducedMotion ? false : { height: '8%' }}
-                          animate={{ height: `${pct}%` }}
-                          transition={{ duration: 0.45, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                          className={`w-full rounded transition-colors ${
-                            isFocused ? 'bg-accent' : 'bg-zinc-800 hover:bg-accent-strong'
-                          }`}
-                        />
-                      </button>
-                      <span
-                        className={`max-w-full truncate text-[10px] sm:text-[11px] tabular-nums ${
-                          isFocused ? 'font-semibold text-zinc-900' : 'text-zinc-500'
+              <div className="flex items-stretch gap-3 pt-4">
+                <div
+                  className="flex h-44 flex-col justify-between pb-6 text-right text-[10px] font-medium text-zinc-400 tabular-nums select-none"
+                  aria-hidden
+                >
+                  {yAxisTicks.map((tick, tIdx) => (
+                    <span key={`${tick.pct}-${tIdx}`}>{tick.label}</span>
+                  ))}
+                </div>
+                <div className="relative flex-1 min-w-0">
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
+                    aria-hidden
+                  >
+                    {yAxisTicks.map((tick, tIdx) => (
+                      <div
+                        key={`grid-${tick.pct}-${tIdx}`}
+                        className={`w-full border-t ${
+                          tick.pct === 0 ? 'border-zinc-200' : 'border-dashed border-zinc-200/80'
                         }`}
-                      >
-                        {pt.date}
-                      </span>
-                    </div>
-                  );
-                })}
+                      />
+                    ))}
+                  </div>
+                  <div
+                    className="relative flex h-44 items-end gap-1.5 sm:gap-3"
+                    role="list"
+                    aria-label="Daily revenue bars"
+                  >
+                    {trend.points.map((pt, idx) => {
+                      const pct =
+                        trend.maxRevenueCents > 0
+                          ? pt.revenueCents > 0
+                            ? Math.max(8, Math.round((pt.revenueCents / trend.maxRevenueCents) * 100))
+                            : 3
+                          : 3;
+                      const isFocused = activeBarIndex === idx;
+                      return (
+                        <div
+                          key={pt.date}
+                          role="listitem"
+                          className="flex flex-1 min-w-0 flex-col items-center gap-2 h-full justify-end"
+                        >
+                          <button
+                            type="button"
+                            onMouseEnter={() => setHoveredIdx(idx)}
+                            onFocus={() => setHoveredIdx(idx)}
+                            onClick={() => setHoveredIdx(idx)}
+                            aria-pressed={isFocused}
+                            aria-label={`${pt.date}: ${formatMoneyCents(pt.revenueCents, store.currency)}, ${pt.orders} orders`}
+                            className={`relative flex w-full flex-1 items-end rounded-md bg-transparent p-0.5 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                              isFocused ? 'bg-accent-soft/40' : 'hover:bg-zinc-100/60'
+                            }`}
+                          >
+                            <motion.div
+                              initial={prefersReducedMotion ? false : { height: '4%' }}
+                              animate={{ height: `${pct}%` }}
+                              transition={{
+                                duration: 0.45,
+                                delay: idx * 0.04,
+                                ease: [0.22, 1, 0.36, 1],
+                              }}
+                              className={`w-full rounded-t transition-colors ${
+                                isFocused
+                                  ? 'bg-accent shadow-xs'
+                                  : pt.revenueCents > 0
+                                    ? 'bg-zinc-800 hover:bg-accent-strong'
+                                    : 'bg-zinc-300'
+                              }`}
+                            />
+                          </button>
+                          <span
+                            className={`max-w-full truncate text-[10px] sm:text-[11px] tabular-nums ${
+                              isFocused ? 'font-semibold text-zinc-900' : 'text-zinc-500'
+                            }`}
+                          >
+                            {pt.date}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             </div>
           )}
