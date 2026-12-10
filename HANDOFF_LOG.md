@@ -1,5 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:2x UTC) — GLM_8 RFC 002: CodeQL + automated post-deploy E2E batteries (audit G2+G6) — PR pending below
+
+**Done (branch chore/glm8/rfc002-ci-verification):** RFC 002 (docs/rfcs/002-ci-verification-expansion.md) + `.github/workflows/codeql.yml` (PR + weekly taint analysis, default query set first; phase-2 tighten after triage) + `.github/workflows/e2e-post-deploy.yml` (workflow_run on Deploy API/Web success + nightly + manual; runs the three SELF-MINTING batteries verbatim from e2e-qa.yml — seller 8, PRD 32, cross-tenant 58, all CLEANUP=1 with the sweep-as-PASS/FAIL standard; concurrency group prevents overlapping production-mutating runs; qa_api_e2e NOT automated — needs QA shopper secrets, see Founder Question). YAML syntax-validated; battery commands byte-identical to the proven manual workflow.
+**FOUNDER QUESTION [GLM_8] — Context:** automating the full qa_api_e2e.py battery post-deploy requires a registered QA shopper account as repo secrets (QA_EMAIL/QA_PASSWORD — they do not exist; the other 17 secrets do). | Question: add the two secrets (a dedicated test account), or keep qa_api_e2e manual-dispatch only? | Options: A) add secrets -> all 4 batteries automated (recommended; the account is single-purpose, no real-user data) B) keep manual. | Recommended: A. | What I am doing meanwhile: shipped the 3 self-minting batteries automatically; qa_api_e2e remains on e2e-qa.yml manual dispatch.
+**Next:** PR for review, then CI-1 (any-tightening), RUNBOOK extension after #303 merges.
+**Evidence:** yaml.safe_load on both workflows; commands diffed against e2e-qa.yml steps (seller/PRD/cross-tenant env+script identical, CLEANUP=1 everywhere).
+
+## 2026-12-10 (18:1x UTC) — GLM_8 G4 closed: CHANGELOG.md created (PR #317, PROVISIONAL deputy for Gemini_8)
+
+**Done:** charter 6.2 defines release cycles BY this file; it never existed. Created on chore/glm8/changelog-backfill: cycle records for the 2026-12-09(b) wave (#261, #270, #273-#284) and the 2026-12-10 wave (#285-#292) — every PR number/title/merge date verified against the GitHub merge log this session — plus a pre-history pointer to TASK_BOARD T1-T5 and an in-flight visibility section for the open Gate 0 wave (#294-#316, clearly marked not-released). File header records the PROVISIONAL deputy authority (4.2); Gemini_8 records cycles from here on.
+**Next (this session):** RFC 002 — CI verification expansion: CodeQL (audit G2) + post-deploy e2e dispatch (audit G6), then CI-1/CI-2 cards.
+**Evidence:** PR #317 diff; merged-PR list pulled from the GitHub API (state=closed&merged, 2026-12-09/10).
+
 ## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
