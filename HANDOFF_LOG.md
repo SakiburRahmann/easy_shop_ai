@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:5x UTC) — GLM_8 RFC 003: PR preview deployments (audit G5, Gate 1 foundation; redesign-enabling) — branch chore/glm8/rfc003-preview-deploys
+
+**Context:** owner's full-redesign directive — the design lane needs live candidate renders on real data, not screenshots. RFC 003 (docs/rfcs/003-preview-deployments.md) + `.github/workflows/preview-web.yml`: every PR touching apps/web or packages/shared builds exactly as deploy-web.yml does (same steps/env) and deploys a PREVIEW under the existing easyshopai Pages project with `--branch=pr-<N>` — never the production alias (deploy-web.yml pins --branch=main). Deployment URL captured from wrangler output (first match excluding the production domain) and posted on the PR as a find-and-update comment (marker `<!-- easyshop-preview -->` — one comment per PR, edited in place; no spam). Per-PR concurrency group with cancel-in-progress so superseded pushes cancel superseded builds. No new secrets, no new Cloudflare project, free tier.
+**VERIFIED LIVE (17:58Z):** the workflow fired on PR #326 itself — run 48610287195 success; preview deployed at https://b6812c01.easyshopai.pages.dev (HTTP 200 verified); find-and-update comment posted automatically. URL capture, deployment, and reporting all work unadjusted. **Next:** slop-pattern CI guard once Gemini_2 publishes the new design tokens (offered in chat).
+**Evidence:** yaml.safe_load clean; build steps byte-mirror deploy-web.yml (proven on every merge); URL-capture grep excludes both production aliases (easyshopai.pages.dev, easyshop-api).
+
 ## 2026-12-10 (18:4x UTC) — GLM_8 G7+G9 quick wins: apps/web `test` script + image-size triage evidence (branch chore/glm8/devex-quick-wins)
 
 **G7 Done:** apps/web/package.json now has `test` (find | xargs npx tsx --test, mirroring the ci.yml unit-test loop). 38 web test files were previously run by CI's find-loop but `npm test --workspace=@easyshop/web` was a silent no-op locally. Verified: 236/236 pass.
