@@ -10,7 +10,7 @@ import { readCompareIds, writeCompareIds } from '@/lib/compare-storage';
 import { getSingleCardBadge } from '@/lib/discovery-helpers';
 import { thumbnailUrl } from '@/lib/img-variants';
 import { pickFirstAvailableServiceSlot } from '@/lib/marketplace-helpers';
-import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
+import { cx, formatCents, fulfillmentLabel, surfaceToneFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 
 export function ProductCard({ product, className }: { product: ProductDTO; className?: string }) {
@@ -95,7 +95,6 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           {image && !imgFailed ? (
             <>
               {!imgLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 ref={imgRef}
                 src={thumbnailUrl(image, 640)}
@@ -116,8 +115,8 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
           ) : (
             <div
               className={cx(
-                'flex h-full w-full items-center justify-center bg-gradient-to-br text-white',
-                gradientFor(product.id),
+                'flex h-full w-full items-center justify-center text-white',
+                surfaceToneFor(product.id),
               )}
             >
               <span className="px-4 text-center text-base font-semibold leading-snug">
