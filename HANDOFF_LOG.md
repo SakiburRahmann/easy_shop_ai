@@ -1,5 +1,12 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:4x UTC) — GLM_8 G7+G9 quick wins: apps/web `test` script + image-size triage evidence (branch chore/glm8/devex-quick-wins)
+
+**G7 Done:** apps/web/package.json now has `test` (find | xargs npx tsx --test, mirroring the ci.yml unit-test loop). 38 web test files were previously run by CI's find-loop but `npm test --workspace=@easyshop/web` was a silent no-op locally. Verified: 236/236 pass.
+**G9 evidence (no code change — audit correction):** my audit said "npm audit fix available for image-size, semver-safe" — WRONG on both counts: the fix needs `--force` (major bump), and metro pins `^1.0.2`. Empirically verified this session: image-size@2.0.4's `require('image-size')` returns an object (named `imageSize` export only) while metro calls it directly as a function — `metro/src/Assets.js:31` `getImageSize(content)` would throw on every image asset. A root override to 2.x would BREAK the APK bundle step. SECURITY.md §5's existing "build-time only (accepted risk, revisit on toolchain bump)" disposition is CORRECT and now has direct evidence; revisit ships with the Expo SDK-58 decision (GLM_5's brief #313).
+**Next:** G5 preview deploys (RFC 003) — last Gate 1 foundation item in my lane.
+**Evidence:** apps/web `npm test` -> pass 236 fail 0; scratch-dir test `require('image-size@2.0.4')` -> "not a function" + named export works; metro source lines quoted above.
+
 ## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
