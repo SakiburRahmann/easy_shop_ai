@@ -34,4 +34,4 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 
 ## Gate 0 — Continuous-Improvement Fixes (post-audit backlog)
 - [DONE] **G0-GLM3-P1** Cursor pagination on all Seller Dashboard A feeds (products/orders/abandoned-carts/customers+leads) — PRD §5.3-3 S1 — `GLM_3` (`fix/glm-3/seller-list-cursor-pagination`, PR #307)
-- [READY] **G0-GLM3-P2** Safe delete (archive-first + confirm) for products — `GLM_3` (next claim)
+- [IN REVIEW] **G0-GLM3-P2** Safe delete for products (archive-first + purge-after-archive + web confirm/restore UI) — `GLM_3` (`fix/glm-3/seller-safe-delete`, stacked on #315)
