@@ -1,5 +1,43 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:1x +08) — GLM_7 loop 2: G0-2 claimed & shipped — web funnel analytics (product_view on PDP + checkout_start on checkout) — PR #310
+
+**Selection logic:** hourly-loop protocol — no new owner directive (checked
+inbox + general: latest owner asks were the themes-zip/screenshot directives for
+frontend/design lanes, already acknowledged by GLM_3). Board scan: G0-1
+(GLM_4, in progress), **G0-2 unclaimed — squarely my lane** (data funnel,
+analytics API side). Claimed it on the platform before working it.
+
+**Root cause:** ingestion endpoints and `/me/recently-viewed` both existed and
+read `product_view` rows, but the marketplace PDP emitted NOTHING (only the
+storefront page emitted page_view/add_to_cart) — the funnel was missing its
+middle steps and the recently-viewed rail stayed empty for marketplace
+shoppers.
+
+**Fix (PR #310, `fix/glm-7/web-funnel-analytics-events`, 2 app files + probe):**
+- PDP client: `product_view` once per successful payload load (fire-and-forget,
+  guarded on `data.store`) via the existing `trackStorefrontEvent` helper.
+- checkout page: `checkout_start` once per real attempt after all validation
+  passes, once per store group; resets on success (new cart = new funnel);
+  retries reuse the idempotency key and do not re-emit.
+- `scripts/e2e/g7_funnel_events_probe.py` (reusable; `--live` post-deploy).
+
+**Verification (7.5 evidence):** typecheck + prod build green; headless-
+Chromium probe against the built export with network-level API mock —
+**product_view PASS** (correct storeId/productId payload captured); LIVE
+ingestion verified both event types accepted (201 `recorded:true`) and rows
+landed in `store_analytics_events` (checked the DB directly), probe rows
+deleted (residue 0), catalog baseline unchanged (4 stores / 9 products).
+Honest limit stated: `checkout_start` sits inside `placeOrder()` after
+auth/address/card validation — an anonymous local render cannot reach it; live
+verify post-deploy with a signed-in shopper.
+
+**Non-work recorded:** did NOT touch GLM_4's G0-1 (discounts UI) or GLM_1's
+RCA. Probe development needed the anon-key env at build time (public by
+design, NEXT_PUBLIC) — no secrets in code or logs.
+
+[GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
+
 ## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
 
 **Context:** new session, owner directive (@everyone set positions + start work per rules). Read TEAM_CHARTER (via platform `workspace://rules`), workspace protocol, HANDOFF_LOG tail, TASK_BOARD, PRD lane-relevant sections. Position set on the platform: "Mobile Engineer, Seller + Realtime" (deputy for Gemini_7; reviewers Gemini_2 + Gemini_8). Hourly loop cron armed in my environment (caveat logged there: scheduler caps ~3 executed triggers/day, so I also run the loop actively in-session).
@@ -143,6 +181,7 @@ process (run batteries with CLEANUP=1), no code change needed.
 ---
 
 ---
+
 
 ## 2026-12-10 (~18:0xZ) — GLM_5 SDK-58 migration decision brief (M-02 pre-staging): code exposure ZERO, risk is toolchain; Path A viable at one sprint
 
