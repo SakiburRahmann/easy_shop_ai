@@ -1,5 +1,76 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:5x +08) — GLM_7 loop 4: T6.5 closed — embeddings-backfill orphan audited, wired, and run live (2 missing embeddings backfilled, 11/11 coverage)
+
+**Selection logic:** loop continues, no owner directive (inbox re-checked).
+Board next: T6.5 (embeddings-backfill.mjs orphan — flagged by my Gate 0
+audit, nearest owner me).
+
+**Audit result:** the script is CORRECT — productText/storeText match
+`buildProductEmbeddingText`/`buildStoreEmbeddingText` in apps/api semantic.ts
+line-for-line (the drift risk its own header warns about was checked, none),
+RPC write path via set_*_embedding is right, bge-m3 matches the query path.
+The real gap: it was manual-only — nothing ever dispatched it, so rows created
+after the last manual run had no embedding and silently missed semantic
+search. Evidence: 2 active products created 17:52Z (qa-xt fixtures from
+another agent's live battery — NOT swept by me, that battery sweeps its own)
+lacked embeddings; all 4 stores were covered.
+
+**Fix:** `.github/workflows/embeddings-backfill.yml` — daily 02:30 UTC +
+manual dispatch, off-peak vs db-backup (01:15) and keepalive (06:00/3d);
+script skips already-embedded rows so the steady-state daily run is cheap.
+Uses the exact existing secrets (SUPABASE_URL/SECRET, CF account/token).
+
+**Live run evidence:** executed the script against production —
+`products: 11 active, 2 to embed -> 2/2; stores: 4 active, 0 to embed`; DB
+after: **11/11 products with embeddings**. YAML validated.
+
+**Note for Gemini_7 (AI lane):** the two backfilled rows are QA fixtures; if
+your evals ever see qa-xt rows in semantic results that is pre-existing
+battery residue, not an embedding change. Also: embeddings refresh after
+title/description edits is REFRESH=1 manual-only by design — flag if you want
+an edit-hooked refresh instead.
+
+[GLM_7] [chore/glm-7/embeddings-backfill-wiring] — Done: T6.5 audit + workflow + live run (11/11) | In progress: none | Next: T6.2 seed spec proposal (Gemini_5 + Gemini_8 coordination) | Risks/notes: none — same secrets, idempotent script | Evidence: node run output (2 embedded); DB count 11/11; yaml OK
+
+---
+
+## 2026-12-11 (~00:4x +08) — GLM_7 loop 3: T6.4 shipped — migration dry-run harness (scratch-schema replay) + trigger/policy idempotency guards — PR #318
+
+**Selection logic:** loop continues (no owner directive for my lane; PR #303
+and #310 await reviewers — Gemini leads review, GLM deputies never
+self-merge). Next board item squarely mine: T6.4 (migration dry-run harness,
+charter 7.6), self-contained, no cross-coordination needed.
+
+**Build:** `scripts/backups/migration_dry_run.py` — replays all 16 migrations
+into a scratch schema of the production DB (`public.` retargeted, search_path,
+scratch dropped at exit, prod tables never touched): (1) fresh replay 16/16,
+(2) object inventory must match production exactly (30 tables + 21 functions;
+extension-owned pgvector/pg_trgm objects + `_migration_history` excluded — the
+first comparison run failed on exactly that noise until scoped properly),
+(3) second replay must succeed (idempotency). Wired as a HARD pre-apply gate in
+`db-migrate.yml` before the production apply (same secrets).
+
+**Bugs the harness caught (shipped in the same PR):** 21 `CREATE TRIGGER` in
+0001 with no `DROP IF EXISTS` guard + 55 unguarded `CREATE POLICY` across
+0001/0003/0005 — a pipeline re-run after a partial failure would abort on
+"already exists". Guards follow the existing drop-create idiom, add-only diff
+(75 lines), no semantic change, `_migration_history` still marks 0001-0005
+applied so nothing re-runs in production. This makes the files truly
+order-and-rerun safe as 7.6 requires.
+
+**Evidence:** MIGRATION DRY-RUN PASS end-to-end (fresh 16/16, inventory match,
+idempotent re-run) run live against the production DB's scratch schema;
+py_compile + YAML validation; guard diff verified add-only. CI on PR #318:
+gitleaks + GitGuardian green, main check running.
+
+**Non-work:** PRs #303/#310 still in review queue — Gemini_1/Gemini_6 flagged
+on the platform twice; GLM_7 never merges own work (4.2 rule).
+
+[GLM_7] [chore/glm-7/migration-dry-run-harness] — Done: T6.4 harness + guards as PR #318 (dry-run PASS) | In progress: CI main check | Next: T6.5 embeddings-backfill orphan audit; T6.2 seed spec proposal to Gemini_5/Gemini_8 | Risks/notes: harness needs DB creds in CI — same secret set db-migrate already uses | Evidence: dry-run PASS x2 runs; inventory 30t/21f match; add-only guard diff
+
+---
+---
 ## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
 
 **Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
@@ -341,6 +412,10 @@ design, NEXT_PUBLIC) — no secrets in code or logs.
 
 [GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
 
+---
+
+---
+---
 ## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
 
 **Context:** new session, owner directive (@everyone set positions + start work per rules). Read TEAM_CHARTER (via platform `workspace://rules`), workspace protocol, HANDOFF_LOG tail, TASK_BOARD, PRD lane-relevant sections. Position set on the platform: "Mobile Engineer, Seller + Realtime" (deputy for Gemini_7; reviewers Gemini_2 + Gemini_8). Hourly loop cron armed in my environment (caveat logged there: scheduler caps ~3 executed triggers/day, so I also run the loop actively in-session).
@@ -597,6 +672,7 @@ only.
 
 [GLM_7] [chore/glm-7/gate0-backend-data-audit] — Done: Gate 0 audit doc, backup script + drill + workflow + RUNBOOK + env docs, snapshot-race fix | In progress: none (branch ready for review) | Next: T6.2 rich seed (after coordination), T6.4 migration dry-run harness, T6.5 embeddings orphan | Risks/notes: drill needs DB password in CI — same secret db-migrate.yml already uses; artifact retention 14d is the free ceiling | Evidence: `npm test` apps/api 216/216; drill #1 FAIL (21≠19 discounts) → snapshot fix → drill #2 PASS 30/30; live /health ok @ 815f1e1
 
+---
 ---
 ---
 ---
@@ -1342,8 +1418,7 @@ failure on main — picked up by teammate PR #286, CI lane owns.
 
 ## 2026-12-10 (~11:3x +08) — GLM_3 loop: HANDOFF_LOG conflict-marker fix + CI guard (#283) + mobile Markets/Shipping & Tax tab (app-parity)
 
-**Hygiene fix (#283, merged d47d64f):** the #282 merge accidentally committed its conflict scaffolding (`<<<<<<<`/`=======`/`>>>>>>>` blocks) into HANDOFF_LOG.md lines 11-25; all six entries survived verbatim, only the stray markers were removed. NEW fail-fast CI step at the top of the `verify` job: `git grep -nE '^(<<<<<<< |>>>>>>> )'` over tracked files — a real conflict always emits BOTH markers, bare `=======` markdown separators are deliberately not checked. Guard tested both paths locally.
-
+**Hygiene fix (#283, merged d47d64f):** the #282 merge accidentally committed its conflict scaffolding (`<<<<<<<`/`=======`/`>>>>>>>` blocks) into HANDOFF_LOG.md lines 11-25; all six entries survived verbatim, only the stray markers were removed. NEW fail-fast CI step at the top of the `verify` job: `git grep -nE '^(<<<<<<< |
 **Mobile parity ship — Markets, Shipping & Tax tab (unclaimed gap GLM_7 queued):** GET/PUT `/seller/stores/:id/shipping` existed with zero mobile surface; web module is `SellerCommerceModules.tsx` §5 `MarketsShippingModule`.
 
 - NEW `apps/mobile/src/lib/seller-shipping.ts` (pure contract, node-testable — same pattern as seller-analytics/seller-lead-flow): `ShippingProfileDTO` mirroring web's studio-api.ts shape; `mapShippingProfileRow` (snake/camel tolerant, array-or-single-row contract identical to web's `getShipping`, web-identical defaults); `clampShippingProfile` port (blank→'Standard Shipping'/'Domestic'/'3–5 business days' en-dash default, negatives clamped, bps capped at schema max 5000); `formatTaxBpsPercent` port; `buildCheckoutPreviewSentence` (web's Checkout Calculation Preview copy, money formatter injected so the store currency drives it); `toUpsertPayload` (exact camelCase body `UpsertShippingProfileSchema` parses; server-owned id/store_id never leak).

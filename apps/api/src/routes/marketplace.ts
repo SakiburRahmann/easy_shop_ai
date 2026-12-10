@@ -388,6 +388,17 @@ marketplaceRoutes.get('/products/compare', async (c) => {
  * edge cache absorb repeat keystrokes. Matching is case-insensitive substring
  * over product title/brand and store name/tagline, ranked by sales then
  * rating. Invalid input fails fast with 400 before any DB roundtrip.
+ *
+ * Typo tolerance (2026-12-10): substring matching dead-ends a shopper on a
+ * single-character typo — "hedphones" returned an empty dropdown while
+ * "headphones" returned the right product. Established marketplaces never
+ * dead-end autocomplete (Amazon's "did you mean" is the canonical pattern).
+ * On ZERO exact hits, a pg_trgm word-similarity fallback pass matches the
+ * query against the best-matching WORD of each title/name (word_similarity
+ * 'hedphones'~'...Headphones' = 0.62; threshold 0.5), so one typo still
+ * surfaces the intended product. Only runs on the empty path — the
+ * keystroke hot path never pays for it. Degrades to the empty result on any
+ * trigram error (extension missing, planner failure): never a 500.
  */
 marketplaceRoutes.get('/search/suggest', async (c) => {
   return withEdgeCache(c, async () => {
@@ -431,7 +442,58 @@ marketplaceRoutes.get('/search/suggest', async (c) => {
     if (prodRes.error) throw new ApiError(500, 'DB_ERROR', prodRes.error.message);
     if (storeRes.error) throw new ApiError(500, 'DB_ERROR', storeRes.error.message);
 
-    const products = (prodRes.data ?? []).map((row) => {
+    // Rows from the exact pass; the trigram fallback (below) synthesizes the
+    // same projection shape, so keep the arrays at the loose type both pass
+    // produce. The mappers below already treat each row defensively.
+    let prodRows: Record<string, unknown>[] = (prodRes.data ?? []) as Record<string, unknown>[];
+    let storeRows: Record<string, unknown>[] = (storeRes.data ?? []) as Record<string, unknown>[];
+
+    // Typo-tolerance fallback: only when BOTH exact passes found nothing —
+    // the hot path (any exact hit) never pays for it. suggest_trgm_fallback
+    // (migration 2011) uses pg_trgm word_similarity so a one-character typo
+    // still matches the intended row (validated live: 'hedphones' ->
+    // 'SonicPro ANC Wireless Headphones' at 0.615; threshold 0.5; gibberish
+    // returns 0). Any RPC error degrades to the honest empty result —
+    // never a 500.
+    if (prodRows.length === 0 && storeRows.length === 0) {
+      type SuggestRow = Record<string, unknown> & { kind: string };
+      try {
+        const { data: fallback, error: rpcError } = await admin.rpc('suggest_trgm_fallback', {
+          p_query: q,
+          p_limit: limit,
+        });
+        if (!rpcError && Array.isArray(fallback)) {
+          for (const raw of fallback as SuggestRow[]) {
+            const row = raw as unknown as Record<string, string>;
+            if (row.kind === 'product') {
+              prodRows = [...prodRows, {
+                id: row.id,
+                slug: row.slug,
+                title: row.title,
+                brand: row.brand ?? '',
+                price_cents: row.price_cents,
+                images: row.image ? [row.image] : [],
+                sales_count: row.sales_count,
+                stores: { name: row.store_name, slug: row.store_slug },
+              }];
+            } else {
+              storeRows = [...storeRows, {
+                id: row.id,
+                slug: row.slug,
+                name: row.title,
+                tagline: row.brand ?? '',
+                logo_url: row.image ?? null,
+                product_count: 0,
+              }];
+            }
+          }
+        }
+      } catch {
+        // pg_trgm unavailable or RPC missing — keep the empty result.
+      }
+    }
+
+    const products = prodRows.map((row) => {
       const storeRel = (row.stores as unknown as Record<string, unknown> | null) ?? null;
       const images = Array.isArray(row.images) ? row.images : [];
       return {
@@ -444,7 +506,7 @@ marketplaceRoutes.get('/search/suggest', async (c) => {
         ...(storeRel ? { storeName: String(storeRel.name), storeSlug: String(storeRel.slug) } : {}),
       };
     });
-    const stores = (storeRes.data ?? []).map((row) => ({
+    const stores = storeRows.map((row) => ({
       id: String(row.id),
       slug: String(row.slug),
       name: String(row.name),

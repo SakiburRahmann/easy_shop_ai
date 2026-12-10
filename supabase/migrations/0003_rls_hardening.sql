@@ -46,6 +46,7 @@ REVOKE INSERT, UPDATE, DELETE ON public.orders FROM authenticated, anon;
 REVOKE INSERT, UPDATE, DELETE ON public.order_items FROM authenticated, anon;
 
 DROP POLICY IF EXISTS "returns_participant" ON public.order_returns;
+DROP POLICY IF EXISTS "returns_read_participant" ON public.order_returns;
 CREATE POLICY "returns_read_participant" ON public.order_returns FOR SELECT
   USING (
     customer_id = auth.uid()
@@ -115,11 +116,13 @@ CREATE TRIGGER trg_guard_product_qna_mod
 -- 4. CART ITEMS: Restrict seller access to read-only (abandoned cart insights)
 -- ============================================================================
 DROP POLICY IF EXISTS "cart_items_own_or_store" ON public.cart_items;
+DROP POLICY IF EXISTS "cart_items_read_own_or_store" ON public.cart_items;
 CREATE POLICY "cart_items_read_own_or_store" ON public.cart_items FOR SELECT
   USING (
     EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid())
     OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid())
   );
+DROP POLICY IF EXISTS "cart_items_write_own" ON public.cart_items;
 CREATE POLICY "cart_items_write_own" ON public.cart_items FOR ALL
   USING (EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid()))
   WITH CHECK (EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid()));
