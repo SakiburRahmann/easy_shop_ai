@@ -33,6 +33,19 @@ export interface LoadMoreHandle {
   onLoadMore: () => void;
 }
 
+/** Per-item outcome of a bulk product status change (audit S1-B). */
+export interface BatchProductStatusItemResult {
+  productId: string;
+  ok: boolean;
+  reason?: 'NOT_FOUND_OR_NOT_OWNED';
+}
+
+export interface BatchProductStatusResponse {
+  results: BatchProductStatusItemResult[];
+  updated: number;
+  notFound: number;
+}
+
 /** Append newly fetched pages without duplicating rows on page-boundary
  * collisions (keyset cursors make this rare, idempotence makes it free). */
 export function mergeUniqueById<T extends { id: string }>(prev: T[], next: T[]): T[] {
@@ -664,6 +677,20 @@ export const sellerApi = {
     await apiDelete(
       withQuery(`/seller/stores/${storeId}/products/${productId}`, opts?.purge ? { purge: true } : undefined)
     );
+  },
+
+  /** Bulk product status change (audit S1-B). Returns a per-item report;
+   * ids not owned by this store come back with ok:false and are never touched. */
+  async batchProductStatus(
+    storeId: string,
+    productIds: string[],
+    action: 'activate' | 'archive' | 'draft'
+  ): Promise<BatchProductStatusResponse> {
+    const { data } = await apiPost<BatchProductStatusResponse>(
+      `/seller/stores/${storeId}/products/batch-status`,
+      { productIds, action }
+    );
+    return data;
   },
 
   /** Restore an archived product to active. */
