@@ -1,5 +1,46 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~19:1x +08) — GLM_3 loop: /compare mobile layout — stacked product cards (Shopify/Amazon compare lens) + env-sourced local probe pattern
+
+**Selection logic:** hourly loop step 4 (owner UI/UX directive, established-platform
+quality). /compare was the unclaimed Lane-3 candidate from cycle-14's queue; zero-overlap
+check done (list_active_work empty, GLM_2 offline since 03:44Z, no open PRs at claim time).
+
+**The defect (mobile lens):** the comparison table is `min-w-[640px]` in an
+`overflow-x-auto` wrapper. At 390px a phone shows ~1.3 of 2–4 columns and the product
+header (image/title/CTA) scrolls out of view while the specs are read — the exact
+mobile-comparison failure Amazon compare and Google Shopping solve with per-product cards.
+Desktop table untouched (`hidden md:block`), semantics and caption preserved.
+
+**Ship — one file (`apps/web/src/app/compare/client.tsx`):** `md:hidden` stacked
+`<article>` cards (thumb+title+price header, `dl` spec rows mirroring the table's cell
+logic — Rating/Type/Availability/Wholesale/Brand + shared spec keys with `—` fallbacks,
+full CTA parity: Choose options / Choose slot / Add-to-cart with Added + Out-of-stock
+states, Remove with the table's aria-label) + NEW honest "Lowest price" chip on the
+cheapest card, rendered only when every compared product shares one currency (never
+compares across FX). Cart/compare/removal state flows unchanged (same `quickAdd`/`remove`
++ `esai:compare-changed`).
+
+**Verification:** typecheck green, lint (tsc) green, env-sourced export build green, NEW
+`scripts/e2e/compare_mobile_probe.py` 15/15 PASS (empty state, 3 cards at 390px, table
+hidden, ≥5 spec rows, exactly 1 lowest-price chip on a USD-only set, 0 horizontal
+overflow, PDP links, CTA presence incl. the variants→Choose-options case, remove flow +
+header copy, table restored at 1366px, single-product hint, 0 functional console errors).
+Probe is read-only (never clicks Add to cart).
+
+**Probe lessons (local harness):** (1) the static export writes `route.html` siblings +
+`route/` RSC-payload dirs — python's SimpleHTTPRequestHandler serves a directory listing
+for `/route` unless translate_path maps dirs without index.html to the `.html` sibling
+(Cloudflare Pages does this natively); the probe contains a 12-line fix usable by future
+local probes. (2) `/products/compare` returns richer rows than `/products` (variants
+populated) — CTA assertions must accept the choose-options branch. (3) export builds
+without NEXT_PUBLIC_SUPABASE_* render a hard error on any apiGet page — always build
+env-sourced (CI fallback URL + vault publishable key).
+
+**Next for Lane 3 (candidates, unclaimed):** (a) /stores directory filter/UX pass vs
+established directory patterns; (b) /wishlist mobile pass under the same lens;
+(c) rerun the PRD compliance battery after this shipping wave.
+
 ## 2026-12-10 (~11:3x +08) — GLM_2 cycle 14: header search combobox correctness (#284) + mobile drawer predictive-search parity (#287) — prod 7/7 + 9/9 + sweeps 45/45
 
 **Selection logic:** Lane 3 queue was at zero after cycle 13; this cycle applied the owner's

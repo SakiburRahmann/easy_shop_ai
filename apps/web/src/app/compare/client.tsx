@@ -168,6 +168,13 @@ export default function ComparePage() {
 
   const allSpecKeys = [...new Set(products.flatMap((p) => Object.keys(p.specs ?? {})))];
 
+  // "Lowest price" chip (Amazon/Google-Shopping compare pattern): only when every
+  // compared product shares one currency, so the badge can never compare across FX.
+  const sharedCurrency = products[0]?.storeCurrency ?? 'USD';
+  const sameCurrency = products.every((p) => (p.storeCurrency ?? 'USD') === sharedCurrency);
+  const lowestPriceCents =
+    products.length >= 2 && sameCurrency ? Math.min(...products.map((p) => p.priceCents)) : null;
+
   return (
     <div className="py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -199,7 +206,26 @@ export default function ComparePage() {
       ) : null}
 
   <Reveal>
-      <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+      {/* Mobile (<md): stacked per-product cards. A min-w-[640px] scrolling table
+          shows ~1.3 columns on a phone and the product header scrolls away while
+          specs are read — the stacked-card pattern used by Amazon/Google-Shopping
+          compare keeps every product's full picture on one screen. */}
+      <div className="mt-6 space-y-4 md:hidden">
+        {products.map((p) => (
+          <MobileCompareCard
+            key={p.id}
+            product={p}
+            specKeys={allSpecKeys}
+            lowestPriceCents={lowestPriceCents}
+            added={addedId === p.id}
+            onQuickAdd={() => void quickAdd(p)}
+            onRemove={() => remove(p.id)}
+          />
+        ))}
+      </div>
+
+      {/* Desktop (md+): side-by-side table. */}
+      <div className="mt-6 hidden overflow-x-auto rounded-xl border border-zinc-200 bg-white md:block">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           {/* Table caption (Backlog: /compare a11y) — visually hidden; announces
               the comparison's purpose instead of an undescribed grid. */}
@@ -326,5 +352,137 @@ function CompareRow({
         </td>
       ))}
     </tr>
+  );
+}
+
+/**
+ * Mobile compare card: one product's full attribute set in a single scannable
+ * block (thumb + title + price header, dl spec rows, CTA + remove footer).
+ * Attribute values mirror the desktop table's cell logic exactly.
+ */
+function MobileCompareCard({
+  product: p,
+  specKeys,
+  lowestPriceCents,
+  added,
+  onQuickAdd,
+  onRemove,
+}: {
+  product: ProductDTO;
+  specKeys: string[];
+  lowestPriceCents: number | null;
+  added: boolean;
+  onQuickAdd: () => void;
+  onRemove: () => void;
+}) {
+  const unavailable = isProductUnavailable(p);
+  const lowest = lowestPriceCents !== null && p.priceCents === lowestPriceCents;
+
+  const rows: { label: string; value: string }[] = [
+    {
+      label: 'Rating',
+      value: `${p.ratingAvg.toFixed(1)} / 5 (${p.ratingCount} rating${p.ratingCount === 1 ? '' : 's'})`,
+    },
+    { label: 'Type', value: fulfillmentLabel(p.fulfillmentType) },
+    { label: 'Availability', value: availabilityLabel(p) },
+    {
+      label: 'Wholesale',
+      value:
+        p.wholesaleTiers.length > 0
+          ? `From ${formatCents(Math.min(...p.wholesaleTiers.map((t) => t.unitPriceCents)), p.storeCurrency ?? 'USD')}`
+          : '—',
+    },
+    { label: 'Brand', value: p.brand || '—' },
+    ...specKeys.map((k) => ({ label: k, value: String(p.specs?.[k] ?? '—') })),
+  ];
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <div className="flex gap-4 p-4">
+        <Link href={`/product/${p.slug}`} className="shrink-0" tabIndex={-1} aria-hidden={true}>
+          <div className="aspect-square w-20 overflow-hidden rounded-lg bg-zinc-100">
+            {p.images[0] ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={p.images[0]}
+                alt={p.title}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div
+                className={cx(
+                  'flex h-full w-full items-center justify-center bg-gradient-to-br p-1 text-center text-[11px] font-bold text-white',
+                  gradientFor(p.id),
+                )}
+              >
+                {p.title}
+              </div>
+            )}
+          </div>
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link href={`/product/${p.slug}`}>
+            <span className="line-clamp-2 font-semibold text-zinc-900 hover:text-accent">
+              {p.title}
+            </span>
+          </Link>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-lg font-bold text-zinc-900 tabular-nums">
+              {formatCents(p.priceCents, p.storeCurrency ?? 'USD')}
+            </span>
+            {lowest && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                Lowest price
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <dl className="divide-y divide-zinc-100 border-t border-zinc-100 px-4 text-sm">
+        {rows.map((row) => (
+          <div key={row.label} className="flex items-baseline justify-between gap-4 py-2">
+            <dt className="shrink-0 text-zinc-500">{row.label}</dt>
+            <dd className="text-right font-medium text-zinc-800 tabular-nums">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="flex items-center gap-3 border-t border-zinc-100 p-4">
+        {p.variants?.length ? (
+          <Link
+            href={`/product/${p.slug}`}
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-ink-strong"
+          >
+            Choose options
+          </Link>
+        ) : p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
+          <Link
+            href={`/product/${p.slug}`}
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-ink-strong"
+          >
+            Choose slot
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={unavailable}
+            onClick={onQuickAdd}
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink-strong disabled:opacity-50"
+          >
+            {added ? 'Added' : unavailable ? 'Out of stock' : 'Add to cart'}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${p.title} from comparison`}
+          className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-red-600 hover:bg-zinc-50"
+        >
+          Remove
+        </button>
+      </div>
+    </article>
   );
 }
