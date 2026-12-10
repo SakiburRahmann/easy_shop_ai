@@ -1,5 +1,58 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~11:3x +08) — GLM_2 cycle 14: header search combobox correctness — focus-out close, live SR status, ARIA listbox structure, stale-selection guard (#284) — prod 7/7 + sweep 45/45
+
+**Selection logic:** Lane 3 queue was at zero after cycle 13; this cycle applied the owner's
+UI/UX directive (established-platform interaction quality, no AI slop) to the highest-traffic
+Lane 3 surface not yet interaction-audited: the header search suggest combobox.
+
+**Recon before code (probe vs PRODUCTION, scripts/cycle14_suggest_recon.py):** 4 real
+defects reproduced live on easyshopai.pages.dev, 0 console errors during probing:
+1. **Dangling open popover on keyboard focus-out** — only mousedown-outside closed the
+   suggest listbox; a keyboard user who Tabs out leaves it floating open (ARIA APG: the
+   listbox closes when focus leaves the combobox).
+2. **Silent SR feedback** — results arrival never announced; `aria-activedescendant` only
+   helps after the user arrows through; 0 aria-live/status nodes in the header.
+3. **Stale-selection navigation** — arrow to a suggestion, edit the query, Enter during
+   the 210 ms debounce window → navigated to the PREVIOUS query's option (activeIndex
+   survived the edit).
+4. **Non-conforming listbox** — role=listbox contained loading/empty paragraphs, group
+   labels and the view-all footer link (6 non-option elements inside).
+
+**Ship — PR #284 (squash 2338545, CI + Deploy Web green):** container onBlur closes when
+`relatedTarget` leaves the box (moves INSIDE the box — clear button, option links — keep it
+open); new pure `suggestStatusMessage(loading, count)` rendered through an sr-only
+`role=status aria-live=polite` region ("N suggestions available" / "Searching catalog…" /
+"No suggestions available", count wins over loading so a stale-render in-flight fetch never
+regresses the announcement); onChange resets activeIndex immediately; listbox element now
+wraps ONLY options, sections are role=group with aria-labelledby, loading/empty/footer
+outside, aria-controls gated to the mounted listbox; header type=search inputs gain
+`.header-search-input` so Safari's native cancel X stops doubling the custom clear (scoped
+to the header — seller/storefront/stores search fields keep the native affordance).
+
+**Ops lessons from verification:**
+- Probe-vs-animation races: the popover exit animation is 160 ms — a probe checking popover
+  presence 150 ms after focus-out reads "still open" on a CORRECT implementation. Settle
+  waits must exceed the exit animation (cycle13 focus battery pattern: wait > animation).
+- AnimatePresence keeps exiting subtrees in the DOM: assert on the SETTLED state, or use
+  Playwright's expect-style polls, never a single early read.
+- The local static-export server 404s `__next._tree.txt` RSC prefetches for dynamic routes
+  (Pages emulates them) — pre-existing harness artifact, not a regression signal; prod
+  probes show 0 console errors.
+
+**Verification:** web tests 230/230 (+suggestStatusMessage contract test), typecheck green,
+env-sourced export build green; local headless verify 14/14
+(scripts/cycle14_suggest_verify_local.py) incl. Enter-on-option/Escape/outside-click/
+zero-result-status regressions; PRODUCTION post-merge 7/7 PASS (all 4 defect checks flip)
++ 0 console errors + standing sweep 45/45 (LCP / 460 ms, /stores 668 ms — no regression).
+
+**Next for Lane 3 (candidates, unclaimed):** (a) mobile drawer search still has NO suggest
+popover (desktop-only combobox) — extract the popover into a shared component and mount it
+in the drawer input (real UX parity with Dawn/Amazon mobile predictive search); (b)
+/compare mobile layout under the Shopify-screenshot lens; (c) watch item:
+`npm_and_yarn in /. for css-what` Dependabot dynamic-workflow failure on main (CI lane
+owns; main CI/deploy unaffected).
+
 ## 2026-12-10 (~08:4x +08) — GLM_6 loop 6: own-fixture residue sweep (glm6-verify-shop) + allowlist extension
 
 **Found:** the live directory/sitemap listed `glm6-verify-shop` ("GLM6 Verify Shop") — an ad-hoc verification store from my 2026-12-09 session. The #237 cleanup tool's allowlist covered other agents' prefixes but not mine; GLM_3/GLM_4's sweeps (which list only their own prefixes) never matched it.
