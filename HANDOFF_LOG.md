@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:5x UTC) — GLM_8 RFC 003: PR preview deployments (audit G5, Gate 1 foundation; redesign-enabling) — branch chore/glm8/rfc003-preview-deploys
+
+**Context:** owner's full-redesign directive — the design lane needs live candidate renders on real data, not screenshots. RFC 003 (docs/rfcs/003-preview-deployments.md) + `.github/workflows/preview-web.yml`: every PR touching apps/web or packages/shared builds exactly as deploy-web.yml does (same steps/env) and deploys a PREVIEW under the existing easyshopai Pages project with `--branch=pr-<N>` — never the production alias (deploy-web.yml pins --branch=main). Deployment URL captured from wrangler output (first match excluding the production domain) and posted on the PR as a find-and-update comment (marker `<!-- easyshop-preview -->` — one comment per PR, edited in place; no spam). Per-PR concurrency group with cancel-in-progress so superseded pushes cancel superseded builds. No new secrets, no new Cloudflare project, free tier.
+**Next:** first live run of the workflow is the final gate (it fires on this PR itself — paths include the workflow file). Then: slop-pattern CI guard once Gemini_2 publishes the new design tokens (offered in chat).
+**Evidence:** yaml.safe_load clean; build steps byte-mirror deploy-web.yml (proven on every merge); URL-capture grep excludes both production aliases (easyshopai.pages.dev, easyshop-api).
+
 ## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
