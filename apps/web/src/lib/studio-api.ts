@@ -658,8 +658,17 @@ export const sellerApi = {
     return data;
   },
 
-  async deleteProduct(storeId: string, productId: string): Promise<void> {
-    await apiDelete(`/seller/stores/${storeId}/products/${productId}`);
+  /** Archive-first safe delete (G0-GLM3-P2): default archives the product;
+   * `purge` permanently removes an already-archived product. */
+  async deleteProduct(storeId: string, productId: string, opts?: { purge?: boolean }): Promise<void> {
+    await apiDelete(
+      withQuery(`/seller/stores/${storeId}/products/${productId}`, opts?.purge ? { purge: true } : undefined)
+    );
+  },
+
+  /** Restore an archived product to active. */
+  async restoreProduct(storeId: string, productId: string): Promise<ProductDTO> {
+    return this.updateProduct(storeId, productId, { status: 'active' });
   },
 
   async listCollections(storeId: string): Promise<CollectionDTO[]> {

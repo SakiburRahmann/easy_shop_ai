@@ -865,16 +865,60 @@ export function ProductsModule({
   };
 
   const handleDeleteProduct = async (productId: string) => {
+    // Safe delete (G0-GLM3-P2): the trash button ARCHIVES, never destroys.
+    if (!window.confirm('Archive this product? It will be removed from your storefront immediately and can be restored (or permanently deleted) later.')) {
+      return;
+    }
     setError(null);
     try {
       if (!demoMode) await sellerApi.deleteProduct(store.id, productId);
+      onProductsChange(
+        products.map((p) => (p.id === productId ? { ...p, status: 'archived' as const } : p)),
+      );
+      if (editingProductId === productId) {
+        resetProductForm();
+        setShowForm(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to archive product.');
+    }
+  };
+
+  const handleRestoreProduct = async (productId: string) => {
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.restoreProduct(store.id, productId);
+      onProductsChange(
+        products.map((p) => (p.id === productId ? { ...p, status: 'active' as const } : p)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to restore product.');
+    }
+  };
+
+  const handlePurgeProduct = async (productId: string, title: string) => {
+    // Second, deliberate step: only archived products reach this path, and it
+    // asks twice — one click can never irreversibly destroy catalog data.
+    if (
+      !window.confirm(
+        `Permanently delete "${title}"? This cannot be undone — variants, images and any cart lines referencing it are removed for good.`,
+      )
+    ) {
+      return;
+    }
+    if (!window.confirm(`Last check: permanently erase "${title}"? Type nothing, just confirm. This is irreversible.`)) {
+      return;
+    }
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.deleteProduct(store.id, productId, { purge: true });
       onProductsChange(products.filter((p) => p.id !== productId));
       if (editingProductId === productId) {
         resetProductForm();
         setShowForm(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete product.');
+      setError(err instanceof Error ? err.message : 'Unable to permanently delete product.');
     }
   };
 
@@ -1557,11 +1601,34 @@ export function ProductsModule({
                     type="button"
                     onClick={() => void handleDeleteProduct(prod.id)}
                     className="rounded-lg p-2 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                    title="Delete product"
-                    aria-label={`Delete ${prod.title}`}
+                    title={prod.status === 'archived' ? 'Product is archived' : 'Archive product (restore anytime)'}
+                    aria-label={`Archive ${prod.title}`}
+                    disabled={prod.status === 'archived'}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                  {prod.status === 'archived' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreProduct(prod.id)}
+                        className="rounded-lg p-2 text-stone-500 hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
+                        title="Restore to active"
+                        aria-label={`Restore ${prod.title}`}
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handlePurgeProduct(prod.id, prod.title)}
+                        className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                        title="Permanently delete (irreversible)"
+                        aria-label={`Permanently delete ${prod.title}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               </div>
             ))
