@@ -48,6 +48,7 @@ import {
   computeProductSharePct,
   computeSeoReadinessScore,
   countChatsByMode,
+  computeChatDeflectionPct,
   filterAgencyTemplates,
   filterNotificationsByTab,
   filterSellerChats,
@@ -147,9 +148,12 @@ export function ChatsModule({
     chats[0] ??
     null;
 
+  // Stable id for the effect below: using the `activeThread` object itself
+  // would teardown/re-arm the 5s poll interval on every parent re-render.
+  const activeConvId = activeThread?.conversation.id ?? null;
   useEffect(() => {
-    if (demoMode || !activeThread) return;
-    const convId = activeThread.conversation.id;
+    if (demoMode || !activeConvId) return;
+    const convId = activeConvId;
     let cancelled = false;
     const fetchLatest = () => {
       void sellerApi
@@ -175,7 +179,7 @@ export function ChatsModule({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [demoMode, activeThread?.conversation.id, store.id]);
+  }, [demoMode, activeConvId, store.id]);
 
   const handleModeChange = async (mode: 'takeover' | 'resume') => {
     if (!activeThread) return;
@@ -724,7 +728,6 @@ export function GrowthSeoModule({
             <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
               <div className="aspect-[1.91/1] bg-zinc-100 overflow-hidden">
                 {ogImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={ogImageUrl}
                     alt={seoTitle}
@@ -982,7 +985,6 @@ export function ContentsModule({
               >
                 <div className="flex items-start gap-3 min-w-0">
                   {item.mediaUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.mediaUrl}
                       alt={item.title}
@@ -1074,6 +1076,7 @@ export function AnalyticsModule({
     Number(analytics.funnel.productViews ?? 0),
     Number(analytics.funnel.ordersCompleted ?? 0)
   );
+  const deflectionPct = computeChatDeflectionPct(analytics.chatMetrics);
 
   return (
     <div className="space-y-6">
@@ -1253,6 +1256,39 @@ export function AnalyticsModule({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Chat / AI deflection (audit F7 — the API already returns chatMetrics) */}
+      <div className="rounded-xl border border-zinc-200 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-900">Support &amp; AI Deflection</h3>
+            <p className="text-[11px] text-zinc-500">Store-chat conversations in the current window, split by who handled them</p>
+          </div>
+          <span className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-semibold text-zinc-700 tabular-nums">
+            {deflectionPct}% AI-deflected
+          </span>
+        </div>
+        <div className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-lg border border-zinc-100 bg-zinc-50/60 px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Conversations</div>
+            <div className="mt-1 text-xl font-semibold text-zinc-900 tabular-nums">{analytics.chatMetrics.totalConversations}</div>
+          </div>
+          <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-emerald-700">Handled by AI</div>
+            <div className="mt-1 text-xl font-semibold text-emerald-900 tabular-nums">{analytics.chatMetrics.aiHandled}</div>
+          </div>
+          <div className="rounded-lg border border-amber-100 bg-amber-50/60 px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-amber-700">Human or escalated</div>
+            <div className="mt-1 text-xl font-semibold text-amber-900 tabular-nums">{analytics.chatMetrics.humanOrEscalated}</div>
+          </div>
+        </div>
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-zinc-100" role="img" aria-label={`AI deflection: ${deflectionPct}% of conversations handled by AI`}>
+          <div
+            className="h-full rounded-full bg-emerald-500"
+            style={{ width: `${deflectionPct}%` }}
+          />
         </div>
       </div>
 
@@ -2089,7 +2125,6 @@ export function OnlineStoreModule({
                   }`}
                 >
                   <div className="group relative aspect-[16/9] overflow-hidden bg-zinc-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={tpl.previewImageUrl}
                       alt={tpl.name}

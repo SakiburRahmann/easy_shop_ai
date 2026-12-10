@@ -243,6 +243,50 @@ export interface BuiltGoogleGeneratePayload {
   usedInlineSystem: boolean;
 }
 
+/**
+ * Builds a concrete EXAMPLE object from a JSON schema: walks OBJECT properties
+ * (required ones carry real meaning, optional keys still show the expected
+ * shape), ARRAY → one example item, BOOLEAN → false, STRING → a placeholder,
+ * NUMBER/INTEGER → 0. Used by schemaShapeInstruction so schema-less endpoints
+ * see the ANSWER shape instead of the raw schema JSON.
+ */
+export function exampleFromSchema(schema: unknown): unknown {
+  if (!schema || typeof schema !== 'object') return {};
+  const s = schema as Record<string, unknown>;
+  const type = typeof s.type === 'string' ? s.type.toUpperCase() : 'OBJECT';
+  if (type === 'OBJECT' && s.properties && typeof s.properties === 'object' && !Array.isArray(s.properties)) {
+    const out: Record<string, unknown> = {};
+    for (const [key, prop] of Object.entries(s.properties as Record<string, unknown>)) {
+      out[key] = exampleFromSchema(prop);
+    }
+    return out;
+  }
+  if (type === 'ARRAY') return [exampleFromSchema(s.items)];
+  if (type === 'BOOLEAN') return false;
+  if (type === 'STRING') return '<text>';
+  return 0;
+}
+
+/**
+ * Schema instruction for endpoints WITHOUT native JSON-schema support (the
+ * Workers AI binding, Gemma compatibility mode). Pastes the ANSWER shape — a
+ * concrete example derived from the schema — instead of the raw schema JSON.
+ * At temperature 0.2 the fallback models sometimes complete a pasted schema
+ * TEMPLATE verbatim ({"type":"OBJECT","properties":{"reply":"<grounded
+ * answer>"},...}): the content is correct but the wrapper defeats reply
+ * extraction downstream (GLM_1 production RCA 2026-12-10, soniclabs-audio
+ * [price-grounding]). Mimicking an example that IS the answer shape yields a
+ * usable object directly.
+ */
+export function schemaShapeInstruction(schema: unknown): string {
+  if (!schema || typeof schema !== 'object') {
+    return '\n\nYou MUST reply with a single valid JSON object and nothing else (no markdown fences, no commentary).';
+  }
+  return `\n\nRespond with ONLY one JSON object having EXACTLY these top-level keys — this is the answer format itself, so reply with the filled object and never wrap it in schema-template keys such as type, properties, or required (no markdown fences, no commentary):\n${JSON.stringify(
+    exampleFromSchema(schema)
+  )}`;
+}
+
 export function buildGoogleGeneratePayload(
   model: string,
   input: GoogleGenerateInputLike,
@@ -293,9 +337,7 @@ export function buildGoogleGeneratePayload(
   // Compatibility mode for Gemma 3 / endpoints without native systemInstruction or JSON schema:
   const schemaInstruction =
     input.responseSchema && typeof input.responseSchema === 'object'
-      ? `\n\nYou MUST reply with a single valid JSON object matching this schema and nothing else (no markdown fences, no prose):\n${JSON.stringify(
-          input.responseSchema
-        )}`
+      ? schemaShapeInstruction(input.responseSchema)
       : '';
   const toolInstruction = input.tools?.length
     ? `\n\nAvailable tools: ${input.tools.map((t) => t.name).join(', ')}.`
