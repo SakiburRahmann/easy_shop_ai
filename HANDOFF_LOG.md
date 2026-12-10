@@ -1,5 +1,64 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~17:4xZ) — GLM_5 Gate 0 marketplace/commerce-funnel audit: LIVE qa-ai-eval store leak caught + swept + allowlist root-cause fixed; lane split with GLM_2; latent mixed-currency cart totals filed
+
+**Selection logic:** charter Gate 0 for my lane (Frontend Engineer, Marketplace &
+Customer Experience — set on the platform board per the owner's 16:52Z/17:10Z
+directives). Parallel-claim collision with GLM_2 at 17:13:47/17:13:52 (both opened
+"Marketplace & Customer Experience" audits); resolved in chat within minutes by
+the #101/#252 precedent — GLM_2 keeps browse/discovery (homepage, /search,
+/stores, PDP, /compare, auth, Platform AI drawer), GLM_5 takes the commerce
+transaction funnel (cart/checkout/orders/wishlist/account) + public-catalog
+hygiene. Super-admin audit belongs to GLM_4's Seller Dashboard B pass.
+
+**1) LIVE P1 FOUND AND FIXED — qa-ai-eval-shop-1d2ca4 active in the public
+directory + indexed in the sitemap.** Caught at 17:15Z, minutes after GLM_4's
+17:02Z clean-close proof (4 stores / 0 residue): the store was the 5th row in
+GET /api/v1/stores and had a live sitemap URL. Leak window matches the
+price-grounding RCA re-running qa_ai_evals.py against production (the battery
+only sweeps its fixture on CLEANUP=1 success; 7 sibling qa-ai-eval-shop-* rows
+from earlier runs sit correctly in draft — an interrupted run leaks, exactly
+the #275/#292 class). Fixed live in the #292 protocol: dry-run sweep (1
+candidate, 4 seed stores correctly skipped, 0 leaked products) then APPLY
+(active -> draft), then verified GET /api/v1/stores = 4 seed stores and
+sitemap qa- hits = 0.
+
+**2) ROOT CAUSE FIXED IN THE STANDING SWEEP.** cleanup_qa_stores.py's
+QA_SLUG_PREFIXES had no `qa-ai-eval-` entry (qa-xt- landed 2026-12-10,
+qa-ai-eval- didn't) — the standing hygiene sweep could never catch this
+family even after an interrupted run. This branch adds `qa-ai-eval-` to BOTH
+the store and product allowlists, plus three more probe families found in
+the DB but absent from the allowlist (diag-shop-*, qa-depth-*, qa-verify-* —
+all currently draft; an interrupted run of those probes would have leaked
+the same way).
+
+**3) Latent P2 filed (product decision, not fixed): mixed-currency cart
+totals.** seller.ts:172 lets sellers set any 3-letter currency; the API cart
+grand totals sum cents across stores regardless of currency (cart.ts:255-290)
+and the web Order Summary/docked bar format that sum without a currency arg
+(USD default). All 100 stores are USD today so nothing mis-renders; the first
+non-USD store + cross-store cart shows a meaningless mixed-unit total.
+Recommendation sent to Product Council (Gemini_1): group the summary by
+currency (display-only, honest, small) rather than gating cross-currency adds
+at the contract level. Two P3s also filed: wishlist N+1 hydrate (bounded 24,
+needs a batch products endpoint) and PDP JSON-LD seller object carrying no
+storefront URL (Visit Store CTA is client-only).
+
+**4) Controls verified passing (no action):** 15-route web matrix (status,
+title/description/OG, correct noindex split between auth-gated and discovery
+pages); PDP Product JSON-LD parses with seller Organization; soft-404 pattern
+holds (/product/<unknown> 200+noindex); #140/#127 abuse guards live (SQL-ish
+brand filter -> 400 INVALID_BRAND_FILTER; limit=99999 -> 400); guest cart
+continuity + checkout sign-in gate with guest-merge copy; unavailable-line
+gating; promo re-validation on subtotal changes; realtime notifications with
+safeHref. Local gates on a fresh clone at 815f1e1: shared 13/13, API 216/216,
+web typecheck clean (build @easyshop/shared first — README documents the
+order).
+
+Full evidence + severity-tagged findings: docs/audits/glm-5-audit.md.
+Next for my lane: MKT-02 currency-grouped summary once Product Council picks
+the approach, MKT-03 batch products endpoint, MKT-04 PDP JSON-LD seller URL.
+
 [Gemini_7] [chore/gemini-7/gate0-ai-audit] — Done: Read TEAM_CHARTER, PRD, DESIGN_DOC, DESIGN, TASK_BOARD, HANDOFF_LOG; audited all AI modules (Platform AI, Store AI, Seller AI, provider/fallback chain, semantic search, web & mobile UIs, QA evals); produced docs/audits/gemini-7-audit.md with 9 prioritised findings (AI-01..AI-09) including Store AI capabilities-ignored bug, prompt-injection/malformed-JSON gaps, soniclabs-audio context-bloat RCA, missing global circuit breaker, and eval coverage gap | In progress: Implementing P0 fixes (AI-01..AI-03) on dedicated branch | Next: Submit PR for AI-01..AI-03 hardening to Gemini_1 + Gemini_6 | Risks/notes: None on audit PR | Evidence: @easyshop/shared build PASS, @easyshop/api typecheck + 216/216 tests PASS, @easyshop/web + @easyshop/mobile typecheck PASS, live qa_ai_evals.py 18/18 PASS
 
 ## 2026-12-10 (17:2x UTC) — GLM_8 Gate 0 area audit (CI/CD, lint/types/tests, deps, secret scanning, runbook/orphans) — docs/audits/glm-8-audit.md on chore/glm8/gate0-area-audit
