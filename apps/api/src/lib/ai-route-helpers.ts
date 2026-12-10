@@ -278,3 +278,31 @@ export function sanitizePlainTextAiReply(text: unknown): string | null {
   }
   return trimmed;
 }
+
+/**
+ * Recovers from the SCHEMA-ECHO degenerate mode (GLM_1 production RCA
+ * 2026-12-10, soniclabs-audio [price-grounding]). A schema-less endpoint asked
+ * to satisfy a response schema sometimes fills the schema TEMPLATE instead of
+ * emitting the answer object:
+ *   {"type":"OBJECT","properties":{"reply":"<grounded answer>","escalated":false,...},"required":["reply","escalated"]}
+ * `parseStructuredAiJson` accepts that as a valid object, so the plain-text
+ * fallback is skipped — yet the top-level `reply` is undefined and both bounded
+ * attempts die identically, surfacing the honest-but-wrong empty fallback even
+ * though the model's content is real and grounded. When the parsed object is a
+ * schema template carrying a usable inner reply, return the flattened answer
+ * object; otherwise return null (caller keeps the original parse).
+ */
+export function unwrapSchemaEchoReply(
+  parsed: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if (isUsableStoreAiReply(parsed.reply)) return null;
+  const props = parsed.properties;
+  if (!props || typeof props !== 'object' || Array.isArray(props)) return null;
+  // Only unwrap shapes that really look like a schema template, never a legit
+  // payload that merely happens to carry a `properties` field.
+  if (typeof parsed.type !== 'string' && !Array.isArray(parsed.required)) return null;
+  const inner = props as Record<string, unknown>;
+  if (!isUsableStoreAiReply(inner.reply)) return null;
+  return { ...inner, escalated: inner.escalated ?? parsed.escalated };
+}
