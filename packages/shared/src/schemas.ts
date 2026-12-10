@@ -280,6 +280,37 @@ export const AnswerQnaSchema = z.object({
   answer: z.string().trim().min(1).max(2000),
 });
 
+// --- PDP READ CONTRACTS (response validation; see types.ts PdpReviewDTO /
+//     PdpQnaDTO for the matching transport interfaces, Gate 0 F3, GLM_2) ---
+// Machine-checked mirror of what the API's PDP route emits for reviews and
+// Q&A rows. Used by the shared contract tests (fixtures captured from the
+// live API) and available to any client that wants to validate a payload.
+export const PdpReviewSchema = z.object({
+  id: z.string(),
+  rating: z.number().int().min(1).max(5),
+  title: z.string(),
+  body: z.string(),
+  verifiedPurchase: z.boolean(),
+  authorName: z.string(),
+  authorAvatar: z.string().nullable(),
+  createdAt: z.string(),
+  helpfulCount: z.number().int().min(0),
+  notHelpfulCount: z.number().int().min(0),
+  userVote: z.union([z.literal(1), z.literal(-1), z.null()]),
+});
+
+export const PdpQnaSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  answer: z.string().nullable(),
+  // Mirrors the product_qna.answered_by CHECK constraint — 'store_ai' is the
+  // value the Store AI answerer writes (PRD 3.1 "answered by the Store AI or
+  // seller"); 'ai' is NOT a legal value.
+  answeredBy: z.union([z.literal('store_ai'), z.literal('seller'), z.null()]),
+  createdAt: z.string(),
+  answeredAt: z.string().nullable(),
+});
+
 export const SendChatMessageSchema = z.object({
   content: z.string().trim().min(1).max(4000),
   requestHuman: z.boolean().default(false),
