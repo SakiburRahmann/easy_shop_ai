@@ -38,6 +38,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Conflict markers must never reach main: the #282 merge accidentally
+      # committed <<<<<<< / >>>>>>> blocks into HANDOFF_LOG.md. A real git
+      # conflict always emits BOTH a start marker (`<<<<<<< <label>`) and an
+      # end marker (`>>>>>>> <label>`); bare `=======` lines are legitimate
+      # markdown content, so they are deliberately not checked here. This
+      # step runs first so it fails fast before any install/build work.
+      - name: Guard — no merge-conflict markers in tracked files
+        run: |
+          if git grep -nE '^(<<<<<<< |>>>>>>> )' -- .; then
+            echo "::error::Merge-conflict markers found in tracked files — resolve the conflict before committing."
+            exit 1
+          fi
+          echo "OK: no conflict markers in tracked files."
+
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
