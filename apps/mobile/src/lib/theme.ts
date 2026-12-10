@@ -1,14 +1,42 @@
-export const COLORS = {
-  bg: '#FAF8F5',
+/**
+ * Mobile design tokens aligned with docs/design/DESIGN_LANGUAGE.md (Ink & Teal,
+ * DES-03). Preserves the `COLORS` / `RADII` / `SKELETON` / `formatMoney` surface
+ * consumed by all Expo screens while unifying palette, dark-mode semantic values,
+ * spacing, typography, and WCAG AA contrast helpers.
+ */
+
+export interface ThemePalette {
+  bg: string;
+  surface: string;
+  surfaceAlt: string;
+  ink: string;
+  inkMuted: string;
+  inkSoft: string;
+  primary: string;
+  primarySoft: string;
+  primaryTextOnBg: string;
+  accent: string;
+  border: string;
+  success: string;
+  successSoft: string;
+  warning: string;
+  warningSoft: string;
+  danger: string;
+  dangerSoft: string;
+}
+
+export const LIGHT_COLORS: ThemePalette = {
+  bg: '#FAFAFA',
   surface: '#FFFFFF',
-  surfaceAlt: '#F3EFEA',
-  ink: '#111315',
-  inkMuted: '#64748B',
-  inkSoft: '#475569',
-  primary: '#C85A32',
-  primarySoft: '#FCEEE8',
-  accent: '#1E293B',
-  border: '#E7E5E4',
+  surfaceAlt: '#F4F4F5',
+  ink: '#18181B',
+  inkMuted: '#52525B',
+  inkSoft: '#3F3F46',
+  primary: '#0F766E',
+  primarySoft: '#F0FDFA',
+  primaryTextOnBg: '#FFFFFF',
+  accent: '#18181B',
+  border: '#E4E4E7',
   success: '#15803D',
   successSoft: '#DCFCE7',
   warning: '#B45309',
@@ -17,24 +45,111 @@ export const COLORS = {
   dangerSoft: '#FEE2E2',
 };
 
+export const DARK_COLORS: ThemePalette = {
+  bg: '#09090B',
+  surface: '#111114',
+  surfaceAlt: '#18181B',
+  ink: '#FAFAFA',
+  inkMuted: '#A1A1AA',
+  inkSoft: '#D4D4D8',
+  primary: '#2DD4BF',
+  primarySoft: '#134E4A',
+  primaryTextOnBg: '#09090B',
+  accent: '#FAFAFA',
+  border: '#27272A',
+  success: '#4ADE80',
+  successSoft: '#052E16',
+  warning: '#FBBF24',
+  warningSoft: '#451A03',
+  danger: '#F87171',
+  dangerSoft: '#450A0A',
+};
+
+/** Default light palette export consumed across existing screens. */
+export const COLORS: ThemePalette = LIGHT_COLORS;
+
+export function getThemeColors(scheme: 'light' | 'dark' | null | undefined): ThemePalette {
+  return scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+}
+
+export const SPACING = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+} as const;
+
+export const TYPOGRAPHY = {
+  displaySize: 28,
+  headingSize: 20,
+  titleSize: 16,
+  bodySize: 14,
+  captionSize: 12,
+  microSize: 11,
+} as const;
+
 export const RADII = {
   sm: 8,
   md: 12,
   lg: 16,
   xl: 22,
   pill: 999,
-};
+} as const;
 
-/** Skeleton placeholder palette (pulsing gray blocks, Amazon-app style). */
+/** Skeleton placeholder palette aligned with Zinc light & dark surfaces. */
 export const SKELETON = {
-  base: '#E9E5E0',
+  base: '#E4E4E7',
+  darkBase: '#27272A',
   pulseFrom: 0.45,
   pulseTo: 0.9,
   pulseMs: 900,
 } as const;
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  JPY: '¥',
+};
+
 export function formatMoney(cents: number, currency = 'USD'): string {
-  const amount = (cents / 100).toFixed(2);
-  if (currency === 'USD') return `$${amount}`;
-  return `${currency} ${amount}`;
+  const safeCents = Number.isFinite(cents) ? cents : 0;
+  const code = (currency || 'USD').toUpperCase();
+  const negative = safeCents < 0;
+  const abs = Math.abs(safeCents);
+  const amount = code === 'JPY' ? Math.round(abs / 100).toString() : (abs / 100).toFixed(2);
+  const symbol = CURRENCY_SYMBOLS[code];
+  const formatted = symbol ? `${symbol}${amount}` : `${code} ${amount}`;
+  return negative ? `-${formatted}` : formatted;
+}
+
+function linearChannel(c: number): number {
+  const s = c / 255;
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+}
+
+/** Computes WCAG 2.1 contrast ratio between two #RRGGBB hex colors. */
+export function contrastRatio(hexA: string, hexB: string): number {
+  const parse = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '').trim();
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+      throw new Error(`Invalid 6-digit hex color: ${hex}`);
+    }
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  };
+  const lum = (hex: string) => {
+    const [r, g, b] = parse(hex);
+    return 0.2126 * linearChannel(r) + 0.7152 * linearChannel(g) + 0.0722 * linearChannel(b);
+  };
+  const l1 = lum(hexA);
+  const l2 = lum(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
 }

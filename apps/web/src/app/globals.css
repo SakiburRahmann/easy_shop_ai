@@ -166,6 +166,13 @@ body[data-sticky-buybar='on'] .ai-fab-anchor,
 body[data-sticky-buybar='on'] .compare-tray-anchor {
   bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
+/* DES-01: Desktop (>= 640px) renders Shop Guide in SiteHeader; suppress the
+   duplicate fixed FAB trigger while keeping the [role="dialog"] drawer visible. */
+@media (min-width: 640px) {
+  .ai-fab-anchor[aria-haspopup='dialog'] {
+    display: none;
+  }
+}
 
 /*
  * Motion system v2 — scroll-triggered reveals.
