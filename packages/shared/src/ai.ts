@@ -115,9 +115,23 @@ export const SellerAIAppliedChangeSchema = z.object({
   data: z.record(z.string(), z.unknown()).optional(),
 });
 
+/**
+ * A state-changing action the Seller Assistant AI PROPOSES but has not applied.
+ * Returned only for dry-run requests (`applyMutations: false`) so clients can
+ * render an explicit confirm step before mutations touch real rows
+ * (charter requirement: state-changing AI tools require user confirmation).
+ */
+export const SellerAIPlannedMutationSchema = z.object({
+  kind: z.enum(['ast_update', 'discount_create', 'product_create']),
+  summary: z.string(),
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+
 export const SellerAIResponseSchema = z.object({
   reply: z.string(),
   appliedChanges: z.array(SellerAIAppliedChangeSchema).default([]),
+  /** Present only in dry-run responses when the planner proposes mutations. */
+  plannedMutations: z.array(SellerAIPlannedMutationSchema).optional(),
   updatedDraftAst: z.unknown().optional(),
 });
 
@@ -128,3 +142,4 @@ export type StoreAISuggestedAction = z.infer<typeof StoreAISuggestedActionSchema
 export type StoreAIResponse = z.infer<typeof StoreAIResponseSchema>;
 export type SellerAIRequest = z.infer<typeof SellerAIRequestSchema>;
 export type SellerAIResponse = z.infer<typeof SellerAIResponseSchema>;
+export type SellerAIPlannedMutation = z.infer<typeof SellerAIPlannedMutationSchema>;

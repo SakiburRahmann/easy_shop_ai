@@ -6,6 +6,7 @@ import {
   buildGoogleModelChain,
   classifyGoogleApiError,
   cooldownMsForGoogleError,
+  schemaShapeInstruction,
 } from './google-models.js';
 
 export class AIUnavailableError extends Error {
@@ -233,11 +234,17 @@ export class WorkersAIProvider implements AIProvider {
   async generateStructured(input: AIGenerateInput): Promise<AIGenerateResult> {
     const binding = this.binding();
 
+    // Schema instruction shows the ANSWER shape (a concrete example derived
+    // from the schema), never the raw schema JSON: at temperature 0.2 the
+    // fallback model sometimes completes a pasted schema TEMPLATE verbatim
+    // ({"type":"OBJECT","properties":{"reply":"<grounded answer>"},...}) — the
+    // content is correct but the wrapper defeats parseStructuredAiJson's reply
+    // extraction (GLM_1 production RCA 2026-12-10, soniclabs-audio
+    // [price-grounding]). Mimicking an example that IS the answer shape yields
+    // a usable object directly.
     const schemaNote =
       input.responseSchema && typeof input.responseSchema === 'object'
-        ? `\n\nYou MUST reply with a single valid JSON object that matches this JSON schema exactly and nothing else (no markdown fences, no commentary):\n${JSON.stringify(
-            input.responseSchema
-          )}`
+        ? schemaShapeInstruction(input.responseSchema)
         : '\n\nYou MUST reply with a single valid JSON object and nothing else (no markdown fences, no commentary).';
 
     const toolNote = input.tools?.length
