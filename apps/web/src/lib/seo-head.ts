@@ -126,7 +126,6 @@ export function useSeoHead(input: SeoHeadInput): void {
         else robotsEl.setAttribute('content', prevRobotsContent);
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, description, canonicalPath, robots, jsonLdJson, jsonLdId]);
 }
 
@@ -254,5 +253,103 @@ export function buildStoresJsonLd(stores: SeoStore[], opts: SeoStoresOptions = {
     '@type': 'ItemList',
     numberOfItems: typeof opts.total === 'number' && opts.total > 0 ? opts.total : stores.length,
     itemListElement,
+  };
+}
+
+
+export interface SeoStorePageInput {
+  slug: string;
+  name: string;
+  description?: string | null;
+  tagline?: string | null;
+  ogImage?: string | null;
+  coverUrl?: string | null;
+  ratingAvg?: number | null;
+  ratingCount?: number | null;
+  pageSlug?: string;
+  pageTitle?: string;
+  origin?: string;
+  faqItems?: Array<{ question: string; answer: string }>;
+}
+
+/**
+ * Build schema.org @graph JSON-LD for a storefront page: Store entity +
+ * BreadcrumbList (Home -> Stores -> Store [-> Subpage]) + optional FAQPage
+ * when the rendered page contains visible FAQ items.
+ */
+export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unknown> {
+  const origin = (input.origin || "https://easyshopai.pages.dev").replace(/\/+$/, "");
+  const slug = input.slug.trim();
+  const pageSlug = (input.pageSlug || "home").trim().toLowerCase() || "home";
+  const storeUrl = `${origin}/store/${encodeURIComponent(slug)}`;
+  const pageUrl =
+    pageSlug === "home" ? storeUrl : `${storeUrl}/${encodeURIComponent(pageSlug)}`;
+  const description =
+    (input.description || input.tagline || "Explore products, live Store AI chat, and curated collections.").trim();
+  const image = (input.ogImage || input.coverUrl || "").trim();
+
+  const storeNode: Record<string, unknown> = {
+    "@type": "Store",
+    "@id": `${storeUrl}#store`,
+    name: input.name.trim() || slug,
+    description: description.slice(0, 500),
+    url: storeUrl,
+    ...(image ? { image: [image] } : {}),
+  };
+
+  if (
+    typeof input.ratingCount === "number" &&
+    input.ratingCount > 0 &&
+    typeof input.ratingAvg === "number" &&
+    input.ratingAvg > 0
+  ) {
+    storeNode.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: Math.min(5, Math.round(input.ratingAvg * 10) / 10),
+      reviewCount: input.ratingCount,
+    };
+  }
+
+  const breadcrumbs: Array<Record<string, unknown>> = [
+    { "@type": "ListItem", position: 1, name: "Marketplace", item: origin },
+    { "@type": "ListItem", position: 2, name: "Stores", item: `${origin}/stores` },
+    { "@type": "ListItem", position: 3, name: input.name.trim() || slug, item: storeUrl },
+  ];
+  if (pageSlug !== "home") {
+    const label = (input.pageTitle || pageSlug).trim();
+    breadcrumbs.push({
+      "@type": "ListItem",
+      position: 4,
+      name: label,
+      item: pageUrl,
+    });
+  }
+
+  const graph: Array<Record<string, unknown>> = [
+    storeNode,
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: breadcrumbs,
+    },
+  ];
+
+  const faqs = (input.faqItems ?? []).filter((f) => f.question.trim() && f.answer.trim());
+  if (faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      mainEntity: faqs.slice(0, 20).map((f) => ({
+        "@type": "Question",
+        name: f.question.trim(),
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: f.answer.trim(),
+        },
+      })),
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
   };
 }

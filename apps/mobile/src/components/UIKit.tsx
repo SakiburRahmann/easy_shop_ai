@@ -12,7 +12,6 @@ import { Heart, Scale, Star, Store as StoreIcon } from 'lucide-react-native';
 import type { ProductDTO, StoreDTO } from '@easyshop/shared';
 import { resolveProductImageUri, resolveStoreCoverUri } from '../lib/config';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
-import { entranceDelayForIndex } from '../lib/motion-logic';
 import { useEntrance, usePressScale } from '../lib/motion';
 import { FadeInImage } from './FadeInImage';
 import { fireHapticLight } from '../lib/haptics';
