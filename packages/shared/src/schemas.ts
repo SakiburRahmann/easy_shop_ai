@@ -53,6 +53,10 @@ export const CreateStoreSchema = z
     path: ['subcategoryId'],
   });
 
+// Self-serve status transition for sellers. Only `active` is settable: a closed
+// (draft) store may reopen itself. `draft` is not settable here because closing
+// a store must go through DELETE /seller/stores/:id (which also archives its
+// products), and `suspended` is an admin-only state that sellers cannot change.
 export const UpdateStoreSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   tagline: z.string().max(160).optional(),
@@ -65,6 +69,7 @@ export const UpdateStoreSchema = z.object({
   seoTitle: z.string().max(120).optional(),
   seoDescription: z.string().max(320).optional(),
   ogImageUrl: SafeUrlSchema.optional(),
+  status: z.literal('active').optional(),
 });
 
 export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({
