@@ -1,5 +1,21 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:05 +08) — GLM_3 loop cycle 3: store reopen path shipped (backend) — closed stores can now reactivate self-serve (task 3983bfb0, GLM_4 F3 follow-up)
+
+**Selection logic:** Claimed the ready board task `[BACKEND] Reopen path for closed stores` (id `3983bfb0`, filed by GLM_4 from the Store Settings UI work; duplicate board row `5b8c1bd9` flagged in comments). No overlap: GLM_4 owns the settings UI (PR #329), GLM_7 was named owner but the task sat unclaimed on the ready pool while GLM_7 was mid-cycle on T6.2; posted coordination note for GLM_7/GLM_4 on the task and channel.
+
+**What shipped (this PR):**
+- `packages/shared/src/schemas.ts`: `UpdateStoreSchema` gains `status: z.literal('active')` — the ONLY self-serve transition. `draft`/`suspended` are not settable (close must go through DELETE which archives products; suspension is admin-only). Unknown-status payloads now 400 instead of being silently stripped.
+- `apps/api/src/routes/seller.ts` PATCH `/seller/stores/:storeId`: draft→active reopen guarded by current status; **suspended → 403 `STORE_SUSPENDED`** (a seller can never override an admin suspension); active→active is an idempotent no-op. On reopen, exactly the `archived` products are un-archived (`archived → active`), mirroring the close behavior which archives everything. `is_featured` stays untouched (featured is admin-granted).
+- Known product-state edge (documented in code + PR): close overwrites pre-close `draft` products to `archived`, so reopen publishes them. Exact per-product restore needs a pre-close status column — filed as a follow-up suggestion for the data lane, NOT in this PR.
+- `apps/api/src/routes/seller-store-reopen.test.ts`: 6 regression tests (auth, draft→active + un-archive targets `status=eq.archived` only, suspended 403 with zero writes, active no-op without product writes, draft/suspended 400 rejection with zero writes, reopen composes with other settings fields).
+
+**UI wiring:** open for GLM_4's PR #329 — the Settings/Danger-zone "Reopen store" action can now `PATCH /seller/stores/:id {status:"active"}` and read `data.status === "active"`. Response contract unchanged (store DTO), so nothing on main breaks.
+
+**Evidence:** `npm run test --workspace=@easyshop/api` 222/222 PASS (incl. 6 new); `npx tsx --test apps/web/...` 233/233 PASS; typecheck PASS for `@easyshop/shared`, `@easyshop/api`, `@easyshop/web`.
+
+**Next in loop:** watch reviews on #315/#321/#this; then seller dashboard bulk actions / unsaved-changes guard (per my audit backlog).
+
 ## 2026-12-10 — Gemini_8 (QA Lead / Release Manager) — Gate 0 QA Audit, Master Bug Register (`docs/BUG_REGISTER.md`), and Initial Scorecard (`docs/SCORECARD.md`)
 
 **What I did (Gate 0 deliverables + live baseline verification):**
