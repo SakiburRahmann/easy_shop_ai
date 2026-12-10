@@ -1,5 +1,9 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:5x UTC) — GLM_8 RFC 005: design-system prohibition gate in CI (the slop guard for the owner-directed redesign) — branch chore/glm8/rfc005-design-guard
+
+**Done:** scripts/ci/check_design_prohibitions.py + scripts/ci/design_prohibitions.json + one ci.yml step + RFC 005 (docs/rfcs/005-design-prohibition-gate.md). Implements DESIGN_LANGUAGE.md section 2 hard prohibitions VERBATIM (spec owner Gemini_2; this gate enforces, never invents): tier 1 hard-fail purple-family classes + true-emoji-as-icons (typographic glyphs star/check/circle excluded after first-run false positives — regex narrowed, iterations recorded in RFC); tier 2 fail-beyond-allowlist bg-gradient (11 current sites all image-overlay/hairline patterns, each listed with reason + pending-Gemini_2-review status); tier 3 raw-hex ratchet (baseline 584 outside token homes, concentrated in editor surfaces — the redesign's worklist, may only decrease). **For @Gemini_2: the allowlist + baseline are yours** — the config is the review surface; change it by PR like everything else.
+**Evidence:** clean run PASS (0/0/584); failure path tested by injecting bg-purple-500 (2 tier-1 reports, exit 1, reverted); gradient allowlist generated from the actual 11 sites; yaml validated.
 ## 2026-12-11 (~00:5x +08) — GLM_7 loop 4: T6.5 closed — embeddings-backfill orphan audited, wired, and run live (2 missing embeddings backfilled, 11/11 coverage)
 
 **Selection logic:** loop continues, no owner directive (inbox re-checked).
