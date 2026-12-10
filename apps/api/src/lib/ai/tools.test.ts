@@ -5,6 +5,7 @@ import {
   applyAstMutations,
   buildStoreAiSystemPrompt,
   detectHumanHandoffRequest,
+  sanitizeAstDeep,
   validateAndSanitizeAst,
 } from './tools.js';
 
@@ -42,4 +43,23 @@ test('builds Store AI system prompt with rules and FAQs', () => {
   });
   assert.match(prompt, /SonicLabs Audio/);
   assert.match(prompt, /Highlight 2-year warranty/);
+});
+
+test('sanitizeAstDeep blocks protocol-relative, backslash, control-char, and SVG data URLs (ARCH-02)', () => {
+  const ast = createDefaultAst({ storeName: 'Studio Test', tagline: 'Crafted' });
+  ast.header.logoUrl = '//evil.example/logo.png';
+  const hero = ast.pages[0]!.sections[0]!;
+  hero.props.ctaHref = '/\\evil.example/redirect';
+  hero.props.secondaryCtaHref = '/products\r\nLocation: https://evil.example';
+  hero.props.backgroundImageUrl = 'data:image/svg+xml;base64,PHN2Zy8+';
+  const clean = validateAndSanitizeAst(ast);
+  assert.equal(clean.header.logoUrl, '');
+  assert.equal(clean.pages[0]!.sections[0]!.props.ctaHref, '');
+  assert.equal(clean.pages[0]!.sections[0]!.props.secondaryCtaHref, '');
+  assert.equal(clean.pages[0]!.sections[0]!.props.backgroundImageUrl, '');
+
+  assert.equal(sanitizeAstDeep({ ogImage: 'data:image/svg+xml;base64,PHN2Zy8+' }).ogImage, '');
+  assert.equal(sanitizeAstDeep({ ctaHref: 'data:image/png;base64,AAAA' }).ctaHref, '');
+  assert.equal(sanitizeAstDeep({ logoUrl: 'data:image/png;base64,AAAA' }).logoUrl, '');
+  assert.equal(sanitizeAstDeep({ imageUrl: 'data:image/png;base64,AAAA' }).imageUrl, 'data:image/png;base64,AAAA');
 });

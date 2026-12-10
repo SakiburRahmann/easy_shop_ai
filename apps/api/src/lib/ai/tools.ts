@@ -1,6 +1,9 @@
-import { PageBuilderASTSchema, type PageBuilderAST } from '@easyshop/shared';
-
-const SAFE_PROTOCOLS = new Set(['https:', 'http:']);
+import {
+  isSafeHttpOrRelativeUrl,
+  isSafeImageUrl,
+  PageBuilderASTSchema,
+  type PageBuilderAST,
+} from '@easyshop/shared';
 
 export function sanitizeText(value: unknown, maxLen = 4000): string {
   if (typeof value !== 'string') return '';
@@ -11,15 +14,37 @@ export function sanitizeText(value: unknown, maxLen = 4000): string {
     .slice(0, maxLen);
 }
 
+function hasUnsafeControlOrProtocolRelative(trimmed: string): boolean {
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return true;
+  if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return true;
+  return false;
+}
+
 export function sanitizeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
+  if (hasUnsafeControlOrProtocolRelative(trimmed)) return undefined;
+  if (!isSafeHttpOrRelativeUrl(trimmed)) return undefined;
   if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed;
   try {
-    const parsed = new URL(trimmed);
-    if (!SAFE_PROTOCOLS.has(parsed.protocol)) return undefined;
-    return parsed.toString();
+    return new URL(trimmed).toString();
+  } catch {
+    return undefined;
+  }
+}
+
+export function sanitizeImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (hasUnsafeControlOrProtocolRelative(trimmed)) return undefined;
+  if (!isSafeImageUrl(trimmed)) return undefined;
+  if (trimmed.startsWith('/') || trimmed.startsWith('#') || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  try {
+    return new URL(trimmed).toString();
   } catch {
     return undefined;
   }
@@ -33,7 +58,9 @@ export function sanitizeAstDeep<T>(value: T): T {
   const out: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
     if (typeof val === 'string') {
-      if (key.toLowerCase().includes('url') || key === 'href' || key === 'ogImage') {
+      if (key === 'imageUrl' || key.toLowerCase().includes('imageurl')) {
+        out[key] = sanitizeImageUrl(val) ?? '';
+      } else if (key.toLowerCase().includes('url') || key.toLowerCase().endsWith('href') || key === 'ogImage') {
         out[key] = sanitizeUrl(val) ?? '';
       } else {
         out[key] = sanitizeText(val);
