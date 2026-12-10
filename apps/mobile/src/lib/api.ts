@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ApiResponse, PaginatedMeta } from '@easyshop/shared';
 import { getSupabaseClient } from './supabase';
+import { mintGuestToken, mintIdempotencyKey } from './secure-random';
 
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL || 'https://easyshop-api.easyshop-api.workers.dev'
@@ -12,22 +13,15 @@ export const WEB_APP_URL = (
 
 const GUEST_TOKEN_KEY = 'easyshop_mobile_guest_token';
 
-function generateRandomId(): string {
-  const bytes = new Array<string>(16);
-  for (let i = 0; i < 16; i += 1) {
-    bytes[i] = Math.floor(Math.random() * 256)
-      .toString(16)
-      .padStart(2, '0');
-  }
-  return `${bytes.slice(0, 4).join('')}-${bytes.slice(4, 6).join('')}-${bytes
-    .slice(6, 8)
-    .join('')}-${bytes.slice(8, 10).join('')}-${bytes.slice(10).join('')}`;
-}
-
+/**
+ * Stable per-install guest identity. Existing tokens are returned unchanged
+ * (server-side conversations/carts key on this string — rotation would orphan
+ * them); fresh tokens are minted with expo-crypto entropy (audit D2, PR #295).
+ */
 export async function getOrCreateGuestToken(): Promise<string> {
   const existing = await AsyncStorage.getItem(GUEST_TOKEN_KEY);
   if (existing && existing.length >= 8) return existing;
-  const fresh = `guest_${generateRandomId()}`;
+  const fresh = mintGuestToken();
   await AsyncStorage.setItem(GUEST_TOKEN_KEY, fresh);
   return fresh;
 }
@@ -72,7 +66,7 @@ export async function apiRequest<T, M = PaginatedMeta>(
     : `${API_BASE_URL}/api/v1${path.startsWith('/') ? path : `/${path}`}`;
 
   const res = await fetch(url, { ...init, headers });
-  let json: ApiResponse<T, M> | null = null;
+  let json: ApiResponse<T, M>;
   try {
     json = (await res.json()) as ApiResponse<T, M>;
   } catch {
@@ -121,5 +115,5 @@ export const apiDelete = <T, M = PaginatedMeta>(path: string) =>
   apiRequest<T, M>(path, { method: 'DELETE' });
 
 export function createIdempotencyKey(): string {
-  return `idem_${Date.now().toString(36)}_${generateRandomId()}`;
+  return mintIdempotencyKey();
 }
