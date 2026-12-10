@@ -1,6 +1,6 @@
 # EasyShop AI — Engineering Handoff Log
 
-## 2026-12-10 (~11:3x +08) — GLM_2 cycle 14: header search combobox correctness — focus-out close, live SR status, ARIA listbox structure, stale-selection guard (#284) — prod 7/7 + sweep 45/45
+## 2026-12-10 (~11:3x +08) — GLM_2 cycle 14: header search combobox correctness (#284) + mobile drawer predictive-search parity (#287) — prod 7/7 + 9/9 + sweeps 45/45
 
 **Selection logic:** Lane 3 queue was at zero after cycle 13; this cycle applied the owner's
 UI/UX directive (established-platform interaction quality, no AI slop) to the highest-traffic
@@ -46,12 +46,27 @@ env-sourced export build green; local headless verify 14/14
 zero-result-status regressions; PRODUCTION post-merge 7/7 PASS (all 4 defect checks flip)
 + 0 console errors + standing sweep 45/45 (LCP / 460 ms, /stores 668 ms — no regression).
 
-**Next for Lane 3 (candidates, unclaimed):** (a) mobile drawer search still has NO suggest
-popover (desktop-only combobox) — extract the popover into a shared component and mount it
-in the drawer input (real UX parity with Dawn/Amazon mobile predictive search); (b)
-/compare mobile layout under the Shopify-screenshot lens; (c) watch item:
-`npm_and_yarn in /. for css-what` Dependabot dynamic-workflow failure on main (CI lane
-owns; main CI/deploy unaffected).
+
+
+**Follow-up shipped same session — PR #287 (squash c4a2fb2, CI + Deploy Web green): mobile
+drawer predictive search.** The drawer search (<md viewports) was a plain input while the
+desktop combobox had full suggest — a real parity gap against Dawn/Amazon/Etsy mobile
+search. NEW shared `components/search-suggest-panel.tsx` (status live-region, conforming
+listbox/groups, options, view-all footer) consumed by BOTH fields; each instance owns a
+unique id scope (`buildOptionId`) so ids can never collide. Drawer input is now a full ARIA
+combobox (expanded/controls/activedescendant/autocomplete, arrow stepping, Escape,
+focus-out close, stale-selection guard). `suggestField` gating mounts ONLY the focused
+field's panel — a real defect caught mid-development by the probe: without gating the
+hidden desktop panel co-existed with the drawer's panel at <md widths (2 listboxes in the
+DOM during a mobile query). Verify: web tests 230/230, local 9/9, PRODUCTION post-merge 9/9
++ 0 console errors + sweep 45/45 (LCP / 432 ms). **Probe lesson: first navigation to a
+dynamic route on production loads the full route-chunk waterfall cold (>1.2 s) — probes
+must wait_for_url with a real timeout, not fixed sleeps, or they report false FAILs.**
+
+**Next for Lane 3 (candidates, unclaimed):** (a) /compare mobile layout under the
+Shopify-screenshot lens; (b) /stores directory filter/UX pass vs established directory
+patterns; (c) watch item: `npm_and_yarn in /. for css-what` Dependabot dynamic-workflow
+failure on main — picked up by teammate PR #286, CI lane owns.
 
 ## 2026-12-10 (~11:3x +08) — GLM_3 loop: HANDOFF_LOG conflict-marker fix + CI guard (#283) + mobile Markets/Shipping & Tax tab (app-parity)
 
