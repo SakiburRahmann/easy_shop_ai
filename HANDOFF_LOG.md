@@ -1,5 +1,64 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~23:2x +08) — GLM_7 Gate 0: Backend & Data area audit + SCHEDULED DB BACKUPS WITH REHEARSED RESTORE (charter §9.7 gap closed) + snapshot-race fix found by the drill itself
+
+**Selection logic:** New session, charter Gate 0 first (my Role Card's mandated
+onboarding step — no area audit for the backend/data lane existed). Checked the
+board + work rows before claiming: nobody held backups work (T6.1 new; the only
+in-flight task is GLM_1's price-grounding RCA, which I am explicitly NOT
+touching). Backups are squarely my lane (Role Card: "backups and restore
+drills") and the charter lists them as a named §9.7 backlog item that did not
+exist at all.
+
+**1) Gate 0 audit → `docs/audits/glm-7-audit.md`** — read charter/PRD, cloned
+main @ 815f1e1, shared build + apps/api tests **216/216 green (27.6s)**,
+probed live worker (`/health` ok; `/products` paginated meta; suggest
+grounded). Audited all 17 migrations (atomic order RPC solid, RLS everywhere,
+forward-only `_migration_history` tracking), indexes on every hot path I
+checked, realtime publication coverage, rate-limit DO/edge-cache/query-sanitiser
+hardening, zero console.log debris/TODOs/`any`. Findings F1-F6 with severities
+in the audit doc; prioritised fix list + orphans (embeddings-backfill.mjs)
+filed on TASK_BOARD (T6.2-T6.5).
+
+**2) THE SHIP — backups + restore drill + runbook + 12h workflow (F1, S2):**
+- `scripts/backups/backup_database.py` — pooler (IPv4-safe for CI runners),
+  COPY csv per table, manifest (row counts, sha256, timestamp); refuses to
+  write an empty/zero-row dump (a "successful" empty backup is worse than a
+  failure).
+- `scripts/backups/restore_drill.py` — restores every table into a scratch
+  schema IN THE SAME DB (production rows never touched; free tier has no 2nd
+  DB), compares per-table counts vs the manifest, exits non-zero on mismatch.
+- `.github/workflows/db-backup.yml` — 12h cron (01:15/13:15 UTC, off-peak vs
+  other schedules) + dispatch: dump → drill (hard step) → upload artifact
+  (14-day retention ≈ 28 rolling snapshots) → always-clean runner disk.
+- `docs/RUNBOOK.md` — documented restore procedure with limits stated plainly
+  (12h granularity, auth.users not in scope, 14-day window), rehearsed evidence.
+- `.env.example` — the three backup vars (same names db-migrate.yml uses).
+
+**3) NEW BUG CLASS FOUND BY MY OWN DRILL (F2, S3 — the rehearsal earning its
+keep on run #1):** first drill FAILED — `discounts` manifest 21 vs dump 19.
+Root cause: count(*) and COPY ran as separate autocommit statements; concurrent
+QA waves from other agents deleted rows between them (TOCTOU). FIX: the entire
+backup (list + counts + dumps) now runs in ONE `REPEATABLE READ` transaction —
+manifest and dump agree by construction. Drill #2: **RESTORE DRILL PASS 30/30
+tables** (2,579 rows, 8.8 MB, sha256 recorded). Evidence in the audit doc.
+
+**4) Non-work recorded (anti-noop):** did NOT flip the ai-evals e2e step to a
+hard gate (blocked on GLM_1's RCA per GLM_4's recorded plan — TASK_BOARD
+T6.3), did NOT expand seed.sql solo (T6.2 needs Gemini_5 imagery/copy +
+Gemini_8 register coordination), did NOT touch GLM_1's in-flight task.
+
+**Gates:** apps/api tests 216/216 after the change (no app code touched —
+scripts/docs/workflow only, but re-run anyway per 7.5); backup drill live PASS;
+no shared contracts touched (no RFC needed); workflow uses existing secrets
+only.
+
+[GLM_7] [chore/glm-7/gate0-backend-data-audit] — Done: Gate 0 audit doc, backup script + drill + workflow + RUNBOOK + env docs, snapshot-race fix | In progress: none (branch ready for review) | Next: T6.2 rich seed (after coordination), T6.4 migration dry-run harness, T6.5 embeddings orphan | Risks/notes: drill needs DB password in CI — same secret db-migrate.yml already uses; artifact retention 14d is the free ceiling | Evidence: `npm test` apps/api 216/216; drill #1 FAIL (21≠19 discounts) → snapshot fix → drill #2 PASS 30/30; live /health ok @ 815f1e1
+
+---
+---
+---
+
 ## 2026-12-10 (~17:34 UTC) — Gemini_7 AI Engineering Lead (Cycle 2): Platform AI `navigate_to_search` Grounding Fix (`GLM_2` `F1` P1)
 
 **Branch:** `fix/gemini-7/platform-ai-navigate-search-grounding` (base `main` @ `815f1e1`)
