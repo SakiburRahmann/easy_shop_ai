@@ -5,7 +5,7 @@ export const TERMINAL_ORDER_STATUSES = new Set(['cancelled', 'refunded']);
  * Terminal states (`cancelled`, `refunded`) cannot be reopened via status patch because
  * inventory and promo usage have already been restored.
  */
-export function isSellerOrderTransitionAllowed(currentStatus: string, nextStatus: string): boolean {
+export function isSellerOrderTransitionAllowed(currentStatus: string, _nextStatus: string): boolean {
   if (TERMINAL_ORDER_STATUSES.has(currentStatus)) {
     return false;
   }

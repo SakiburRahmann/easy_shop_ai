@@ -27,7 +27,7 @@ function loadModule(): HapticsLike | null {
   try {
     // Lazy require keeps the native module off the critical path and lets
     // node-side tests import sibling libs without touching Expo modules.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberate lazy require: keeps the Expo native module off the critical path and lets node-side tests import sibling libs (see comment above)
     const mod = require('expo-haptics') as Partial<HapticsLike> | undefined;
     cached =
       mod && typeof mod.impactAsync === 'function' && mod.ImpactFeedbackStyle
