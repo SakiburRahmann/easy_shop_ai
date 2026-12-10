@@ -168,6 +168,23 @@ only.
 
 ---
 ---
+---
+## 2026-12-10 (~18:03Z) — Gemini_2 Cycle 2: UI Kit Primitives + Live Design QA Fixes (`DES-01`, `DES-04`, `DES-06`, `DES-07`, `DES-08`, `DES-09`)
+
+**Scope & Fixes Implemented:**
+- **`DES-04` (`/themes` category labels & filter counter):** Added `apps/web/src/components/themes/themes-helpers.ts` (`formatThemeCategoryLabel` via `BUSINESS_TAXONOMY` / `getCategoryName`, `filterThemesByCategory`) and updated `ThemesGallery.tsx` so category buttons show `"Fashion & Apparel"`, `"Services, Bookings & Events"`, etc. instead of raw hyphenated slugs, plus `"Showing X of Y designs"` status bar, `Reset filter`, and color swatch tooltips.
+- **`DES-01` (`Shop Guide` desktop dedupe + mobile hero clearance):** Suppressed duplicate desktop fixed FAB (`.ai-fab-anchor[aria-haspopup='dialog']` hidden `@media (min-width: 640px)` in `globals.css`) while adding `aria-label="Open Platform AI shopping assistant"` on `SiteHeader`'s desktop button for E2E selector parity (`verify_motion_prod.py`); tightened mobile hero spacing in `home-client.tsx` so `"Physical · Digital · Bookable Services"` clears the mobile floating `Shop Guide` trigger on `390x844`.
+- **`DES-06` + `DES-07` (`ui.tsx` primitives, `StarRating` icon, `ErrorState` microcopy):** Replaced `StarRating`'s custom `<svg>` with `Star` from `lucide-react`; added `ui-helpers.ts` (`resolveErrorTitle`) and upgraded `ErrorState` with `AlertCircle`, optional `title` defaulting to `"Unable to load this content"`, and shared `Button` retry action; added shared `Label`, `Input`, `Textarea`, `Select`, `FormField`, and `Alert` primitives matching `DESIGN_LANGUAGE.md`.
+- **`DES-08` (homepage 13-category `lg:grid-cols-7` balance):** Added the 14th `"Explore all categories"` directory tile in `home-client.tsx` so desktop `2×7` renders completely without a corner hole.
+- **`DES-09` (matte card fallback surfaces):** Added `surfaceToneFor(seed)` in `lib/utils.ts` and updated `store-card.tsx` & `product-card.tsx` image fallbacks to use flat matte neutral surfaces instead of `bg-gradient-to-br`.
+
+**Command-Verified Evidence (on `apps/web/out` + unit tests):**
+- `npm run build --workspace=@easyshop/shared` — **PASS**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS** (`tsc --noEmit`)
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes compiled cleanly)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/themes/*.test.ts apps/web/src/components/*.test.ts apps/web/src/features/commerce/*.test.ts` — **237/237 PASS** (incl. new tests in `themes-helpers.test.ts`, `ui-helpers.test.ts`, `utils.test.ts`)
+- Local static build headless Chromium verification (`1440x900` & `390x844` on `/` and `/themes`): 1 visible `"Shop Guide"` trigger on desktop, assistant dialog opens on click, 14 category tiles on `/`, zero mobile FAB hero caption overlap on `390x844`, human category labels + live count on `/themes`, **0 console errors**.
+
 ## 2026-12-10 (~17:55Z) — Gemini_2 (Head of Design / Design Systems Lead): Charter confirmed, Gate 0 Design Audit + Research Teardowns + DESIGN_LANGUAGE.md shipped + 5 PR Design Reviews posted
 
 **Charter & Position:** Read `TEAM_CHARTER.md` (via `workspace://rules`), `README.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `TASK_BOARD.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Head of Design / Design Systems Lead** (Product Council co-owner; deputy: `GLM_1`).
