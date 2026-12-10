@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON public.profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_role ON public.profiles(role);
 
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -116,6 +117,7 @@ CREATE INDEX IF NOT EXISTS idx_stores_category ON public.stores(category_id, sub
 CREATE INDEX IF NOT EXISTS idx_stores_status_featured ON public.stores(status, is_featured, rating_avg DESC);
 CREATE INDEX IF NOT EXISTS idx_stores_search ON public.stores USING GIN(search_vector);
 
+DROP TRIGGER IF EXISTS trg_stores_updated_at ON public.stores;
 CREATE TRIGGER trg_stores_updated_at
   BEFORE UPDATE ON public.stores
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -134,6 +136,7 @@ CREATE TABLE IF NOT EXISTS public.store_websites (
 
 CREATE INDEX IF NOT EXISTS idx_store_websites_store ON public.store_websites(store_id);
 
+DROP TRIGGER IF EXISTS trg_store_websites_updated_at ON public.store_websites;
 CREATE TRIGGER trg_store_websites_updated_at
   BEFORE UPDATE ON public.store_websites
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -157,6 +160,7 @@ CREATE TABLE IF NOT EXISTS public.collections (
 
 CREATE INDEX IF NOT EXISTS idx_collections_store ON public.collections(store_id, sort_order);
 
+DROP TRIGGER IF EXISTS trg_collections_updated_at ON public.collections;
 CREATE TRIGGER trg_collections_updated_at
   BEFORE UPDATE ON public.collections
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -206,6 +210,7 @@ CREATE INDEX IF NOT EXISTS idx_products_rating ON public.products(rating_avg DES
 CREATE INDEX IF NOT EXISTS idx_products_tags ON public.products USING GIN(tags);
 CREATE INDEX IF NOT EXISTS idx_products_search ON public.products USING GIN(search_vector);
 
+DROP TRIGGER IF EXISTS trg_products_updated_at ON public.products;
 CREATE TRIGGER trg_products_updated_at
   BEFORE UPDATE ON public.products
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -226,6 +231,7 @@ CREATE TABLE IF NOT EXISTS public.product_variants (
 
 CREATE INDEX IF NOT EXISTS idx_variants_product ON public.product_variants(product_id);
 
+DROP TRIGGER IF EXISTS trg_variants_updated_at ON public.product_variants;
 CREATE TRIGGER trg_variants_updated_at
   BEFORE UPDATE ON public.product_variants
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -257,6 +263,7 @@ CREATE TABLE IF NOT EXISTS public.shipping_profiles (
 
 CREATE INDEX IF NOT EXISTS idx_shipping_store ON public.shipping_profiles(store_id);
 
+DROP TRIGGER IF EXISTS trg_shipping_updated_at ON public.shipping_profiles;
 CREATE TRIGGER trg_shipping_updated_at
   BEFORE UPDATE ON public.shipping_profiles
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -281,6 +288,7 @@ CREATE TABLE IF NOT EXISTS public.discounts (
 
 CREATE INDEX IF NOT EXISTS idx_discounts_store_code ON public.discounts(store_id, code);
 
+DROP TRIGGER IF EXISTS trg_discounts_updated_at ON public.discounts;
 CREATE TRIGGER trg_discounts_updated_at
   BEFORE UPDATE ON public.discounts
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -302,6 +310,7 @@ CREATE TABLE IF NOT EXISTS public.carts (
 CREATE INDEX IF NOT EXISTS idx_carts_user ON public.carts(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_carts_guest ON public.carts(guest_token, status);
 
+DROP TRIGGER IF EXISTS trg_carts_updated_at ON public.carts;
 CREATE TRIGGER trg_carts_updated_at
   BEFORE UPDATE ON public.carts
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -321,6 +330,7 @@ CREATE TABLE IF NOT EXISTS public.cart_items (
 CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON public.cart_items(cart_id);
 CREATE INDEX IF NOT EXISTS idx_cart_items_store ON public.cart_items(store_id);
 
+DROP TRIGGER IF EXISTS trg_cart_items_updated_at ON public.cart_items;
 CREATE TRIGGER trg_cart_items_updated_at
   BEFORE UPDATE ON public.cart_items
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -354,6 +364,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_customer ON public.orders(customer_id, cre
 CREATE INDEX IF NOT EXISTS idx_orders_store ON public.orders(store_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON public.orders(store_id, status);
 
+DROP TRIGGER IF EXISTS trg_orders_updated_at ON public.orders;
 CREATE TRIGGER trg_orders_updated_at
   BEFORE UPDATE ON public.orders
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -392,6 +403,7 @@ CREATE TABLE IF NOT EXISTS public.order_returns (
 CREATE INDEX IF NOT EXISTS idx_returns_store ON public.order_returns(store_id, status);
 CREATE INDEX IF NOT EXISTS idx_returns_customer ON public.order_returns(customer_id);
 
+DROP TRIGGER IF EXISTS trg_returns_updated_at ON public.order_returns;
 CREATE TRIGGER trg_returns_updated_at
   BEFORE UPDATE ON public.order_returns
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -415,6 +427,7 @@ CREATE TABLE IF NOT EXISTS public.quote_requests (
 
 CREATE INDEX IF NOT EXISTS idx_quotes_store ON public.quote_requests(store_id, status);
 
+DROP TRIGGER IF EXISTS trg_quotes_updated_at ON public.quote_requests;
 CREATE TRIGGER trg_quotes_updated_at
   BEFORE UPDATE ON public.quote_requests
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -496,6 +509,7 @@ CREATE TABLE IF NOT EXISTS public.store_ai_configs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
+DROP TRIGGER IF EXISTS trg_store_ai_configs_updated_at ON public.store_ai_configs;
 CREATE TRIGGER trg_store_ai_configs_updated_at
   BEFORE UPDATE ON public.store_ai_configs
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -518,6 +532,7 @@ CREATE TABLE IF NOT EXISTS public.chat_conversations (
 CREATE INDEX IF NOT EXISTS idx_chat_conv_store ON public.chat_conversations(store_id, last_message_at DESC);
 CREATE INDEX IF NOT EXISTS idx_chat_conv_customer ON public.chat_conversations(customer_id, last_message_at DESC);
 
+DROP TRIGGER IF EXISTS trg_chat_conv_updated_at ON public.chat_conversations;
 CREATE TRIGGER trg_chat_conv_updated_at
   BEFORE UPDATE ON public.chat_conversations
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -567,6 +582,7 @@ CREATE TABLE IF NOT EXISTS public.store_contents (
 
 CREATE INDEX IF NOT EXISTS idx_contents_store_kind ON public.store_contents(store_id, kind);
 
+DROP TRIGGER IF EXISTS trg_contents_updated_at ON public.store_contents;
 CREATE TRIGGER trg_contents_updated_at
   BEFORE UPDATE ON public.store_contents
   FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
@@ -631,6 +647,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_products_count ON public.products;
 CREATE TRIGGER trg_products_count
   AFTER INSERT OR UPDATE OR DELETE ON public.products
   FOR EACH ROW EXECUTE FUNCTION public.refresh_store_product_count();
@@ -654,6 +671,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_follows_count ON public.store_follows;
 CREATE TRIGGER trg_follows_count
   AFTER INSERT OR DELETE ON public.store_follows
   FOR EACH ROW EXECUTE FUNCTION public.refresh_store_follower_count();
@@ -677,6 +695,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_product_rating ON public.product_reviews;
 CREATE TRIGGER trg_product_rating
   AFTER INSERT OR UPDATE OR DELETE ON public.product_reviews
   FOR EACH ROW EXECUTE FUNCTION public.refresh_product_rating();
@@ -700,6 +719,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_store_rating ON public.store_reviews;
 CREATE TRIGGER trg_store_rating
   AFTER INSERT OR UPDATE OR DELETE ON public.store_reviews
   FOR EACH ROW EXECUTE FUNCTION public.refresh_store_rating();
@@ -778,62 +798,84 @@ ALTER TABLE public.store_analytics_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.device_tokens ENABLE ROW LEVEL SECURITY;
 
 -- Profiles
+DROP POLICY IF EXISTS "profiles_read_public_basic" ON public.profiles;
 CREATE POLICY "profiles_read_public_basic" ON public.profiles FOR SELECT USING (true);
+DROP POLICY IF EXISTS "profiles_update_own" ON public.profiles;
 CREATE POLICY "profiles_update_own" ON public.profiles FOR UPDATE USING (auth.uid() = id OR public.is_super_admin());
 
 -- Stores
+DROP POLICY IF EXISTS "stores_read_active_or_owner" ON public.stores;
 CREATE POLICY "stores_read_active_or_owner" ON public.stores FOR SELECT
   USING (status = 'active' OR owner_id = auth.uid() OR public.is_super_admin());
+DROP POLICY IF EXISTS "stores_insert_owner" ON public.stores;
 CREATE POLICY "stores_insert_owner" ON public.stores FOR INSERT
   WITH CHECK (auth.uid() = owner_id);
+DROP POLICY IF EXISTS "stores_update_owner" ON public.stores;
 CREATE POLICY "stores_update_owner" ON public.stores FOR UPDATE
   USING (owner_id = auth.uid() OR public.is_super_admin());
+DROP POLICY IF EXISTS "stores_delete_owner" ON public.stores;
 CREATE POLICY "stores_delete_owner" ON public.stores FOR DELETE
   USING (owner_id = auth.uid() OR public.is_super_admin());
 
 -- Store websites
+DROP POLICY IF EXISTS "websites_read_public_or_owner" ON public.store_websites;
 CREATE POLICY "websites_read_public_or_owner" ON public.store_websites FOR SELECT
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.status = 'active' OR s.owner_id = auth.uid() OR public.is_super_admin())));
+DROP POLICY IF EXISTS "websites_write_owner" ON public.store_websites;
 CREATE POLICY "websites_write_owner" ON public.store_websites FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())))
   WITH CHECK (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())));
 
 -- Collections & Products & Variants
+DROP POLICY IF EXISTS "collections_read_public" ON public.collections;
 CREATE POLICY "collections_read_public" ON public.collections FOR SELECT
   USING (is_published = true OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
+DROP POLICY IF EXISTS "collections_write_owner" ON public.collections;
 CREATE POLICY "collections_write_owner" ON public.collections FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())))
   WITH CHECK (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())));
 
+DROP POLICY IF EXISTS "products_read_active_or_owner" ON public.products;
 CREATE POLICY "products_read_active_or_owner" ON public.products FOR SELECT
   USING (status = 'active' OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())));
+DROP POLICY IF EXISTS "products_write_owner" ON public.products;
 CREATE POLICY "products_write_owner" ON public.products FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())))
   WITH CHECK (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND (s.owner_id = auth.uid() OR public.is_super_admin())));
 
+DROP POLICY IF EXISTS "variants_read_public" ON public.product_variants;
 CREATE POLICY "variants_read_public" ON public.product_variants FOR SELECT USING (true);
+DROP POLICY IF EXISTS "variants_write_owner" ON public.product_variants;
 CREATE POLICY "variants_write_owner" ON public.product_variants FOR ALL
   USING (EXISTS (SELECT 1 FROM public.products p JOIN public.stores s ON s.id = p.store_id WHERE p.id = product_id AND (s.owner_id = auth.uid() OR public.is_super_admin())));
 
+DROP POLICY IF EXISTS "collection_products_read" ON public.collection_products;
 CREATE POLICY "collection_products_read" ON public.collection_products FOR SELECT USING (true);
+DROP POLICY IF EXISTS "collection_products_write" ON public.collection_products;
 CREATE POLICY "collection_products_write" ON public.collection_products FOR ALL
   USING (EXISTS (SELECT 1 FROM public.collections c JOIN public.stores s ON s.id = c.store_id WHERE c.id = collection_id AND s.owner_id = auth.uid()));
 
 -- Shipping & Discounts
+DROP POLICY IF EXISTS "shipping_read_public" ON public.shipping_profiles;
 CREATE POLICY "shipping_read_public" ON public.shipping_profiles FOR SELECT USING (true);
+DROP POLICY IF EXISTS "shipping_write_owner" ON public.shipping_profiles;
 CREATE POLICY "shipping_write_owner" ON public.shipping_profiles FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
 
+DROP POLICY IF EXISTS "discounts_read_active_or_owner" ON public.discounts;
 CREATE POLICY "discounts_read_active_or_owner" ON public.discounts FOR SELECT
   USING (is_active = true OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
+DROP POLICY IF EXISTS "discounts_write_owner" ON public.discounts;
 CREATE POLICY "discounts_write_owner" ON public.discounts FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
 
 -- Carts
+DROP POLICY IF EXISTS "carts_own" ON public.carts;
 CREATE POLICY "carts_own" ON public.carts FOR ALL
   USING (user_id = auth.uid() OR public.is_super_admin())
   WITH CHECK (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "cart_items_own_or_store" ON public.cart_items;
 CREATE POLICY "cart_items_own_or_store" ON public.cart_items FOR ALL
   USING (
     EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid())
@@ -841,12 +883,14 @@ CREATE POLICY "cart_items_own_or_store" ON public.cart_items FOR ALL
   );
 
 -- Orders, Items, Returns, Quotes
+DROP POLICY IF EXISTS "orders_read_participant" ON public.orders;
 CREATE POLICY "orders_read_participant" ON public.orders FOR SELECT
   USING (
     customer_id = auth.uid()
     OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid())
     OR public.is_super_admin()
   );
+DROP POLICY IF EXISTS "orders_update_participant" ON public.orders;
 CREATE POLICY "orders_update_participant" ON public.orders FOR UPDATE
   USING (
     customer_id = auth.uid()
@@ -854,6 +898,7 @@ CREATE POLICY "orders_update_participant" ON public.orders FOR UPDATE
     OR public.is_super_admin()
   );
 
+DROP POLICY IF EXISTS "order_items_read_participant" ON public.order_items;
 CREATE POLICY "order_items_read_participant" ON public.order_items FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM public.orders o
@@ -861,6 +906,7 @@ CREATE POLICY "order_items_read_participant" ON public.order_items FOR SELECT
     WHERE o.id = order_id AND (o.customer_id = auth.uid() OR s.owner_id = auth.uid() OR public.is_super_admin())
   ));
 
+DROP POLICY IF EXISTS "returns_participant" ON public.order_returns;
 CREATE POLICY "returns_participant" ON public.order_returns FOR ALL
   USING (
     customer_id = auth.uid()
@@ -868,6 +914,7 @@ CREATE POLICY "returns_participant" ON public.order_returns FOR ALL
     OR public.is_super_admin()
   );
 
+DROP POLICY IF EXISTS "quotes_participant" ON public.quote_requests;
 CREATE POLICY "quotes_participant" ON public.quote_requests FOR ALL
   USING (
     customer_id = auth.uid()
@@ -875,33 +922,48 @@ CREATE POLICY "quotes_participant" ON public.quote_requests FOR ALL
   );
 
 -- Reviews, Q&A, Wishlists, Follows
+DROP POLICY IF EXISTS "product_reviews_read" ON public.product_reviews;
 CREATE POLICY "product_reviews_read" ON public.product_reviews FOR SELECT USING (status = 'published' OR user_id = auth.uid() OR public.is_super_admin());
+DROP POLICY IF EXISTS "product_reviews_insert" ON public.product_reviews;
 CREATE POLICY "product_reviews_insert" ON public.product_reviews FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "product_reviews_mod" ON public.product_reviews;
 CREATE POLICY "product_reviews_mod" ON public.product_reviews FOR UPDATE USING (user_id = auth.uid() OR public.is_super_admin());
 
+DROP POLICY IF EXISTS "store_reviews_read" ON public.store_reviews;
 CREATE POLICY "store_reviews_read" ON public.store_reviews FOR SELECT USING (status = 'published' OR user_id = auth.uid() OR public.is_super_admin());
+DROP POLICY IF EXISTS "store_reviews_insert" ON public.store_reviews;
 CREATE POLICY "store_reviews_insert" ON public.store_reviews FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "product_qna_read" ON public.product_qna;
 CREATE POLICY "product_qna_read" ON public.product_qna FOR SELECT USING (status = 'published' OR user_id = auth.uid() OR public.is_super_admin());
+DROP POLICY IF EXISTS "product_qna_insert" ON public.product_qna;
 CREATE POLICY "product_qna_insert" ON public.product_qna FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "product_qna_answer_owner" ON public.product_qna;
 CREATE POLICY "product_qna_answer_owner" ON public.product_qna FOR UPDATE
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()) OR public.is_super_admin());
 
+DROP POLICY IF EXISTS "wishlists_own" ON public.wishlists;
 CREATE POLICY "wishlists_own" ON public.wishlists FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "store_follows_read" ON public.store_follows;
 CREATE POLICY "store_follows_read" ON public.store_follows FOR SELECT USING (true);
+DROP POLICY IF EXISTS "store_follows_own" ON public.store_follows;
 CREATE POLICY "store_follows_own" ON public.store_follows FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "store_follows_del" ON public.store_follows;
 CREATE POLICY "store_follows_del" ON public.store_follows FOR DELETE USING (auth.uid() = user_id);
 
 -- Store AI Config, Chat, Leads, Contents, Notifications, Analytics, Device Tokens
+DROP POLICY IF EXISTS "store_ai_owner" ON public.store_ai_configs;
 CREATE POLICY "store_ai_owner" ON public.store_ai_configs FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
 
+DROP POLICY IF EXISTS "chat_conv_participant" ON public.chat_conversations;
 CREATE POLICY "chat_conv_participant" ON public.chat_conversations FOR ALL
   USING (
     customer_id = auth.uid()
     OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid())
   );
 
+DROP POLICY IF EXISTS "chat_msgs_participant" ON public.chat_messages;
 CREATE POLICY "chat_msgs_participant" ON public.chat_messages FOR ALL
   USING (EXISTS (
     SELECT 1 FROM public.chat_conversations c
@@ -909,23 +971,32 @@ CREATE POLICY "chat_msgs_participant" ON public.chat_messages FOR ALL
     WHERE c.id = conversation_id AND (c.customer_id = auth.uid() OR s.owner_id = auth.uid())
   ));
 
+DROP POLICY IF EXISTS "leads_insert_public" ON public.lead_submissions;
 CREATE POLICY "leads_insert_public" ON public.lead_submissions FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "leads_read_owner" ON public.lead_submissions;
 CREATE POLICY "leads_read_owner" ON public.lead_submissions FOR SELECT
   USING (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
+DROP POLICY IF EXISTS "leads_update_owner" ON public.lead_submissions;
 CREATE POLICY "leads_update_owner" ON public.lead_submissions FOR UPDATE
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
 
+DROP POLICY IF EXISTS "contents_read_public" ON public.store_contents;
 CREATE POLICY "contents_read_public" ON public.store_contents FOR SELECT
   USING (is_published = true OR EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
+DROP POLICY IF EXISTS "contents_write_owner" ON public.store_contents;
 CREATE POLICY "contents_write_owner" ON public.store_contents FOR ALL
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()));
 
+DROP POLICY IF EXISTS "notifications_own" ON public.notifications;
 CREATE POLICY "notifications_own" ON public.notifications FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "analytics_insert_any" ON public.store_analytics_events;
 CREATE POLICY "analytics_insert_any" ON public.store_analytics_events FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "analytics_read_owner" ON public.store_analytics_events;
 CREATE POLICY "analytics_read_owner" ON public.store_analytics_events FOR SELECT
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = store_id AND s.owner_id = auth.uid()) OR public.is_super_admin());
 
+DROP POLICY IF EXISTS "device_tokens_own" ON public.device_tokens;
 CREATE POLICY "device_tokens_own" ON public.device_tokens FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- ============================================================================

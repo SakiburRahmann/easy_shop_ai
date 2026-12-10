@@ -20,5 +20,6 @@ GRANT SELECT (id, full_name, avatar_url, role, created_at) ON public.profiles TO
 -- the store owner keeps direct read access.
 -- ============================================================================
 DROP POLICY IF EXISTS "discounts_read_active_or_owner" ON public.discounts;
+DROP POLICY IF EXISTS "discounts_read_owner" ON public.discounts;
 CREATE POLICY "discounts_read_owner" ON public.discounts FOR SELECT
   USING (EXISTS (SELECT 1 FROM public.stores s WHERE s.id = discounts.store_id AND s.owner_id = auth.uid()));
