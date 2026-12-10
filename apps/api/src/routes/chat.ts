@@ -4,9 +4,9 @@ import {
   SendChatMessageSchema,
   StoreAIResponseSchema,
 } from '@easyshop/shared';
-import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
+import { createAIProvider } from '../lib/ai/provider.js';
 import { buildStoreAiSystemPrompt, detectHumanHandoffRequest } from '../lib/ai/tools.js';
-import { parseStructuredAiJson } from '../lib/ai-route-helpers.js';
+import { parseStructuredAiJson, isUsableStoreAiReply, looksLikeAiContextEcho, STORE_AI_EMPTY_REPLY_FALLBACK, STORE_AI_ERROR_REPLY } from '../lib/ai-route-helpers.js';
 import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
@@ -323,7 +323,12 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     }));
 
   let aiParsed = {
-    reply: 'I am forwarding your question to the store owner so they can help you directly.',
+    // Honest fallback (GLM_4 finding 2026-12-11): the old default claimed "I am
+    // forwarding your question to the store owner" even in the empty-reply path
+    // where NOTHING is forwarded and NO seller notification is sent — violating
+    // the Store AI's own rule 4 and the owner's anti-slop directive. See
+    // STORE_AI_EMPTY_REPLY_FALLBACK in lib/ai-route-helpers.ts.
+    reply: STORE_AI_EMPTY_REPLY_FALLBACK,
     escalated: false,
     escalationReason: undefined as string | undefined,
     citedProductIds: [] as string[],
@@ -337,19 +342,38 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
 
   try {
     const provider = createAIProvider(c.env);
-    const aiRes = await provider.generateStructured({
+    const buildInput = () => ({
       systemInstruction: liveContext,
       prompt: body.content,
       history,
       responseSchema: StoreAiStructuredSchema,
     });
-    const parsedRaw = parseStructuredAiJson(aiRes.text);
-    const raw = (parsedRaw ?? {}) as Record<string, any>;
-    if (!parsedRaw && aiRes.text && aiRes.text.trim()) {
-      raw.reply = aiRes.text.trim();
-    }
     const validProductIds = new Set((products ?? []).map((p) => p.id));
-    aiParsed.reply = String(raw.reply || aiParsed.reply);
+    let accepted: Record<string, any> | null = null;
+    // Bounded attempt loop: at most 2 generations (1 retry) per message. A
+    // generation is only accepted when it yields a usable, non-echo reply —
+    // degenerate generations (empty, unparsable, or a verbatim echo of the
+    // live context) are transient model behavior; retrying once usually
+    // recovers, and the honest fallback below never leaks or lies. Bounded
+    // to respect the owner's global AI-budget concern.
+    for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
+      const aiRes = await provider.generateStructured(buildInput());
+      let parsedRaw = parseStructuredAiJson(aiRes.text);
+      // Plain-text replies (model ignored the JSON schema) still become the
+      // reply — BUT never a verbatim echo of the live context (GLM_4 finding
+      // 2026-12-11: degraded generations sometimes echo STORE CATALOG / ACTIVE
+      // DISCOUNTS / instructions back to the customer, leaking wholesale-tier
+      // JSON, discount codes and internal prompts into the chat bubble).
+      if (!parsedRaw && aiRes.text && aiRes.text.trim() && !looksLikeAiContextEcho(aiRes.text)) {
+        parsedRaw = { reply: aiRes.text.trim() } as Record<string, any>;
+      }
+      const candidate = (parsedRaw ?? {}) as Record<string, any>;
+      if (isUsableStoreAiReply(candidate.reply) && !looksLikeAiContextEcho(String(candidate.reply))) {
+        accepted = candidate;
+      }
+    }
+    const raw = accepted ?? {} as Record<string, any>;
+    aiParsed.reply = accepted ? String(raw.reply).trim() : STORE_AI_EMPTY_REPLY_FALLBACK;
     aiParsed.escalated = Boolean(raw.escalated) && (aiConfig?.auto_escalate_on_uncertainty ?? true);
     aiParsed.escalationReason = typeof raw.escalationReason === 'string' ? raw.escalationReason : undefined;
     aiParsed.citedProductIds = Array.isArray(raw.citedProductIds)
@@ -368,10 +392,11 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     // conversation. Reply honestly, notify the seller, and stay in AI mode —
     // the next customer message self-heals once the provider recovers. Only
     // the seller's Take Over flips the mode.
-    aiParsed.reply =
-      err instanceof AIUnavailableError
-        ? 'I\u2019m having trouble answering right now and the store owner has been notified. Try again in a moment, or ask me something else.'
-        : 'I am forwarding your question to the store owner so they can help you directly.';
+    // GLM_4 fix 2026-12-11: BOTH error classes now get the same honest copy.
+    // A seller notification IS inserted below for both, so "the store owner
+    // has been notified" is true — the old non-availability variant claimed a
+    // "forwarding" handoff instead, which no takeover performs here.
+    aiParsed.reply = STORE_AI_ERROR_REPLY;
     aiParsed.escalated = false;
     aiParsed.escalationReason = undefined;
     try {
