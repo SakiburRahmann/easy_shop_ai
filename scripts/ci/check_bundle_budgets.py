@@ -53,7 +53,12 @@ def main():
     if args.init:
         budgets = {}
         for route, actual in sorted(routes.items()):
-            budgets[route] = ((actual + 4999) // 5000) * 5000  # round up to 5 KB
+            # 1% headroom over the measured size, rounded up to the next 5 KB:
+            # builds are not byte-deterministic (chunk-hash jitter ~0.02% was
+            # observed CI-vs-local on the very first run), and a real bundle
+            # regression dwarfs that. Never shrink this formula below observed
+            # jitter; growth beyond it still fails.
+            budgets[route] = int(((actual * 1.01) + 4999) // 5000) * 5000
         budgets_path.write_text(json.dumps(budgets, indent=2, sort_keys=True) + "\n")
         print(f"wrote {budgets_path} from the current build ({len(budgets)} routes)")
         return

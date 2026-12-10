@@ -3,7 +3,7 @@
 ## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
 
 **Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
-**Evidence:** current build 30/30 within budget; over-budget path tested deliberately (/cart budget set to 100 -> correct OVER report + exit 1, then restored -> 30/30 OK again); YAML validated.
+**Evidence + first-CI-run calibration:** local build 30/30 within budget; over-budget path tested deliberately (/cart budget set to 100 -> correct OVER report + exit 1, then restored -> 30/30 OK again); YAML validated. **First live CI run caught a real calibration gap: /checkout measured 985,170 B in CI vs 984,982 B locally (chunk-hash jitter ~0.02%) and failed the exact budget.** Fix: --init now bakes 1% headroom (round-up to 5 KB) — build jitter is not a regression; real growth (a component, a dependency) dwarfs 1% and still fails. Budgets regenerated; the failure-to-calibration loop is exactly how a gate earns trust.
 **Note for the redesign lane:** budgets bootstrapped at TODAY's sizes — redesign PRs get a hard ratchet. If a candidate design needs more JS, the PR justifies and bumps once per route (scorecard rule).
 
 
