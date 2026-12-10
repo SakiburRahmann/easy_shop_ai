@@ -328,7 +328,6 @@ export default function ComparePage() {
                   <Link href={`/product/${p.slug}`} className="block">
                     <div className="mb-3 aspect-[4/3] overflow-hidden rounded-lg bg-zinc-100">
                       {p.images[0] ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={p.images[0]}
                           alt={p.title}
@@ -489,7 +488,6 @@ function MobileCompareCard({
         <Link href={`/product/${p.slug}`} className="shrink-0" tabIndex={-1} aria-hidden={true}>
           <div className="aspect-square w-20 overflow-hidden rounded-lg bg-zinc-100">
             {p.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={p.images[0]}
                 alt={p.title}

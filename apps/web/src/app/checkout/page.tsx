@@ -9,6 +9,7 @@ import type { CartDTO, CartItemDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
+import { trackStorefrontEvent } from '@/lib/studio-api';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
 import {
   calculateCartNetPayableCents,
@@ -79,6 +80,7 @@ function CheckoutView() {
   const [slotBusyId, setSlotBusyId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+  const checkoutStartRef = useRef(false);
 
   const needsShipping = needsShippingAddress(cart.items);
   const selectedSaved = savedAddresses.find((address) => address.id === selectedAddressId) ?? null;
@@ -240,6 +242,19 @@ function CheckoutView() {
     // One key per checkout attempt: a retry after a lost response returns the
     // same orders instead of charging the shopper twice.
     if (!idempotencyKeyRef.current) idempotencyKeyRef.current = createIdempotencyKey();
+    // Funnel analytics (G0-2): checkout_start fires exactly once per real
+    // checkout attempt (all validation passed), once per store group. A retry
+    // on the same attempt reuses the idempotency key and does not re-emit.
+    if (!checkoutStartRef.current) {
+      checkoutStartRef.current = true;
+      for (const group of cart.stores) {
+        void trackStorefrontEvent({
+          storeId: group.store.id,
+          eventType: 'checkout_start',
+          path: '/checkout',
+        });
+      }
+    }
     setSubmitting(true);
     try {
       const orders = await submitCheckout({
@@ -250,6 +265,8 @@ function CheckoutView() {
         notes: notes.trim() || undefined,
       });
       idempotencyKeyRef.current = null;
+      // The attempt is over; a next checkout (fresh cart) starts a new funnel.
+      checkoutStartRef.current = false;
       clearStoredPromoCodes();
       if (shippingAddress && (addressMode === 'new' || savedAddresses.length === 0) && saveNewAddress) {
         await saveAddressToProfile(shippingAddress).catch(() => {

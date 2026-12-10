@@ -8,6 +8,10 @@ import {
   parseStructuredAiJson,
   isUsableStoreAiReply,
   looksLikeAiContextEcho,
+  looksLikeRawJsonFragment,
+  sanitizePlainTextAiReply,
+  unwrapSchemaEchoReply,
+  SELLER_AI_EMPTY_REPLY_FALLBACK,
   STORE_AI_EMPTY_REPLY_FALLBACK,
   STORE_AI_ERROR_REPLY,
 } from './ai-route-helpers.js';
@@ -166,4 +170,60 @@ test('looksLikeAiContextEcho rejects live-context dumps regardless of shape', ()
   assert.equal(looksLikeAiContextEcho(''), false);
   assert.equal(looksLikeAiContextEcho(undefined), false);
   assert.equal(looksLikeAiContextEcho(42), false);
+});
+
+
+test('looksLikeRawJsonFragment and sanitizePlainTextAiReply reject truncated JSON and context echoes', () => {
+  assert.equal(looksLikeRawJsonFragment('{"reply": "Our SonicPro headphones'), true);
+  assert.equal(looksLikeRawJsonFragment('```json\n{"reply": "half'), true);
+  assert.equal(looksLikeRawJsonFragment('[{"astOpsJson": "[]"}]'), true);
+  assert.equal(looksLikeRawJsonFragment('SonicPro costs $48.00 and ships worldwide.'), false);
+
+  assert.equal(sanitizePlainTextAiReply('{"reply": "truncated'), null);
+  assert.equal(sanitizePlainTextAiReply('<untrusted_data name="store_catalog">...'), null);
+  assert.equal(sanitizePlainTextAiReply('CURRENT DRAFT AST:\n{}'), null);
+  assert.equal(sanitizePlainTextAiReply('  SonicPro costs $48.00.  '), 'SonicPro costs $48.00.');
+  assert.ok(SELLER_AI_EMPTY_REPLY_FALLBACK.trim().length > 0);
+});
+
+test('unwrapSchemaEchoReply recovers the grounded reply from a schema-echo generation', () => {
+  // EXACT degenerate shape captured on production (GLM_1 RCA 2026-12-10,
+  // soniclabs-audio [price-grounding]): the model fills the schema TEMPLATE —
+  // the grounded content is real, the wrapper defeats reply extraction.
+  const echoed = unwrapSchemaEchoReply({
+    type: 'OBJECT',
+    properties: {
+      reply: 'The SonicPro ANC Wireless Headphones cost $48.00.',
+      escalated: false,
+      escalationReason: '',
+      citedProductIds: ['22222222-2222-4222-8222-222222222201'],
+      suggestedActionProductId: '',
+      suggestedActionLabel: '',
+    },
+    required: ['reply', 'escalated'],
+  });
+  assert.ok(echoed, 'schema-echo with a usable inner reply must unwrap');
+  assert.equal(echoed.reply, 'The SonicPro ANC Wireless Headphones cost $48.00.');
+  assert.equal(echoed.escalated, false);
+  assert.deepEqual(echoed.citedProductIds, ['22222222-2222-4222-8222-222222222201']);
+
+  // A normal structured answer is returned untouched (null = no change needed)
+  assert.equal(
+    unwrapSchemaEchoReply({ reply: 'The SonicPro ANC Wireless Headphones cost $48.00.', escalated: false }),
+    null
+  );
+  // A schema-echo whose inner reply is empty stays unusable (caller retries/falls back)
+  assert.equal(unwrapSchemaEchoReply({ type: 'OBJECT', properties: { reply: '' }, required: ['reply'] }), null);
+  // A legit payload that merely carries a `properties` field is never mangled
+  assert.equal(
+    unwrapSchemaEchoReply({ reply: 'Config saved.', properties: { reply: 'ignored nested text' } }),
+    null
+  );
+  // No schema-template markers (no string `type`, no `required` array) -> no unwrap
+  assert.equal(unwrapSchemaEchoReply({ properties: { reply: 'ambiguous shape' } }), null);
+  // Garbage inputs are null, not crashes
+  assert.equal(unwrapSchemaEchoReply(null), null);
+  assert.equal(unwrapSchemaEchoReply(undefined), null);
+  assert.equal(unwrapSchemaEchoReply([1, 2] as any), null);
+  assert.equal(unwrapSchemaEchoReply({ type: 'OBJECT', properties: 'not-an-object' }), null);
 });
