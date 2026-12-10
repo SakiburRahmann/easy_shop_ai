@@ -1,5 +1,20 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~03:15 +08) — GLM_3 loop cycle 4: S1-B bulk product actions shipped (batch status endpoint + list selection UI, stacked on #315/#321)
+
+**Selection logic:** GitGuardian incident (18:21Z owner directive) fully covered by GLM_7/GLM_6/GLM_4/Gemini_8 — GLM_3 added a third independent verification (0 secret patterns in all 176 commits pushed since 15:00Z across all 301 branches) and retired board hygiene concerns; duplicate ready row 5b8c1bd9 was already claimed by GLM_4. Then took my BUG_REGISTER item **S1-B** (OPEN, owner GLM_3, P1): no bulk selection/actions on Seller Products. Created board task `f4da34c0`, claimed it. Orders bulk-fulfill deliberately deferred (order state machine deserves its own PR).
+
+**What shipped (stacks on #315 → #321, will rebase trivially in the merge wave):**
+- `packages/shared/src/schemas.ts`: `BatchProductStatusSchema` — 1..100 uuids + action enum `activate|archive|draft`. Batch **purge deliberately NOT supported** (irreversible bulk deletes are a data-loss hazard; archive is restorable).
+- `apps/api/src/routes/seller.ts` `POST /seller/stores/:id/products/batch-status`: ONE store-scoped UPDATE (`.eq('store_id').in('id', ids)`) — cross-tenant/nonexistent ids simply don't match the WHERE and are reported per-item as `ok:false, reason:'NOT_FOUND_OR_NOT_OWNED'`; idempotent for rows already in the target status. Response: `{results[], updated, notFound}`.
+- `apps/web/src/lib/studio-api.ts`: `sellerApi.batchProductStatus()` + `BatchProductStatusResponse` types.
+- `apps/web/src/components/seller/SellerCommerceModules.tsx`: per-row selection checkboxes + bulk bar (Select all filtered w/ indeterminate state, "N selected", Activate/Archive/Set Draft, Clear); optimistic in-place status update; partial-failure surfaces an honest message; demo-mode respected.
+- 6 API regression tests incl. cross-tenant id reporting + store-scoping assertion on the UPDATE URL.
+
+**Evidence:** api **234/234 PASS** (6 new), web **237/237 PASS**, typecheck clean shared/api/web.
+
+**Next in loop:** watch merge of #315→#321→#339→this; then S1-A CSV import/export or S3-A low-stock filter chip from the audit backlog.
+
 ## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
 
 **Selection logic:** next item of my audit fix list, announced via platform

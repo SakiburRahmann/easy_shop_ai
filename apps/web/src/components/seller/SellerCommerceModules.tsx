@@ -575,6 +575,8 @@ export function ProductsModule({
   const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'physical' | 'digital' | 'service'>('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [showForm, setShowForm] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<null | 'activate' | 'archive' | 'draft'>(null);
   const filteredProducts = filterProducts(products, {
     query: productQuery,
     fulfillment: fulfillmentFilter,
@@ -919,6 +921,59 @@ export function ProductsModule({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to permanently delete product.');
+    }
+  };
+
+  // --- Bulk selection & actions (audit S1-B) ---
+  const visibleProductIds = filteredProducts.map((p) => p.id);
+  const allVisibleSelected =
+    visibleProductIds.length > 0 && visibleProductIds.every((id) => selectedProductIds.has(id));
+  const someVisibleSelected = visibleProductIds.some((id) => selectedProductIds.has(id));
+
+  const toggleProductSelected = (productId: string) => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleProductIds.forEach((id) => next.delete(id));
+      else visibleProductIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  const handleBulkStatus = async (action: 'activate' | 'archive' | 'draft') => {
+    if (selectedProductIds.size === 0) return;
+    setError(null);
+    setBulkBusy(action);
+    const ids = [...selectedProductIds];
+    try {
+      let notFound = 0;
+      if (!demoMode) {
+        const report = await sellerApi.batchProductStatus(store.id, ids, action);
+        notFound = report.notFound;
+      }
+      const targetStatus = action === 'activate' ? 'active' : action === 'archive' ? 'archived' : 'draft';
+      const touched = new Set(ids);
+      onProductsChange(
+        products.map((p) => (touched.has(p.id) ? { ...p, status: targetStatus as ProductDTO['status'] } : p)),
+      );
+      setSelectedProductIds(new Set());
+      if (notFound > 0) {
+        setError(
+          `${notFound} of ${ids.length} products could not be updated (not found in this store). The rest were updated.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update products.');
+    } finally {
+      setBulkBusy(null);
     }
   };
 
@@ -1520,6 +1575,62 @@ export function ProductsModule({
               </div>
             </div>
           ) : null}
+          {subtab === 'products' && filteredProducts.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-xs">
+              <label className="inline-flex items-center gap-1.5 font-medium text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = !allVisibleSelected && someVisibleSelected;
+                  }}
+                  onChange={toggleSelectAllVisible}
+                  aria-label="Select all filtered products"
+                  className="h-3.5 w-3.5 cursor-pointer accent-stone-900"
+                />
+                Select all
+              </label>
+              {selectedProductIds.size > 0 ? (
+                <>
+                  <span className="font-semibold text-stone-900" data-testid="bulk-selection-count">
+                    {selectedProductIds.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('activate')}
+                    className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'activate' ? 'Activating…' : 'Activate'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('archive')}
+                    className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'archive' ? 'Archiving…' : 'Archive'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('draft')}
+                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'draft' ? 'Saving…' : 'Set Draft'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => setSelectedProductIds(new Set())}
+                    className="rounded-lg px-2 py-1 font-medium text-zinc-500 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid gap-3">
           {products.length === 0 ? (
             <EmptyBox text="No products in this store yet. Click Add Product to publish your first listing." />
@@ -1532,6 +1643,13 @@ export function ProductsModule({
                 className="card-lift flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4"
               >
                 <div className="flex items-center gap-4 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={selectedProductIds.has(prod.id)}
+                    onChange={() => toggleProductSelected(prod.id)}
+                    aria-label={`Select ${prod.title}`}
+                    className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-stone-900"
+                  />
                   {prod.images[0] || store.coverUrl ? (
                     <img
                       src={prod.images[0] || store.coverUrl || ''}
