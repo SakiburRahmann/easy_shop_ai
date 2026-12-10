@@ -12,6 +12,7 @@ import {
   Cpu,
   HeartPulse,
   Home,
+  LayoutGrid,
   Palette,
   PawPrint,
   Shirt,
@@ -158,7 +159,7 @@ export default function HomeClient() {
           Contentful Paint is never delayed by motion (DESIGN.md §2.4). The
           old rise-in on the whole section delayed the LCP sample — removed. */}
       <section className="overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
-        <div className="grid grid-cols-1 items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
+        <div className="grid grid-cols-1 items-center gap-5 px-5 py-6 sm:gap-8 sm:px-10 sm:py-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
           <div className="lg:col-span-7">
             <p
               data-hero
@@ -170,14 +171,14 @@ export default function HomeClient() {
             <h1
               data-hero
               style={{ '--motion-delay': '70ms' } as React.CSSProperties}
-              className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:text-5xl sm:leading-[1.1]"
+              className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:mt-4 sm:text-5xl sm:leading-[1.1]"
             >
               Shop everything. Launch your own store in minutes.
             </h1>
             <p
               data-hero
               style={{ '--motion-delay': '140ms' } as React.CSSProperties}
-              className="mt-4 max-w-xl text-base text-zinc-300 sm:text-lg"
+              className="mt-3 max-w-xl text-sm text-zinc-300 sm:mt-4 sm:text-lg"
             >
               Discover independent brands, book services, buy wholesale, or build your own storefront
               with AI-guided merchandising and visual editing.
@@ -185,7 +186,7 @@ export default function HomeClient() {
             <div
               data-hero
               style={{ '--motion-delay': '210ms' } as React.CSSProperties}
-              className="mt-7 flex flex-wrap gap-3"
+              className="mt-5 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3"
             >
               <Link
                 href="/search"
@@ -279,6 +280,21 @@ export default function HomeClient() {
               </Reveal>
             );
           })}
+          {/* 14th balance tile fills the 2x7 desktop grid cleanly with zero orphan hole (DES-08). */}
+          <Reveal index={BUSINESS_TAXONOMY.length} className="h-full">
+            <Link
+              href="/search"
+              className="card-lift cat-tile group flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-4 text-center hover:border-accent hover:bg-accent-soft/40"
+            >
+              <span className="cat-icon flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-200/70 text-zinc-700 group-hover:bg-accent-soft group-hover:text-accent">
+                <LayoutGrid className="h-5 w-5" aria-hidden />
+              </span>
+              <span className="mt-2.5 text-xs font-semibold text-zinc-800 group-hover:text-accent">
+                Explore all categories
+              </span>
+              <span className="mt-1 text-[11px] text-zinc-500">Full catalog</span>
+            </Link>
+          </Reveal>
         </div>
       </section>
 

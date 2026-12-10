@@ -354,6 +354,7 @@ export function SiteHeader() {
             onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
             className="btn-motion hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 hover:border-ink hover:text-ink sm:inline-flex"
             title="Open Shop Guide assistant"
+            aria-label="Open Platform AI shopping assistant"
           >
             <Compass className="h-4 w-4 text-accent" aria-hidden />
             <span>Shop Guide</span>
