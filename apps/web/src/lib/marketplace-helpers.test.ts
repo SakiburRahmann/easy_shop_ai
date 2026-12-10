@@ -145,6 +145,8 @@ test('SEARCH_SORTS labels are unique and values match the API enum set', () => {
     [...values].sort(),
     ['best_selling', 'newest', 'price_asc', 'price_desc', 'relevance', 'top_rated']
   );
+});
+
 // normalizeStoreSort + normalizePageParam — /stores hostile-param hardening
 // (lane sweep cycle-2 findings, 2026-12-11).
 // ---------------------------------------------------------------------------

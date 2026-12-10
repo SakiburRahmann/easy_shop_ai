@@ -2447,7 +2447,7 @@ function StoreAssetPicker({
       <div className="flex items-center gap-3">
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
           {value ? (
-            // eslint-disable-next-line @next/next/no-img-element
+            // Remote asset preview URL; plain <img> avoids static-export optimization mismatch
             <img src={value} alt={`${label} preview`} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-400">
