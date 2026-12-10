@@ -134,3 +134,39 @@ export function shouldShowStickyBuyBar(
 ): boolean {
   return isMobileViewport && buyBoxBottomPx < 0;
 }
+
+/**
+ * Canonical /search sort values — the exact set the API validates
+ * (`MarketplaceSearchQuerySchema.sort`, packages/shared) plus their labels.
+ * Single source of truth for both the sort <select> options and URL-param
+ * normalization, so the UI and the API call can never drift apart.
+ */
+export const SEARCH_SORTS = [
+  { value: 'relevance', label: 'Relevance' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'best_selling', label: 'Best selling' },
+  { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' },
+  { value: 'top_rated', label: 'Highest rated' },
+] as const;
+
+export type SearchSort = (typeof SEARCH_SORTS)[number]['value'];
+
+/**
+ * Normalizes a `?sort=` URL param onto a value the API actually accepts.
+ *
+ * The API is server-authoritative: an unknown sort is a 400 (Zod enum), and
+ * that 400 is correct. But the /search client must never turn a hostile or
+ * stale URL into a LYING zero-result page — Amazon-style, an unrecognized
+ * sort falls back to the default ordering instead of erroring the search.
+ * Trim + lowercase first so `?sort=NEW` still behaves as its obvious intent;
+ * anything that still misses the allowlist (garbage, injection attempts,
+ * empty) falls back to 'relevance'.
+ */
+export function normalizeSearchSort(value: string | null | undefined): SearchSort {
+  const candidate = (value ?? '').trim().toLowerCase();
+  for (const s of SEARCH_SORTS) {
+    if (s.value === candidate) return s.value;
+  }
+  return 'relevance';
+}
