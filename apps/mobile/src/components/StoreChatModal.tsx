@@ -25,6 +25,12 @@ import {
   getStoreChatStarterPrompts,
   mergeConversationMessages,
 } from '../lib/chat-and-booking-helpers';
+import {
+  buildStoreChatCacheKey,
+  legacyStoreChatCacheKey,
+  parseStoreChatCache,
+  serializeStoreChatCache,
+} from '../lib/chat-cache';
 import { useEntrance } from '../lib/motion';
 import { getSupabaseClient } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -82,8 +88,28 @@ export function StoreChatModal({
   const [error, setError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
+  // The cache identity (store + user/guest) whose data currently occupies the
+  // component state. When it changes (sign-in/out or store switch while the
+  // modal stays mounted), the state is reset so one identity's conversation
+  // can never render inside another identity's view (audit D1, PR #295).
+  const lastCacheKeyRef = useRef<string | null>(null);
 
   const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
+
+  // Identity-scoped cache (audit D1, PR #295): the server keys conversations by
+  // customer_id (signed-in) or the device's stable guest token, so the offline
+  // cache must be namespaced the same way. A per-store key let one identity's
+  // history render inside another identity's chat view on the same device.
+  const cacheKey = buildStoreChatCacheKey(storeId, { userId: user?.id ?? null });
+
+  const persistCache = useCallback(
+    (conversationId: string | null, msgs: ChatMessageDTO[]) => {
+      void AsyncStorage.setItem(cacheKey, serializeStoreChatCache(conversationId, msgs)).catch(
+        () => {}
+      );
+    },
+    [cacheKey]
+  );
 
   const loadChat = useCallback(
     async (silent = false) => {
@@ -97,10 +123,7 @@ export function StoreChatModal({
         setConversation(data.conversation);
         if ((data.messages?.length ?? 0) > 0) {
           setMessages(data.messages);
-          void AsyncStorage.setItem(
-            `esai_chat_${storeId}`,
-            JSON.stringify({ messages: data.messages.slice(-100) })
-          ).catch(() => {});
+          persistCache(data.conversation.id, data.messages);
         }
         if (data.storeAiConfig?.personaName) {
           setPersonaName(data.storeAiConfig.personaName);
@@ -115,22 +138,31 @@ export function StoreChatModal({
         }
       }
     },
-    [visible, storeId]
+    [visible, storeId, persistCache]
   );
 
   useEffect(() => {
     if (!visible) return;
     setStatusNotice(null);
-    const cacheKey = `esai_chat_${storeId}`;
+    if (lastCacheKeyRef.current !== cacheKey) {
+      lastCacheKeyRef.current = cacheKey;
+      setMessages([]);
+      setConversation(null);
+      setSuggestedActions([]);
+    }
     void (async () => {
       try {
+        // Drop the pre-D1 per-store record when found: it can belong to a
+        // different identity, so it is never hydrated, only purged.
+        const legacyKey = legacyStoreChatCacheKey(storeId);
+        const legacy = await AsyncStorage.getItem(legacyKey);
+        if (legacy !== null) {
+          void AsyncStorage.removeItem(legacyKey).catch(() => {});
+        }
         const raw = await AsyncStorage.getItem(cacheKey);
-        if (raw) {
-          const cached = JSON.parse(raw) as { messages?: unknown[] };
-          const cachedMsgs = Array.isArray(cached.messages) ? cached.messages : [];
-          if (cachedMsgs.length > 0) {
-            setMessages((prev) => (prev.length > 0 ? prev : (cachedMsgs as typeof messages)));
-          }
+        const cached = parseStoreChatCache(raw);
+        if (cached && cached.messages.length > 0) {
+          setMessages((prev) => (prev.length > 0 ? prev : cached.messages));
         }
       } catch {}
     })();
@@ -139,7 +171,7 @@ export function StoreChatModal({
       void loadChat(true);
     }, 5000);
     return () => clearInterval(timer);
-  }, [visible, storeId, loadChat]);
+  }, [visible, storeId, cacheKey, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
@@ -197,10 +229,7 @@ export function StoreChatModal({
         setMessages((prev) => {
           const next = mergeConversationMessages(prev, returnedMsgs);
           if (next.length > 0) {
-            void AsyncStorage.setItem(
-              `esai_chat_${storeId}`,
-              JSON.stringify({ messages: next.slice(-100) })
-            ).catch(() => {});
+            persistCache(data.conversation.id, next);
           }
           return next;
         });
