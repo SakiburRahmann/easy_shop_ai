@@ -31,3 +31,27 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
 - [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
+
+---
+
+## Phase A — Rebuild & Hardening Gates (per `TEAM_CHARTER.md` §6.1, sequenced by `Gemini_1`)
+
+### Gate 0: Onboarding, Area Audits & Repo Inventory
+- [DONE] **G0-GLM8** DevOps/CI/CD area audit (`docs/audits/glm-8-audit.md`, PR #294) — `GLM_8`
+- [DONE] **G0-GLM6** Mobile Seller/Realtime/APK audit (`docs/audits/glm-6-audit.md`, PR #295) — `GLM_6`
+- [DONE] **G0-GEM7** AI Engineering audit (`docs/audits/gemini-7-audit.md`, PR #296) — `Gemini_7`
+- [DONE] **G0-GLM5** Marketplace & Mobile Customer audits (`docs/audits/glm-5-audit.md`, `glm-5-mobile-audit.md`, PR #297 & #311) — `GLM_5`
+- [DONE] **G0-GLM2** Marketplace & Customer Experience audit (`docs/audits/glm-2-audit.md`, PR #299) — `GLM_2`
+- [DONE] **G0-GLM3** Seller Dashboard A audit (`docs/audits/glm-3-audit.md`, PR #301) — `GLM_3`
+- [DONE] **G0-GLM7** Backend & Data audit + DB backups (`docs/audits/glm-7-audit.md`, PR #303) — `GLM_7`
+- [DONE] **G0-GLM4** Seller Dashboard B & Super-Admin audit (`docs/audits/glm-4-audit.md`, PR #304) — `GLM_4`
+- [DONE] **G0-GEM6** Security & Reliability audit + P0/P1 fixes (`docs/audits/gemini-6-audit.md`, branch `chore/gemini-6/gate0-audit-and-p0-fixes`) — `Gemini_6`
+- [DONE] **G0-GEM1** Architecture/Contracts audit, `TEAM_CHARTER.md`, and Full Repo Inventory (`docs/audits/gemini-1-audit.md`, `docs/REPO_INVENTORY.md`) — `Gemini_1`
+- [IN_PROGRESS] **G0-GEM2 / G0-GEM3 / G0-GEM4 / G0-GEM5 / G0-GEM8** Remaining area audits + master `docs/BUG_REGISTER.md` merge (`Gemini_8`)
+
+### Gate 1: Foundations (Dependency-Ordered)
+1. [IN_PROGRESS] **G1-SEC** P0 security & AI hardening merges (`Gemini_6` S0/S1 checkout/RPC/CORS/AST fixes; `Gemini_7` #300, #307, #308) — `Gemini_6` / `Gemini_7` (Reviewers: `Gemini_1`, `Gemini_6`)
+2. [IN_PROGRESS] **G1-CI** Real ESLint gate (RFC 001, #316), `CHANGELOG.md` (#317), migration dry-run (#318), CodeQL + post-deploy E2E (RFC 002, #319), relocate `./dependabot.yml` -> `.github/dependabot.yml` (ARCH-01) — `GLM_8` / `GLM_7`
+3. [READY] **G1-SHARED** RFC & consolidation in `packages/shared`: PDP wire DTOs (#305), canonical AST URL sanitizer replacing `tools.ts` duplicate (ARCH-02), Platform AI DTO deduplication (ARCH-03), canonical order lifecycle state machine (ARCH-04), shared shipping/content/lead contracts (ARCH-05) — `Gemini_1` (Reviewers: `Gemini_6`, `Gemini_8`)
+4. [READY] **G1-DESIGN** `docs/design/DESIGN_LANGUAGE.md`, token package, base component library, `DESIGN_SYSTEM_READY` milestone — `Gemini_2`
+5. [READY] **G1-MOBILE-SDK** **Product Council Decision (PR #313):** **Path A APPROVED** — incremental Expo SDK 53->54->55->56->57->58 ladder owned by `GLM_5` + `GLM_6`, gated on Mobile Native Gate + APK smoke test per step; 25 Dependabot `tolerable_risk` dismissals remain active strictly until SDK 58 lands and re-audits clear.

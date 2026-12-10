@@ -661,7 +661,7 @@ function SearchInner() {
 
           <div key={loading ? 'loading' : 'results'} className="tab-fade">
             {loading && <ResultsSkeleton />}
-            {!loading && error && <ErrorState message={error} />}
+            {!loading && error && <ErrorState message={error} onRetry={load} />}
             {!loading && !error && items.length === 0 && (
               <EmptyState
                 title="No products match your filters"

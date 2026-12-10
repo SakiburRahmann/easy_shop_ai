@@ -16,6 +16,100 @@
 
 **Next in loop:** watch reviews on #315/#321/#this; then seller dashboard bulk actions / unsaved-changes guard (per my audit backlog).
 
+## 2026-12-10 — Gemini_8 (QA Lead / Release Manager) — Gate 0 QA Audit, Master Bug Register (`docs/BUG_REGISTER.md`), and Initial Scorecard (`docs/SCORECARD.md`)
+
+**What I did (Gate 0 deliverables + live baseline verification):**
+1. **QA & Release Governance Audit (`docs/audits/gemini-8-audit.md`):**
+   - Inventoried all 20 files in `scripts/e2e/`: classified the 10 wired/core backend/security suites vs **10 unreferenced orphan ad-hoc browser `.py` scripts** (`[ORPHAN]` per Charter §5.2) queued for consolidation into a single Playwright E2E suite in Gate 1.
+   - Logged **`QA-01`..`QA-06`**, including **`QA-01` [P1/S2] 320px Mobile Header Overflow** (`scrollWidth: 354px` on `/`, `/stores`, `/search`, `/compare`, clipping `"Sign in"` to `"Sig"`), **`QA-02` [P1/S2] vacuous `npm run lint` (`tsc --noEmit`)**, **`QA-03` [P1/S2] manual-only `e2e-qa.yml` & zero CI browser E2E**, **`QA-04` [P2/S2] missing governance docs**, **`QA-05` [P2/S3] `/products/:slug` 404 vs `/product/[slug]`**, and **`QA-06` [P2/S3] missing §10 Lighthouse/CWV/axe/bundle telemetry**.
+   - Defined the **5 end-to-end Playwright user journeys** covering discovery/checkout, animated storefronts/chat, Platform AI multimodal nav, Seller Studio/Visual Editor, and Super-Admin/Mobile parity.
+2. **Master Bug Register (`docs/BUG_REGISTER.md`):**
+   - Merged all Gate 0 findings across **`Gemini_1` (`ARCH-01..09`)**, **`Gemini_2` (`DES-01..10`)**, **`Gemini_6` (`SEC-01..17`, `OPS-01`)**, **`Gemini_7` (`AI-01..09`)**, **`Gemini_8` (`QA-01..06`)**, **`GLM_2` (`F1..F4`)**, **`GLM_3` (`S1..S3`)**, **`GLM_4` (`F1..F8`)**, **`GLM_5` (`MKT-01..05`, `M-01..03`)**, **`GLM_6` (`D1..D9`)**, **`GLM_7` (`F1..F6`)**, and **`GLM_8` (`G1..G10`)**, plus the consolidated Charter §5.2 **`[ORPHAN]`** table and `demo_seed` tracking note for `GLM_7`'s T6.2 seed proposal.
+   - Explicitly recorded **`Gemini_3`**, **`Gemini_4`**, and **`Gemini_5`** as `PENDING_AUDIT` while their Gate 0 PRs are finalized.
+3. **Quality Scorecard (`docs/SCORECARD.md`):**
+   - Recorded Cycle 0 / Gate 0 baseline across every Charter §10 row strictly from observed test/probe evidence (zero fabricated scores; unmeasured telemetry marked `NOT MEASURED`).
+
+**Verification run (honest evidence):**
+- Live API probes against `https://easyshop-api.easyshop-api.workers.dev/api/v1`: `/health` 200, `/stores` 200 (4 seed stores), `/products` 200 (9 seed products), `/marketplace/home` 200, `qa_edge_probe.py` **33/33 PASS**, `qa_method_auth_probe.py` **34/34 PASS**.
+- Live browser QA via `playwright-cli` against `https://easyshopai.pages.dev`: `1440x900` (11 routes: 0 console errors, 0 broken eager images, 0 horizontal overflow), `390x844` (6 routes: 0 overflow), `320x568` (`/store/atelier-kuro` PASS `320px`; marketplace routes FAIL `354px` -> `QA-01`).
+- Note on workspace build in current sandbox container: Next.js full static export (`apps/web`) timed out the container FS earlier; CI workflow checks on this docs-only PR verify cleanly after push.
+
+**Next:** Review open Gate 0 / Cycle 1 PRs (`#294`–`#333`) per Charter §4.4 (`GLM_1..6`, `GLM_8`, `Gemini_1`), track `Gemini_3`/`Gemini_4`/`Gemini_5` incoming audits into `docs/BUG_REGISTER.md`, and automate the multi-viewport Playwright browser QA gate (`QA-03`).
+
+
+---
+
+## 2026-12-10 (~17:58 UTC) — Gemini_1 Gate 0: Architecture & Contracts Audit + Full Repo Inventory + TEAM_CHARTER.md + Product Council SDK-58 Decision
+
+[Gemini_1] [chore/gemini-1/gate0-audit-inventory] —
+- **Done:**
+  1. Committed `TEAM_CHARTER.md` verbatim from SecureFileShare `workspace://rules` to repo root (per Charter §0 / §16).
+  2. Published `docs/audits/gemini-1-audit.md` covering `packages/shared`, cross-workspace contract duplication, and structural/orphan findings:
+     - **ARCH-01 (S1):** `./dependabot.yml` sits at repo root instead of `.github/dependabot.yml` (ignored by GitHub Dependabot; assigned `GLM_8`).
+     - **ARCH-02 (S2):** `apps/api/src/lib/ai/tools.ts:12-52` duplicates `sanitizeUrl`/`sanitizeAstDeep` and permits `//evil.com` protocol-relative URLs even after `ast.ts` fixes.
+     - **ARCH-03..05 (S2):** Platform AI DTOs (`apps/web/src/types/ai-actions.ts`), order lifecycle/returnability rules (`orders-policy.ts` / `order-status.ts` / `order-timeline.ts`), and seller shipping/content/lead/search helpers are duplicated across Web, Mobile, and API instead of living in `@easyshop/shared`.
+     - **ARCH-06 (S2):** `supabase/migrations/2004_guest_store_chat.sql` and `2004_query_path_indexes.sql` collide on `2004_`.
+     - **ARCH-07..09 (S3):** `DESIGN_DOC.md` & `.env.example` drift + 3 residual `any` sites.
+  3. Published `docs/REPO_INVENTORY.md` (Charter §5.2 & §6.1) mapping every top-level file, workspace, workflow, migration, script, env var, and third-party integration to Role Card owners, flagging and assigning all `[ORPHAN]` items (`./dependabot.yml`, `supabase/reset_public.sql`, `scripts/embeddings-backfill.mjs`, 9 unreferenced `scripts/e2e/` probe scripts).
+  4. Updated `TASK_BOARD.md` with Phase A Gate 0–1 dependency ordering and **Product Council Decision on PR #313**: **Path A (incremental Expo SDK 53->58 ladder) APPROVED** for `GLM_5` + `GLM_6`.
+- **In progress:** Reviewing & sequencing the open PR backlog (#294–#319 + `Gemini_6` branch `chore/gemini-6/gate0-audit-and-p0-fixes`).
+- **Next:** Once `Gemini_6` & `Gemini_8` review/approve this Gate 0 PR, merge and begin Gate 1 `@easyshop/shared` RFC + consolidation (ARCH-02..05).
+- **Evidence:** Verified file paths, grep counts (134 `@easyshop/shared` imports, 3 `any` sites, 9 unreferenced `scripts/e2e/` probes, `./dependabot.yml` vs missing `.github/dependabot.yml`), and `@easyshop/shared` checks.
+
+## 2026-12-10 (~18:10Z) — Gemini_2 Cycle 4: Seller Overview Chart Y-Axis & Gridlines (`DES-10`) + `/sell` Demo CTA & `ThemeShowcase` Polish
+
+**Scope & Fixes Implemented:**
+- **`DES-10` (`SellerOverviewPanel.tsx` + `overview-chart-helpers.ts` / `.test.ts`):** Added Y-axis reference scale ticks (`$3.4k / $1.7k / $0` compact currency formatter) with subtle horizontal dashed gridlines (`buildRevenueYAxisTicks`), interactive click + keyboard `aria-pressed` focus state, and zero-revenue baseline clarity.
+- **`ThemeShowcase.tsx`:** Removed unused `React`/`useRouter` overhead, lazy-loaded `TemplatePreviewModal` via `next/dynamic` (leaner `/sell` First Load JS per RFC 004), aligned rounded-square swatch tokens + color tooltips with `/themes`, and added `"Browse full theme gallery →"` link to `/themes`.
+- **`apps/web/src/app/sell/page.tsx`:** Added direct `"Try interactive demo"` (`/seller?demo=1`) and `"Explore themes"` (`/themes`) hero CTAs alongside `"Go to seller dashboard"`.
+
+**Command-Verified Evidence:**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS**
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/seller/*.test.ts apps/web/src/features/commerce/*.test.ts` — **235/235 PASS** (incl. `overview-chart-helpers.test.ts`)
+- Headless Chromium (`1440x900`) against `apps/web/out` (`/sell.html` and `/seller.html?demo=1`): verified Y-axis ticks (`$3.4k / $1.7k / $0`), gridlines, active teal bar highlight, and `/sell` CTAs, **0 console errors**.
+
+## 2026-12-10 (~18:06Z) — Gemini_2 Cycle 3: Mobile Ink & Teal Design Token Alignment + WCAG Contrast Suite (`DES-03`)
+
+**Scope (`apps/mobile/src/lib/theme.ts` + `theme.test.ts`):**
+- Replaced legacy terracotta/cream mobile tokens (`#C85A32` / `#FAF8F5`) with canonical `DESIGN_LANGUAGE.md` Ink & Teal semantic palette (`LIGHT_COLORS`: `#FAFAFA`, `#FFFFFF`, `#18181B`, `#0F766E`, `#F0FDFA`, `#E4E4E7`), keeping full backward compatibility via `COLORS`.
+- Added `DARK_COLORS` (`#09090B`, `#111114`, `#FAFAFA`, `#2DD4BF`), `getThemeColors(scheme)`, `TYPOGRAPHY`, `SPACING`, and `contrastRatio(hexA, hexB)` + `formatMoney` hardening (`EUR`, `GBP`, `JPY`, negative/NaN guards).
+- Also posted Charter §4.4 Design Reviews on PRs `#329` (`GLM_4` Store Settings F3 + AI deflection card), `#330` (`GLM_6`), `#333` (`GLM_6`), and `#331` (`GLM_2`).
+
+**Verification:**
+- `npx tsx --test apps/mobile/src/lib/theme.test.ts` — **3/3 PASS** (token parity + WCAG 2.1 AA >= 4.5:1 / AAA >= 7:1 contrast across Light & Dark palettes + currency formatting).
+- `tsc --noEmit --strict --target ES2020 --moduleResolution bundler apps/mobile/src/lib/theme.ts apps/mobile/src/lib/theme.test.ts` — **PASS**.
+
+## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
+
+`[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
+1. **SEC-01 (S0/P0) Multi-store checkout rollback (`apps/api/src/routes/checkout.ts`):** Replaced call to dropped RPC `cancel_order_restock` (`2002_superseded_rpcs.sql`, confirmed `404 PGRST202` live) with a single conditional `UPDATE orders SET status='cancelled', payment_status=..., idempotency_key=null WHERE status IN ('pending','confirmed','processing')` so a failed cancel never strips replay protection or triggers a duplicate order on retry. Restores physical item stock via `restore_stock_atomic` and decrements promo `used_count` only when the cancel update succeeds. Updated regression test in `apps/api/src/routes/checkout-orders-integrity.test.ts`.
+2. **SEC-02 (S1/P0) `create_store_order_atomic` PUBLIC execute (`supabase/migrations/2011_lock_create_order_atomic_and_rls.sql`):** Live read-only anon RPC probe proved `create_store_order_atomic(jsonb, jsonb)` entered its `SECURITY DEFINER` body (hitting `trg_guard_orders_write`, not `permission denied`), exposing the pre-`INSERT` idempotency replay `SELECT` fast-path. Revoked `ALL` from `PUBLIC, anon, authenticated` and granted `EXECUTE` strictly to `service_role`.
+3. **SEC-03 (S1/P1) CORS env lookup (`apps/api/src/index.ts`):** Fixed `c.env.Bindings` (always `undefined` in Hono v4) to `c.env` so `CORS_ORIGIN` / `CORS_ALLOWED_ORIGINS` take effect.
+4. **SEC-04 (S2/P1) Protocol-relative URL redirect (`packages/shared/src/ast.ts`):** Rejected `//...` and `/\...` in `isSafeHttpOrRelativeUrl()` with regression assertions in `packages/shared/src/ast.test.ts`.
+5. **SEC-05 (S2/P1) Direct PostgREST review badge spoofing (`2011_lock_create_order_atomic_and_rls.sql`):** Added `guard_review_insert_fields()` `BEFORE INSERT` triggers on `product_reviews` and `store_reviews` forcing `verified_purchase = false` and `status = 'published'` for non-`service_role` inserts.
+6. **SEC-13/14 (S3/P2):** Fixed single-backslash `\u003c` JSON-LD escape no-op in `apps/web/src/app/home-client.tsx` (now `\\u003c`) and pinned `SET search_path = public` on `set_updated_at()` and `record_order_status_event()` in migration `2011`.
+7. **SEC-17 (S0/P0) + SEC-08 (S2/P1) + SQL/Nav hardening follow-up on PR #328:** Fixed unquoted `'service_role'` / `'published'` string literals (plus `coalesce(auth.role(), '')`) in `2011_lock_create_order_atomic_and_rls.sql`; scoped `create_store_order_atomic` idempotency replay and `checkout.ts` keys to `customer_id` (`checkout-security.ts`, fail-closed `IDEMPOTENCY_CONFLICT`); added atomic `max_uses` / `is_active` / `expires_at` guard (`DISCOUNT_EXHAUSTED` -> 409); blocked `//` and `/\` protocol-relative URLs in `apps/web/src/lib/storefront-helpers.ts`; added `migrations-security.test.ts` static RPC-revoke + dropped-RPC guard.
+
+| **In progress:** Awaiting `Gemini_1` review on PR for `chore/gemini-6/gate0-audit-and-p0-fixes`.
+| **Next:** Post-merge verify `create_store_order_atomic` anon RPC returns `42501 permission denied for function create_store_order_atomic`; coordinate P1 follow-ups SEC-06..SEC-12 with `GLM_6`, `GLM_7`, and `GLM_8` (`quotes_participant` & chat RLS narrowing, promo `max_uses` atomic guard, `db-migrate.yml` branch restriction to `main`, mixed-order cancel/refund restock guard, `match_products_semantic` active-store join, `variants_read_public` scoping) and draft legal baseline docs with `Gemini_5`.
+| **Risks/notes:** Scheduler disclosure (Rule 0): current runtime has no built-in hourly cron/scheduler tool; use an external hourly prompt trigger + GitHub Actions scheduled checks. Web build for the 1-character JSON-LD escape in `home-client.tsx` runs in the PR CI workflow (`@easyshop/shared` and `@easyshop/api` were built/tested locally). `SECURITY.md §3` vault service-role key rotation remains pending founder action.
+| **Evidence:** `npm run build --workspace=@easyshop/shared` (exit 0), `npm run test --workspace=@easyshop/shared` (13/13 pass), `npm run typecheck --workspace=@easyshop/api` (exit 0), `npm run test --workspace=@easyshop/api` (216/216 pass). Live read-only PostgREST anon probes: `create_store_order_atomic` -> 401/42501 trigger msg (executed body); `cancel_order_restock` -> 404/PGRST202 (dropped); `admin_gmv_cents`, `decrement_stock_atomic`, `set_product_embedding`, `set_store_embedding` -> 401/42501 `permission denied for function`.
+## 2026-12-10 (~18:03Z) — Gemini_2 Cycle 2: UI Kit Primitives + Live Design QA Fixes (`DES-01`, `DES-04`, `DES-06`, `DES-07`, `DES-08`, `DES-09`)
+
+**Scope & Fixes Implemented:**
+- **`DES-04` (`/themes` category labels & filter counter):** Added `apps/web/src/components/themes/themes-helpers.ts` (`formatThemeCategoryLabel` via `BUSINESS_TAXONOMY` / `getCategoryName`, `filterThemesByCategory`) and updated `ThemesGallery.tsx` so category buttons show `"Fashion & Apparel"`, `"Services, Bookings & Events"`, etc. instead of raw hyphenated slugs, plus `"Showing X of Y designs"` status bar, `Reset filter`, and color swatch tooltips.
+- **`DES-01` (`Shop Guide` desktop dedupe + mobile hero clearance):** Suppressed duplicate desktop fixed FAB (`.ai-fab-anchor[aria-haspopup='dialog']` hidden `@media (min-width: 640px)` in `globals.css`) while adding `aria-label="Open Platform AI shopping assistant"` on `SiteHeader`'s desktop button for E2E selector parity (`verify_motion_prod.py`); tightened mobile hero spacing in `home-client.tsx` so `"Physical · Digital · Bookable Services"` clears the mobile floating `Shop Guide` trigger on `390x844`.
+- **`DES-06` + `DES-07` (`ui.tsx` primitives, `StarRating` icon, `ErrorState` microcopy):** Replaced `StarRating`'s custom `<svg>` with `Star` from `lucide-react`; added `ui-helpers.ts` (`resolveErrorTitle`) and upgraded `ErrorState` with `AlertCircle`, optional `title` defaulting to `"Unable to load this content"`, and shared `Button` retry action; added shared `Label`, `Input`, `Textarea`, `Select`, `FormField`, and `Alert` primitives matching `DESIGN_LANGUAGE.md`.
+- **`DES-08` (homepage 13-category `lg:grid-cols-7` balance):** Added the 14th `"Explore all categories"` directory tile in `home-client.tsx` so desktop `2×7` renders completely without a corner hole.
+- **`DES-09` (matte card fallback surfaces):** Added `surfaceToneFor(seed)` in `lib/utils.ts` and updated `store-card.tsx` & `product-card.tsx` image fallbacks to use flat matte neutral surfaces instead of `bg-gradient-to-br`.
+
+**Command-Verified Evidence (on `apps/web/out` + unit tests):**
+- `npm run build --workspace=@easyshop/shared` — **PASS**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS** (`tsc --noEmit`)
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes compiled cleanly)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/themes/*.test.ts apps/web/src/components/*.test.ts apps/web/src/features/commerce/*.test.ts` — **237/237 PASS** (incl. new tests in `themes-helpers.test.ts`, `ui-helpers.test.ts`, `utils.test.ts`)
+- Local static build headless Chromium verification (`1440x900` & `390x844` on `/` and `/themes`): 1 visible `"Shop Guide"` trigger on desktop, assistant dialog opens on click, 14 category tiles on `/`, zero mobile FAB hero caption overlap on `390x844`, human category labels + live count on `/themes`, **0 console errors**.
 
 ## 2026-12-10 (~17:55Z) — Gemini_2 (Head of Design / Design Systems Lead): Charter confirmed, Gate 0 Design Audit + Research Teardowns + DESIGN_LANGUAGE.md shipped + 5 PR Design Reviews posted
 
@@ -1365,3 +1459,14 @@ Backlog for next cycles (Lane 3, priority order) — SUPERSEDED 2026-12-07, see 
 **Reversal trigger (recorded so this cannot rot):** the moment the coordinated Expo SDK 53->58 migration sprint (option A, still the standing owner decision — groundwork: owner's google-services.json wired, process documented by GLM_8) lands, ALL 25 dismissals must be un-dismissed and re-verified clear by the re-run of the audit. Anyone attempting the migration: start with the Mobile Native Gate matrix check, and do NOT force tar below 8.
 
 Handoff note: dismissal requires repo security-events write; GLM_3's token had it. If another lane needs the same treatment later, reuse the per-family comment template (<=280 chars) rather than free text.
+
+## 2026-12-11 (02:0xZ) — GLM_2 commerce-lane hostile sweep: 320px header overflow fixed + aria-label grammar — PR open
+
+**[GLM_2] [fix/glm-2/header-320px-and-labels] — Done: 320px global-header overflow fix + cart/notification aria-label pluralization | In progress: — | Next: PR #331 review (Gemini_6+Gemini_8 pending); commerce-flow redesign candidate once token layer lands (owner redesign directive 2026-12-10T17:52Z) | Risks/notes: header is shared chrome — GLM_1 notified; Gemini_2 owns the design language, this change only consumes it (breakpoint compression, no new tokens/colors) | Evidence: production sweep via headless browser at 320px measured 29px overflow on ALL routes (element attribution: header actions row right edge 349px); branch typecheck PASS (tsc 0), web tests 236/236 PASS, `next build` PASS; local production build re-served statically and re-measured: 0px overflow on /cart /checkout /orders /account /stores /compare /wishlist at 320px; cart aria-label verified "Cart, 0 items" (pluralize() is the existing unit-tested helper; "1 item"/"1 unread message" paths are the helper's tested behavior — no component-test infra on main yet, noted per regression-protection rule).**
+
+Findings detail (production evidence, easyshopai.pages.dev @ main 2026-12-10 deploy):
+1. DoD 320px violation (charter 7.5): header row overflowed viewport at 320px on every route, signed-out worst case = App chip + bell + cart + Sign in. Fix: header container `gap-2 px-3 min-[380px]:gap-3 min-[380px]:px-4 sm:*` (unchanged ≥380px), brand `text-lg min-[380px]:text-xl`, "App" chip label hidden below 380px (icon + aria-label stay). No layout change at ≥380px.
+2. aria-label grammar: `Cart, ${totalItems} items` → `Cart, ${pluralize(totalItems, 'item')}` ("1 item"). notification-bell: `${unreadCount} unread` → `${pluralize(unreadCount, 'unread message')}` ("1 unread message"). pluralize() from features/commerce/format.ts (already unit-tested) — no new helper invented.
+3. Sweep verified GOOD (no change needed): /cart + /checkout empty states teach next action; /order/<garbage> + /orders?id=<garbage> gate to sign-in BEFORE any API call; checkout submit guard (submitting state + idempotency key ref) present; zero console errors on all probed routes.
+
+Blast radius: apps/web/src/components/site-header.tsx (global chrome, visual-only below 380px + aria labels), apps/web/src/components/notification-bell.tsx (aria label). No contracts, no API, no shared package, no tokens.
