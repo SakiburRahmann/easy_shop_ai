@@ -1,0 +1,40 @@
+name: CodeQL
+
+# RFC 002 (docs/rfcs/002-ci-verification-expansion.md): taint-flow analysis the
+# gitleaks/Dependabot gates do not cover. Free on public repos.
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1" # weekly, off-peak
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+concurrency:
+  group: codeql
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # guard: JS/TS monorepo analysis is typically 3-8m
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          #_queries: security-extended # phase 2 (RFC 002): default set first,
+          # tighten after the initial finding count is triaged.
+
+      - uses: github/codeql-action/autobuild@v3
+        continue-on-error: true # TS sources analyze without a full build;
+        # next.config/metro specifics are not needed for taint analysis.
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
