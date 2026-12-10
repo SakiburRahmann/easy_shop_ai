@@ -134,3 +134,74 @@ export function shouldShowStickyBuyBar(
 ): boolean {
   return isMobileViewport && buyBoxBottomPx < 0;
 }
+
+/**
+ * Canonical /search sort values — the exact set the API validates
+ * (`MarketplaceSearchQuerySchema.sort`, packages/shared) plus their labels.
+ * Single source of truth for both the sort <select> options and URL-param
+ * normalization, so the UI and the API call can never drift apart.
+ */
+export const SEARCH_SORTS = [
+  { value: 'relevance', label: 'Relevance' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'best_selling', label: 'Best selling' },
+  { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' },
+  { value: 'top_rated', label: 'Highest rated' },
+] as const;
+
+export type SearchSort = (typeof SEARCH_SORTS)[number]['value'];
+
+/**
+ * Normalizes a `?sort=` URL param onto a value the API actually accepts.
+ *
+ * The API is server-authoritative: an unknown sort is a 400 (Zod enum), and
+ * that 400 is correct. But the /search client must never turn a hostile or
+ * stale URL into a LYING zero-result page — Amazon-style, an unrecognized
+ * sort falls back to the default ordering instead of erroring the search.
+ * Trim + lowercase first so `?sort=NEW` still behaves as its obvious intent;
+ * anything that still misses the allowlist (garbage, injection attempts,
+ * empty) falls back to 'relevance'.
+ */
+export function normalizeSearchSort(value: string | null | undefined): SearchSort {
+  const candidate = (value ?? '').trim().toLowerCase();
+  for (const s of SEARCH_SORTS) {
+    if (s.value === candidate) return s.value;
+  }
+  return 'relevance';
+/** Canonical /stores directory sort values — mirrors StoresDirectoryQuerySchema. */
+export const STORE_SORTS = [
+  'featured',
+  'top_rated',
+  'most_followed',
+  'best_selling',
+  'newest',
+] as const;
+
+export type StoreSort = (typeof STORE_SORTS)[number];
+
+/**
+ * Same hostile-param discipline as normalizeSearchSort, for /stores: the API
+ * 400s an unknown sort (correct server behavior), but the directory must not
+ * turn a stale/hostile URL into an error page. Unknown → 'featured'.
+ */
+export function normalizeStoreSort(value: string | null | undefined): StoreSort {
+  const candidate = (value ?? '').trim().toLowerCase();
+  for (const s of STORE_SORTS) {
+    if (s === candidate) return s;
+  }
+  return 'featured';
+}
+
+/**
+ * Normalizes a `?page=` URL param onto a positive integer: non-numeric,
+ * zero, negative and hostile values degrade to page 1 instead of a 400
+ * round-trip. Values beyond the result count stay legal — the API decides
+ * (server-authoritative) whether that is an empty page or an error.
+ */
+export function normalizePageParam(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  if (!/^[0-9]+$/.test(raw)) return '1'; // full-string digits only — '12abc' is page 1
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 ? String(n) : '1';
+}

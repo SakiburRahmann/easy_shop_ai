@@ -25,8 +25,19 @@ import {
   getStoreChatStarterPrompts,
   mergeConversationMessages,
 } from '../lib/chat-and-booking-helpers';
+import {
+  buildStoreChatCacheKey,
+  legacyStoreChatCacheKey,
+  parseStoreChatCache,
+  serializeStoreChatCache,
+} from '../lib/chat-cache';
 import { useEntrance } from '../lib/motion';
 import { getSupabaseClient } from '../lib/supabase';
+import {
+  isRealtimeDegraded,
+  isRealtimeLive,
+  resolveChatPollIntervalMs,
+} from '../lib/chat-polling';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
@@ -81,9 +92,32 @@ export function StoreChatModal({
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  // Audit D4: realtime channel health drives the polling fallback.
+  const [rtSubscribed, setRtSubscribed] = useState(false);
+  const [connDegraded, setConnDegraded] = useState(false);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
+  // The cache identity (store + user/guest) whose data currently occupies the
+  // component state. When it changes (sign-in/out or store switch while the
+  // modal stays mounted), the state is reset so one identity's conversation
+  // can never render inside another identity's view (audit D1, PR #295).
+  const lastCacheKeyRef = useRef<string | null>(null);
 
   const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
+
+  // Identity-scoped cache (audit D1, PR #295): the server keys conversations by
+  // customer_id (signed-in) or the device's stable guest token, so the offline
+  // cache must be namespaced the same way. A per-store key let one identity's
+  // history render inside another identity's chat view on the same device.
+  const cacheKey = buildStoreChatCacheKey(storeId, { userId: user?.id ?? null });
+
+  const persistCache = useCallback(
+    (conversationId: string | null, msgs: ChatMessageDTO[]) => {
+      void AsyncStorage.setItem(cacheKey, serializeStoreChatCache(conversationId, msgs)).catch(
+        () => {}
+      );
+    },
+    [cacheKey]
+  );
 
   const loadChat = useCallback(
     async (silent = false) => {
@@ -97,10 +131,7 @@ export function StoreChatModal({
         setConversation(data.conversation);
         if ((data.messages?.length ?? 0) > 0) {
           setMessages(data.messages);
-          void AsyncStorage.setItem(
-            `esai_chat_${storeId}`,
-            JSON.stringify({ messages: data.messages.slice(-100) })
-          ).catch(() => {});
+          persistCache(data.conversation.id, data.messages);
         }
         if (data.storeAiConfig?.personaName) {
           setPersonaName(data.storeAiConfig.personaName);
@@ -115,31 +146,54 @@ export function StoreChatModal({
         }
       }
     },
-    [visible, storeId]
+    [visible, storeId, persistCache]
   );
 
   useEffect(() => {
     if (!visible) return;
     setStatusNotice(null);
-    const cacheKey = `esai_chat_${storeId}`;
+    if (lastCacheKeyRef.current !== cacheKey) {
+      lastCacheKeyRef.current = cacheKey;
+      setMessages([]);
+      setConversation(null);
+      setSuggestedActions([]);
+    }
     void (async () => {
       try {
-        const raw = await AsyncStorage.getItem(cacheKey);
-        if (raw) {
-          const cached = JSON.parse(raw) as { messages?: unknown[] };
-          const cachedMsgs = Array.isArray(cached.messages) ? cached.messages : [];
-          if (cachedMsgs.length > 0) {
-            setMessages((prev) => (prev.length > 0 ? prev : (cachedMsgs as typeof messages)));
-          }
+        // Drop the pre-D1 per-store record when found: it can belong to a
+        // different identity, so it is never hydrated, only purged.
+        const legacyKey = legacyStoreChatCacheKey(storeId);
+        const legacy = await AsyncStorage.getItem(legacyKey);
+        if (legacy !== null) {
+          void AsyncStorage.removeItem(legacyKey).catch(() => {});
         }
-      } catch {}
+        const raw = await AsyncStorage.getItem(cacheKey);
+        const cached = parseStoreChatCache(raw);
+        if (cached && cached.messages.length > 0) {
+          setMessages((prev) => (prev.length > 0 ? prev : cached.messages));
+        }
+      } catch {
+        // cache read is best-effort; a corrupt entry is equivalent to no cache
+      }
     })();
     void loadChat(false);
+  }, [visible, storeId, loadChat]);
+
+  // Audit D4: polling is the FALLBACK transport, not a constant companion.
+  // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
+  // backoff; guest -> 5s (guests have no realtime by design, see chat-polling.ts).
+  useEffect(() => {
+    if (!visible) return;
+    const pollMs = resolveChatPollIntervalMs({
+      signedIn: Boolean(user),
+      realtimeSubscribed: rtSubscribed,
+    });
+    if (pollMs === 0) return;
     const timer = setInterval(() => {
       void loadChat(true);
-    }, 5000);
+    }, pollMs);
     return () => clearInterval(timer);
-  }, [visible, storeId, loadChat]);
+  }, [visible, storeId, cacheKey, user, rtSubscribed, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
@@ -166,10 +220,23 @@ export function StoreChatModal({
           void loadChat(true);
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        // Audit D4: realtime failures were previously swallowed — the poll kept
+        // running with no backoff and the customer never knew. Degrade loudly.
+        if (isRealtimeLive(status)) {
+          setRtSubscribed(true);
+          setConnDegraded(false);
+          void loadChat(true); // catch up on anything missed while offline
+        } else if (isRealtimeDegraded(status)) {
+          setRtSubscribed(false);
+          setConnDegraded(true);
+        }
+      });
 
     return () => {
       void supabase.removeChannel(channel);
+      setRtSubscribed(false);
+      setConnDegraded(false);
     };
   }, [visible, user, conversation?.id, loadChat]);
 
@@ -197,10 +264,7 @@ export function StoreChatModal({
         setMessages((prev) => {
           const next = mergeConversationMessages(prev, returnedMsgs);
           if (next.length > 0) {
-            void AsyncStorage.setItem(
-              `esai_chat_${storeId}`,
-              JSON.stringify({ messages: next.slice(-100) })
-            ).catch(() => {});
+            persistCache(data.conversation.id, next);
           }
           return next;
         });
@@ -333,6 +397,14 @@ export function StoreChatModal({
               <View style={styles.noticeBanner}>
                 <CheckCircle2 size={14} color={COLORS.success} />
                 <Text style={styles.noticeText}>{statusNotice}</Text>
+              </View>
+            ) : null}
+
+            {/* Audit D4: realtime is degraded — say so, quietly, no alarm copy. */}
+            {connDegraded ? (
+              <View style={styles.noticeBanner}>
+                <ActivityIndicator size="small" color={COLORS.inkMuted} />
+                <Text style={styles.noticeText}>Connection unstable — retrying…</Text>
               </View>
             ) : null}
 

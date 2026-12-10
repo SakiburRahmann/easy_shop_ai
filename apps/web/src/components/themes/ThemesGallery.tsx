@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+<<<<<<< HEAD
+import { useMemo, useState } from 'react';
+=======
+import React, { useMemo, useState } from 'react';
+>>>>>>> c010441 (fix(lint): clear all first-run lint errors (73 fixes, 0 errors remain))
 import dynamic from 'next/dynamic';
-import { Eye, Loader2 } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
 import {
-  LiveCardPlaceholder,
   LiveCardPreviewChip,
   LiveTemplateCardSlot,
   useLiveTemplateCards,
 } from '@/components/templates/useLiveTemplateCards';
+import { filterThemesByCategory, formatThemeCategoryLabel } from './themes-helpers';
 
 /**
  * Public /themes gallery (GLM_6 — owner directive 2026-12-09: themes are the
@@ -25,7 +29,7 @@ import {
 
 const TemplatePreviewModal = dynamic(
   () => import('@/components/editor/TemplatePreviewModal').then((m) => m.TemplatePreviewModal),
-  { ssr: false, loading: () => null }
+  { ssr: false, loading: () => null },
 );
 
 export interface ThemeGalleryItem {
@@ -53,10 +57,9 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
   }, [templates]);
 
   const filtered = useMemo(
-    () => (activeCategory === 'all' ? templates : templates.filter((t) => t.categoryId === activeCategory)),
-    [templates, activeCategory]
+    () => filterThemesByCategory(templates, activeCategory),
+    [templates, activeCategory],
   );
-
 
   const handlePreview = async (id: string) => {
     setLoadingId(id);
@@ -70,7 +73,11 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
 
   return (
     <>
-      <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter designs by category">
+      <div
+        className="mt-8 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Filter designs by category"
+      >
         {categories.map((cat) => {
           const active = cat === activeCategory;
           return (
@@ -85,13 +92,29 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                   : 'border border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50'
               }`}
             >
-              {cat === 'all' ? 'All designs' : cat.replace(/-/g, ' ')}
+              {formatThemeCategoryLabel(cat)}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 tabular-nums">
+        <span>
+          Showing {filtered.length} of {templates.length} designs
+          {activeCategory !== 'all' ? ` in ${formatThemeCategoryLabel(activeCategory)}` : ''}
+        </span>
+        {activeCategory !== 'all' && (
+          <button
+            type="button"
+            onClick={() => setActiveCategory('all')}
+            className="font-medium text-accent hover:text-accent-strong cursor-pointer"
+          >
+            Reset filter
+          </button>
+        )}
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((item) => (
           <article
             key={item.id}
@@ -100,8 +123,16 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
           >
             <div className="relative overflow-hidden rounded-t-lg">
               <div className="aspect-[16/9] overflow-hidden border-b border-zinc-100 bg-zinc-100">
-                <LiveTemplateCardSlot templateId={item.id} Card={cardsReady ? CardComponent : null} className="h-auto w-full">
+<<<<<<< HEAD
+                <LiveTemplateCardSlot
+                  templateId={item.id}
+                  Card={cardsReady ? CardComponent : null}
+                  className="h-auto w-full"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
+=======
+                <LiveTemplateCardSlot templateId={item.id} Card={cardsReady ? CardComponent : null} className="h-auto w-full">
+>>>>>>> c010441 (fix(lint): clear all first-run lint errors (73 fixes, 0 errors remain))
                   <img
                     src={item.previewImageUrl}
                     alt={`${item.name} storefront theme`}
@@ -111,7 +142,10 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                   />
                 </LiveTemplateCardSlot>
               </div>
-              <LiveCardPreviewChip onClick={() => handlePreview(item.id)} busy={loadingId === item.id} />
+              <LiveCardPreviewChip
+                onClick={() => handlePreview(item.id)}
+                busy={loadingId === item.id}
+              />
             </div>
             <div className="flex flex-1 flex-col space-y-1.5 p-4">
               <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
@@ -121,9 +155,21 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
               <h2 className="text-sm font-semibold text-zinc-900">{item.name}</h2>
               <p className="line-clamp-2 text-xs leading-relaxed text-zinc-600">{item.description}</p>
               <div className="mt-auto flex items-center gap-1.5 pt-2">
-                <span className="h-4 w-4 rounded border border-black/10" style={{ backgroundColor: item.palette.primary }} />
-                <span className="h-4 w-4 rounded border border-black/10" style={{ backgroundColor: item.palette.accent }} />
-                <span className="h-4 w-4 rounded border border-black/10" style={{ backgroundColor: item.palette.background }} />
+                <span
+                  className="h-4 w-4 rounded border border-black/10"
+                  title={`Primary palette color: ${item.palette.primary}`}
+                  style={{ backgroundColor: item.palette.primary }}
+                />
+                <span
+                  className="h-4 w-4 rounded border border-black/10"
+                  title={`Accent palette color: ${item.palette.accent}`}
+                  style={{ backgroundColor: item.palette.accent }}
+                />
+                <span
+                  className="h-4 w-4 rounded border border-black/10"
+                  title={`Background palette color: ${item.palette.background}`}
+                  style={{ backgroundColor: item.palette.background }}
+                />
                 <button
                   type="button"
                   onClick={() => handlePreview(item.id)}
