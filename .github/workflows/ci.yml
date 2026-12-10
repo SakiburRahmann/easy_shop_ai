@@ -90,6 +90,12 @@ jobs:
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || 'https://easyshopai.pages.dev' }}
         run: npm run build --workspace=@easyshop/web
 
+      # RFC 005 / DESIGN_LANGUAGE.md §2 hard prohibitions: the slop gate for
+      # the redesign (purple-family classes, emoji-as-icons, unlisted
+      # gradients, raw-hex growth past the ratchet baseline).
+      - name: Design prohibition gate (RFC 005)
+        run: python3 scripts/ci/check_design_prohibitions.py
+
       - name: Dry-run Worker bundle (apps/api)
         working-directory: apps/api
         run: npx wrangler deploy --dry-run --outdir=.wrangler-dist

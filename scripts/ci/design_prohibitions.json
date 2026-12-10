@@ -1,0 +1,49 @@
+{
+  "hex_baseline_outside_token_homes": 584,
+  "gradient_allowlist": {
+    "apps/web/src/components/product-detail.tsx:422": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/product-detail.tsx:455": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/product-detail.tsx:500": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/ui.tsx:270": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/store-card.tsx:89": {
+      "reason": "image-overlay legibility (from-black/xx over photos)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/app/compare/client.tsx:341": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/app/compare/client.tsx:502": {
+      "reason": "hairline divider (zinc fade)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2134": {
+      "reason": "image-overlay legibility (from-black/xx over photos)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:890": {
+      "reason": "image-overlay legibility (from-black/xx over photos)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/editor/ImagePickerModal.tsx:304": {
+      "reason": "image-overlay legibility (from-black/xx over photos)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    },
+    "apps/web/src/components/templates/TemplatePreview.tsx:215": {
+      "reason": "image-overlay legibility (from-black/xx over photos)",
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
+    }
+  }
+}
