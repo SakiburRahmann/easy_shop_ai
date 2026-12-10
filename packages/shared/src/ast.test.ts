@@ -20,6 +20,9 @@ test('createDefaultAst produces valid PageBuilderAST passing Zod schema', () => 
 
 test('XSS URLs like javascript: are rejected by SafeUrlSchema and AST', () => {
   assert.equal(isSafeHttpOrRelativeUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeHttpOrRelativeUrl('//evil.example/phish'), false);
+  assert.equal(isSafeHttpOrRelativeUrl('/\\evil.example/phish'), false);
+  assert.equal(isSafeHttpOrRelativeUrl('/stores/atelier'), true);
   assert.equal(isSafeHttpOrRelativeUrl('https://images.unsplash.com/photo-1'), true);
   const badStore = CreateStoreSchema.safeParse({
     name: 'Test Store',
@@ -67,4 +70,8 @@ test('composable elements and element_canvas section pass PageBuilderASTSchema a
     imageUrl: 'data:image/svg+xml;base64,PHN2Zz4=',
   });
   assert.equal(PageBuilderASTSchema.safeParse(ast).success, false);
+});
+
+test('isSafeHttpOrRelativeUrl rejects control characters in URLs', () => {
+  assert.equal(isSafeHttpOrRelativeUrl('/products\r\nLocation: https://evil.example'), false);
 });
