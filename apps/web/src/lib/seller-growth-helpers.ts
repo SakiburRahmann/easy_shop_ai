@@ -187,6 +187,23 @@ export function computeAnalyticsSummary(
   };
 }
 
+export interface ChatMetricsDTO {
+  totalConversations: number;
+  aiHandled: number;
+  humanOrEscalated: number;
+}
+
+/**
+ * AI deflection share of chat conversations, 0-100 (integer). Zero
+ * conversations means zero deflection, never a fake percentage.
+ */
+export function computeChatDeflectionPct(metrics: ChatMetricsDTO): number {
+  const total = Math.max(0, Math.round(Number(metrics?.totalConversations ?? 0)));
+  if (total === 0) return 0;
+  const aiHandled = Math.max(0, Math.min(total, Math.round(Number(metrics?.aiHandled ?? 0))));
+  return Math.round((aiHandled / total) * 100);
+}
+
 export function filterAgencyTemplates(
   templates: AgencyTemplate[],
   categoryId: string,

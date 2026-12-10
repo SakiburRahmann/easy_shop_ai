@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildStorefrontShareLink,
   computeAnalyticsSummary,
+  computeChatDeflectionPct,
   computeProductSharePct,
   computeSeoReadinessScore,
   countChatsByMode,
@@ -157,6 +158,7 @@ test('computeAnalyticsSummary computes AOV, peak day, and windowed series', () =
       checkoutStarts: 30,
       ordersCompleted: 10,
     },
+    chatMetrics: { totalConversations: 12, aiHandled: 9, humanOrEscalated: 3 },
     timeseries: [
       { date: 'Dec 01', revenueCents: 20000, orders: 2 },
       { date: 'Dec 02', revenueCents: 50000, orders: 5 },
@@ -180,4 +182,13 @@ test('filterAgencyTemplates, buildStorefrontShareLink, and getStoreInitials work
   assert.equal(fashion.every((t) => t.categoryId === 'fashion-apparel'), true);
   assert.equal(buildStorefrontShareLink('https://easyshopai.pages.dev/', '/atelier-kuro'), 'https://easyshopai.pages.dev/store/atelier-kuro');
   assert.equal(getStoreInitials({ name: 'Atelier Kuro' }), 'AK');
+});
+
+test('computeChatDeflectionPct is honest for zero conversations and clamps bad inputs', () => {
+  assert.equal(computeChatDeflectionPct({ totalConversations: 0, aiHandled: 0, humanOrEscalated: 0 }), 0);
+  assert.equal(computeChatDeflectionPct({ totalConversations: 47, aiHandled: 39, humanOrEscalated: 8 }), 83);
+  assert.equal(computeChatDeflectionPct({ totalConversations: 4, aiHandled: 1, humanOrEscalated: 3 }), 25);
+  assert.equal(computeChatDeflectionPct({ totalConversations: 10, aiHandled: 99, humanOrEscalated: 0 }), 100);
+  assert.equal(computeChatDeflectionPct({ totalConversations: 10, aiHandled: -5, humanOrEscalated: 15 }), 0);
+  assert.equal(computeChatDeflectionPct(undefined as unknown as { totalConversations: number; aiHandled: number; humanOrEscalated: number }), 0);
 });
