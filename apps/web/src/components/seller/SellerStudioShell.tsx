@@ -23,6 +23,7 @@ import {
   Percent,
   Plus,
   Search,
+  Settings,
   ShoppingBag,
   Sparkles,
   Store as StoreIcon,
@@ -49,6 +50,7 @@ import {
   MarketsShippingModule,
   OrdersModule,
   ProductsModule,
+  StoreSettingsModule,
 } from './SellerCommerceModules';
 import {
   AgenticAiModule,
@@ -73,6 +75,7 @@ export type SellerTab =
   | 'analytics'
   | 'notifications'
   | 'markets'
+  | 'settings'
   | 'agentic'
   | 'online-store';
 
@@ -97,6 +100,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'online-store', label: 'Online Store', group: 'channels', keywords: 'theme template storefront', icon: Paintbrush },
   { id: 'agentic', label: 'Agentic AI', group: 'channels', keywords: 'concierge persona rules faq', icon: Bot },
   { id: 'markets', label: 'Markets & Shipping', group: 'channels', keywords: 'tax shipping region delivery', icon: Globe },
+  { id: 'settings', label: 'Store Settings', group: 'channels', keywords: 'settings preferences brand name tagline description category currency logo cover close store', icon: Settings },
   { id: 'notifications', label: 'Notifications', group: 'channels', keywords: 'alerts inbox activity', icon: Bell },
 ];
 
@@ -269,6 +273,7 @@ export function SellerStudioShell({
           revenueCents30d: 0,
           ordersCount30d: 0,
           funnel: { pageViews: 0, productViews: 0, addToCarts: 0, checkoutStarts: 0, ordersCompleted: 0 },
+          chatMetrics: { totalConversations: 0, aiHandled: 0, humanOrEscalated: 0 },
           timeseries: [],
           topProducts: [],
         });
@@ -1108,6 +1113,17 @@ export function SellerStudioShell({
                       shipping={bundle.shipping}
                       demoMode={demoMode && !user}
                       onShippingChange={(shipping) => setBundle((prev) => (prev ? { ...prev, shipping } : prev))}
+                    />
+                  ) : null}
+
+                  {activeTab === 'settings' ? (
+                    <StoreSettingsModule
+                      key={activeStore.id}
+                      store={activeStore}
+                      demoMode={demoMode && !user}
+                      onStoreUpdate={(updated) =>
+                        setStores((prev) => prev.map((s) => (s.id === updated.id ? updated : s)))
+                      }
                     />
                   ) : null}
 

@@ -25,19 +25,21 @@ export interface ElementBlocksRendererProps {
 
 export function toVideoEmbedUrl(rawUrl: string): string | null {
   const clean = rawUrl.trim();
-  const ytMatch = clean.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  const directYt = clean.match(/^https:\/\/www\.youtube-nocookie\.com\/embed\/([A-Za-z0-9_-]{6,64})(?:\?.*)?$/);
+  if (directYt) {
+    return `https://www.youtube-nocookie.com/embed/${directYt[1]}`;
+  }
+  const directVimeo = clean.match(/^https:\/\/player\.vimeo\.com\/video\/(\d{1,16})(?:\?.*)?$/);
+  if (directVimeo) {
+    return `https://player.vimeo.com/video/${directVimeo[1]}`;
+  }
+  const ytMatch = clean.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,64})/);
   if (ytMatch) {
     return `https://www.youtube-nocookie.com/embed/${ytMatch[1]}`;
   }
-  const vimeoMatch = clean.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  const vimeoMatch = clean.match(/vimeo\.com\/(?:video\/)?(\d{1,16})/);
   if (vimeoMatch) {
     return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  }
-  if (
-    clean.startsWith('https://www.youtube-nocookie.com/embed/') ||
-    clean.startsWith('https://player.vimeo.com/video/')
-  ) {
-    return clean;
   }
   return null;
 }
@@ -409,6 +411,8 @@ export function ElementBlocksRenderer({
                       <iframe
                         src={embed}
                         title={el.content || 'Video'}
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
                         className="w-full h-full"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen

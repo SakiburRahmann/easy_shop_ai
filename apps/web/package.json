@@ -6,7 +6,8 @@
     "dev": "next dev -p 3000",
     "build": "NODE_ENV=production next build",
     "typecheck": "tsc --noEmit",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "find src -name '*.test.ts' -o -name '*.test.tsx' | xargs npx --yes tsx --test"
   },
   "dependencies": {
     "@easyshop/shared": "*",

@@ -1,15 +1,8 @@
-import type { ProductDTO } from '@easyshop/shared';
+import type { PdpQnaDTO, ProductDTO } from '@easyshop/shared';
 
-export interface ApiQnaRow {
-  id: string;
-  question: string;
-  answer: string | null;
-  answeredBy?: string | null;
-  answeredByAi?: boolean;
-  askedByName?: string;
-  createdAt: string;
-}
-
+// Presentational view-model for the PDP Q&A section. The wire contract lives
+// in @easyshop/shared (PdpQnaDTO) since Gate 0 F3 (GLM_2); this local type is
+// only what ProductDetail renders.
 export interface PdpMappedQuestion {
   id: string;
   question: string;
@@ -19,14 +12,15 @@ export interface PdpMappedQuestion {
   createdAt: string;
 }
 
-export function mapApiQnaToPdp(rows: ApiQnaRow[]): PdpMappedQuestion[] {
+export function mapApiQnaToPdp(rows: PdpQnaDTO[]): PdpMappedQuestion[] {
   return rows.map((q) => ({
     id: q.id,
     question: q.question,
     answer: q.answer ?? null,
-    answeredByAi:
-      typeof q.answeredByAi === 'boolean' ? q.answeredByAi : q.answeredBy === 'ai',
-    askedByName: q.askedByName,
+    // 'store_ai' is the value the DB CHECK constraint (and the API) uses for
+    // Store AI answers — an earlier version compared against 'ai', which
+    // never matched, so the "Store AI" badge could not render (Gate 0 F3).
+    answeredByAi: q.answeredBy === 'store_ai',
     createdAt: q.createdAt,
   }));
 }

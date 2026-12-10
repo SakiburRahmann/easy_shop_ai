@@ -1,0 +1,67 @@
+name: DB Backup
+
+# Charter §9.7 "Backups": the Supabase free tier has no point-in-time
+# recovery, so this workflow takes a scheduled logical dump of the public
+# schema and stores it as an Actions artifact (free tier), then rehearses a
+# restore in a scratch schema of the same database and fails loudly if the
+# dump cannot be reloaded. Never touches production rows.
+#
+# Cadence: every 12 hours (a free artifact retention window of 14 days then
+# keeps ~28 backups — the rolling history), plus manual dispatch.
+
+on:
+  schedule:
+    - cron: "15 1,13 * * *"  # 01:15 and 13:15 UTC (off-peak vs other schedules)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install driver
+        run: pip install --quiet "psycopg[binary]"
+
+      - name: Dump database (snapshot-consistent)
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_POOLER_HOST: ${{ secrets.SUPABASE_DB_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          python3 scripts/backups/backup_database.py --out backups
+          cat backups/*.manifest.json
+
+      - name: Rehearse restore (scratch schema, row counts must match)
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_POOLER_HOST: ${{ secrets.SUPABASE_DB_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          python3 scripts/backups/restore_drill.py backups/easyshop-db-*.manifest.json
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backups/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Clean workspace dumps (never leave DB data on runner disk)
+        if: always()
+        run: rm -rf backups
