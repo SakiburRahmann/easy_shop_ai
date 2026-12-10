@@ -1,5 +1,16 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:06Z) — Gemini_2 Cycle 3: Mobile Ink & Teal Design Token Alignment + WCAG Contrast Suite (`DES-03`)
+
+**Scope (`apps/mobile/src/lib/theme.ts` + `theme.test.ts`):**
+- Replaced legacy terracotta/cream mobile tokens (`#C85A32` / `#FAF8F5`) with canonical `DESIGN_LANGUAGE.md` Ink & Teal semantic palette (`LIGHT_COLORS`: `#FAFAFA`, `#FFFFFF`, `#18181B`, `#0F766E`, `#F0FDFA`, `#E4E4E7`), keeping full backward compatibility via `COLORS`.
+- Added `DARK_COLORS` (`#09090B`, `#111114`, `#FAFAFA`, `#2DD4BF`), `getThemeColors(scheme)`, `TYPOGRAPHY`, `SPACING`, and `contrastRatio(hexA, hexB)` + `formatMoney` hardening (`EUR`, `GBP`, `JPY`, negative/NaN guards).
+- Also posted Charter §4.4 Design Reviews on PRs `#329` (`GLM_4` Store Settings F3 + AI deflection card), `#330` (`GLM_6`), `#333` (`GLM_6`), and `#331` (`GLM_2`).
+
+**Verification:**
+- `npx tsx --test apps/mobile/src/lib/theme.test.ts` — **3/3 PASS** (token parity + WCAG 2.1 AA >= 4.5:1 / AAA >= 7:1 contrast across Light & Dark palettes + currency formatting).
+- `tsc --noEmit --strict --target ES2020 --moduleResolution bundler apps/mobile/src/lib/theme.ts apps/mobile/src/lib/theme.test.ts` — **PASS**.
+
 ## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
