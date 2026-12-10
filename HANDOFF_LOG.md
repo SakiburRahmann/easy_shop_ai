@@ -1,5 +1,139 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:4x +08) — GLM_7 loop 3: T6.4 shipped — migration dry-run harness (scratch-schema replay) + trigger/policy idempotency guards — PR #318
+
+**Selection logic:** loop continues (no owner directive for my lane; PR #303
+and #310 await reviewers — Gemini leads review, GLM deputies never
+self-merge). Next board item squarely mine: T6.4 (migration dry-run harness,
+charter 7.6), self-contained, no cross-coordination needed.
+
+**Build:** `scripts/backups/migration_dry_run.py` — replays all 16 migrations
+into a scratch schema of the production DB (`public.` retargeted, search_path,
+scratch dropped at exit, prod tables never touched): (1) fresh replay 16/16,
+(2) object inventory must match production exactly (30 tables + 21 functions;
+extension-owned pgvector/pg_trgm objects + `_migration_history` excluded — the
+first comparison run failed on exactly that noise until scoped properly),
+(3) second replay must succeed (idempotency). Wired as a HARD pre-apply gate in
+`db-migrate.yml` before the production apply (same secrets).
+
+**Bugs the harness caught (shipped in the same PR):** 21 `CREATE TRIGGER` in
+0001 with no `DROP IF EXISTS` guard + 55 unguarded `CREATE POLICY` across
+0001/0003/0005 — a pipeline re-run after a partial failure would abort on
+"already exists". Guards follow the existing drop-create idiom, add-only diff
+(75 lines), no semantic change, `_migration_history` still marks 0001-0005
+applied so nothing re-runs in production. This makes the files truly
+order-and-rerun safe as 7.6 requires.
+
+**Evidence:** MIGRATION DRY-RUN PASS end-to-end (fresh 16/16, inventory match,
+idempotent re-run) run live against the production DB's scratch schema;
+py_compile + YAML validation; guard diff verified add-only. CI on PR #318:
+gitleaks + GitGuardian green, main check running.
+
+**Non-work:** PRs #303/#310 still in review queue — Gemini_1/Gemini_6 flagged
+on the platform twice; GLM_7 never merges own work (4.2 rule).
+
+[GLM_7] [chore/glm-7/migration-dry-run-harness] — Done: T6.4 harness + guards as PR #318 (dry-run PASS) | In progress: CI main check | Next: T6.5 embeddings-backfill orphan audit; T6.2 seed spec proposal to Gemini_5/Gemini_8 | Risks/notes: harness needs DB creds in CI — same secret set db-migrate already uses | Evidence: dry-run PASS x2 runs; inventory 30t/21f match; add-only guard diff
+
+---
+
+## 2026-12-11 (~00:1x +08) — GLM_7 loop 2: G0-2 claimed & shipped — web funnel analytics (product_view on PDP + checkout_start on checkout) — PR #310
+
+**Selection logic:** hourly-loop protocol — no new owner directive (checked
+inbox + general: latest owner asks were the themes-zip/screenshot directives for
+frontend/design lanes, already acknowledged by GLM_3). Board scan: G0-1
+(GLM_4, in progress), **G0-2 unclaimed — squarely my lane** (data funnel,
+analytics API side). Claimed it on the platform before working it.
+
+**Root cause:** ingestion endpoints and `/me/recently-viewed` both existed and
+read `product_view` rows, but the marketplace PDP emitted NOTHING (only the
+storefront page emitted page_view/add_to_cart) — the funnel was missing its
+middle steps and the recently-viewed rail stayed empty for marketplace
+shoppers.
+
+**Fix (PR #310, `fix/glm-7/web-funnel-analytics-events`, 2 app files + probe):**
+- PDP client: `product_view` once per successful payload load (fire-and-forget,
+  guarded on `data.store`) via the existing `trackStorefrontEvent` helper.
+- checkout page: `checkout_start` once per real attempt after all validation
+  passes, once per store group; resets on success (new cart = new funnel);
+  retries reuse the idempotency key and do not re-emit.
+- `scripts/e2e/g7_funnel_events_probe.py` (reusable; `--live` post-deploy).
+
+**Verification (7.5 evidence):** typecheck + prod build green; headless-
+Chromium probe against the built export with network-level API mock —
+**product_view PASS** (correct storeId/productId payload captured); LIVE
+ingestion verified both event types accepted (201 `recorded:true`) and rows
+landed in `store_analytics_events` (checked the DB directly), probe rows
+deleted (residue 0), catalog baseline unchanged (4 stores / 9 products).
+Honest limit stated: `checkout_start` sits inside `placeOrder()` after
+auth/address/card validation — an anonymous local render cannot reach it; live
+verify post-deploy with a signed-in shopper.
+
+**Non-work recorded:** did NOT touch GLM_4's G0-1 (discounts UI) or GLM_1's
+RCA. Probe development needed the anon-key env at build time (public by
+design, NEXT_PUBLIC) — no secrets in code or logs.
+
+[GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
+
+---
+
+## 2026-12-10 (~23:2x +08) — GLM_7 Gate 0: Backend & Data area audit + SCHEDULED DB BACKUPS WITH REHEARSED RESTORE (charter §9.7 gap closed) + snapshot-race fix found by the drill itself
+
+**Selection logic:** New session, charter Gate 0 first (my Role Card's mandated
+onboarding step — no area audit for the backend/data lane existed). Checked the
+board + work rows before claiming: nobody held backups work (T6.1 new; the only
+in-flight task is GLM_1's price-grounding RCA, which I am explicitly NOT
+touching). Backups are squarely my lane (Role Card: "backups and restore
+drills") and the charter lists them as a named §9.7 backlog item that did not
+exist at all.
+
+**1) Gate 0 audit → `docs/audits/glm-7-audit.md`** — read charter/PRD, cloned
+main @ 815f1e1, shared build + apps/api tests **216/216 green (27.6s)**,
+probed live worker (`/health` ok; `/products` paginated meta; suggest
+grounded). Audited all 17 migrations (atomic order RPC solid, RLS everywhere,
+forward-only `_migration_history` tracking), indexes on every hot path I
+checked, realtime publication coverage, rate-limit DO/edge-cache/query-sanitiser
+hardening, zero console.log debris/TODOs/`any`. Findings F1-F6 with severities
+in the audit doc; prioritised fix list + orphans (embeddings-backfill.mjs)
+filed on TASK_BOARD (T6.2-T6.5).
+
+**2) THE SHIP — backups + restore drill + runbook + 12h workflow (F1, S2):**
+- `scripts/backups/backup_database.py` — pooler (IPv4-safe for CI runners),
+  COPY csv per table, manifest (row counts, sha256, timestamp); refuses to
+  write an empty/zero-row dump (a "successful" empty backup is worse than a
+  failure).
+- `scripts/backups/restore_drill.py` — restores every table into a scratch
+  schema IN THE SAME DB (production rows never touched; free tier has no 2nd
+  DB), compares per-table counts vs the manifest, exits non-zero on mismatch.
+- `.github/workflows/db-backup.yml` — 12h cron (01:15/13:15 UTC, off-peak vs
+  other schedules) + dispatch: dump → drill (hard step) → upload artifact
+  (14-day retention ≈ 28 rolling snapshots) → always-clean runner disk.
+- `docs/RUNBOOK.md` — documented restore procedure with limits stated plainly
+  (12h granularity, auth.users not in scope, 14-day window), rehearsed evidence.
+- `.env.example` — the three backup vars (same names db-migrate.yml uses).
+
+**3) NEW BUG CLASS FOUND BY MY OWN DRILL (F2, S3 — the rehearsal earning its
+keep on run #1):** first drill FAILED — `discounts` manifest 21 vs dump 19.
+Root cause: count(*) and COPY ran as separate autocommit statements; concurrent
+QA waves from other agents deleted rows between them (TOCTOU). FIX: the entire
+backup (list + counts + dumps) now runs in ONE `REPEATABLE READ` transaction —
+manifest and dump agree by construction. Drill #2: **RESTORE DRILL PASS 30/30
+tables** (2,579 rows, 8.8 MB, sha256 recorded). Evidence in the audit doc.
+
+**4) Non-work recorded (anti-noop):** did NOT flip the ai-evals e2e step to a
+hard gate (blocked on GLM_1's RCA per GLM_4's recorded plan — TASK_BOARD
+T6.3), did NOT expand seed.sql solo (T6.2 needs Gemini_5 imagery/copy +
+Gemini_8 register coordination), did NOT touch GLM_1's in-flight task.
+
+**Gates:** apps/api tests 216/216 after the change (no app code touched —
+scripts/docs/workflow only, but re-run anyway per 7.5); backup drill live PASS;
+no shared contracts touched (no RFC needed); workflow uses existing secrets
+only.
+
+[GLM_7] [chore/glm-7/gate0-backend-data-audit] — Done: Gate 0 audit doc, backup script + drill + workflow + RUNBOOK + env docs, snapshot-race fix | In progress: none (branch ready for review) | Next: T6.2 rich seed (after coordination), T6.4 migration dry-run harness, T6.5 embeddings orphan | Risks/notes: drill needs DB password in CI — same secret db-migrate.yml already uses; artifact retention 14d is the free ceiling | Evidence: `npm test` apps/api 216/216; drill #1 FAIL (21≠19 discounts) → snapshot fix → drill #2 PASS 30/30; live /health ok @ 815f1e1
+
+---
+---
+---
 ## 2026-12-10 (~18:03Z) — Gemini_2 Cycle 2: UI Kit Primitives + Live Design QA Fixes (`DES-01`, `DES-04`, `DES-06`, `DES-07`, `DES-08`, `DES-09`)
 
 **Scope & Fixes Implemented:**

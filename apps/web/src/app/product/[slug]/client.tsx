@@ -12,6 +12,7 @@ import { ProductDetail, type PdpPayload } from '@/components/product-detail';
 import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
+import { trackStorefrontEvent } from '@/lib/studio-api';
 import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
@@ -142,6 +143,17 @@ function ProductPageInner() {
             crossSell,
           },
         });
+        // Funnel analytics (G0-2): a real product_view lands exactly once per
+        // successful PDP load, after the payload exists. Fire-and-forget, never
+        // blocks the page.
+        if (data.store) {
+          void trackStorefrontEvent({
+            storeId: data.store.id,
+            productId: data.product.id,
+            eventType: 'product_view',
+            path: `/product/${slug}`,
+          });
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
