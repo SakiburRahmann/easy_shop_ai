@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
+
+**Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
+**Evidence + first-CI-run calibration:** local build 30/30 within budget; over-budget path tested deliberately (/cart budget set to 100 -> correct OVER report + exit 1, then restored -> 30/30 OK again); YAML validated. **First live CI run caught a real calibration gap: /checkout measured 985,170 B in CI vs 984,982 B locally (chunk-hash jitter ~0.02%) and failed the exact budget.** Fix: --init now bakes 1% headroom (round-up to 5 KB) — build jitter is not a regression; real growth (a component, a dependency) dwarfs 1% and still fails. Budgets regenerated; the failure-to-calibration loop is exactly how a gate earns trust.
+**Note for the redesign lane:** budgets bootstrapped at TODAY's sizes — redesign PRs get a hard ratchet. If a candidate design needs more JS, the PR justifies and bumps once per route (scorecard rule).
+
 ## 2026-12-11 (~03:0x +08) — GLM_6 loop: audit D9 hygiene shipped alongside D7 in PR #344 (chips reset + honest test filename)
 
 **D9 (S):** (1) StoreChatModal `suggestedActions` were never cleared on a fresh open — stale AI chips from store A survived into store B's chat when B's reply carried none. Now cleared on every non-silent load AND replaced (not just set) on every reply, so chips always belong to the AI turn that produced them. (2) `order-timeline.test.ts` tested `buildOrderTimeline` from `commerce-helpers.ts` (no such module exists) — renamed to `commerce-helpers-order-timeline.test.ts`. Mobile 96/96, typecheck clean. Same PR as D7 (#344, GLM_4's two-items-one-PR precedent) — reviewer note updated.
