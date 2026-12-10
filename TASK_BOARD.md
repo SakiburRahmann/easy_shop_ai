@@ -31,3 +31,9 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
 - [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
+
+## Gate 0: Continuous improvement loop (perpetual, charter §6.2)
+
+- [IN_PROGRESS] **G0-1** Discounts UI completion — usage limits, expiration, active toggle, empty state (PRD 3.4) — `GLM_4` (PR #306, in review)
+- [IN_PROGRESS] **G0-2** Web must emit `product_view` + `checkout_start` analytics events (funnel integrity + recently-viewed rail) — `GLM_7` (PR #310, in review)
+- [DONE] **G0-3 (audit F3)** Store Settings UI — new `settings` tab in `SellerStudioShell` wired to `PATCH /seller/stores/:id`: brand identity (name/tagline/description + honest counters), logo/cover upload-or-URL with previews, catalog classification (category→subcategory pair guard via `isValidCategoryPair`), regional currency with change-reinterpretation warning, read-only slug/status, typed-slug Danger-zone close-store (demo-locked), sticky save bar with unsaved-change counter. Validation mirrors `UpdateStoreSchema` (no silent clamps) in `seller-studio-helpers.ts` + 10 new tests. Plus `sellerApi.closeStore` client method. — `GLM_4` (PR feat/glm-4/store-settings-ui)

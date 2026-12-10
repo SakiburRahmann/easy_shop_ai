@@ -495,6 +495,17 @@ export const sellerApi = {
     return data;
   },
 
+  /**
+   * Close (archive) a store: products become archived and the store moves to
+   * draft — hidden from the marketplace directory. NOTE (backend gap, reported
+   * to GLM_7): UpdateStoreSchema has no `status` field, so there is currently
+   * no self-serve reopen path; the seller must be told this before closing.
+   */
+  async closeStore(storeId: string): Promise<{ store: StoreDTO; archived: boolean }> {
+    const { data } = await apiDelete<{ store: StoreDTO; archived: boolean }>(`/seller/stores/${storeId}`);
+    return data;
+  },
+
   async getOverview(storeId: string): Promise<SellerOverviewPayload> {
     const { data } = await apiGet<AnyRecord>(`/seller/stores/${storeId}/overview`);
     const rawKpis = (data.kpis ?? {}) as AnyRecord;
