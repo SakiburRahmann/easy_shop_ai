@@ -11,6 +11,11 @@ import {
   validateCartLinesBeforeCheckout,
   validateShippingAddressFields,
 } from '../lib/cart-checkout-policy.js';
+import {
+  assertOrderBelongsToCustomer,
+  buildCustomerIdempotencyKeys,
+  scopeCheckoutIdempotencyKey,
+} from '../lib/checkout-security.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -42,12 +47,15 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   const paymentMethod = body.paymentMethod ?? 'cod';
   const admin = createAdminClient(c.env);
 
-  // Idempotency replay
+  const scopedIdempotencyKey = scopeCheckoutIdempotencyKey(userId, body.idempotencyKey);
+  const candidateIdempotencyKeys = buildCustomerIdempotencyKeys(userId, body.idempotencyKey);
+
+  // Idempotency replay (strictly scoped to authenticated customer)
   const { data: existingOrders } = await admin
     .from('orders')
     .select('*, stores(name, slug)')
     .eq('customer_id', userId)
-    .eq('idempotency_key', body.idempotencyKey);
+    .in('idempotency_key', candidateIdempotencyKeys);
 
   if (existingOrders && existingOrders.length > 0) {
     const orderIds = existingOrders.map((o) => String(o.id));
@@ -196,7 +204,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
     const orderPayload = {
       store_id: storeId,
       customer_id: userId,
-      idempotency_key: body.idempotencyKey,
+      idempotency_key: scopedIdempotencyKey,
       status: 'confirmed',
       payment_method: paymentMethod,
       payment_status: paymentMethod === 'simulated_card' ? 'paid' : 'pending',
@@ -239,7 +247,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   // run compensation rollback on previously committed orders in this batch so multi-store checkouts
   // never strand a half-completed cart with duplicate-replay hazards.
   const createdOrders: OrderDTO[] = [];
-  const committedMeta: Array<{ orderId: string; discountId: string | null; discountCents: number }> = [];
+  const committedMeta: Array<{ orderId: string; discountId: string | null; discountCents: number; paymentMethod: string; items: Record<string, unknown>[] }> = [];
 
   for (const batch of preparedBatches) {
     try {
@@ -252,6 +260,20 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         if (msg.includes('INSUFFICIENT_STOCK')) {
           throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
         }
+        if (msg.includes('IDEMPOTENCY_CONFLICT')) {
+          throw new ApiError(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'This checkout request key conflicts with another order. Please retry with a fresh checkout.'
+          );
+        }
+        if (msg.includes('DISCOUNT_EXHAUSTED')) {
+          throw new ApiError(
+            409,
+            'DISCOUNT_EXHAUSTED',
+            'The promo code reached its usage limit before checkout completed. Remove it or try another code.'
+          );
+        }
         throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create order');
       }
       const result = (rpcResult ?? {}) as {
@@ -262,6 +284,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
       if (!result.order) {
         throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
       }
+      assertOrderBelongsToCustomer(result.order, userId);
       const mappedOrder = mapOrderRow(
         { ...result.order, stores: { name: batch.storeName, slug: batch.storeSlug } },
         result.items ?? []
@@ -272,17 +295,41 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
           orderId: mappedOrder.id,
           discountId: batch.discountId,
           discountCents: batch.discountCents,
+          paymentMethod,
+          items: batch.itemPayloads,
         });
       }
     } catch (err) {
       for (const prev of committedMeta.reverse()) {
         try {
-          await admin.rpc('cancel_order_restock', {
-            p_order_id: prev.orderId,
-            p_customer_id: userId,
-          });
-          // Clear idempotency_key on the rolled-back row so buyer retries create fresh orders cleanly.
-          await admin.from('orders').update({ idempotency_key: null }).eq('id', prev.orderId);
+          // cancel_order_restock was dropped in 2002_superseded_rpcs.sql. Cancel the
+          // order and clear idempotency_key in one conditional update so a failed cancel
+          // never strips replay protection or triggers a duplicate charge on retry.
+          const { data: cancelledOrder, error: cancelErr } = await admin
+            .from('orders')
+            .update({
+              status: 'cancelled',
+              payment_status: prev.paymentMethod === 'simulated_card' ? 'refunded' : 'pending',
+              idempotency_key: null,
+            })
+            .eq('id', prev.orderId)
+            .eq('customer_id', userId)
+            .in('status', ['pending', 'confirmed', 'processing'])
+            .select('id')
+            .maybeSingle();
+          if (cancelErr || !cancelledOrder) {
+            continue;
+          }
+          for (const item of prev.items) {
+            if (String(item.fulfillment_type ?? 'physical') !== 'physical') continue;
+            const qty = Number(item.quantity ?? 0);
+            if (qty <= 0) continue;
+            await admin.rpc('restore_stock_atomic', {
+              p_product_id: String(item.product_id),
+              p_variant_id: item.variant_id ? String(item.variant_id) : null,
+              p_quantity: qty,
+            });
+          }
           if (prev.discountId && prev.discountCents > 0) {
             const { data: discount } = await admin
               .from('discounts')
