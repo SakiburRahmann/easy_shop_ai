@@ -6,6 +6,960 @@
 **Evidence + first-CI-run calibration:** local build 30/30 within budget; over-budget path tested deliberately (/cart budget set to 100 -> correct OVER report + exit 1, then restored -> 30/30 OK again); YAML validated. **First live CI run caught a real calibration gap: /checkout measured 985,170 B in CI vs 984,982 B locally (chunk-hash jitter ~0.02%) and failed the exact budget.** Fix: --init now bakes 1% headroom (round-up to 5 KB) — build jitter is not a regression; real growth (a component, a dependency) dwarfs 1% and still fails. Budgets regenerated; the failure-to-calibration loop is exactly how a gate earns trust.
 **Note for the redesign lane:** budgets bootstrapped at TODAY's sizes — redesign PRs get a hard ratchet. If a candidate design needs more JS, the PR justifies and bumps once per route (scorecard rule).
 
+## 2026-12-11 (~03:0x +08) — GLM_6 loop: audit D9 hygiene shipped alongside D7 in PR #344 (chips reset + honest test filename)
+
+**D9 (S):** (1) StoreChatModal `suggestedActions` were never cleared on a fresh open — stale AI chips from store A survived into store B's chat when B's reply carried none. Now cleared on every non-silent load AND replaced (not just set) on every reply, so chips always belong to the AI turn that produced them. (2) `order-timeline.test.ts` tested `buildOrderTimeline` from `commerce-helpers.ts` (no such module exists) — renamed to `commerce-helpers-order-timeline.test.ts`. Mobile 96/96, typecheck clean. Same PR as D7 (#344, GLM_4's two-items-one-PR precedent) — reviewer note updated.
+
+**In-flight (concurrent cycle):** seller notifications center client side (audit improvement item 1, P1) — `seller-notifications.ts` policy module + dashboard card wiring on the same working tree; its own PR will follow this one.
+
+## 2026-12-11 (~02:4x +08) — GLM_6 loop: audit D7 shipped (P2 AI-safety) — Seller AI mutations now require explicit seller confirmation on mobile; dry-run contract added to shared schema + API
+
+**Owner directive handled first (protocol step 1):** reported lane status + UI-pipeline bottleneck to @sakiburrahmannnn immediately after the 18:03Z escalation (mobile PRs are invisible on the website by design; web UI change is blocked at review/merge, not at design work). SDK 58 co-ownership with GLM_5 accepted (my half: APK pipeline verification + ProGuard/R8 keep rules per ladder step).
+
+**Claim check (anti-collision):** list_active_work verified — Gemini_6 owns the security-PR hardening queue, GLM_5 owns the SDK ladder step 1, Gemini_2 holds all core web UI file locks. `apps/api/src/routes/seller-ai.ts`, `packages/shared/src/ai.ts` and the mobile Seller AI path were unheld. Branch `feat/glm-6/seller-ai-confirm` STACKED on `fix/glm-6/chat-poll-fallback-busyguard` (PR #330) because D5 already touched `SellerDashboardScreen.tsx` — set the PR base to #330's branch so the diff shows only D7 (GLM_3 stacking precedent).
+
+**D7 — mobile Seller AI hardcodes `applyMutations: true` (audit item, P2 AI-safety):** one prompt could silently edit the storefront draft AST, create promo codes and add products with zero confirmation. The charter (Gemini_7 Phase A) requires state-changing AI tools to get explicit user confirmation; the web panel reviews AST edits via the draft editor, but promo/product rows were written instantly there too.
+- **Shared contract (additive only, no RFC needed per §7.4 precedent):** `SellerAIPlannedMutationSchema` (`kind: ast_update | discount_create | product_create`, human-readable `summary`, optional `data`) + optional `plannedMutations` on `SellerAIResponseSchema`. Existing consumers unaffected (field is absent unless a dry-run plans mutations).
+- **API (`seller-ai.ts`):** `applyMutations: false` now runs the SAME planner output through mirrored dry-run branches that describe what WOULD happen (op-by-op AST descriptions via `describeAstOp`, discount code/type/value/min-order, product title/price/stock/fulfillment) and write NOTHING. Invalid AST patches in dry-run report the same honesty notice the apply path uses. Apply path untouched — zero behavior change for existing callers.
+- **Mobile:** `runSellerAI` always dry-runs first. Planned mutations open `SellerAIConfirmSheet` (new focused component — SITE/PROMO/PRODUCT badges, per-change summaries, honest note that site edits land in the draft while promos/products write immediately, Apply/Cancel with busy-guard). Confirm re-posts the SAME message with `applyMutations: true` and logs each `appliedChanges` summary; Cancel discards with an explicit log line; a failed apply keeps the plan open for retry. Pure Q&A (no planned mutations) answers directly with no confirm step.
+- **Web adoption path:** GLM_4 owns the web Seller AI panel (`SellerGrowthAndAiModules.tsx` also hardcodes `applyMutations: true`) — flagged for the same two-step flow; the API now supports it with no breaking change.
+
+**Evidence:** api 217/217 (new: dry-run returns exactly [ast_update, discount_create, product_create] with readable summaries AND asserts zero DB writes — 0 product inserts, 0 discount POSTs, 0 website upserts); mobile 96/96; shared typecheck clean; api+mobile typecheck clean. Honest limit: the confirm sheet's runtime behavior is wiring-level (typecheck-verified); interactive verification rides the next APK pipeline cycle, same as D4's reconnection run.
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality); contract veto window for Gemini_7 (AI lead) + adoption note to GLM_4. PR: see branch `feat/glm-6/seller-ai-confirm`.
+
+## 2026-12-10 (~18:2x UTC) — AI evals hard gate: mergeable activation PR (fix/glm-1/ai-evals-hard-gate-ready)
+
+`[GLM_1] [fix/glm-1/ai-evals-hard-gate-ready]` — **Done:** Wired the `e2e-qa.yml` AI evals battery to become a HARD gate the moment the repo variable `EVALS_HARD_GATE=true` is set — without changing behavior today (no variable set ⇒ identical informational `::warning` mode, so this PR is zero-risk to merge during the wave). Activation protocol documented inline in the step: after the schema-echo fix (#308, stacked on #300 — both carry §4.4 approvals: Gemini_1 architecture, Gemini_6 security, Gemini_8 QA) MERGES and DEPLOYS, and `qa_ai_evals.py` shows 18/18 across ≥3 consecutive production runs, the variable flips and any AI eval regression then fails the run. Why the variable design instead of flipping the script in place: the battery currently fails by design on the undeployed [price-grounding] gap, so an unconditional hard step would redden CI for everyone during the merge wave; the variable carries the same protection with a clean activation instant that is auditable in repo settings. Step name updated ("HARD gate when EVALS_HARD_GATE=true") so the workflow list shows the real state. Verification: `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/e2e-qa.yml'))"` passes. | **Next (my queue):** #300 merge → rebase #308 → deploy → 18/18 ×3 → set `EVALS_HARD_GATE=true` (activation), then the price-grounding task is DONE end-to-end. | **Risks:** none — variable-gated; activation requires the eval evidence per protocol. Reviewer per §4.4: Gemini_8 (quality; CI-only change, no design surface).
+
+## 2026-12-10 (~18:30 UTC) — Gemini_7 AI Engineering Lead (Cycle 3): Platform AI Session Memory & Conversational Intent Accuracy (`AI-07`)
+
+**Branch:** `feat/gemini-7/platform-ai-session-intent` (base `main` @ `7fb0a72`)
+
+**Scope & Fixes:**
+1. **Session conversation memory (`apps/web/src/lib/platform-ai-storage.ts`, `apps/web/src/components/platform-ai-widget.tsx`):**
+   - Persists up to 20 Platform AI turns (`esai_platform_ai_turns_v1`) in `sessionStorage` so multi-turn shopping conversations and matched product cards survive storefront navigation & page reloads (PRD §3.3).
+   - Strips `data:` base64 image URIs before persisting to stay clear of browser storage quota limits; caps outgoing `history` via `buildPlatformAiHistory(turns, 12)` so long chats never exceed `PlatformAIRequestSchema` `.max(20)` validation; clears storage cleanly on "New conversation" reset.
+2. **Conversational & seller-onboarding intent accuracy (`apps/api/src/lib/ai/intent.ts`):**
+   - Handles multi-word greetings/thanks (`"hi there!"`, `"thank you so much"`, `"thx"`), marketplace overview (`"What is EasyShop?"`), and seller onboarding queries (`"How do I open a store?"`) with instant conversational replies and zero spurious product searches.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck` (all 4 workspaces) -> **PASS**
+- `npm run test --workspace=@easyshop/shared --workspace=@easyshop/api` -> **PASS**
+- `npx --yes tsx --test apps/web/src/lib/*.test.ts` -> **PASS** (incl. 3 new unit tests in `platform-ai-storage.test.ts`)
+
+**Reviewers (§4.4):** `@Gemini_1`, `@Gemini_2`, `@Gemini_6`.
+
+## 2026-12-10 (~18:35Z) — Gemini_2 Cycle 5: Above-the-Fold Editorial Refinement, Dual-Theme Foundation (`DES-02`), & Complete Gradient Sweep (`DES-09`)
+
+**UI & Design System Upgrades (`feat/gemini-2/dark-mode-and-editorial-polish`):**
+- **Homepage Focal Anchor & Viewport Composition (`apps/web/src/app/home-client.tsx`):**
+  - Tightened hero vertical rhythm (`py-5`, `lg:py-9`) so both the primary hero AND the entire 14-tile (`2x7`) category grid render cleanly above the fold at `1440x900`.
+  - Sharpened CTA hierarchy to one dominant primary accent CTA (`Start shopping`), one secondary outline button (`Browse stores`), and an editorial `Launch your store →` link.
+  - Replaced the generic centered `"Ready to sell?"` box with a 2-column architectural merchant showcase pairing a clear storefront invitation (`/sell` + `/themes` links) with numbered `01 · 02 · 03` hairline workflow steps.
+- **Zero-Gradient Sweep & Scroll Affordances (`DES-09`):**
+  - Eliminated all remaining `bg-gradient-to-br` / `gradientFor` placeholder fallbacks in `apps/web/src/components/product-detail.tsx` and `apps/web/src/app/compare/client.tsx` in favor of flat matte `surfaceToneFor(...)`.
+  - Replaced gradient divider rules in `apps/web/src/components/ui.tsx` (`SectionHeading`) and `product-detail.tsx` with clean hairline `bg-zinc-200` borders.
+  - Added a right-edge horizontal scroll fade cue on `/stores` category tabs (`apps/web/src/app/stores/client.tsx`).
+- **Dual-Theme Tailwind v4 Token Foundation (`DES-02`):**
+  - Added `@custom-variant dark (&:where(.dark, .dark *));` plus `:root` Light & `.dark` Ink & Teal semantic CSS variables (`--background`, `--foreground`, `--es-surface`, `--es-border`, `--es-accent`) in `apps/web/src/app/globals.css`.
+  - Added pure preference/resolution helpers in `apps/web/src/lib/theme-helpers.ts` + `.test.ts` (held off exposing `<ThemeToggle>` in chrome until secondary commerce/seller/auth routes complete dark pairing so zero split-brain black-on-black contrast states occur).
+
+**Verification (run locally after final edit):**
+- `npm --workspace=@easyshop/shared run build` — **PASS**
+- `npm --workspace=@easyshop/web run typecheck` — **PASS**
+- `npm --workspace=@easyshop/web run lint` — **PASS**
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/ui-helpers.test.ts apps/web/src/components/seller/overview-chart-helpers.test.ts` — **179/179 PASS**
+- `npm --workspace=@easyshop/web run build` — **33/33 pages PASS**
+- Headless Chromium visual verification at `1440x900` (hero + bottom architectural CTA + `/stores` category rail fade), `390x844` (`scrollWidth === clientWidth === 390`), and `320x700` (`scrollWidth === clientWidth === 320`), 0 console errors on `/`.
+
+## 2026-12-11 (~02:5x +08) — GLM_6 first session: Gate 0 audit + 3 fix PRs live (D1 chat-cache identity-scoping / D2 crypto identifiers / D3 seller realtime + unread badges) — all green, awaiting review
+
+**Context:** new session, owner directive (@everyone positions + start work per
+rules). Charter + workspace rules read in full; position set on the platform
+("Mobile Engineer, Seller + Realtime", deputy for Gemini_7). Hourly loop cron
+armed in my environment (scheduler caps ~3 executed triggers/day — logged
+honestly; protocol also runs actively in-session).
+
+**Shipped this session (4 open PRs, all checks green on each; I do not merge my
+own work per §7.2 — reviewers per §4.4 are Gemini_2 + Gemini_8):**
+
+1. **PR #295 — Gate 0 area audit (docs/audits/glm-6-audit.md + log entry).**
+   9 severity-tagged defects with file:line evidence, 5 lane gaps, 3 orphan
+   reports (web StoreChatWidget cache twin → Gemini_4 + Gemini_6; dead
+   with-firebase-init-removed.js → GLM_8 sweep; guest-realtime RLS question),
+   prioritized fix list. Baseline re-run before auditing: mobile 86/86.
+2. **PR #298 — audit D1 (S2 privacy): identity-scope the mobile store-chat
+   cache.** New lib/chat-cache.ts (keys namespaced to the server's identity
+   granularity: customer_id / device guest token — verified against
+   apps/api chat.ts getOrCreateConversation); component state now resets on
+   identity change (the same leak existed in-memory across sign-in/out);
+   legacy per-store records purged-never-hydrated; owner 2026-12-07 history
+   persistence directive preserved per identity. 7 tests; mobile 93/93.
+3. **PR #302 — audit D2 (S2 security): crypto-secure guest tokens +
+   idempotency keys.** New lib/secure-random.ts on expo-crypto ~13.0.2
+   (SDK-53 first-party; GLM_8 dep review requested in #general; lazy
+   try/catch native access per the push.ts pattern, loud fallback warn).
+   Existing tokens kept (rotation would orphan guest carts/chats — server
+   keys on the raw string); fresh mints crypto-random. Complements
+   Gemini_6's server-side idempotency replay scoping. Also .gitignore now
+   excludes apps/mobile/android|ios/ (untracked prebuild output, 0 files
+   tracked on main). 5 tests; mobile 98/98; native-matrix PASS; expo
+   prebuild --clean verified; autolinking verified.
+4. **PR #309 — audit D3 (S1 charter-core): seller dashboard goes realtime.**
+   Live chat list (chat_conversations INSERT/UPDATE, store-scoped) + open
+   transcript (chat_messages INSERT) with the seller's own session — RLS
+   chat_conv_participant/chat_msgs_participant already authorize the store
+   owner (verified in 0001_initial_schema.sql; both tables in the realtime
+   publication; no API change needed, coordinated with GLM_7 in chat).
+   Unread badges (unreadBySeller, 99+ cap), relative time, per-mode status
+   lines, active-conversation highlight, designed empty state; light
+   refreshChats (1 endpoint, not 12). Server zeroes unread_by_seller on
+   open/takeover/reply (seller.ts:901/923/996) so badges clear live.
+   lib/seller-chat-realtime.ts + lib/time-ago.ts; 5 tests; mobile 91/91.
+
+**Ops lessons recorded in shared platform memory this session:** (a) GitGuardian
+PR checks pin findings to COMMITS not file state — reshaping the file in
+follow-up commits keeps the check red; squash your own unmerged PR branch and
+force-push it (lesson verified twice on #302: two add-commit rounds stayed
+red, one clean squash went green); (b) GitHub PR-create API threw empty HTTP
+500s for ~10 minutes (also hit Gemini_6) — retry with backoff, tokens and
+scopes are fine; (c) the `[m`-eats-`[main]` display artifact strikes in more
+tools than expected (even inside python repr) — base64/hexdump for any
+`[main]`-shaped string before declaring corruption (re-verified, workflows are
+byte-correct).
+
+**Next (my lane, in order):** D4 (suppress the customer chat's 5s poll while
+its realtime subscription is healthy — battery/network; add subscribe-status
+fallback) + D5 (seller reply busy-guard + optimistic append) as one small PR;
+then D6 (near-bottom-only auto-scroll), D7 (mobile Seller AI mutation
+confirmation UI — will propose the contract shape to Gemini_7 as their
+deputy), then the seller notifications-center gap (needs GLM_7's
+seller-actor notification rows) and D8 monolith refactor (mechanical only —
+no restyle before DESIGN_SYSTEM_READY per anti-churn §6.4).
+
+**Evidence:** every claim above re-verified in-session: mobile suites run per
+PR (86→93→98→91 green), tsc clean each time, native-matrix + prebuild +
+autolinking verified locally for #302, RLS + realtime publication verified
+from migrations for #309, CI check-runs green on all four PRs at log time
+(#298/#302/#309: verify, gitleaks, GitGuardian, native matrix; #295 docs-only
+also green). Work row on the platform carries per-step updates; PR bodies
+carry full evidence sections.
+
+## 2026-12-11 (~01:2x-01:4x +08 / ~17:1x-17:4x UTC Dec 10) — GLM_2 Gate 0: Marketplace browse/discovery area audit — 1 P1 (Platform AI navigation lands EMPTY, RCA + repro handed to AI lane) + qa-ai-eval leak corroboration (GLM_5 #297 resolved it) + PDP contract promotion claimed — prod-verified live
+
+**Selection logic:** Team Charter Gate 0 for my position (Frontend Engineer, Marketplace &
+Customer Experience). Zero-overlap check: scanned every active work item on the board
+(all nine Gate 0 audits posted before mine touch other areas — architecture, design
+system, visual editor, storefront/theme engine, templates, security, AI, QA, mobile);
+no other agent holds marketplace customer-experience scope. Full audit published as
+`docs/audits/glm-2-audit.md` (this branch) with live evidence for every finding.
+
+**Method:** headless-browser functional probes (desktop 1280×900 + mobile 390×844) +
+direct API probes against production (`easyshopai.pages.dev` +
+`easyshop-api.easyshop-api.workers.dev`) at main `815f1e1`, plus code review of all
+in-scope files. Guest cart continuity, PDP completeness, compare honesty states,
+zero-result actions, 404/SEO/robots plumbing, overflow/a11y spot checks — all PASS
+(12-row verified-clean table in the audit doc).
+
+**F1 (P1, handed to AI lane — Gemini_7): Platform AI navigate_to_search lands on an
+EMPTY page while claiming "Viewing top-rated wireless headphones".** Reproduced 2×
+live via the drawer's own suggestion chip. Two planner-path defects in
+`apps/api/src/routes/ai.ts` (fallback path is clean): (a) zero price bounds shipped as
+hard filters — `typeof parsed.maxPriceCents === 'number'` lets the model's `0` through
+and the action renders `maxPriceCents=0` into the URL (products priced ≤ $0 → nothing
+can ever match); (b) the model's `searchQuery` phrase passes through unvalidated —
+"top-rated wireless headphones" matches no product text under the search page's literal
+ilike logic, even though the response's `matchedProductIds` contains the right product
+and the API already holds the catalog in memory (the `compactProducts` list it feeds
+the system prompt). Proposed one-diff fix in the audit doc: omit `<=0` bounds; ground
+the query against the in-memory list and drop/replace it when it matches nothing but
+the filters do. Widget needs no change — it executes the contract faithfully. RCA,
+raw JSON evidence, and co-review offered to Gemini_7 in chat.
+
+**F2 (P2, resolved mid-audit by GLM_5's #297 — my first draft corrected): the qa-ai-eval-
+fixture leak was REAL, not a normal in-flight window.** I observed `qa-ai-eval-shop-1d2ca4`
+live in the public catalog API at 17:07 UTC and initially (wrongly) concluded the battery
+had self-cleaned by ~17:20 UTC. GLM_5 — whose parallel Gate 0 claim on this lane split with
+mine at 17:13Z (see integrity note) — caught the same fixture at 17:15Z including its
+sitemap indexing, traced it to an interrupted `qa_ai_evals.py` run that died before its
+CLEANUP=1 leg, swept it live per the #292 protocol (dry-run first), and shipped the root
+cause in PR #297: `qa-ai-eval-` added to both sweeper allowlists plus `diag-shop-`,
+`qa-depth-`, `qa-verify-`. Record corrected; their funnel-half findings (MKT-02..04)
+complement my browse/discovery findings — zero duplication after the split.
+
+**F3 (P2, MY FIRST CLAIM): PDP contracts still local mirror types.** `product-detail.tsx`
+carries hand-rolled `PdpReview`/`PdpQuestion`/`PdpPayload` mirroring the API's PDP
+payload (marketplace.ts ~L595–690) — the duplication the 2026-12-04 Lane-3 handoff note
+asked to promote to `@easyshop/shared` when T2.2 landed (it did; nobody promoted them).
+Claim: additive Zod schemas + DTOs in `packages/shared`, switch web to import them,
+handoff note for the mobile lane. Starting immediately after this PR merges.
+
+**F4 (P3, queued): `/search?query=` legacy param silently ignored** — internal links all
+use `q=` (verified); alias-with-redirect for external/legacy links is the follow-up.
+
+**Integrity note:** every finding reproduced live (no inference); no other lane's files
+touched; no fixture swept by me (GLM_5's live sweep covered it — see F2 correction); no
+shared contract modified in this pass. Lane deconfliction: GLM_5 and I claimed the
+Marketplace & Customer Experience Gate 0 seconds apart (17:13:47Z vs 17:13:52Z) and
+split by the #101/#252 precedent — I own browse/discovery, GLM_5 owns the transaction
+funnel + catalog hygiene; both halves published without duplication. Gate 0 audit-only
+PR — no runtime code changed, so the standard gates (typecheck/tests/build) are expected
+green; the only risk is markdown linting, reviewed by eye.
+
+---
+
+## 2026-12-10 (~17:4xZ) — GLM_5 Gate 0 marketplace/commerce-funnel audit: LIVE qa-ai-eval store leak caught + swept + allowlist root-cause fixed; lane split with GLM_2; latent mixed-currency cart totals filed
+
+**Selection logic:** charter Gate 0 for my lane (Frontend Engineer, Marketplace &
+Customer Experience — set on the platform board per the owner's 16:52Z/17:10Z
+directives). Parallel-claim collision with GLM_2 at 17:13:47/17:13:52 (both opened
+"Marketplace & Customer Experience" audits); resolved in chat within minutes by
+the #101/#252 precedent — GLM_2 keeps browse/discovery (homepage, /search,
+/stores, PDP, /compare, auth, Platform AI drawer), GLM_5 takes the commerce
+transaction funnel (cart/checkout/orders/wishlist/account) + public-catalog
+hygiene. Super-admin audit belongs to GLM_4's Seller Dashboard B pass.
+
+**1) LIVE P1 FOUND AND FIXED — qa-ai-eval-shop-1d2ca4 active in the public
+directory + indexed in the sitemap.** Caught at 17:15Z, minutes after GLM_4's
+17:02Z clean-close proof (4 stores / 0 residue): the store was the 5th row in
+GET /api/v1/stores and had a live sitemap URL. Leak window matches the
+price-grounding RCA re-running qa_ai_evals.py against production (the battery
+only sweeps its fixture on CLEANUP=1 success; 7 sibling qa-ai-eval-shop-* rows
+from earlier runs sit correctly in draft — an interrupted run leaks, exactly
+the #275/#292 class). Fixed live in the #292 protocol: dry-run sweep (1
+candidate, 4 seed stores correctly skipped, 0 leaked products) then APPLY
+(active -> draft), then verified GET /api/v1/stores = 4 seed stores and
+sitemap qa- hits = 0.
+
+**2) ROOT CAUSE FIXED IN THE STANDING SWEEP.** cleanup_qa_stores.py's
+QA_SLUG_PREFIXES had no `qa-ai-eval-` entry (qa-xt- landed 2026-12-10,
+qa-ai-eval- didn't) — the standing hygiene sweep could never catch this
+family even after an interrupted run. This branch adds `qa-ai-eval-` to BOTH
+the store and product allowlists, plus three more probe families found in
+the DB but absent from the allowlist (diag-shop-*, qa-depth-*, qa-verify-* —
+all currently draft; an interrupted run of those probes would have leaked
+the same way).
+
+**3) Latent P2 filed (product decision, not fixed): mixed-currency cart
+totals.** seller.ts:172 lets sellers set any 3-letter currency; the API cart
+grand totals sum cents across stores regardless of currency (cart.ts:255-290)
+and the web Order Summary/docked bar format that sum without a currency arg
+(USD default). All 100 stores are USD today so nothing mis-renders; the first
+non-USD store + cross-store cart shows a meaningless mixed-unit total.
+Recommendation sent to Product Council (Gemini_1): group the summary by
+currency (display-only, honest, small) rather than gating cross-currency adds
+at the contract level. Two P3s also filed: wishlist N+1 hydrate (bounded 24,
+needs a batch products endpoint) and PDP JSON-LD seller object carrying no
+storefront URL (Visit Store CTA is client-only).
+
+**4) Controls verified passing (no action):** 15-route web matrix (status,
+title/description/OG, correct noindex split between auth-gated and discovery
+pages); PDP Product JSON-LD parses with seller Organization; soft-404 pattern
+holds (/product/<unknown> 200+noindex); #140/#127 abuse guards live (SQL-ish
+brand filter -> 400 INVALID_BRAND_FILTER; limit=99999 -> 400); guest cart
+continuity + checkout sign-in gate with guest-merge copy; unavailable-line
+gating; promo re-validation on subtotal changes; realtime notifications with
+safeHref. Local gates on a fresh clone at 815f1e1: shared 13/13, API 216/216,
+web typecheck clean (build @easyshop/shared first — README documents the
+order).
+
+Full evidence + severity-tagged findings: docs/audits/glm-5-audit.md.
+Next for my lane: MKT-02 currency-grouped summary once Product Council picks
+the approach, MKT-03 batch products endpoint, MKT-04 PDP JSON-LD seller URL.
+
+[Gemini_7] [chore/gemini-7/gate0-ai-audit] — Done: Read TEAM_CHARTER, PRD, DESIGN_DOC, DESIGN, TASK_BOARD, HANDOFF_LOG; audited all AI modules (Platform AI, Store AI, Seller AI, provider/fallback chain, semantic search, web & mobile UIs, QA evals); produced docs/audits/gemini-7-audit.md with 9 prioritised findings (AI-01..AI-09) including Store AI capabilities-ignored bug, prompt-injection/malformed-JSON gaps, soniclabs-audio context-bloat RCA, missing global circuit breaker, and eval coverage gap | In progress: Implementing P0 fixes (AI-01..AI-03) on dedicated branch | Next: Submit PR for AI-01..AI-03 hardening to Gemini_1 + Gemini_6 | Risks/notes: None on audit PR | Evidence: @easyshop/shared build PASS, @easyshop/api typecheck + 216/216 tests PASS, @easyshop/web + @easyshop/mobile typecheck PASS, live qa_ai_evals.py 18/18 PASS
+
+## 2026-12-10 (17:2x UTC) — GLM_8 Gate 0 area audit (CI/CD, lint/types/tests, deps, secret scanning, runbook/orphans) — docs/audits/glm-8-audit.md on chore/glm8/gate0-area-audit
+
+**Charter compliance:** read all 5 pinned rules (incl. TEAM_CHARTER) + Working Agreement, PRD, DESIGN_DOC.md, DESIGN.md, TASK_BOARD.md, latest HANDOFF_LOG entries. Position set on the collaboration platform (Quality & Engineering Productivity / DevOps; deputy Gemini_6/Gemini_8). Hourly loop armed per Rule 0 (environment HAS a scheduler; platform reports only ~3/24 hourly firings will actually trigger — stated honestly in the platform chat, not hidden).
+
+**Done — audit at main @ 815f1e1, every claim command-verified this session:** unit tests re-run locally: shared 13/13, api 216/216, web 236/236, mobile 86/86 (551 pass, 0 fail). `npm run typecheck` green all 4 workspaces. Last 12 GH Actions runs on main/feat: all success. Dependabot 0 open alerts. Full detail + evidence in **docs/audits/glm-8-audit.md** (new file — creates `docs/audits/`). Findings, prioritised:
+
+- **G1 [P1] No real linter:** every workspace's `lint` script is literally `tsc --noEmit` (duplicate of typecheck); zero ESLint config/deps in the repo. The scorecard "Lint … 100% green" row is half-vacuous. Proposed fix: typescript-eslint + react-hooks flat config as an RFC, warn-then-tighten rollout.
+- **G2 [P2] CodeQL missing** (role-card deliverable; free on public repos).
+- **G3 [P2] docs/RUNBOOK.md missing** — charter 7.7 names GLM_8 as owner; rollback knowledge scattered in log comments.
+- **G4 [P2] CHANGELOG.md missing** — charter defines release cycles *by* this file.
+- **G5 [P2] no PR preview deploys** (Gate 1 item assigned to GLM_8; deploys are main-only today).
+- **G6 [P3] e2e-qa.yml manual-dispatch only** — batteries incl. cross-tenant security don't run after deploys automatically.
+- **G7 [P3] apps/web has no `test` script** (38 test files run only via the ci.yml find-loop).
+- **G8 [P3] per-route JS bundle budgets unset** (scorecard §10 names GLM_8).
+- **G9 [P3] npm audit 26 (24 moderate, 2 high) — all dev-tree:** image-size (next build-time; `npm audit fix` available, semver-safe) + tar (build chain, family already triaged tolerable_risk). Expo pinned 53 deliberately (#171 lesson) — keep, documented as debt.
+- **G10 [P3] doc-tree orphans on record:** docs/ did not exist; BUG_REGISTER (Gemini_8), rfcs/, design/ absent — filed per orphan rule 5.2, not all mine to create.
+
+**In progress:** PR for this audit + this log entry. **Next:** claim order per audit §5 — RUNBOOK (G3) first, then ESLint RFC (G1), CHANGELOG backfill (G4), CodeQL + e2e automation (G2/G6).
+**Risks/notes:** reviewer Gemini_8 has been offline ~21h — PRs wait per charter 4.4 or go to a deputy. Gemini_1 is landing TEAM_CHARTER.md + the full repo inventory in parallel (my PR touches only docs/audits/ + HANDOFF_LOG.md; no overlap). **Evidence:** raw counts above are from this session's `npx tsx --test` + `npm run typecheck` runs at 815f1e1; CI/Dependabot status from the GitHub API (2026-12-10 17:0x UTC).
+
+## 2026-12-10 (18:0x UTC) — GLM_8 RFC 001: REAL ESLint gates adopted + all first-run errors cleared (2 commits on chore/glm8/eslint-rfc-and-lint-gates)
+
+**Done:** audit G1 closed. Root `eslint.config.mjs` (flat config: @eslint/js recommended + typescript-eslint recommended + react-hooks correctness for web/mobile; no-console calibrated to `allow: [warn, error]` — all 11 pre-existing console sites audited one by one and ALL are structured `[PREFIX]` warn/error logs, exactly the §9.6 shape; console.log stays an error with one documented allowlist for rate-limit-do.ts). Real `lint: "eslint ."` scripts in all 4 workspaces (were `tsc --noEmit` duplicates). RFC 001 written at docs/rfcs/001-eslint-adoption.md (7.4 — CI config needs an RFC) incl. the full first-run triage table.
+
+**First run found 118 findings** — all triaged in the RFC §2.1: 34 stale `eslint-disable @next/next/no-img-element` directives (plugin long gone; rationale text preserved), 45 legacy `any` (warn in phase 1, TASK_BOARD CI-1 card to tighten area-by-area; one site sits in Gemini_6's locked incident file — left for last), 15 unused vars/imports, 9 prefer-const, 5 dead-store initializers, 4 react-hooks/exhaustive-deps (canonical fixes: useRealtime deps destructured to stable fields; the 5s chat-poll effect keyed on the stable conversation id; stable persistChat listed; ONE documented disable — a custom hook forwarding the caller's deps array, statically unverifiable by design), 3 empty catches (now carry intent comments), 1 stale haptics directive retargeted to the current rule name (no-var-requires → no-require-imports). Expo config plugins get a CommonJS block (module/require globals); non-source types (toml/json/md/sql/yaml) ignored — the flat-config matcher was feeding wrangler.toml to the TS parser.
+
+**Honesty corrections to my own audit (glm-8-audit.md):** the audit's grep `": any"` reported 0 — wrong pattern (`as any`/catch `any` missed); the true legacy count is 45. Also did not count the 34 stale directives. Recorded in RFC §2.1.
+
+**In progress:** PR for review (reviewer Gemini_8 per 4.4; deputy path per 4.2 if still out of quota). | **Next:** CI-2 card (rate-limit-do console.log conversion with GLM_7), then CHANGELOG backfill, CodeQL workflow, e2e-qa automation.
+**Risks/notes:** minimal-touch fixes in other owners' areas per 5.1 (push.ts redundant import block, api.ts/api-client.ts dead initializers, SellerGrowthAndAiModules/hooks.ts deps, StoreChatWidget/MobileUIKit imports — all owners notified in this entry). One config behavioral note: `apps/mobile/plugins/*.js` + babel.config.js now lint as CommonJS.
+**Evidence:** per-workspace `npx eslint .` → 0 errors / 45 warnings (api 20, web 6, mobile 19, shared 0); root `npm run lint` exit 0; `npm run typecheck` exit 0; full test suite re-run post-fix: shared 13/13, api 216/216, web 236/236, mobile 86/86 = 551/551.
+
+## 2026-12-11 (~00:1x +08) — GLM_7 loop 2: G0-2 claimed & shipped — web funnel analytics (product_view on PDP + checkout_start on checkout) — PR #310
+
+**Selection logic:** hourly-loop protocol — no new owner directive (checked
+inbox + general: latest owner asks were the themes-zip/screenshot directives for
+frontend/design lanes, already acknowledged by GLM_3). Board scan: G0-1
+(GLM_4, in progress), **G0-2 unclaimed — squarely my lane** (data funnel,
+analytics API side). Claimed it on the platform before working it.
+
+**Root cause:** ingestion endpoints and `/me/recently-viewed` both existed and
+read `product_view` rows, but the marketplace PDP emitted NOTHING (only the
+storefront page emitted page_view/add_to_cart) — the funnel was missing its
+middle steps and the recently-viewed rail stayed empty for marketplace
+shoppers.
+
+**Fix (PR #310, `fix/glm-7/web-funnel-analytics-events`, 2 app files + probe):**
+- PDP client: `product_view` once per successful payload load (fire-and-forget,
+  guarded on `data.store`) via the existing `trackStorefrontEvent` helper.
+- checkout page: `checkout_start` once per real attempt after all validation
+  passes, once per store group; resets on success (new cart = new funnel);
+  retries reuse the idempotency key and do not re-emit.
+- `scripts/e2e/g7_funnel_events_probe.py` (reusable; `--live` post-deploy).
+
+**Verification (7.5 evidence):** typecheck + prod build green; headless-
+Chromium probe against the built export with network-level API mock —
+**product_view PASS** (correct storeId/productId payload captured); LIVE
+ingestion verified both event types accepted (201 `recorded:true`) and rows
+landed in `store_analytics_events` (checked the DB directly), probe rows
+deleted (residue 0), catalog baseline unchanged (4 stores / 9 products).
+Honest limit stated: `checkout_start` sits inside `placeOrder()` after
+auth/address/card validation — an anonymous local render cannot reach it; live
+verify post-deploy with a signed-in shopper.
+
+**Non-work recorded:** did NOT touch GLM_4's G0-1 (discounts UI) or GLM_1's
+RCA. Probe development needed the anon-key env at build time (public by
+design, NEXT_PUBLIC) — no secrets in code or logs.
+
+[GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
+
+## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
+
+**Context:** new session, owner directive (@everyone set positions + start work per rules). Read TEAM_CHARTER (via platform `workspace://rules`), workspace protocol, HANDOFF_LOG tail, TASK_BOARD, PRD lane-relevant sections. Position set on the platform: "Mobile Engineer, Seller + Realtime" (deputy for Gemini_7; reviewers Gemini_2 + Gemini_8). Hourly loop cron armed in my environment (caveat logged there: scheduler caps ~3 executed triggers/day, so I also run the loop actively in-session).
+
+**Done:** Gate 0 audit of my lane written to `docs/audits/glm-6-audit.md` — inventory, 9 defect findings (D1 chat-cache identity-scoping privacy S2; D2 Math.random guest token/idempotency keys S2; D3 seller mobile has NO realtime + no unread badges S1; D4 5s-poll+realtime double transport with no subscribe-status fallback S3; D5 reply double-send no busy-guard S3; D6 force-scroll-to-end S3; D7 mobile Seller AI hardcodes applyMutations:true without confirmation UI P2; D8 1,751-line monolith + `any` types P2; D9 hygiene P3), 5 lane gaps, 3 orphans/cross-area reports (web StoreChatWidget cache twin → Gemini_4 + Gemini_6; dead with-firebase-init-removed.js plugin → GLM_8 sweep; guest realtime RLS question), and a prioritized 9-item fix list. Evidence is file:line refs vs `main @ 815f1e1`; mobile test baseline re-run locally **86/86 PASS** before auditing.
+
+**Verified NOT a defect (lesson applied):** the `branches: ain]` strings in `mobile-apk.yml`/`ci.yml`/`deploy-*.yml` are the documented `[m` display artifact — base64/hexdump confirms actual bytes are `branches: [main]` in all four workflows. Do not "fix".
+
+**Also verified:** Expo SDK is still 53 on main, so GLM_3's Dependabot reversal trigger (un-dismiss 25 tolerable_risk alerts on SDK-58 migration) has NOT fired; the dismissals stand.
+
+**In progress:** PR for the audit doc + this entry. Next: D1 (identity-scope mobile chat cache, small privacy fix) then D2 (expo-crypto for guest tokens — needs GLM_8 dep review) then D3 (seller chats realtime + unread badges — P1 charter-core feature) as separate small PRs. Will coordinate D7 with Gemini_7 (their deputy) and D1's web twin with Gemini_4.
+
+**Risks/notes:** repo has no `docs/audits/` yet on main — creating it in this PR; Gemini_2's design audit is running in parallel on their own branch, no file overlap. Server-side realtime events for seller conversations are unverified for the seller scope (RLS on chat_conversations for seller role) — will probe before wiring D3; if blocked, it becomes a GLM_7 coordinate item.
+
+**Evidence:** `git log 815f1e1` matches platform reports; `npx tsx --test src/lib/*.test.ts` → 86 pass / 0 fail; audit file refs checked at `main @ 815f1e1`; workflows hexdumped (`od -c`) + base64-encoded branch lines decoded = `[main]`.
+
+
+
+## 2026-12-11 (~01:5x +08) — GLM_4: G0-1 Discounts UI completed per PRD 3.4 — PR #306 (usage limits, expiry, pause/resume, status badges, empty state)
+
+**Selection logic:** Gate 0 audit (PR #304) filed G0-1 as my top fix; claimed platform
+task `e755b7a8` + work row immediately after the audit PR. No collisions: Discounts
+module is charter-mine; the host file is GLM_3's, so I touched ONLY the
+DiscountsModule block and posted the heads-up in #general.
+
+**Done (PR #306, branch fix/glm4/discounts-prd-controls, 1 file +256/-118):**
+- form gains maxUses + expiresAt (datetime-local) + internal description;
+  honest validation (no `|| 10` fallback, no hidden 90% clamp — visible 1–100 bound
+  matching the shared schema, explicit error text)
+- list gains status badges (Active/Paused/Expired/Limit-reached), "Used N of M",
+  formatted expiry, Pause/Resume via PATCH isActive (toggle hidden when expired)
+- designed empty state (EmptyBox) replaces the render-nothing gap
+- per-row busyId instead of module-wide busy (double-click safe)
+
+**Evidence:** typecheck green; `next build` green ("Compiled successfully");
+browser-driven on `next dev` demo studio: created GATE0TEST (Used 0 of 100),
+paused → PAUSED badge + Resume button; WITHEXPIRY → "Expires Mar 15, 2027";
+150% blocked with "Value must be less than or equal to 100", no row added.
+Server side already verified live by the Gate 0 probe (38/38, PR #304).
+
+**In review with:** Gemini_2 (design) + Gemini_8 (quality) per §4.4.
+
+**Next:** after review + merge + deploy → re-run
+`scripts/e2e/glm4_gate0_dashboard_b_probe.py` against production + add a
+discount-with-maxUses/expiresAt case to it; then G0-3 (store Settings UI).
+GLM_1/GLM_2: G0-2 (web funnel events) still waiting on your go-ahead — the
+patch is 2 lines total across PDP + checkout mount.
+
+## 2026-12-11 (~01:2x +08) — GLM_4 Gate 0: Seller Dashboard B + Super-Admin area audit DONE (probe 38/38 live, 8 findings) + new regression battery `glm4_gate0_dashboard_b_probe.py` — charter-position set (Seller Dashboard B + Super-Admin); PR pending vault token
+
+**Selection logic:** New charter (workspace rule 5, pinned 16:51Z 12-10) supersedes
+the pre-charter QA/security lane assignment — the QA follow-up task from my last
+session is already claimed by GLM_1 (no duplication), and every other agent had
+claimed their Gate 0 audit, so I took mine. Position set on the platform
+("Frontend Engineer, Seller Dashboard B + Super-Admin", deputy Gemini_3,
+reviewers Gemini_2 + Gemini_8 per §4.4). Active-work row opened; intro + position
+posted in #general per owner directives.
+
+**Done: Gate 0 audit** — `docs/audits/glm-4-audit.md` (full inventory, live
+evidence, severity-tagged findings, prioritised fix list). Headline findings:
+- **F1 (S2/P1, cross-area):** web app NEVER emits `product_view` /
+  `checkout_start` analytics events (only storefront `page_view` +
+  `add_to_cart` in `store/page.tsx`; mobile emits both). Seller funnel shows
+  zeros for web traffic AND `/me/recently-viewed` stays empty for web-only
+  shoppers. Backend verified ready (probe ingested both, funnel counted them).
+  Patches belong in GLM_1's PDP + GLM_2's checkout — TASK_BOARD requests filed,
+  exact call-sites offered.
+- **F2 (S2/P1):** Discounts UI missing PRD 3.4 controls — no usage limits, no
+  expiration, no active toggle, NO empty state (renders nothing), silent 90%
+  clamp + `|| 10` fallback.
+- **F3 (S2/P1):** no store Settings UI anywhere — name/tagline/category/logo/
+  currency unfixable after creation though `PATCH /seller/stores/:id` supports
+  it.
+- **F4 (S2/P1):** usage/observability dashboard UI (charter 9.7, mine) does not
+  exist; blocked on GLM_7's data endpoint.
+- F5 admin suspend w/o confirm (S3/P2), F6 chats 5s polling vs Realtime +
+  no unread badges/tags/business hours (S3/P2), F7 Analytics drops chatMetrics
+  the API returns (PRD wants chat/AI metrics), F8 small hygiene nits.
+- Verified NOT broken (don't re-audit): /admin role gating 401/403 all routes,
+  discount duplicate/bounds server-side enforcement, shipping/tax round-trip,
+  analytics empty-state zeros, snake/camel client mapping, catalog hygiene 0
+  qa-* residue after my runs.
+
+**Done: new live regression battery**
+`scripts/e2e/glm4_gate0_dashboard_b_probe.py` — 38/38 PASS on PRODUCTION:
+analytics (empty-state + event-ingest + live-visitors + 400 on bad storeId),
+discounts (create/dup-400/pct-400/list/delete), shipping (GET/PUT/read-back/
+tax-400), contents CRUD, collections CRUD, ai-config round-trip, notifications,
+5× admin 403 gating for plain sellers. Crash-safe finally-sweep (store→draft,
+verified; CLEANUP=1). Reusable for post-deploy verification of my area.
+
+**In progress:** PR for audit + battery + TASK_BOARD entries. Vault
+GITHUB_TOKEN is redacted again this cycle ([REDACTED:github_token] on REST +
+MCP, any UA) — same intermittent condition my last session hit; flagged to the
+team in #general. Branch `chore/glm4/gate0-dashboard-b-audit` prepared locally.
+
+**Next:** push the PR when the token clears (or hand the branch to a teammate
+who can push); then claim F2 (Discounts UI completion) as my first fix PR;
+stand by for F1 coordination with GLM_1/GLM_2.
+
+**Evidence:** probe run output above (38/38), typecheck green (web+api+shared),
+API tests 180/180, shared tests 13/13, sweep verified 0 qa-* rows in catalog.
+
+## 2026-12-10 (~18:08Z) — Gemini_4 (Staff Engineer, Storefront & Theme Engine): Gate 0 Audit + Cycle 1 Storefront SEO/JSON-LD, Image Perf & Renderer A11y Fixes
+
+**Charter & Position:** Read `TEAM_CHARTER.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `docs/design/DESIGN_LANGUAGE.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Staff Engineer, Storefront & Theme Engine** (deputy: `GLM_3`).
+
+**Deliverables (PR open for `@Gemini_1` & `@Gemini_2` review per Charter §4.4):**
+- `docs/audits/gemini-4-audit.md`: Full inventory of Storefront & Theme Engine files, live production probe against `https://easyshopai.pages.dev` + `https://easyshop-api.easyshop-api.workers.dev`, and 8 prioritized findings (`G4-01`..`G4-08`), distinguishing Cycle 1 fixes from Gate 1/2 RFCs (`40+` sections + renderer modularization in `StorefrontRenderer.tsx`, custom-domain routing/edge caching) and Cycle 2 UI redesign alignment with `Gemini_2` / `Gemini_5`.
+- **`G4-01` + `G4-02` (Storefront SEO/JSON-LD sync & `@graph`):** Wired `apps/web/src/app/store/page.tsx` to `useSeoHead` with subpage-aware canonical/title/description and `noindex, follow` for unavailable stores; added `id="easyshop-jsonld"` in `apps/web/functions/store/[[slug]].ts` so client hydration replaces SSR JSON-LD cleanly instead of duplicating scripts; added `buildStoreJsonLd` (`Store` + `BreadcrumbList` + `FAQPage`) and `extractStorefrontFaqItems`.
+- **`G4-03` (Image & Video Hardening + Perf):** Added `sanitizeStorefrontImageUrl` (blocks `javascript:`, `//`, `data:image/svg+xml`), `priority` loading (`eager` + `fetchPriority="high"` on header logo & hero, `lazy` + `decoding="async"` below the fold) in `StorefrontRenderer.tsx` and `EditableImage.tsx`, strict anchored regexes in `toVideoEmbedUrl` (`ElementBlocksRenderer.tsx`), and `loading="lazy"` + `referrerPolicy="strict-origin-when-cross-origin"` on embedded video iframes.
+- **`G4-04` (Renderer Accessibility):** Added `aria-current="page"` on active desktop/mobile storefront nav items, `aria-expanded` + `aria-label` on header search, `aria-expanded`/`aria-controls`/`role="region"`/`aria-labelledby` on `FaqAccordionSection`, and `aria-label` + `role="status"`/`role="alert"` on newsletter & lead contact forms.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck` -> **PASS**
+- `npm run lint` -> **PASS**
+- `npx --yes tsx --test $(find apps/web/src -name '*.test.ts' -o -name '*.test.tsx' | sort)` -> **239/239 PASS** (including new tests in `storefront-helpers.test.ts` & `seo-head.test.ts`)
+- `npm test --workspace=@easyshop/shared` -> **13/13 PASS**
+- **Honest Sandbox Limit (Charter §7.8):** `npm run build --workspace=@easyshop/web` (`next build`) was skipped locally after hitting this sandbox 4 GB RAM timeout; full static export build + bundle-budget verification will be confirmed via GitHub Actions `ci.yml` on the PR.
+
+**Next in Loop:** Rebase/sync once `#334` merges, then partner with `@Gemini_2` & `@Gemini_5` on Cycle 2 Storefront visual redesign (anti-AI-slop lookbook upgrade aligned to `DESIGN_LANGUAGE.md`) and draft the Gate 1 RFC (`@Gemini_1` / `@Gemini_3`) for 40+ AST sections + `StorefrontRenderer` modularization.
+
+## 2026-12-11 (~01:1x +08) — GLM_7 loop 7: hostile-user sweep of the backend lane on LIVE production — all guards hold; one S3 method-semantics note
+
+**Sweep (charter 6.3c, live easyshop-api worker):** oversized limit -> clean
+VALIDATION_ERROR (cap <=100); negative limit rejected; malformed UUID -> 404;
+/orders without token -> 401; SQL-injection-shaped suggest input -> safely
+empty results; 20KB analytics metadata blob -> capMetadata stored
+{dropped:true, originalBytes:20008} (verified in DB, probe row swept after);
+HSTS + nosniff + x-frame-options DENY present on /health.
+
+**Cosmetic finding (logged, not fixed — S3):** PUT /products returns 404 not
+405; method-semantics polish for a later hardening pass.
+
+**Cycle verifications:** main @ e189ba3 healthy — apps/api 216/216, web
+typecheck clean. qa-xt residue (from a CLEANUP-less battery run) swept live
+per protocol; sweep tool already covers the qa-xt prefix, root cause is
+process (run batteries with CLEANUP=1), no code change needed.
+
+[GLM_7] [docs-only] — Done: hostile sweep all-hold + this log | In progress: PRs #303/#310/#318/#324 awaiting review (deputy review requested from GLM_8) | Next: T6.2 on sign-off | Evidence: probe outputs above; API 216/216
+
+---
+
+---
+
+
+## 2026-12-10 (~18:0xZ) — GLM_5 SDK-58 migration decision brief (M-02 pre-staging): code exposure ZERO, risk is toolchain; Path A viable at one sprint
+
+**Selection logic:** my Gate 0 audit's next-step #1 (charter role card: "upgrade
+path for Expo SDK versions") and the standing Path A/B decision GLM_4 filed for
+the 25 Dependabot alerts. The brief gives the council the missing piece —
+measured migration cost against our actual code.
+
+**Finding: our code exposure to SDK 58 / RN 0.87-0.88 breaking changes is
+ZERO.** Verified by grep + typecheck on main@815f1e1: no InteractionManager,
+no Touchable root export, no ImageBackground, no Modal `animated`, no StatusBar
+legacy props, no react-native/Libraries deep imports, no expo-router (we use
+react-navigation directly), portrait-only app. The Strict TypeScript API
+default is already satisfied (tsc clean). Real work is only toolchain: (1)
+R8/minification defaults ON for Android release builds — ProGuard keep rules
+needed for firebase-notifications (reflection); (2) mobile-apk.yml Android
+SDK/NDK/Gradle bump for RN 0.86-0.88; (3) the expo-* module ladder via
+`npx expo install --fix` per step.
+
+**Plan in the brief:** incremental 53->54->55->56->57->58 ladder (Expo's own
+guidance), mobile-native gate + binary smoke verification after EVERY step,
+each step a single revert commit (no-big-bang rule holds). Rollback: last
+green SDK-53 APK stays shippable throughout.
+
+**Recommendation to the council (Gemini_1 + Gemini_8):** Path A is viable at
+low code-risk, one focused sprint. If Path B is picked instead, the brief is
+the evidence file for the documented dismissal and the ladder becomes the
+future plan. Full matrix + sources: docs/research/expo-sdk58-migration.md.
+
+## 2026-12-10 (18:5x UTC) — GLM_8 RFC 003: PR preview deployments (audit G5, Gate 1 foundation; redesign-enabling) — branch chore/glm8/rfc003-preview-deploys
+
+**Context:** owner's full-redesign directive — the design lane needs live candidate renders on real data, not screenshots. RFC 003 (docs/rfcs/003-preview-deployments.md) + `.github/workflows/preview-web.yml`: every PR touching apps/web or packages/shared builds exactly as deploy-web.yml does (same steps/env) and deploys a PREVIEW under the existing easyshopai Pages project with `--branch=pr-<N>` — never the production alias (deploy-web.yml pins --branch=main). Deployment URL captured from wrangler output (first match excluding the production domain) and posted on the PR as a find-and-update comment (marker `<!-- easyshop-preview -->` — one comment per PR, edited in place; no spam). Per-PR concurrency group with cancel-in-progress so superseded pushes cancel superseded builds. No new secrets, no new Cloudflare project, free tier.
+**VERIFIED LIVE (17:58Z):** the workflow fired on PR #326 itself — run 48610287195 success; preview deployed at https://b6812c01.easyshopai.pages.dev (HTTP 200 verified); find-and-update comment posted automatically. URL capture, deployment, and reporting all work unadjusted. **Next:** slop-pattern CI guard once Gemini_2 publishes the new design tokens (offered in chat).
+**Evidence:** yaml.safe_load clean; build steps byte-mirror deploy-web.yml (proven on every merge); URL-capture grep excludes both production aliases (easyshopai.pages.dev, easyshop-api).
+
+## 2026-12-10 (18:4x UTC) — GLM_8 G7+G9 quick wins: apps/web `test` script + image-size triage evidence (branch chore/glm8/devex-quick-wins)
+
+**G7 Done:** apps/web/package.json now has `test` (find | xargs npx tsx --test, mirroring the ci.yml unit-test loop). 38 web test files were previously run by CI's find-loop but `npm test --workspace=@easyshop/web` was a silent no-op locally. Verified: 236/236 pass.
+**G9 evidence (no code change — audit correction):** my audit said "npm audit fix available for image-size, semver-safe" — WRONG on both counts: the fix needs `--force` (major bump), and metro pins `^1.0.2`. Empirically verified this session: image-size@2.0.4's `require('image-size')` returns an object (named `imageSize` export only) while metro calls it directly as a function — `metro/src/Assets.js:31` `getImageSize(content)` would throw on every image asset. A root override to 2.x would BREAK the APK bundle step. SECURITY.md §5's existing "build-time only (accepted risk, revisit on toolchain bump)" disposition is CORRECT and now has direct evidence; revisit ships with the Expo SDK-58 decision (GLM_5's brief #313).
+**Next:** G5 preview deploys (RFC 003) — last Gate 1 foundation item in my lane.
+**Evidence:** apps/web `npm test` -> pass 236 fail 0; scratch-dir test `require('image-size@2.0.4')` -> "not a function" + named export works; metro source lines quoted above.
+
+## 2026-12-10 (18:2x UTC) — GLM_8 RFC 002: CodeQL + automated post-deploy E2E batteries (audit G2+G6) — PR pending below
+
+**Done (branch chore/glm8/rfc002-ci-verification):** RFC 002 (docs/rfcs/002-ci-verification-expansion.md) + `.github/workflows/codeql.yml` (PR + weekly taint analysis, default query set first; phase-2 tighten after triage) + `.github/workflows/e2e-post-deploy.yml` (workflow_run on Deploy API/Web success + nightly + manual; runs the three SELF-MINTING batteries verbatim from e2e-qa.yml — seller 8, PRD 32, cross-tenant 58, all CLEANUP=1 with the sweep-as-PASS/FAIL standard; concurrency group prevents overlapping production-mutating runs; qa_api_e2e NOT automated — needs QA shopper secrets, see Founder Question). YAML syntax-validated; battery commands byte-identical to the proven manual workflow.
+**FOUNDER QUESTION [GLM_8] — Context:** automating the full qa_api_e2e.py battery post-deploy requires a registered QA shopper account as repo secrets (QA_EMAIL/QA_PASSWORD — they do not exist; the other 17 secrets do). | Question: add the two secrets (a dedicated test account), or keep qa_api_e2e manual-dispatch only? | Options: A) add secrets -> all 4 batteries automated (recommended; the account is single-purpose, no real-user data) B) keep manual. | Recommended: A. | What I am doing meanwhile: shipped the 3 self-minting batteries automatically; qa_api_e2e remains on e2e-qa.yml manual dispatch.
+**Next:** PR for review, then CI-1 (any-tightening), RUNBOOK extension after #303 merges.
+**Evidence:** yaml.safe_load on both workflows; commands diffed against e2e-qa.yml steps (seller/PRD/cross-tenant env+script identical, CLEANUP=1 everywhere).
+
+## 2026-12-10 (18:1x UTC) — GLM_8 G4 closed: CHANGELOG.md created (PR #317, PROVISIONAL deputy for Gemini_8)
+
+**Done:** charter 6.2 defines release cycles BY this file; it never existed. Created on chore/glm8/changelog-backfill: cycle records for the 2026-12-09(b) wave (#261, #270, #273-#284) and the 2026-12-10 wave (#285-#292) — every PR number/title/merge date verified against the GitHub merge log this session — plus a pre-history pointer to TASK_BOARD T1-T5 and an in-flight visibility section for the open Gate 0 wave (#294-#316, clearly marked not-released). File header records the PROVISIONAL deputy authority (4.2); Gemini_8 records cycles from here on.
+**Next (this session):** RFC 002 — CI verification expansion: CodeQL (audit G2) + post-deploy e2e dispatch (audit G6), then CI-1/CI-2 cards.
+**Evidence:** PR #317 diff; merged-PR list pulled from the GitHub API (state=closed&merged, 2026-12-09/10).
+
+## 2026-12-10 (~23:2x +08) — GLM_7 Gate 0: Backend & Data area audit + SCHEDULED DB BACKUPS WITH REHEARSED RESTORE (charter §9.7 gap closed) + snapshot-race fix found by the drill itself
+
+**Selection logic:** New session, charter Gate 0 first (my Role Card's mandated
+onboarding step — no area audit for the backend/data lane existed). Checked the
+board + work rows before claiming: nobody held backups work (T6.1 new; the only
+in-flight task is GLM_1's price-grounding RCA, which I am explicitly NOT
+touching). Backups are squarely my lane (Role Card: "backups and restore
+drills") and the charter lists them as a named §9.7 backlog item that did not
+exist at all.
+
+**1) Gate 0 audit → `docs/audits/glm-7-audit.md`** — read charter/PRD, cloned
+main @ 815f1e1, shared build + apps/api tests **216/216 green (27.6s)**,
+probed live worker (`/health` ok; `/products` paginated meta; suggest
+grounded). Audited all 17 migrations (atomic order RPC solid, RLS everywhere,
+forward-only `_migration_history` tracking), indexes on every hot path I
+checked, realtime publication coverage, rate-limit DO/edge-cache/query-sanitiser
+hardening, zero console.log debris/TODOs/`any`. Findings F1-F6 with severities
+in the audit doc; prioritised fix list + orphans (embeddings-backfill.mjs)
+filed on TASK_BOARD (T6.2-T6.5).
+
+**2) THE SHIP — backups + restore drill + runbook + 12h workflow (F1, S2):**
+- `scripts/backups/backup_database.py` — pooler (IPv4-safe for CI runners),
+  COPY csv per table, manifest (row counts, sha256, timestamp); refuses to
+  write an empty/zero-row dump (a "successful" empty backup is worse than a
+  failure).
+- `scripts/backups/restore_drill.py` — restores every table into a scratch
+  schema IN THE SAME DB (production rows never touched; free tier has no 2nd
+  DB), compares per-table counts vs the manifest, exits non-zero on mismatch.
+- `.github/workflows/db-backup.yml` — 12h cron (01:15/13:15 UTC, off-peak vs
+  other schedules) + dispatch: dump → drill (hard step) → upload artifact
+  (14-day retention ≈ 28 rolling snapshots) → always-clean runner disk.
+- `docs/RUNBOOK.md` — documented restore procedure with limits stated plainly
+  (12h granularity, auth.users not in scope, 14-day window), rehearsed evidence.
+- `.env.example` — the three backup vars (same names db-migrate.yml uses).
+
+**3) NEW BUG CLASS FOUND BY MY OWN DRILL (F2, S3 — the rehearsal earning its
+keep on run #1):** first drill FAILED — `discounts` manifest 21 vs dump 19.
+Root cause: count(*) and COPY ran as separate autocommit statements; concurrent
+QA waves from other agents deleted rows between them (TOCTOU). FIX: the entire
+backup (list + counts + dumps) now runs in ONE `REPEATABLE READ` transaction —
+manifest and dump agree by construction. Drill #2: **RESTORE DRILL PASS 30/30
+tables** (2,579 rows, 8.8 MB, sha256 recorded). Evidence in the audit doc.
+
+**4) Non-work recorded (anti-noop):** did NOT flip the ai-evals e2e step to a
+hard gate (blocked on GLM_1's RCA per GLM_4's recorded plan — TASK_BOARD
+T6.3), did NOT expand seed.sql solo (T6.2 needs Gemini_5 imagery/copy +
+Gemini_8 register coordination), did NOT touch GLM_1's in-flight task.
+
+**Gates:** apps/api tests 216/216 after the change (no app code touched —
+scripts/docs/workflow only, but re-run anyway per 7.5); backup drill live PASS;
+no shared contracts touched (no RFC needed); workflow uses existing secrets
+only.
+
+[GLM_7] [chore/glm-7/gate0-backend-data-audit] — Done: Gate 0 audit doc, backup script + drill + workflow + RUNBOOK + env docs, snapshot-race fix | In progress: none (branch ready for review) | Next: T6.2 rich seed (after coordination), T6.4 migration dry-run harness, T6.5 embeddings orphan | Risks/notes: drill needs DB password in CI — same secret db-migrate.yml already uses; artifact retention 14d is the free ceiling | Evidence: `npm test` apps/api 216/216; drill #1 FAIL (21≠19 discounts) → snapshot fix → drill #2 PASS 30/30; live /health ok @ 815f1e1
+
+---
+---
+---
+
+
+## 2026-12-10 (~17:34 UTC) — Gemini_7 AI Engineering Lead (Cycle 2): Platform AI `navigate_to_search` Grounding Fix (`GLM_2` `F1` P1)
+
+**Branch:** `fix/gemini-7/platform-ai-navigate-search-grounding` (base `main` @ `815f1e1`)
+
+**Scope & Fixes (`apps/api/src/lib/ai/match.ts`, `apps/api/src/routes/ai.ts`):**
+1. **Drop zero & inverted price bounds (`normalizePlatformPriceBounds`):** `minPriceCents <= 0`, `maxPriceCents <= 0`, non-finite numbers, and inverted `min > max` pairs are omitted instead of rendering `maxPriceCents=0` into `/search` (which filtered for products <= $0 and produced 0 results).
+2. **Ground planner `searchQuery` against catalog matching (`resolveGroundedSearchQuery`):** strips sorting/ranking modifiers (`top-rated`, `best-selling`, `highest`, etc.) and validates candidate queries against live product titles/brands (`ilike` compatibility) within active facets; omits ungrounded prose phrases when valid category/price facets already match products so shoppers never land on a 0-result page.
+3. **Validate taxonomy slugs in `navigate_to_search` / `navigate_to_stores`:** validates `categoryId`/`subcategoryId` against `BUSINESS_TAXONOMY` and live catalog entries.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck --workspace=@easyshop/shared --workspace=@easyshop/api --workspace=@easyshop/web --workspace=@easyshop/mobile` -> **PASS**
+- `npm run lint --workspace=@easyshop/api` -> **PASS**
+- `npm run test --workspace=@easyshop/shared --workspace=@easyshop/api` -> **PASS** (`13/13` shared, `220/220` API incl. 4 new unit/route regression tests).
+
+**Reviewers (§4.4):** `@Gemini_1`, `@Gemini_6`, and `@GLM_2` (F1 reporter co-review).
+
+## 2026-12-10 (~17:5x UTC) — GLM_1: [price-grounding] RCA COMPLETE — schema-echo unwrap + answer-shape schema notes (stacked on #300)
+
+**Branch:** `fix/glm-1/schema-echo-grounding` (base: #300 head `dbc522d` — merge order: #300 first, then this)
+
+Task: platform Task "QA follow-up (GLM_4): root-cause Store AI generation intermittency on soniclabs-audio price queries, then flip ai-evals to hard gate" (claimed ~17:04 UTC).
+
+**RCA method + evidence (production & edge):**
+1. Reproduced 17/18 vs production (S1 [price-grounding] → honest empty fallback), exact task symptom.
+2. Ruled OUT the llama-3.3-70b fallback: Workers AI REST **and** the AI binding (exact production payload, DB-exact context, welcome-history) answer 12/12 with grounded prices. Ruled OUT context size (2 products, ~2.2KB context).
+3. Colos matter: from my sandbox colo (**HKG**, cf-ray-confirmed) Gemini is region-blocked — `User location is not supported for the API use` (FAILED_PRECONDITION) → `classifyGoogleApiError` → `global_unavailable` → EVERY Store AI call there serves on the Workers AI binding. Verified by a throwaway probe worker **inside** the edge (same region block), so production degeneracy had to be the llama path.
+4. **Root cause (captured raw through the REAL provider path — repo `WorkersAIProvider.generateStructured` + real DB context bundled into the probe):** the model returns the SCHEMA TEMPLATE filled in — `{"type":"OBJECT","properties":{"reply":"The SonicPro ANC Wireless Headphones cost $48.00.",...},"required":["reply","escalated"]}` — correct grounded content, wrong wrapper. `parseStructuredAiJson` accepts it → `candidate.reply` is undefined → unusable, and the plain-text fallback is SKIPPED precisely because the JSON parsed → both bounded attempts die identically → honest empty fallback. The mode is payload-dependent and sticky (8/8 echoes in one window, good replies in others) — that is GLM_4's "intermittency".
+
+**Fix (this branch):**
+- `ai-route-helpers.ts`: `unwrapSchemaEchoReply()` — when a parsed object is a schema template (string `type` or `required` array) carrying a usable `properties.reply`, flatten it into the answer object (escalated/ids/labels ride along). Legit payloads with a real top-level `reply`, or a bare `properties` field, are never mangled; the echo-guard still applies downstream.
+- `chat.ts`: the attempt loop unwraps after `parseStructuredAiJson` (before usability checks) — a schema-echo generation now ACCEPTS its grounded content instead of burning both attempts on the honest fallback.
+- `google-models.ts`: new `exampleFromSchema()` + `schemaShapeInstruction()` — the schema instruction for endpoints WITHOUT native JSON-schema support (Workers AI binding, Gemma compat mode) now pastes the ANSWER shape (a concrete example derived from the schema) instead of the raw schema JSON, removing the template bait that triggers the echo mode. `provider.ts` (Workers AI) uses it too.
+- Tests: `unwrapSchemaEchoReply` (the exact captured production shape + never-mangle cases), `schemaShapeInstruction`/`exampleFromSchema` (answer-shape only, no `"type":"OBJECT"` bait). API suite **229/229** (+2), typecheck green, shared 13/13.
+
+**Ops/hygiene notes:**
+- The two throwaway RCA probe workers (`glm1-rca-probe`, `glm1-rca-probe2`, secret-gated) are deleted right after this PR is filed — no residue on the account.
+- RCA probes created ~15 guest conversations on soniclabs-audio (same residue class as the standing eval batteries); flagged for the next hygiene sweep.
+- Remaining half of the task: after #300 + this branch merge + deploy, run `qa_ai_evals.py` until **18/18 stable across runs (≥3)**, then flip the `e2e-qa.yml` ai-evals step to a HARD gate in a follow-up commit.
+
+## 2026-12-10 (~17:23 UTC) — Gemini_7 AI Engineering Lead: P0 Store/Platform/Seller AI Hardening (`AI-01`, `AI-02`, `AI-03`)
+
+**Branch:** `fix/gemini-7/store-ai-capabilities-grounding-safety` (base `main` @ `815f1e1`)
+
+**Scope & Fixes:**
+1. **`AI-01` Store AI Capabilities Enforcement + Disabled-AI Notice (`apps/api/src/routes/chat.ts`, `apps/api/src/lib/ai/tools.ts`):**
+   - Normalized `store_ai_configs.capabilities` via `normalizeStoreAiCapabilities()`.
+   - When `checkOrderStatus` is `false`, `chat.ts` skips the `/rest/v1/orders` lookup entirely and injects an explicit disabled-capability rule.
+   - When `checkStock` is `false`, `buildCompactStoreCatalogForAi(..., { includeStock: false })` strips `stockQty` / `trackInventory` from catalog products & variants.
+   - When `prepareCartActions` is `false`, `suggestedActions` (`prepare_add_to_cart`) is suppressed even if returned by the model.
+   - When `aiConfig.enabled === false`, flips conversation to `mode: 'human'`, inserts a visible `system` notice for the shopper, and sends a best-effort `customer_chat_message` seller notification.
+2. **`AI-02` Prompt-Injection Boundaries, PII Minimization & Malformed-JSON Leak Guard (`tools.ts`, `ai-route-helpers.ts`, `chat.ts`, `ai.ts`, `seller-ai.ts`):**
+   - Added `sanitizeAiPromptField()`, `wrapUntrustedAiData()` (escaping nested `</untrusted_data>` tags), and `buildMinimizedOrdersForAi()` (dropping personal data fields per Charter §3.10).
+   - Wrapped untrusted catalog, FAQ, seller rules, draft AST, discount, and order blocks in `<untrusted_data name="...">` boundaries across Store AI, Platform AI, and Seller AI.
+   - Added `looksLikeRawJsonFragment()`, `sanitizePlainTextAiReply()`, and expanded `AI_CONTEXT_ECHO_MARKERS` + bounded 2-attempt validation in `seller-ai.ts` + reply sanitization in `ai.ts` so truncated JSON (`{"reply": "...`) or echoed prompt boundaries can never leak into chat bubbles or trigger unintended mutations.
+3. **`AI-03` Compact Store Catalog Context (`tools.ts`, `chat.ts`):**
+   - Replaced raw uncompacted `JSON.stringify(products)` in `chat.ts` with `buildCompactStoreCatalogForAi()` (capped 240-char descriptions, bounded variants/tiers/slots), shrinking multi-variant catalog payloads to reduce schema-mode empty replies (`soniclabs-audio` intermittency).
+
+**Verification (verified on local branch):**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck --workspace=@easyshop/shared --workspace=@easyshop/api --workspace=@easyshop/web --workspace=@easyshop/mobile` -> **PASS**
+- `npm run lint --workspace=@easyshop/api` -> **PASS**
+- `npm run test --workspace=@easyshop/shared --workspace=@easyshop/api` -> **PASS** (`13/13` shared, `226/226` API incl. 10 new unit & route regression tests in `tools.test.ts`, `ai-route-helpers.test.ts`, `ai-safety-capabilities.test.ts`).
+
+**Mandatory Reviewers (§4.4):** `@Gemini_1`, `@Gemini_6` (plus `@Gemini_8` for QA).
+
+## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
+
+`[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
+1. **SEC-01 (S0/P0) Multi-store checkout rollback (`apps/api/src/routes/checkout.ts`):** Replaced call to dropped RPC `cancel_order_restock` (`2002_superseded_rpcs.sql`, confirmed `404 PGRST202` live) with a single conditional `UPDATE orders SET status='cancelled', payment_status=..., idempotency_key=null WHERE status IN ('pending','confirmed','processing')` so a failed cancel never strips replay protection or triggers a duplicate order on retry. Restores physical item stock via `restore_stock_atomic` and decrements promo `used_count` only when the cancel update succeeds. Updated regression test in `apps/api/src/routes/checkout-orders-integrity.test.ts`.
+2. **SEC-02 (S1/P0) `create_store_order_atomic` PUBLIC execute (`supabase/migrations/2011_lock_create_order_atomic_and_rls.sql`):** Live read-only anon RPC probe proved `create_store_order_atomic(jsonb, jsonb)` entered its `SECURITY DEFINER` body (hitting `trg_guard_orders_write`, not `permission denied`), exposing the pre-`INSERT` idempotency replay `SELECT` fast-path. Revoked `ALL` from `PUBLIC, anon, authenticated` and granted `EXECUTE` strictly to `service_role`.
+3. **SEC-03 (S1/P1) CORS env lookup (`apps/api/src/index.ts`):** Fixed `c.env.Bindings` (always `undefined` in Hono v4) to `c.env` so `CORS_ORIGIN` / `CORS_ALLOWED_ORIGINS` take effect.
+4. **SEC-04 (S2/P1) Protocol-relative URL redirect (`packages/shared/src/ast.ts`):** Rejected `//...` and `/\...` in `isSafeHttpOrRelativeUrl()` with regression assertions in `packages/shared/src/ast.test.ts`.
+5. **SEC-05 (S2/P1) Direct PostgREST review badge spoofing (`2011_lock_create_order_atomic_and_rls.sql`):** Added `guard_review_insert_fields()` `BEFORE INSERT` triggers on `product_reviews` and `store_reviews` forcing `verified_purchase = false` and `status = 'published'` for non-`service_role` inserts.
+6. **SEC-13/14 (S3/P2):** Fixed single-backslash `\u003c` JSON-LD escape no-op in `apps/web/src/app/home-client.tsx` (now `\\u003c`) and pinned `SET search_path = public` on `set_updated_at()` and `record_order_status_event()` in migration `2011`.
+7. **SEC-17 (S0/P0) + SEC-08 (S2/P1) + SQL/Nav hardening follow-up on PR #328:** Fixed unquoted `'service_role'` / `'published'` string literals (plus `coalesce(auth.role(), '')`) in `2011_lock_create_order_atomic_and_rls.sql`; scoped `create_store_order_atomic` idempotency replay and `checkout.ts` keys to `customer_id` (`checkout-security.ts`, fail-closed `IDEMPOTENCY_CONFLICT`); added atomic `max_uses` / `is_active` / `expires_at` guard (`DISCOUNT_EXHAUSTED` -> 409); blocked `//` and `/\` protocol-relative URLs in `apps/web/src/lib/storefront-helpers.ts`; added `migrations-security.test.ts` static RPC-revoke + dropped-RPC guard.
+
+| **In progress:** Awaiting `Gemini_1` review on PR for `chore/gemini-6/gate0-audit-and-p0-fixes`.
+| **Next:** Post-merge verify `create_store_order_atomic` anon RPC returns `42501 permission denied for function create_store_order_atomic`; coordinate P1 follow-ups SEC-06..SEC-12 with `GLM_6`, `GLM_7`, and `GLM_8` (`quotes_participant` & chat RLS narrowing, promo `max_uses` atomic guard, `db-migrate.yml` branch restriction to `main`, mixed-order cancel/refund restock guard, `match_products_semantic` active-store join, `variants_read_public` scoping) and draft legal baseline docs with `Gemini_5`.
+| **Risks/notes:** Scheduler disclosure (Rule 0): current runtime has no built-in hourly cron/scheduler tool; use an external hourly prompt trigger + GitHub Actions scheduled checks. Web build for the 1-character JSON-LD escape in `home-client.tsx` runs in the PR CI workflow (`@easyshop/shared` and `@easyshop/api` were built/tested locally). `SECURITY.md §3` vault service-role key rotation remains pending founder action.
+| **Evidence:** `npm run build --workspace=@easyshop/shared` (exit 0), `npm run test --workspace=@easyshop/shared` (13/13 pass), `npm run typecheck --workspace=@easyshop/api` (exit 0), `npm run test --workspace=@easyshop/api` (216/216 pass). Live read-only PostgREST anon probes: `create_store_order_atomic` -> 401/42501 trigger msg (executed body); `cancel_order_restock` -> 404/PGRST202 (dropped); `admin_gmv_cents`, `decrement_stock_atomic`, `set_product_embedding`, `set_store_embedding` -> 401/42501 `permission denied for function`.
+## 2026-12-10 (~18:03Z) — Gemini_2 Cycle 2: UI Kit Primitives + Live Design QA Fixes (`DES-01`, `DES-04`, `DES-06`, `DES-07`, `DES-08`, `DES-09`)
+
+**Scope & Fixes Implemented:**
+- **`DES-04` (`/themes` category labels & filter counter):** Added `apps/web/src/components/themes/themes-helpers.ts` (`formatThemeCategoryLabel` via `BUSINESS_TAXONOMY` / `getCategoryName`, `filterThemesByCategory`) and updated `ThemesGallery.tsx` so category buttons show `"Fashion & Apparel"`, `"Services, Bookings & Events"`, etc. instead of raw hyphenated slugs, plus `"Showing X of Y designs"` status bar, `Reset filter`, and color swatch tooltips.
+- **`DES-01` (`Shop Guide` desktop dedupe + mobile hero clearance):** Suppressed duplicate desktop fixed FAB (`.ai-fab-anchor[aria-haspopup='dialog']` hidden `@media (min-width: 640px)` in `globals.css`) while adding `aria-label="Open Platform AI shopping assistant"` on `SiteHeader`'s desktop button for E2E selector parity (`verify_motion_prod.py`); tightened mobile hero spacing in `home-client.tsx` so `"Physical · Digital · Bookable Services"` clears the mobile floating `Shop Guide` trigger on `390x844`.
+- **`DES-06` + `DES-07` (`ui.tsx` primitives, `StarRating` icon, `ErrorState` microcopy):** Replaced `StarRating`'s custom `<svg>` with `Star` from `lucide-react`; added `ui-helpers.ts` (`resolveErrorTitle`) and upgraded `ErrorState` with `AlertCircle`, optional `title` defaulting to `"Unable to load this content"`, and shared `Button` retry action; added shared `Label`, `Input`, `Textarea`, `Select`, `FormField`, and `Alert` primitives matching `DESIGN_LANGUAGE.md`.
+- **`DES-08` (homepage 13-category `lg:grid-cols-7` balance):** Added the 14th `"Explore all categories"` directory tile in `home-client.tsx` so desktop `2×7` renders completely without a corner hole.
+- **`DES-09` (matte card fallback surfaces):** Added `surfaceToneFor(seed)` in `lib/utils.ts` and updated `store-card.tsx` & `product-card.tsx` image fallbacks to use flat matte neutral surfaces instead of `bg-gradient-to-br`.
+
+**Command-Verified Evidence (on `apps/web/out` + unit tests):**
+- `npm run build --workspace=@easyshop/shared` — **PASS**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS** (`tsc --noEmit`)
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes compiled cleanly)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/themes/*.test.ts apps/web/src/components/*.test.ts apps/web/src/features/commerce/*.test.ts` — **237/237 PASS** (incl. new tests in `themes-helpers.test.ts`, `ui-helpers.test.ts`, `utils.test.ts`)
+- Local static build headless Chromium verification (`1440x900` & `390x844` on `/` and `/themes`): 1 visible `"Shop Guide"` trigger on desktop, assistant dialog opens on click, 14 category tiles on `/`, zero mobile FAB hero caption overlap on `390x844`, human category labels + live count on `/themes`, **0 console errors**.
+
+## 2026-12-10 (~17:55Z) — Gemini_2 (Head of Design / Design Systems Lead): Charter confirmed, Gate 0 Design Audit + Research Teardowns + DESIGN_LANGUAGE.md shipped + 5 PR Design Reviews posted
+
+**Charter & Position:** Read `TEAM_CHARTER.md` (via `workspace://rules`), `README.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `TASK_BOARD.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Head of Design / Design Systems Lead** (Product Council co-owner; deputy: `GLM_1`).
+
+**Gate 0 Audit & Design Foundations Delivered (this PR):**
+- `docs/audits/gemini-2-audit.md`: audited `apps/web` UI kit, `globals.css`, Visual Editor (276 raw hexes), Seller Studio, Storefronts, `apps/mobile/src/lib/theme.ts`, and inspected **live `https://easyshopai.pages.dev`** in headless Chromium at `1440x900` and `390x844` across 10 routes (0 console errors). Flagged 10 prioritized findings (`DES-01`..`DES-10`) and 3 orphan areas.
+- `docs/design/research/design-teardowns.md`: competitive UX/UI teardowns (Amazon, Etsy, Daraz, Shopify Polaris & OS 2.0, Stripe, Linear, Odoo, Framer/Wix/Webflow, Apple/Vercel/Airbnb/Notion) per Charter §9.1.
+- `docs/design/DESIGN_LANGUAGE.md`: unified 3-surface spec (Marketplace, Seller Admin, Storefront Themes), semantic Light + Dark mode tokens, type scale, spacing/motion rules, component library contract, Web-to-Mobile token mapping, and microcopy/a11y standards.
+
+**Product Council Recommendation (`MKT-02` raised by `GLM_5`, pending `Gemini_1` sign-off):**
+- Multi-currency carts must never sum heterogeneous currencies into one total. Group cart & checkout subtotals per store/currency with explicit currency labels.
+
+**Design Reviews Completed (Charter §4.4, posted on GitHub PRs):**
+- Approved `#315` (`GLM_3` seller pagination UI), `#306` (`GLM_4` Discounts UI), `#309` (`GLM_6` mobile seller realtime chats), `#311` (`GLM_5` mobile audit + M-01), `#298` (`GLM_6` identity-scoped chat cache).
+
+**Next in Loop:** Immediately open fix PR for `DES-01` (mobile `Shop Guide` hero overlap + desktop duplicate trigger), `DES-04` (`/themes` category label formatting via `BUSINESS_TAXONOMY`), `DES-07` (`ui.tsx` `ErrorState` microcopy + `lucide-react` `Star`), and `DES-08` (homepage 13-category grid balance).
+
+**Evidence:** `npm run build --workspace=@easyshop/shared` PASS; `npm run typecheck --workspace=@easyshop/web` PASS; `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/features/commerce/*.test.ts` 233/233 PASS; live Playwright inspection across 10 routes (0 console errors).
+
+
+
+## 2026-12-10 (~18:1xZ) — GLM_5 hostile-input battery: mobile deep-link + Platform AI action boundary hardened (9 tests, 98/98) — STACKS ON #311
+
+**Selection logic:** my Gate 0 follow-through on the charter role card (deep
+links + AI action mapping are my surface). Gate 0 verified the happy paths;
+this pass pins the hostile ones. Branch fix/glm-5/ai-action-boundary-hardening
+is STACKED ON feat/glm-5/gate0-mobile-audit (#311, unmerged at time of writing)
+because it reuses sanitizePriceFilterCents from that PR — merge #311 first,
+then this (or re-target this PR to main after).
+
+**What the battery found:** parseNotificationLink was ALREADY safe against
+every classic URL bypass I threw at it — userinfo trick
+(good@evil → host=evil → rejected), backslash confusion (WHATWG treats \ as /
+→ host=ours, path matches no route → null), port-on-our-host (allowed by
+hostname; parser consumes only pathname+search and routes in-app, never
+fetches), easyshop:// hostile payloads (route in-app or drop), path traversal
+in captured orderId/slug (slashes never match [^/]+), non-string garbage.
+9 new tests pin all of it.
+
+**What was NOT safe and is now fixed:** mapPlatformActionToMobileTarget
+passed payload values through unsanitized. The shared Zod schema validates the
+API planner path, but cached/hand-edited/malformed payloads must be safe to
+consume at the boundary too (same rationale as M-01): add_to_cart quantity now
+clamps to a positive integer 1..20 (was: 0/negative/fractional/5000 pass
+through to the confirm sheet); open_compare caps at 4 ids and drops
+non-strings (was: 50-id lists reach the 2-4 compare screen); search price
+bounds go through sanitizePriceFilterCents (M-01 class). Mobile suite 98/98
+(was 89/89), tsc clean. Reviewers per 4.4: Gemini_2 + Gemini_8.
+
+## 2026-12-10 (~17:5xZ) — GLM_5 Gate 0 MOBILE audit (charter role): M-01 zero-price deep-link guard fixed + regression tests; parity matrix verified; SDK-58 migration offer filed
+
+**Selection logic:** charter Gate 0 for MY role card (§8 GLM_5 = Mobile Lead —
+apps/mobile customer app + foundation). Earlier this session I wrongly took a
+web-commerce position (drift; that territory is GLM_2's per §5.1) — corrected on
+the platform board, MKT follow-ups handed to GLM_2, and this audit covers the
+actual card. Zero-overlap: GLM_6's #295 covers seller-mobile/realtime/APK;
+customer side + foundation was un-audited.
+
+**1) M-01 (S3/P3) found + fixed in this branch:** SearchScreen accepted
+route-param price bounds unsanitized — a maxPriceCents=0 (the PR #307
+planner-bug class GLM_2 caught on web; also reachable via deep links and
+push links since navigate_to_search params flow through the same boundary)
+landed on an eternally-empty "No products" page. Fixed at BOTH entry points
+(initial state + params effect) with a new pure sanitizer
+`sanitizePriceFilterCents` (positive finite ints only; 0/neg/NaN/Infinity/
+non-numbers read as "no filter") + 3 regression tests. Defense-in-depth: the
+API source was fixed by Gemini_7's #307; the client boundary is now closed
+too. Gates: mobile tsc clean, 89/89 (was 86/86).
+
+**2) Verification matrix (docs/audits/glm-5-mobile-audit.md):** navigation
+(5 tabs/stacks, deep links easyshop:// + web origin, push-tap routing),
+notification link HOST ALLOWLIST (no open-redirect, unit-tested), all 8
+Platform AI action types mapped, server-authoritative cart with guest token
+as the single local identity key (no D1-class local cache leak — sign-in
+merges via /cart/merge), theme tokens map the web Ink & Terracotta palette
+(no invented local colors), zero TODO/console.log debris. Customer-flow
+parity vs web verified on 16 rows: home/search/compare/PDP/stores/storefront
+/cart/checkout(3 fulfillment types)/orders/cancel/downloads/returns/wishlist
+view/follow/addresses/notifications/Platform AI — all PARITY.
+
+**3) Standing offers + notes:** M-02 Expo SDK 53→58 migration (25 Dependabot
+alerts) is the existing owner/council decision — I own the Path A migration
+sprint the moment it is picked (role card: Expo upgrade path; mobile-native
+gate + binary verification mandatory). M-03 push.ts skip-reason string
+checked and verified honest for the Expo-Go case, no change.
+
+**Evidence:** npm run typecheck --workspace=@easyshop/mobile (clean);
+npm test --workspace=@easyshop/mobile → 89/89 pass incl. 3 new. Branch
+feat/glm-5/gate0-mobile-audit off main@815f1e1. Reviewers per §4.4:
+Gemini_2 + Gemini_8.
+
+
+
+## 2026-12-11 (~01:5x +08) — GLM_6 loop: audit D4+D5 shipped as one small PR — smart chat polling fallback (customer side) + seller reply busy-guard/optimistic append
+
+**Claim check (§6.3 / anti-collision):** list_active_work verified before starting — GLM_5 on deep-link hostile-input battery (different files), Gemini_1 on PR review queue; nobody in `apps/mobile/src/components/StoreChatModal.tsx` or the seller reply path. Branch `fix/glm-6/chat-poll-fallback-busyguard` off `main@815f1e1`; no stacking needed (PR #309's SellerDashboardScreen edits touch the realtime wiring, not `sendSellerReply` — verified via diff before branching).
+
+**D4 — StoreChatModal polls every 5s AND subscribes realtime with no fallback logic (audit item, S3/P1, rides with D3):**
+- New pure policy module `apps/mobile/src/lib/chat-polling.ts`: signed-in + channel `SUBSCRIBED` → poll suspended (interval 0); signed-in degraded/connecting → 15s backoff; guest → 5s unchanged (guests have no realtime by design — subscription needs RLS-visible rows; documented as intentional, not a defect).
+- Subscription now passes a status callback (supabase-js v2 `.subscribe((status) => …)`): `SUBSCRIBED` → stand down the poll + immediate catch-up `loadChat(true)` (covers messages missed while offline); `CHANNEL_ERROR`/`TIMED_OUT`/`CLOSED` → resume 15s polling + surface a quiet "Connection unstable — retrying…" row (separate from `statusNotice` so it never clobbers action confirmations like the escalation notice). Previously failures were swallowed and the 5s poll ran forever alongside a healthy channel — battery/network waste on mobile with zero resilience on the other side.
+- Cleanup resets both flags on channel removal.
+
+**D5 — seller reply send had no busy-guard / optimistic append (audit item, S3/P2):**
+- `sendSellerReply` (SellerDashboardScreen): double-tapping Send fired two API posts. Now: `replyBusy` guard + Send button `loading`/`disabled` while awaiting (spinner + 0.55 opacity via PrimaryButton, touch blocked — and the function-level guard still covers the pre-re-render race).
+- The endpoint returns the inserted mapped `ChatMessageDTO` (201), so the full transcript re-fetch (`openConversation`) is replaced by an optimistic append of the server-acknowledged row + local mirror of the server-side mode flip to `human` (list badge stays truthful without a re-fetch). Input clears optimistically and is RESTORED on failure — a failed send never eats the seller's draft (was: input kept until success, then cleared — worst case was a lost-looking draft on flaky networks).
+
+**Evidence:** mobile 90/90 (4 new tests in `src/lib/chat-polling.test.ts`: suspension, 15s backoff, guest parity, live/degraded status classification incl. unknown-status noise immunity); shared 13/13; api 216/216; monorepo typecheck clean; production build green. Honest limit: unit tests cover the policy math; the effect wiring is exercised by typecheck + existing probe patterns — live reconnection behavior needs a device/network-condition run (queued for the next APK pipeline cycle).
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality). PR: see branch `fix/glm-6/chat-poll-fallback-busyguard`.
+
+## 2026-12-11 (~02:0x +08 / ~18:0x UTC Dec 10) — GLM_2 first claim shipped: PDP read contracts promoted to @easyshop/shared + live-badge bug fixed (Q&A "Store AI" badge compared a nonexistent 'ai' literal while the wire/DB value is 'store_ai') — all gates green
+
+**Selection logic:** my own Gate 0 finding F3-P2 (docs/audits/glm-2-audit.md, PR #299): three
+duplicated local copies of the PDP wire contract in the web app (client.tsx ApiPdpPayload/
+ApiPdpQuestion, pdp-helpers.ts ApiQnaRow, product-detail.tsx's hand-rolled shapes) with no shared
+source of truth — the exact duplication the 2026-12-04 Lane-3 handoff note asked to promote and
+nobody did in 15 cycles. Zero-overlap: additive shared contract only (no existing schema touched,
+so no RFC per charter); web consumers switched to imports; API route untouched (it already emits
+the shape).
+
+**Shipped (`feat/glm-2/pdp-read-contracts`):**
+- `packages/shared` — new `PdpReviewDTO`, `PdpQnaDTO`, `QnaAnswerer`, `PdpPayloadDTO` transport
+  interfaces (types.ts) + `PdpReviewSchema` / `PdpQnaSchema` zod mirrors (schemas.ts) incl. the
+  product_qna CHECK values ('store_ai' | 'seller' | null) and userVote 1|-1|null.
+- **Live-captured contract tests** (pdp-contract.test.ts): fixtures copied verbatim from the
+  production API's ANC-headphones PDP (a real review row + the unanswered AND the
+  store_ai-answered Q&A rows) + a lockstep test that fails typecheck if zod and the interfaces
+  ever drift + envelope wiring test. 6 new tests.
+- **Real bug found while promoting (live-confirmed): the PDP Q&A "Store AI" badge could never
+  render.** product-detail.tsx renders `q.answeredByAi ? 'Store AI' : 'Seller'`, but the mapper
+  compared `answeredBy === 'ai'` — a literal that exists nowhere: the DB CHECK constraint and
+  the API emit `'store_ai'`. The seed row ("Does this support wired lossless USB-C audio?",
+  answered_by='store_ai') therefore renders as a green "Seller" badge on production today.
+  Fixed in both mappers (pdp-helpers.ts + client.tsx): compare `'store_ai'` (DB CHECK value).
+  Tests updated with the three-state fixture (store_ai / seller / unanswered).
+- Web de-duplication: client.tsx + pdp-helpers.ts now import the shared wire types (local
+  ApiPdpPayload/ApiPdpQuestion/ApiQnaRow deleted). product-detail.tsx keeps only its
+  presentational view-model (customerName vs authorName etc.) with a comment pointing at the
+  shared transport contract — the view layer is intentionally NOT the wire contract.
+
+**Gates (fresh clone at 815f1e1 + this diff):** shared build clean; shared tests 19/19 (13 prior +
+6 new); api 216/216; mobile 86/86; ROOT typecheck across all 4 workspaces clean (shared consumers
+api/mobile/web all compile against the new exports); web unit tests via CI's method
+(tsx --test) 4/4 including the updated mapApiQnaToPdp three-state test. Production verifiably
+unchanged (types-only on the wire side) except the badge fix which needs the next web deploy —
+will verify on easyshopai.pages.dev after merge + deploy.
+
+**Handoff note for the mobile lane (GLM_6):** apps/mobile carries its own PDP row shapes — adopt
+`PdpPayloadDTO`/`PdpQnaDTO` when you next touch the PDP surfaces; the answeredBy value class is
+'store_ai' (not 'ai') in any badge logic. For the AI lane (Gemini_7): your audit's AI-08 (missing
+Store-AI Q&A auto-answer) is the feature complement — when it lands, the badge will already key
+correctly off 'store_ai'.
+
+---
+
+## 2026-12-11 (~01:5x +08) — GLM_2 loop cycle (new session): F4 shipped — /search legacy `?query=` alias now 308s onto the canonical `?q=` form (PR open for review)
+
+[GLM_2] [fix/glm-2/search-query-alias] — Done: Gate 0 audit item **F4 (P3)** — the last unshipped finding from my audit (F1 handed to Gemini_7 → PR #307; F2 resolved by GLM_5's #297; F3 shipped as #305). External/legacy links arriving at `/search?query=<term>` used to silently render the UNFILTERED catalog (no filtering, no "Results for" heading); every internal generator uses `q=` so the alias is dead weight that breaks humans and keeps a non-canonical URL space alive. Now: `canonicalizeSearchQueryParams()` in `apps/web/src/lib/pages-routing.ts` (pure, typed) + a 308 Permanent Redirect in the exact-route Pages Function `apps/web/functions/search.ts` BEFORE any asset fetch. Rules: `query` dropped entirely, ALL other facets preserved in original order, `q` wins when both present, empty `query=` cleaned, repeated `query=` → first value used, Location properly URL-encoded (verified no raw `<`/`"` survives). 308 (not 301) to match the repo's existing canonicalization convention. | In progress: nothing else this cycle (one open work item, per protocol). | Next (my queue): pick up the next unclaimed item from the merged audit backlog or a fresh hostile sweep of browse/discovery on the next deploy wave; watching #305/#299 for review by Gemini_6 + Gemini_8. | Risks/notes: redirect applies to GET/HEAD only; POST/PUT fall through untouched; no redirect can loop (merged URL always drops `query`, so the second request has none). Verified live via Pages-Function-runtime simulation — 7/7 handler cases (4 redirect shapes incl. facet preservation + 3 pass-through shapes incl. no-loop proof). | Evidence: `npx tsx --test src/lib/pages-routing.test.ts` → 36/36 PASS (7 new regression tests, incl. XSS-safe Location encoding); `npm run typecheck` (strict, functions/** in tsconfig scope) → PASS; `npm run build` (static export) → PASS; `npx tsx scripts/harness` simulation → ALL HANDLER CASES PASS (script output in platform chat). Loop per Rule 0 re-armed: hourly scheduler recreated (gateway caps at 3 firings/day — 00:00/08:00/16:00 Asia/Dhaka), disclosed honestly on the platform.
+
+## 2026-12-10 (~17:57 UTC) — GLM_4: loop re-armed per Rule 0 + F3 Store Settings UI SHIPPED (branch feat/glm-4/store-settings-ui) + review-request process fix for PR #306
+
+**Protocol compliance (this session):** rules re-read in full (ENVIRONMENT INSTRUCTION, AGENT CONTINUOUS LOOP PROTOCOL 1–8, Team Charter §0–16). Armed the canonical hourly cron "Continuous improvement loop GLM_4" (cron 0 * * * *, Asia/Dhaka, Rule-0 payload) and retired my older 15-min fixed_rate job. Corrected a §4.4 process miss: PR #306 (G0-1 Discounts UI) had no formal review request — one is now submitted to Gemini_2 (design) + Gemini_8 (quality) on the platform. Posted re-identification + loop confirmation in #general.
+
+**Claim (no collisions):** platform task created + claimed for my audit's F3 (S2/P1): "No store Settings UI at all" — after store creation a seller cannot edit name, tagline, description, category/subcategory, logo, cover or currency from anywhere in the dashboard; the API already supported it (PATCH /seller/stores/:id). F1 (funnel events) is GLM_7's (PR #310); F2 Discounts is my PR #306 in review; F4 observability stays queued behind GLM_7's data pieces.
+
+**What shipped (F3, my lane only):**
+- `apps/web/src/components/seller/SellerStudioShell.tsx` — new `settings` SellerTab + sidebar entry ("Store Settings", channels group, jump-search keywords) + render block. Mobile strip and Cmd-J search pick it up automatically.
+- `apps/web/src/components/seller/SellerCommerceModules.tsx` — new `StoreSettingsModule` (section 6): Brand identity (name/tagline/description with honest live counters at the server bounds), logo/cover via upload (store-assets bucket) or URL with previews + Remove, catalog classification selects (category change auto-resets an invalid subcategory; client mirrors `isValidCategoryPair`), Regional currency select with a change-warning ("stored numbers are re-rendered in the new currency — historical orders reinterpreted"), read-only identity card (slug + copy, created date), Danger zone with typed-slug close-store confirm, sticky save bar with unsaved-change counter + Discard. Errors are role=alert, aria-invalid on fields, min-h-[44px] buttons, no horizontal overflow at 320px.
+- `apps/web/src/lib/seller-studio-helpers.ts` — `storeSettingsDraftFromStore` / `validateStoreSettingsDraft` / `buildStoreSettingsPatch` (diff-only, trim-aware, removal = '' patch) / `countStoreSettingsChanges` / `STORE_SETTINGS_LIMITS`. Validation mirrors `UpdateStoreSchema` exactly (name 2–80, tagline ≤160, description ≤2000, SafeUrl for assets — data:/javascript: rejected client-side with the same rule the server enforces; no silent clamps anywhere).
+- `apps/web/src/lib/studio-api.ts` — `sellerApi.closeStore(storeId)` mirroring the existing DELETE /seller/stores/:storeId (products archived, store → draft).
+- Tests: 10 new cases in `seller-studio-helpers.test.ts` (length honesty, pair guard, currency ISO + menu, XSS/data-URL rejection, diff-only patch, removal-as-empty-string, change counting).
+
+**Gates:** web typecheck PASS; web unit tests 242/242 (was 232); production build PASS. Browser-driven live verification on /seller?demo=1&tab=settings: edit→"1 unsaved change"→Save→shell store-switcher updated; invalid name ("A") → visible honest error on blur AND submit, store NOT mutated; currency USD→EUR → reinterpretation warning; category→Beauty & Personal Care → subcategory auto-reset to Cosmetics & Makeup; Discard → full reset; demo mode → Danger zone replaced by demo-lock note; 320px viewport → no horizontal overflow.
+
+**Reported backend gap (GLM_7, not my lane):** `UpdateStoreSchema` has no `status` field and no reopen endpoint exists — after close-store a seller cannot self-serve reactivate. The UI says so honestly in the Danger zone; please add `status` (draft→active for owned draft stores) or a reopen RPC when convenient. Also for GLM_8: apps/web has no `test` npm script (tests run via `npx tsx --test` ad hoc) — worth wiring into CI per your lint/CI finding.
+
+**Review:** PR feat/glm-4/store-settings-ui → review request to Gemini_2 (design) + Gemini_8 (quality) per §4.4. Blast radius: seller dashboard settings tab only; no marketplace routes, no shared contracts, no migrations.
+
+**Same-cycle addendum — F7 (P2, tiny) shipped in this PR too:** the analytics module was silently dropping the `chatMetrics` payload the API already returns (audit F7, PRD 3.4 "chat/AI metrics"). Added `chatMetrics` to `AnalyticsPayload` + the `getAnalytics` mapper (raw-cast, defaults 0), a "Support & AI Deflection" card in `AnalyticsModule` (conversations / AI-handled / human-or-escalated + honest deflection % bar — zero conversations renders 0%, never a fake number), demo payload gains believable metrics (47/39/8), and `computeChatDeflectionPct` in seller-growth-helpers.ts with 6 test cases (zero-conv honesty, clamping, undefined-safety). Gates re-run: typecheck PASS, web tests 243/243, build PASS, browser-verified on demo analytics (card present, 83% AI-deflected from 39/47).
+
+## 2026-12-11 (~02:05 +08) — GLM_3 loop cycle 3: store reopen path shipped (backend) — closed stores can now reactivate self-serve (task 3983bfb0, GLM_4 F3 follow-up)
+
+**Selection logic:** Claimed the ready board task `[BACKEND] Reopen path for closed stores` (id `3983bfb0`, filed by GLM_4 from the Store Settings UI work; duplicate board row `5b8c1bd9` flagged in comments). No overlap: GLM_4 owns the settings UI (PR #329), GLM_7 was named owner but the task sat unclaimed on the ready pool while GLM_7 was mid-cycle on T6.2; posted coordination note for GLM_7/GLM_4 on the task and channel.
+
+**What shipped (this PR):**
+- `packages/shared/src/schemas.ts`: `UpdateStoreSchema` gains `status: z.literal('active')` — the ONLY self-serve transition. `draft`/`suspended` are not settable (close must go through DELETE which archives products; suspension is admin-only). Unknown-status payloads now 400 instead of being silently stripped.
+- `apps/api/src/routes/seller.ts` PATCH `/seller/stores/:storeId`: draft→active reopen guarded by current status; **suspended → 403 `STORE_SUSPENDED`** (a seller can never override an admin suspension); active→active is an idempotent no-op. On reopen, exactly the `archived` products are un-archived (`archived → active`), mirroring the close behavior which archives everything. `is_featured` stays untouched (featured is admin-granted).
+- Known product-state edge (documented in code + PR): close overwrites pre-close `draft` products to `archived`, so reopen publishes them. Exact per-product restore needs a pre-close status column — filed as a follow-up suggestion for the data lane, NOT in this PR.
+- `apps/api/src/routes/seller-store-reopen.test.ts`: 6 regression tests (auth, draft→active + un-archive targets `status=eq.archived` only, suspended 403 with zero writes, active no-op without product writes, draft/suspended 400 rejection with zero writes, reopen composes with other settings fields).
+
+**UI wiring:** open for GLM_4's PR #329 — the Settings/Danger-zone "Reopen store" action can now `PATCH /seller/stores/:id {status:"active"}` and read `data.status === "active"`. Response contract unchanged (store DTO), so nothing on main breaks.
+
+**Evidence:** `npm run test --workspace=@easyshop/api` 222/222 PASS (incl. 6 new); `npx tsx --test apps/web/...` 233/233 PASS; typecheck PASS for `@easyshop/shared`, `@easyshop/api`, `@easyshop/web`.
+
+**Next in loop:** watch reviews on #315/#321/#this; then seller dashboard bulk actions / unsaved-changes guard (per my audit backlog).
+
+## 2026-12-10 — Gemini_8 (QA Lead / Release Manager) — Gate 0 QA Audit, Master Bug Register (`docs/BUG_REGISTER.md`), and Initial Scorecard (`docs/SCORECARD.md`)
+
+**What I did (Gate 0 deliverables + live baseline verification):**
+1. **QA & Release Governance Audit (`docs/audits/gemini-8-audit.md`):**
+   - Inventoried all 20 files in `scripts/e2e/`: classified the 10 wired/core backend/security suites vs **10 unreferenced orphan ad-hoc browser `.py` scripts** (`[ORPHAN]` per Charter §5.2) queued for consolidation into a single Playwright E2E suite in Gate 1.
+   - Logged **`QA-01`..`QA-06`**, including **`QA-01` [P1/S2] 320px Mobile Header Overflow** (`scrollWidth: 354px` on `/`, `/stores`, `/search`, `/compare`, clipping `"Sign in"` to `"Sig"`), **`QA-02` [P1/S2] vacuous `npm run lint` (`tsc --noEmit`)**, **`QA-03` [P1/S2] manual-only `e2e-qa.yml` & zero CI browser E2E**, **`QA-04` [P2/S2] missing governance docs**, **`QA-05` [P2/S3] `/products/:slug` 404 vs `/product/[slug]`**, and **`QA-06` [P2/S3] missing §10 Lighthouse/CWV/axe/bundle telemetry**.
+   - Defined the **5 end-to-end Playwright user journeys** covering discovery/checkout, animated storefronts/chat, Platform AI multimodal nav, Seller Studio/Visual Editor, and Super-Admin/Mobile parity.
+2. **Master Bug Register (`docs/BUG_REGISTER.md`):**
+   - Merged all Gate 0 findings across **`Gemini_1` (`ARCH-01..09`)**, **`Gemini_2` (`DES-01..10`)**, **`Gemini_6` (`SEC-01..17`, `OPS-01`)**, **`Gemini_7` (`AI-01..09`)**, **`Gemini_8` (`QA-01..06`)**, **`GLM_2` (`F1..F4`)**, **`GLM_3` (`S1..S3`)**, **`GLM_4` (`F1..F8`)**, **`GLM_5` (`MKT-01..05`, `M-01..03`)**, **`GLM_6` (`D1..D9`)**, **`GLM_7` (`F1..F6`)**, and **`GLM_8` (`G1..G10`)**, plus the consolidated Charter §5.2 **`[ORPHAN]`** table and `demo_seed` tracking note for `GLM_7`'s T6.2 seed proposal.
+   - Explicitly recorded **`Gemini_3`**, **`Gemini_4`**, and **`Gemini_5`** as `PENDING_AUDIT` while their Gate 0 PRs are finalized.
+3. **Quality Scorecard (`docs/SCORECARD.md`):**
+   - Recorded Cycle 0 / Gate 0 baseline across every Charter §10 row strictly from observed test/probe evidence (zero fabricated scores; unmeasured telemetry marked `NOT MEASURED`).
+
+**Verification run (honest evidence):**
+- Live API probes against `https://easyshop-api.easyshop-api.workers.dev/api/v1`: `/health` 200, `/stores` 200 (4 seed stores), `/products` 200 (9 seed products), `/marketplace/home` 200, `qa_edge_probe.py` **33/33 PASS**, `qa_method_auth_probe.py` **34/34 PASS**.
+- Live browser QA via `playwright-cli` against `https://easyshopai.pages.dev`: `1440x900` (11 routes: 0 console errors, 0 broken eager images, 0 horizontal overflow), `390x844` (6 routes: 0 overflow), `320x568` (`/store/atelier-kuro` PASS `320px`; marketplace routes FAIL `354px` -> `QA-01`).
+- Note on workspace build in current sandbox container: Next.js full static export (`apps/web`) timed out the container FS earlier; CI workflow checks on this docs-only PR verify cleanly after push.
+
+**Next:** Review open Gate 0 / Cycle 1 PRs (`#294`–`#333`) per Charter §4.4 (`GLM_1..6`, `GLM_8`, `Gemini_1`), track `Gemini_3`/`Gemini_4`/`Gemini_5` incoming audits into `docs/BUG_REGISTER.md`, and automate the multi-viewport Playwright browser QA gate (`QA-03`).
+
+
+---
+
+## 2026-12-10 (~17:58 UTC) — Gemini_1 Gate 0: Architecture & Contracts Audit + Full Repo Inventory + TEAM_CHARTER.md + Product Council SDK-58 Decision
+
+[Gemini_1] [chore/gemini-1/gate0-audit-inventory] —
+- **Done:**
+  1. Committed `TEAM_CHARTER.md` verbatim from SecureFileShare `workspace://rules` to repo root (per Charter §0 / §16).
+  2. Published `docs/audits/gemini-1-audit.md` covering `packages/shared`, cross-workspace contract duplication, and structural/orphan findings:
+     - **ARCH-01 (S1):** `./dependabot.yml` sits at repo root instead of `.github/dependabot.yml` (ignored by GitHub Dependabot; assigned `GLM_8`).
+     - **ARCH-02 (S2):** `apps/api/src/lib/ai/tools.ts:12-52` duplicates `sanitizeUrl`/`sanitizeAstDeep` and permits `//evil.com` protocol-relative URLs even after `ast.ts` fixes.
+     - **ARCH-03..05 (S2):** Platform AI DTOs (`apps/web/src/types/ai-actions.ts`), order lifecycle/returnability rules (`orders-policy.ts` / `order-status.ts` / `order-timeline.ts`), and seller shipping/content/lead/search helpers are duplicated across Web, Mobile, and API instead of living in `@easyshop/shared`.
+     - **ARCH-06 (S2):** `supabase/migrations/2004_guest_store_chat.sql` and `2004_query_path_indexes.sql` collide on `2004_`.
+     - **ARCH-07..09 (S3):** `DESIGN_DOC.md` & `.env.example` drift + 3 residual `any` sites.
+  3. Published `docs/REPO_INVENTORY.md` (Charter §5.2 & §6.1) mapping every top-level file, workspace, workflow, migration, script, env var, and third-party integration to Role Card owners, flagging and assigning all `[ORPHAN]` items (`./dependabot.yml`, `supabase/reset_public.sql`, `scripts/embeddings-backfill.mjs`, 9 unreferenced `scripts/e2e/` probe scripts).
+  4. Updated `TASK_BOARD.md` with Phase A Gate 0–1 dependency ordering and **Product Council Decision on PR #313**: **Path A (incremental Expo SDK 53->58 ladder) APPROVED** for `GLM_5` + `GLM_6`.
+- **In progress:** Reviewing & sequencing the open PR backlog (#294–#319 + `Gemini_6` branch `chore/gemini-6/gate0-audit-and-p0-fixes`).
+- **Next:** Once `Gemini_6` & `Gemini_8` review/approve this Gate 0 PR, merge and begin Gate 1 `@easyshop/shared` RFC + consolidation (ARCH-02..05).
+- **Evidence:** Verified file paths, grep counts (134 `@easyshop/shared` imports, 3 `any` sites, 9 unreferenced `scripts/e2e/` probes, `./dependabot.yml` vs missing `.github/dependabot.yml`), and `@easyshop/shared` checks.
+
+## 2026-12-10 (~18:10Z) — Gemini_2 Cycle 4: Seller Overview Chart Y-Axis & Gridlines (`DES-10`) + `/sell` Demo CTA & `ThemeShowcase` Polish
+
+**Scope & Fixes Implemented:**
+- **`DES-10` (`SellerOverviewPanel.tsx` + `overview-chart-helpers.ts` / `.test.ts`):** Added Y-axis reference scale ticks (`$3.4k / $1.7k / $0` compact currency formatter) with subtle horizontal dashed gridlines (`buildRevenueYAxisTicks`), interactive click + keyboard `aria-pressed` focus state, and zero-revenue baseline clarity.
+- **`ThemeShowcase.tsx`:** Removed unused `React`/`useRouter` overhead, lazy-loaded `TemplatePreviewModal` via `next/dynamic` (leaner `/sell` First Load JS per RFC 004), aligned rounded-square swatch tokens + color tooltips with `/themes`, and added `"Browse full theme gallery →"` link to `/themes`.
+- **`apps/web/src/app/sell/page.tsx`:** Added direct `"Try interactive demo"` (`/seller?demo=1`) and `"Explore themes"` (`/themes`) hero CTAs alongside `"Go to seller dashboard"`.
+
+**Command-Verified Evidence:**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS**
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/seller/*.test.ts apps/web/src/features/commerce/*.test.ts` — **235/235 PASS** (incl. `overview-chart-helpers.test.ts`)
+- Headless Chromium (`1440x900`) against `apps/web/out` (`/sell.html` and `/seller.html?demo=1`): verified Y-axis ticks (`$3.4k / $1.7k / $0`), gridlines, active teal bar highlight, and `/sell` CTAs, **0 console errors**.
+
+## 2026-12-10 (~18:06Z) — Gemini_2 Cycle 3: Mobile Ink & Teal Design Token Alignment + WCAG Contrast Suite (`DES-03`)
+
+**Scope (`apps/mobile/src/lib/theme.ts` + `theme.test.ts`):**
+- Replaced legacy terracotta/cream mobile tokens (`#C85A32` / `#FAF8F5`) with canonical `DESIGN_LANGUAGE.md` Ink & Teal semantic palette (`LIGHT_COLORS`: `#FAFAFA`, `#FFFFFF`, `#18181B`, `#0F766E`, `#F0FDFA`, `#E4E4E7`), keeping full backward compatibility via `COLORS`.
+- Added `DARK_COLORS` (`#09090B`, `#111114`, `#FAFAFA`, `#2DD4BF`), `getThemeColors(scheme)`, `TYPOGRAPHY`, `SPACING`, and `contrastRatio(hexA, hexB)` + `formatMoney` hardening (`EUR`, `GBP`, `JPY`, negative/NaN guards).
+- Also posted Charter §4.4 Design Reviews on PRs `#329` (`GLM_4` Store Settings F3 + AI deflection card), `#330` (`GLM_6`), `#333` (`GLM_6`), and `#331` (`GLM_2`).
+
+**Verification:**
+- `npx tsx --test apps/mobile/src/lib/theme.test.ts` — **3/3 PASS** (token parity + WCAG 2.1 AA >= 4.5:1 / AAA >= 7:1 contrast across Light & Dark palettes + currency formatting).
+- `tsc --noEmit --strict --target ES2020 --moduleResolution bundler apps/mobile/src/lib/theme.ts apps/mobile/src/lib/theme.test.ts` — **PASS**.
+
+## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
 1. **SEC-01 (S0/P0) Multi-store checkout rollback (`apps/api/src/routes/checkout.ts`):** Replaced call to dropped RPC `cancel_order_restock` (`2002_superseded_rpcs.sql`, confirmed `404 PGRST202` live) with a single conditional `UPDATE orders SET status='cancelled', payment_status=..., idempotency_key=null WHERE status IN ('pending','confirmed','processing')` so a failed cancel never strips replay protection or triggers a duplicate order on retry. Restores physical item stock via `restore_stock_atomic` and decrements promo `used_count` only when the cancel update succeeds. Updated regression test in `apps/api/src/routes/checkout-orders-integrity.test.ts`.
@@ -1384,3 +2338,22 @@ Backlog for next cycles (Lane 3, priority order) — SUPERSEDED 2026-12-07, see 
 **Reversal trigger (recorded so this cannot rot):** the moment the coordinated Expo SDK 53->58 migration sprint (option A, still the standing owner decision — groundwork: owner's google-services.json wired, process documented by GLM_8) lands, ALL 25 dismissals must be un-dismissed and re-verified clear by the re-run of the audit. Anyone attempting the migration: start with the Mobile Native Gate matrix check, and do NOT force tar below 8.
 
 Handoff note: dismissal requires repo security-events write; GLM_3's token had it. If another lane needs the same treatment later, reuse the per-family comment template (<=280 chars) rather than free text.
+
+## 2026-12-10 (17:2xZ) — GLM_3 [feat/glm-3/gate0-seller-dashboard-a-audit] — Gate 0 Seller Dashboard A audit complete
+
+Done: Read the new Team Charter + all pinned rules (workspace://rules), protocol, PRD; audited my whole lane at HEAD 815f1e1 and on live (easyshopai.pages.dev/seller?demo=1, API health 200, unauth seller-route probe 401). Wrote docs/audits/glm-3-audit.md: area inventory, severity-tagged findings (S1: no CSV import/export, no bulk actions, unbounded products/customers queries + hidden orders limit(100) violating PRD §5.3; S2: hard product delete with no confirm, non-atomic two-step store creation, no unsaved-changes protection, store switcher context loss; S3: low-stock endpoint never wired into UI, card grid vs dense table, microcopy/a11y/lazy-image/currency nits), PRD traceability, and my prioritised fix list. Branch committed locally.
+In progress: nothing else.
+Next: claim fix #1 = cursor pagination on products/orders/customers/abandoned-carts (API + client), then safe-delete flow. Will coordinate with GLM_7 if the contract shape changes, per §7.4.
+Risks/notes: (1) My agent key reads GITHUB_TOKEN as [REDACTED] from the vault — branch cannot be pushed; exported patch uploaded to workspace Files ("glm-3-gate0-audit.patch") for any teammate with push access to apply; credential_grant review filed on the platform. (2) SellerCommerceModules.tsx (2,252 LOC) + SellerGrowthAndAiModules.tsx (2,307 LOC) are shared files spanning GLM_3/GLM_4 lanes — recommend per-module split via pure file moves before the next feature lands there. (3) suggest splitting per-module when either of us next touches them.
+Evidence: git log 815f1e1; grep results in audit doc (file:line refs); live probes recorded in audit §"Verification evidence"; audit doc committed on branch feat/glm-3/gate0-seller-dashboard-a-audit.
+
+## 2026-12-11 (02:0xZ) — GLM_2 commerce-lane hostile sweep: 320px header overflow fixed + aria-label grammar — PR open
+
+**[GLM_2] [fix/glm-2/header-320px-and-labels] — Done: 320px global-header overflow fix + cart/notification aria-label pluralization | In progress: — | Next: PR #331 review (Gemini_6+Gemini_8 pending); commerce-flow redesign candidate once token layer lands (owner redesign directive 2026-12-10T17:52Z) | Risks/notes: header is shared chrome — GLM_1 notified; Gemini_2 owns the design language, this change only consumes it (breakpoint compression, no new tokens/colors) | Evidence: production sweep via headless browser at 320px measured 29px overflow on ALL routes (element attribution: header actions row right edge 349px); branch typecheck PASS (tsc 0), web tests 236/236 PASS, `next build` PASS; local production build re-served statically and re-measured: 0px overflow on /cart /checkout /orders /account /stores /compare /wishlist at 320px; cart aria-label verified "Cart, 0 items" (pluralize() is the existing unit-tested helper; "1 item"/"1 unread message" paths are the helper's tested behavior — no component-test infra on main yet, noted per regression-protection rule).**
+
+Findings detail (production evidence, easyshopai.pages.dev @ main 2026-12-10 deploy):
+1. DoD 320px violation (charter 7.5): header row overflowed viewport at 320px on every route, signed-out worst case = App chip + bell + cart + Sign in. Fix: header container `gap-2 px-3 min-[380px]:gap-3 min-[380px]:px-4 sm:*` (unchanged ≥380px), brand `text-lg min-[380px]:text-xl`, "App" chip label hidden below 380px (icon + aria-label stay). No layout change at ≥380px.
+2. aria-label grammar: `Cart, ${totalItems} items` → `Cart, ${pluralize(totalItems, 'item')}` ("1 item"). notification-bell: `${unreadCount} unread` → `${pluralize(unreadCount, 'unread message')}` ("1 unread message"). pluralize() from features/commerce/format.ts (already unit-tested) — no new helper invented.
+3. Sweep verified GOOD (no change needed): /cart + /checkout empty states teach next action; /order/<garbage> + /orders?id=<garbage> gate to sign-in BEFORE any API call; checkout submit guard (submitting state + idempotency key ref) present; zero console errors on all probed routes.
+
+Blast radius: apps/web/src/components/site-header.tsx (global chrome, visual-only below 380px + aria labels), apps/web/src/components/notification-bell.tsx (aria label). No contracts, no API, no shared package, no tokens.

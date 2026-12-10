@@ -17,6 +17,7 @@ import {
   type ChatMessageDTO,
   type OrderDTO,
   type ProductDTO,
+  type SellerAIPlannedMutation,
   type SellerAIResponse,
   type StoreDTO,
 } from '@easyshop/shared';
@@ -28,9 +29,15 @@ import {
   groupAbandonedCarts,
   type RawAbandonedCartItemRow,
 } from '../lib/commerce-helpers';
+import {
+  subscribeSellerChats,
+  subscribeSellerTranscript,
+} from '../lib/seller-chat-realtime';
+import { formatTimeAgo } from '../lib/time-ago';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
+import { SellerAIConfirmSheet } from '../components/SellerAIConfirmSheet';
 import {
   nextLeadStatus,
   type CustomersLeadsPayload,
@@ -103,6 +110,7 @@ export function SellerDashboardScreen() {
     messages: ChatMessageDTO[];
   } | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [replyBusy, setReplyBusy] = useState(false);
   const [discounts, setDiscounts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<SellerCustomerRow[]>([]);
   const [contents, setContents] = useState<StoreContentRow[]>([]);
@@ -154,6 +162,13 @@ export function SellerDashboardScreen() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLog, setAiLog] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
+  // Audit D7: dry-run result awaiting the seller's confirm — no mutation is
+  // applied until they explicitly accept it in the sheet.
+  const [aiPendingPlan, setAiPendingPlan] = useState<{
+    message: string;
+    planned: SellerAIPlannedMutation[];
+  } | null>(null);
+  const [aiApplying, setAiApplying] = useState(false);
   const [storeAiEnabled, setStoreAiEnabled] = useState(true);
   const [storeAiPersona, setStoreAiPersona] = useState('');
   const [storeAiTone, setStoreAiTone] = useState('warm, helpful, concise');
@@ -224,6 +239,48 @@ export function SellerDashboardScreen() {
   useEffect(() => {
     void loadStoreData();
   }, [loadStoreData]);
+
+  // --- Audit D3 (PR #295): seller-side realtime. Previously the seller app
+  // learned about new customer messages, escalations and takeovers ONLY via
+  // manual reloads. RLS (`chat_conv_participant` / `chat_msgs_participant`)
+  // authorizes the store owner's own session for both subscriptions.
+  const refreshChats = useCallback(async () => {
+    if (!activeStoreId) return;
+    try {
+      const { data } = await apiGet<ChatConversationDTO[]>(
+        `/seller/stores/${activeStoreId}/chats`
+      );
+      setChats(data);
+    } catch {
+      // A quiet failure here leaves the previous list visible; the next
+      // successful loadStoreData or tab switch recovers.
+    }
+  }, [activeStoreId]);
+
+  // Live conversations list: any conversation row change in this store.
+  useEffect(() => {
+    if (!activeStoreId) return;
+    const dispose = subscribeSellerChats(activeStoreId, {
+      onConversationsChanged: () => void refreshChats(),
+    });
+    return dispose;
+  }, [activeStoreId, refreshChats]);
+
+  // Live open transcript: new messages in the conversation being viewed.
+  // openConversation is a hoisted function declaration below; the effect
+  // re-subscribes on conversation OR store change so the captured closure is
+  // never stale.
+  const openConversationId = activeChat?.conversation.id ?? null;
+  useEffect(() => {
+    if (!openConversationId || !activeStoreId) return;
+    const dispose = subscribeSellerTranscript(openConversationId, {
+      onMessage: () => {
+        void openConversation(openConversationId);
+        void refreshChats();
+      },
+    });
+    return dispose;
+  }, [openConversationId, activeStoreId, refreshChats]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
   const templatesForStore = getMobileTemplatesForCategory(activeStore?.categoryId);
@@ -539,14 +596,36 @@ export function SellerDashboardScreen() {
 
   async function sendSellerReply(convId: string) {
     if (!activeStoreId || !replyText.trim()) return;
+    if (replyBusy) return; // audit D5: double-tap on Send must not double-post
+    const content = replyText.trim();
+    setReplyBusy(true);
+    setReplyText('');
     try {
-      await apiPost(`/seller/stores/${activeStoreId}/chats/${convId}/reply`, {
-        content: replyText.trim(),
-      });
-      setReplyText('');
-      await openConversation(convId);
+      const { data } = await apiPost<ChatMessageDTO>(
+        `/seller/stores/${activeStoreId}/chats/${convId}/reply`,
+        { content }
+      );
+      if (data) {
+        // Optimistic append of the server-acknowledged row (audit D5): no full
+        // transcript re-fetch needed — the endpoint returns the inserted message.
+        setActiveChat((prev) =>
+          prev && prev.conversation.id === convId
+            ? { ...prev, messages: [...prev.messages, data] }
+            : prev
+        );
+        // The reply endpoint flips the conversation to human mode server-side;
+        // mirror it locally so the list badge matches without a re-fetch.
+        setChats((rows) =>
+          rows.map((r) => (r.id === convId && r.mode !== 'human' ? { ...r, mode: 'human' } : r))
+        );
+      } else {
+        setReplyText(content);
+      }
     } catch (err) {
+      setReplyText(content); // restore the draft — a failed send never eats input
       Alert.alert('Reply Failed', err instanceof Error ? err.message : 'Unable to send reply');
+    } finally {
+      setReplyBusy(false);
     }
   }
 
@@ -573,12 +652,24 @@ export function SellerDashboardScreen() {
     setAiPrompt('');
     setAiBusy(true);
     try {
+      // Audit D7 (charter: state-changing AI tools require explicit user
+      // confirmation): always dry-run first. If the assistant plans mutations
+      // we show them for review; only pure Q&A skips the confirm step.
       const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${activeStoreId}/ai`, {
         message: prompt,
-        applyMutations: true,
+        applyMutations: false,
       });
-      setAiLog((prev) => [`You: ${prompt}`, `Seller AI: ${data.reply}`, ...prev]);
-      await loadStoreData();
+      if (data.plannedMutations && data.plannedMutations.length > 0) {
+        const planned = data.plannedMutations;
+        setAiPendingPlan({ message: prompt, planned });
+        setAiLog((prev) => [
+          `You: ${prompt}`,
+          `Seller AI: proposes ${planned.length} change(s) — review below.`,
+          ...prev,
+        ]);
+      } else {
+        setAiLog((prev) => [`You: ${prompt}`, `Seller AI: ${data.reply}`, ...prev]);
+      }
     } catch (err) {
       setAiLog((prev) => [
         `Error: ${err instanceof Error ? err.message : 'Seller AI unavailable'}`,
@@ -587,6 +678,34 @@ export function SellerDashboardScreen() {
     } finally {
       setAiBusy(false);
     }
+  }
+
+  async function confirmApplySellerAI() {
+    if (!activeStoreId || !aiPendingPlan || aiApplying) return;
+    const { message } = aiPendingPlan;
+    setAiApplying(true);
+    try {
+      const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${activeStoreId}/ai`, {
+        message,
+        applyMutations: true,
+      });
+      const changeLines = (data.appliedChanges ?? []).map((c) => `Applied: ${c.summary}`);
+      setAiLog((prev) => [`You: ${message} (confirmed)`, `Seller AI: ${data.reply}`, ...changeLines, ...prev]);
+      setAiPendingPlan(null);
+      await loadStoreData();
+    } catch (err) {
+      setAiLog((prev) => [
+        `Error: ${err instanceof Error ? err.message : 'Seller AI unavailable — plan kept for retry'}`,
+        ...prev,
+      ]);
+    } finally {
+      setAiApplying(false);
+    }
+  }
+
+  function cancelPlannedSellerAI() {
+    setAiPendingPlan(null);
+    setAiLog((prev) => ['Cancelled — no changes applied.', ...prev]);
   }
 
   async function publishTemplateAst() {
@@ -990,24 +1109,58 @@ export function SellerDashboardScreen() {
 
           {tab === 'chats' && (
             <View style={{ gap: 12 }}>
-              {chats.map((c) => (
+              {chats.length === 0 && !loading && (
+                <EmptyView
+                  title="No conversations yet"
+                  subtitle="Customer chats with your Store AI appear here in real time. When someone needs a human, the conversation escalates and lights up with an unread count."
+                />
+              )}
+              {chats.map((c) => {
+                const unread = c.unreadBySeller > 0 ? c.unreadBySeller : null;
+                const isActive = activeChat?.conversation.id === c.id;
+                return (
                 <TouchableOpacity
                   key={c.id}
-                  style={styles.card}
+                  style={[styles.card, isActive ? { borderColor: COLORS.primary, borderWidth: 1 } : null]}
                   onPress={() => void openConversation(c.id)}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontWeight: '700' }}>{c.customerName || 'Customer'}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <Text style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
+                        {c.customerName || 'Customer'}
+                      </Text>
+                      {unread ? (
+                        <View style={styles.unreadBadge}>
+                          <Text style={styles.unreadBadgeText}>
+                            {unread > 99 ? '99+' : String(unread)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Badge
                       label={c.mode}
                       tone={c.mode === 'escalated' ? 'danger' : c.mode === 'human' ? 'success' : 'primary'}
                     />
                   </View>
-                  {c.escalatedReason ? (
-                    <Text style={styles.muted}>Reason: {c.escalatedReason}</Text>
-                  ) : null}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                    {c.escalatedReason ? (
+                      <Text style={[styles.muted, { flex: 1, marginRight: 8 }]} numberOfLines={1}>
+                        Reason: {c.escalatedReason}
+                      </Text>
+                    ) : (
+                      <Text style={styles.muted}>
+                        {c.mode === 'escalated'
+                          ? 'Waiting for your reply'
+                          : c.mode === 'human'
+                            ? 'You are replying as the owner'
+                            : 'Store AI is answering'}
+                      </Text>
+                    )}
+                    <Text style={styles.muted}>{formatTimeAgo(c.lastMessageAt)}</Text>
+                  </View>
                 </TouchableOpacity>
-              ))}
+                );
+              })}
               {activeChat && (
                 <View style={styles.card}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1033,6 +1186,8 @@ export function SellerDashboardScreen() {
                     <PrimaryButton
                       label="Send"
                       onPress={() => void sendSellerReply(activeChat.conversation.id)}
+                      loading={replyBusy}
+                      disabled={replyBusy}
                     />
                   </View>
                 </View>
@@ -1559,6 +1714,16 @@ export function SellerDashboardScreen() {
           <PrimaryButton label="Cancel" variant="outline" onPress={() => setCreateStoreOpen(false)} />
         </ScrollView>
       </Modal>
+
+
+      {/* Audit D7: nothing the Seller AI proposes is applied without this confirm. */}
+      <SellerAIConfirmSheet
+        visible={aiPendingPlan !== null}
+        planned={aiPendingPlan?.planned ?? []}
+        applying={aiApplying}
+        onConfirm={() => void confirmApplySellerAI()}
+        onCancel={cancelPlannedSellerAI}
+      />
     </View>
   );
 }
@@ -1688,6 +1853,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEE2E2',
   },
   actionChipTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
+  unreadBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    backgroundColor: COLORS.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadBadgeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
   shareBtn: {
     marginTop: 4,
     padding: 10,

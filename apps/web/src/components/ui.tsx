@@ -267,7 +267,7 @@ export function SectionHeading({
           </Link>
         )}
       </div>
-      <div className="mt-2.5 h-px w-full bg-gradient-to-r from-zinc-200 via-zinc-200 to-transparent" />
+      <div className="mt-2.5 h-px w-full bg-zinc-200" />
     </div>
   );
 }
