@@ -7,13 +7,16 @@ import {
   resolveActiveStockQty,
 } from './pdp-helpers';
 
-test('mapApiQnaToPdp preserves answeredBy=ai as answeredByAi=true', () => {
+test('mapApiQnaToPdp flags answeredBy=store_ai as answeredByAi (DB CHECK value)', () => {
   const mapped = mapApiQnaToPdp([
-    { id: '1', question: 'Fits true?', answer: 'Yes', answeredBy: 'ai', createdAt: '2026-12-05T00:00:00Z' },
-    { id: '2', question: 'Washable?', answer: 'Hand wash', answeredBy: 'seller', createdAt: '2026-12-05T00:00:00Z' },
+    { id: '1', question: 'Fits true?', answer: 'Yes', answeredBy: 'store_ai', createdAt: '2026-12-05T00:00:00Z', answeredAt: '2026-12-05T00:01:00Z' },
+    { id: '2', question: 'Washable?', answer: 'Hand wash', answeredBy: 'seller', createdAt: '2026-12-05T00:00:00Z', answeredAt: '2026-12-05T00:02:00Z' },
+    { id: '3', question: 'Shipping?', answer: null, answeredBy: null, createdAt: '2026-12-05T00:00:00Z', answeredAt: null },
   ]);
   assert.equal(mapped[0]?.answeredByAi, true);
   assert.equal(mapped[1]?.answeredByAi, false);
+  assert.equal(mapped[2]?.answeredByAi, false);
+  assert.equal(mapped[2]?.answer, null);
 });
 
 test('resolveActiveStockQty uses selected variant stock when inventory is tracked', () => {
