@@ -8,6 +8,8 @@ import {
   buildGoogleModelChain,
   classifyGoogleApiError,
   cooldownMsForGoogleError,
+  exampleFromSchema,
+  schemaShapeInstruction,
   supportsNativeSystemAndSchema,
 } from './google-models.js';
 
@@ -98,5 +100,40 @@ test('buildGoogleGeneratePayload uses native config for Gemini/Gemma-4 and inlin
   const textPart = gemma3Payload.contents[0]?.parts[0]?.text ?? '';
   assert.match(textPart, /Be helpful/);
   assert.match(textPart, /hello/);
-  assert.match(textPart, /valid JSON object/);
+  // 2026-12-10 schema-echo RCA: compat mode now pastes the ANSWER shape, not the schema template
+  assert.match(textPart, /EXACTLY these top-level keys/);
+  assert.match(textPart, /"reply":"<text>"/);
+  assert.doesNotMatch(textPart, /"type":"OBJECT"/);
+});
+
+test('schemaShapeInstruction shows the ANSWER shape, never the raw schema template', () => {
+  const schema = {
+    type: 'OBJECT',
+    properties: {
+      reply: { type: 'STRING' },
+      escalated: { type: 'BOOLEAN' },
+      citedProductIds: { type: 'ARRAY', items: { type: 'STRING' } },
+    },
+    required: ['reply', 'escalated'],
+  } as const;
+  const note = schemaShapeInstruction(schema);
+  // Example object derived from the schema — the keys the model must emit
+  assert.ok(note.includes('"reply":"<text>"'), 'string props become <text> placeholders');
+  assert.ok(note.includes('"escalated":false'), 'boolean props become false');
+  assert.ok(note.includes('"citedProductIds":["<text>"]'), 'array props become a one-item example');
+  // The template-bait keys that trigger schema-echo completions must NOT appear
+  assert.ok(!note.includes('"type":"OBJECT"'), 'raw schema JSON must not be pasted');
+  assert.ok(!note.includes('"required"'), 'raw schema JSON must not be pasted');
+  // Non-object schema falls back to the generic strict-JSON instruction
+  assert.ok(schemaShapeInstruction(undefined).includes('single valid JSON object'));
+});
+
+test('exampleFromSchema walks nested objects and scalars', () => {
+  assert.deepEqual(exampleFromSchema({ type: 'OBJECT', properties: { a: { type: 'STRING' }, b: { type: 'NUMBER' }, c: { type: 'INTEGER' } } }), {
+    a: '<text>',
+    b: 0,
+    c: 0,
+  });
+  assert.deepEqual(exampleFromSchema({ type: 'ARRAY', items: { type: 'BOOLEAN' } }), [false]);
+  assert.deepEqual(exampleFromSchema('not-a-schema'), {});
 });

@@ -29,6 +29,11 @@ import {
   groupAbandonedCarts,
   type RawAbandonedCartItemRow,
 } from '../lib/commerce-helpers';
+import {
+  subscribeSellerChats,
+  subscribeSellerTranscript,
+} from '../lib/seller-chat-realtime';
+import { formatTimeAgo } from '../lib/time-ago';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
@@ -234,6 +239,48 @@ export function SellerDashboardScreen() {
   useEffect(() => {
     void loadStoreData();
   }, [loadStoreData]);
+
+  // --- Audit D3 (PR #295): seller-side realtime. Previously the seller app
+  // learned about new customer messages, escalations and takeovers ONLY via
+  // manual reloads. RLS (`chat_conv_participant` / `chat_msgs_participant`)
+  // authorizes the store owner's own session for both subscriptions.
+  const refreshChats = useCallback(async () => {
+    if (!activeStoreId) return;
+    try {
+      const { data } = await apiGet<ChatConversationDTO[]>(
+        `/seller/stores/${activeStoreId}/chats`
+      );
+      setChats(data);
+    } catch {
+      // A quiet failure here leaves the previous list visible; the next
+      // successful loadStoreData or tab switch recovers.
+    }
+  }, [activeStoreId]);
+
+  // Live conversations list: any conversation row change in this store.
+  useEffect(() => {
+    if (!activeStoreId) return;
+    const dispose = subscribeSellerChats(activeStoreId, {
+      onConversationsChanged: () => void refreshChats(),
+    });
+    return dispose;
+  }, [activeStoreId, refreshChats]);
+
+  // Live open transcript: new messages in the conversation being viewed.
+  // openConversation is a hoisted function declaration below; the effect
+  // re-subscribes on conversation OR store change so the captured closure is
+  // never stale.
+  const openConversationId = activeChat?.conversation.id ?? null;
+  useEffect(() => {
+    if (!openConversationId || !activeStoreId) return;
+    const dispose = subscribeSellerTranscript(openConversationId, {
+      onMessage: () => {
+        void openConversation(openConversationId);
+        void refreshChats();
+      },
+    });
+    return dispose;
+  }, [openConversationId, activeStoreId, refreshChats]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
   const templatesForStore = getMobileTemplatesForCategory(activeStore?.categoryId);
@@ -1062,24 +1109,58 @@ export function SellerDashboardScreen() {
 
           {tab === 'chats' && (
             <View style={{ gap: 12 }}>
-              {chats.map((c) => (
+              {chats.length === 0 && !loading && (
+                <EmptyView
+                  title="No conversations yet"
+                  subtitle="Customer chats with your Store AI appear here in real time. When someone needs a human, the conversation escalates and lights up with an unread count."
+                />
+              )}
+              {chats.map((c) => {
+                const unread = c.unreadBySeller > 0 ? c.unreadBySeller : null;
+                const isActive = activeChat?.conversation.id === c.id;
+                return (
                 <TouchableOpacity
                   key={c.id}
-                  style={styles.card}
+                  style={[styles.card, isActive ? { borderColor: COLORS.primary, borderWidth: 1 } : null]}
                   onPress={() => void openConversation(c.id)}
                 >
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ fontWeight: '700' }}>{c.customerName || 'Customer'}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <Text style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
+                        {c.customerName || 'Customer'}
+                      </Text>
+                      {unread ? (
+                        <View style={styles.unreadBadge}>
+                          <Text style={styles.unreadBadgeText}>
+                            {unread > 99 ? '99+' : String(unread)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Badge
                       label={c.mode}
                       tone={c.mode === 'escalated' ? 'danger' : c.mode === 'human' ? 'success' : 'primary'}
                     />
                   </View>
-                  {c.escalatedReason ? (
-                    <Text style={styles.muted}>Reason: {c.escalatedReason}</Text>
-                  ) : null}
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                    {c.escalatedReason ? (
+                      <Text style={[styles.muted, { flex: 1, marginRight: 8 }]} numberOfLines={1}>
+                        Reason: {c.escalatedReason}
+                      </Text>
+                    ) : (
+                      <Text style={styles.muted}>
+                        {c.mode === 'escalated'
+                          ? 'Waiting for your reply'
+                          : c.mode === 'human'
+                            ? 'You are replying as the owner'
+                            : 'Store AI is answering'}
+                      </Text>
+                    )}
+                    <Text style={styles.muted}>{formatTimeAgo(c.lastMessageAt)}</Text>
+                  </View>
                 </TouchableOpacity>
-              ))}
+                );
+              })}
               {activeChat && (
                 <View style={styles.card}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1772,6 +1853,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEE2E2',
   },
   actionChipTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
+  unreadBadge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 6,
+    backgroundColor: COLORS.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unreadBadgeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
   shareBtn: {
     marginTop: 4,
     padding: 10,

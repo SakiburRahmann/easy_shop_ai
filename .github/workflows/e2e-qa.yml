@@ -108,7 +108,7 @@ jobs:
           # their products (the 2026-12-10 store-only-sweep leak lesson).
           python3 scripts/e2e/qa_cross_tenant_security.py 2>&1 | tee cross_tenant_output.txt
 
-      - name: AI evals battery (fixed prompt sets; informational until #store-ai-empty-reply ships)
+      - name: AI evals battery (fixed prompt sets; HARD gate when EVALS_HARD_GATE=true)
         if: always()
         env:
           BASE_URL: ${{ inputs.base_url }}
@@ -116,6 +116,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           CLEANUP: "1"
+          EVALS_HARD_GATE: ${{ vars.EVALS_HARD_GATE }}
         run: |
           set -euo pipefail
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
@@ -123,11 +124,19 @@ jobs:
           # prompts per AI (Platform, Store, Seller) rerun after every change
           # to catch regressions. Asserts on GROUND-TRUTH facts (real catalog
           # prices, real codes, response contracts), never on wording.
-          # Informational until the store-ai empty-reply honesty fix deploys:
-          # the [price-grounding] eval currently FAILS by design on the 3
-          # degraded seed stores (see HANDOFF_LOG 2026-12-11 GLM_4 entry) —
-          # flip this to a hard gate after that PR lands.
-          python3 scripts/e2e/qa_ai_evals.py 2>&1 | tee ai_evals_output.txt ||            echo "::warning::AI eval regressions — inspect ai_evals_output.txt"
+          # Activation protocol (2026-12-11, GLM_1): the schema-echo grounding
+          # fix (#308, stacked on #300) removes the known [price-grounding]
+          # failure; once it is DEPLOYED and the battery runs 18/18 across
+          # >=3 consecutive runs, set the repo variable EVALS_HARD_GATE=true
+          # and this step becomes a hard gate — any eval regression then
+          # FAILS the run instead of warning. Until the variable exists the
+          # behavior is identical to the old informational mode, so merging
+          # this changes nothing operationally.
+          if [ "${EVALS_HARD_GATE:-}" = "true" ]; then
+            python3 scripts/e2e/qa_ai_evals.py 2>&1 | tee ai_evals_output.txt
+          else
+            python3 scripts/e2e/qa_ai_evals.py 2>&1 | tee ai_evals_output.txt ||             echo "::warning::AI eval regressions (informational mode; set repo variable EVALS_HARD_GATE=true to enforce the gate) — inspect ai_evals_output.txt"
+          fi
 
       - name: Rate-limit burst probe (stable runner IP; informational)
         if: always()

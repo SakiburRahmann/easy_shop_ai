@@ -16,17 +16,27 @@ import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { formatCountLabel } from '@/lib/marketplace-helpers';
+import {
+  formatCountLabel,
+  normalizePageParam,
+  normalizeStoreSort,
+  STORE_SORTS,
+  type StoreSort,
+} from '@/lib/marketplace-helpers';
 import { buildStoresJsonLd, useSeoHead } from '@/lib/seo-head';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 
-const SORTS = [
-  { value: 'featured', label: 'Featured' },
-  { value: 'top_rated', label: 'Top Rated' },
-  { value: 'most_followed', label: 'Most Followed' },
-  { value: 'best_selling', label: 'Best Selling' },
-  { value: 'newest', label: 'Newest' },
-] as const;
+// Values come from marketplace-helpers (STORE_SORTS) — the same allowlist
+// used to normalize ?sort= — so the switcher and the API call can never
+// drift apart. Labels are UI copy and stay local.
+const SORT_LABELS: Record<StoreSort, string> = {
+  featured: 'Featured',
+  top_rated: 'Top Rated',
+  most_followed: 'Most Followed',
+  best_selling: 'Best Selling',
+  newest: 'Newest',
+};
+const SORTS = STORE_SORTS.map((value) => ({ value, label: SORT_LABELS[value] }));
 
 export default function StoresDirectoryPage() {
   return (
@@ -54,8 +64,8 @@ function DirectoryInner() {
     setSearchDraft(urlQuery);
   }, [urlQuery]);
 
-  const page = Number(params.get('page') ?? '1') || 1;
-  const activeSort = params.get('sort') ?? 'featured';
+  const page = Number(normalizePageParam(params.get('page')));
+  const activeSort = normalizeStoreSort(params.get('sort'));
   const activeCategoryId = params.get('categoryId') ?? '';
   const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === activeCategoryId);
   const activeSubcategoryId = params.get('subcategoryId') ?? '';
@@ -71,7 +81,7 @@ function DirectoryInner() {
       categoryId: params.get('categoryId') ?? undefined,
       subcategoryId: params.get('subcategoryId') ?? undefined,
       minRating: params.get('minRating') ?? undefined,
-      sort: params.get('sort') ?? 'featured',
+      sort: normalizeStoreSort(params.get('sort')),
       page: String(page),
       limit: '24',
     })
@@ -210,10 +220,10 @@ function DirectoryInner() {
       </header>
 
       {/* Single-row scrollable category rail (replaces noisy multi-row pill wrap) */}
-      <div className="mt-4 border-b border-zinc-200">
+      <div className="relative mt-4 border-b border-zinc-200">
         <nav
           aria-label="Filter stores by category"
-          className="-mb-px flex items-center gap-1 overflow-x-auto pr-8 pb-0"
+          className="-mb-px flex items-center gap-1 overflow-x-auto pr-10 pb-0"
         >
           <CategoryTab
             href={buildHref({ categoryId: '', subcategoryId: '', page: '' })}
@@ -231,6 +241,10 @@ function DirectoryInner() {
             />
           ))}
         </nav>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-0 right-0 bottom-0 w-10 bg-gradient-to-l from-[#fafafa] to-transparent"
+        />
       </div>
 
       {/* Segmented sort switcher + secondary refinements */}
@@ -303,7 +317,7 @@ function DirectoryInner() {
       {loading && <StoresDirectoryGridSkeleton />}
       {!loading && error && (
         <div className="mt-8">
-          <ErrorState message={error} />
+          <ErrorState message={error} onRetry={load} />
         </div>
       )}
       {!loading && !error && stores.length === 0 && (

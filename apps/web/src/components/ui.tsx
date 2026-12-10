@@ -1,8 +1,16 @@
 'use client';
 
 import { cx } from '@/lib/utils';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Star,
+} from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
+import { resolveErrorTitle, type AlertTone } from './ui-helpers';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -47,6 +55,120 @@ export function ButtonLink({
   ...props
 }: ButtonLinkProps) {
   return <Link className={cx(base, variants[variant], sizes[size], className)} {...props} />;
+}
+
+const fieldControlBase =
+  'w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-500';
+
+export function Label({ className, ...props }: ComponentProps<'label'>) {
+  return (
+    <label
+      className={cx('block text-xs font-medium tracking-wide text-zinc-700', className)}
+      {...props}
+    />
+  );
+}
+
+export function Input({ className, ...props }: ComponentProps<'input'>) {
+  return <input className={cx(fieldControlBase, 'h-10', className)} {...props} />;
+}
+
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return <textarea className={cx(fieldControlBase, 'min-h-[88px] py-2.5', className)} {...props} />;
+}
+
+export function Select({ className, ...props }: ComponentProps<'select'>) {
+  return <select className={cx(fieldControlBase, 'h-10', className)} {...props} />;
+}
+
+export function FormField({
+  label,
+  htmlFor,
+  hint,
+  error,
+  required,
+  className,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  hint?: string;
+  error?: string | null;
+  required?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cx('space-y-1.5', className)}>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required ? (
+          <span className="ml-0.5 text-red-600" aria-hidden>
+            *
+          </span>
+        ) : null}
+      </Label>
+      {children}
+      {error ? (
+        <p role="alert" className="text-xs font-medium text-red-600">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs text-zinc-500">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Alert({
+  tone = 'info',
+  title,
+  children,
+  action,
+  className,
+}: {
+  tone?: AlertTone;
+  title?: string;
+  children: ReactNode;
+  action?: ReactNode;
+  className?: string;
+}) {
+  const toneStyles: Record<AlertTone, { box: string; iconColor: string; Icon: typeof Info }> = {
+    info: {
+      box: 'border-zinc-200 bg-zinc-50 text-zinc-800',
+      iconColor: 'text-accent',
+      Icon: Info,
+    },
+    success: {
+      box: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+      iconColor: 'text-emerald-700',
+      Icon: CheckCircle2,
+    },
+    warning: {
+      box: 'border-amber-200 bg-amber-50 text-amber-900',
+      iconColor: 'text-amber-700',
+      Icon: AlertTriangle,
+    },
+    danger: {
+      box: 'border-red-200 bg-red-50 text-red-900',
+      iconColor: 'text-red-700',
+      Icon: AlertCircle,
+    },
+  };
+  const { box, iconColor, Icon } = toneStyles[tone];
+  return (
+    <div
+      role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
+      className={cx('flex items-start gap-3 rounded-lg border px-4 py-3 text-sm', box, className)}
+    >
+      <Icon className={cx('mt-0.5 h-4 w-4 shrink-0', iconColor)} aria-hidden />
+      <div className="min-w-0 flex-1 space-y-0.5">
+        {title ? <p className="font-semibold">{title}</p> : null}
+        <div className="text-xs leading-relaxed opacity-90">{children}</div>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
 }
 
 export function Badge({
@@ -145,26 +267,27 @@ export function SectionHeading({
           </Link>
         )}
       </div>
-      <div className="mt-2.5 h-px w-full bg-gradient-to-r from-zinc-200 via-zinc-200 to-transparent" />
+      <div className="mt-2.5 h-px w-full bg-zinc-200" />
     </div>
   );
 }
 
 export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
-  const dim = size === 'sm' ? 14 : 18;
+  const iconClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]';
+  const filledCount = Math.round(rating);
   return (
     <span className="inline-flex items-center gap-0.5" aria-label={`Rated ${rating} out of 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <svg
+        <Star
           key={i}
-          width={dim}
-          height={dim}
-          viewBox="0 0 20 20"
-          className={i <= Math.round(rating) ? 'fill-amber-400' : 'fill-zinc-200'}
+          className={cx(
+            iconClass,
+            i <= filledCount
+              ? 'fill-amber-400 text-amber-400'
+              : 'fill-zinc-200 text-zinc-200',
+          )}
           aria-hidden
-        >
-          <path d="M10 1.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L10 14.9l-5.3 2.7 1-5.8L1.5 7.7l5.9-.9L10 1.5z" />
-        </svg>
+        />
       ))}
     </span>
   );
@@ -214,7 +337,7 @@ export function EmptyState({
       {icon ? <div className="mb-3 text-zinc-500">{icon}</div> : <EmptyStateIllustration />}
       {/* h2 not h3: empty states render directly under the page h1 on
       /compare, /orders etc. — an h3 there skipped a heading level. Same
-      classes → zero visual change. */}
+      classes -> zero visual change. */}
       <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
       <p className="mt-1 max-w-md text-sm text-zinc-500">{description}</p>
       {action && <div className="mt-5">{action}</div>}
@@ -222,23 +345,28 @@ export function EmptyState({
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({
+  title,
+  message,
+  onRetry,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
     <div
       role="alert"
       aria-live="polite"
       className="flex flex-col items-center justify-center rounded-xl border border-red-200 bg-red-50 px-6 py-12 text-center"
     >
-      <h2 className="text-base font-semibold text-red-800">Something went wrong</h2>
-      <p className="mt-1 text-sm text-red-600">{message}</p>
+      <AlertCircle className="mb-2.5 h-6 w-6 text-red-600" aria-hidden />
+      <h2 className="text-base font-semibold text-red-900">{resolveErrorTitle(title)}</h2>
+      <p className="mt-1 max-w-md text-sm text-red-700">{message}</p>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-        >
+        <Button type="button" variant="danger" size="md" onClick={onRetry} className="mt-4">
           Try again
-        </button>
+        </Button>
       )}
     </div>
   );

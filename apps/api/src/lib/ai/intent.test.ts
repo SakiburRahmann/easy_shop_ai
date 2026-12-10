@@ -67,3 +67,12 @@ test('isStoreDirectoryFallbackQuery ignores EasyShop brand name', () => {
   assert.equal(isStoreDirectoryFallbackQuery('Browse ceramic stores near me'), true);
   assert.equal(isStoreDirectoryFallbackQuery('Find artisanal home decor shops'), true);
 });
+
+test('multi-word greetings, platform overview, and seller onboarding get instant conversational replies', () => {
+  assert.ok(conversationalReplyFor('hi there!')?.includes('EasyShop AI'));
+  assert.ok(conversationalReplyFor('Thank you so much!')?.includes('welcome'));
+  assert.ok(conversationalReplyFor('What is EasyShop?')?.includes('multi-store marketplace'));
+  assert.ok(conversationalReplyFor('How do I open a store on EasyShop?')?.includes('/seller'));
+  assert.equal(conversationalReplyFor('Find artisanal ceramic stores'), null);
+  assert.equal(conversationalReplyFor('Show me wireless headphones'), null);
+});

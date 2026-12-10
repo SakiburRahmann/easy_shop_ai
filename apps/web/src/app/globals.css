@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /*
  * EasyShop AI design tokens ("Ink & Teal" system).
@@ -30,6 +31,29 @@
   --color-accent-strong: #115e59;
   --color-accent-soft: #f0fdfa;
   --color-accent-border: #99f6e4;
+}
+
+:root {
+  --background: #fafafa;
+  --foreground: #18181b;
+  --es-surface: #ffffff;
+  --es-surface-muted: #f4f4f5;
+  --es-border: #e4e4e7;
+  --es-text-muted: #52525b;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --es-surface: #18181b;
+  --es-surface-muted: #27272a;
+  --es-border: #27272a;
+  --es-text-muted: #a1a1aa;
+  --color-accent: #2dd4bf;
+  --color-accent-strong: #14b8a6;
+  --color-accent-soft: rgb(45 212 191 / 0.12);
+  --color-accent-border: rgb(45 212 191 / 0.35);
 }
 
 body {
@@ -165,6 +189,13 @@ body {
 body[data-sticky-buybar='on'] .ai-fab-anchor,
 body[data-sticky-buybar='on'] .compare-tray-anchor {
   bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+/* DES-01: Desktop (>= 640px) renders Shop Guide in SiteHeader; suppress the
+   duplicate fixed FAB trigger while keeping the [role="dialog"] drawer visible. */
+@media (min-width: 640px) {
+  .ai-fab-anchor[aria-haspopup='dialog'] {
+    display: none;
+  }
 }
 
 /*
