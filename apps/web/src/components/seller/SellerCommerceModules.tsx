@@ -6,6 +6,7 @@ import {
   Copy,
   Pencil,
   Plus,
+  Power,
   Search,
   Send,
   Tag,
@@ -1854,8 +1855,39 @@ export function CustomersLeadsModule({
 }
 
 // ============================================================================
-// 4. DISCOUNTS MODULE
+// 4b. DISCOUNTS MODULE (charter owner: GLM_4 — Seller Dashboard B)
 // ============================================================================
+function discountStatus(d: DiscountDTO): {
+  kind: 'active' | 'paused' | 'expired' | 'exhausted';
+  label: string;
+  badgeClass: string;
+} {
+  if (d.expiresAt && new Date(d.expiresAt).getTime() <= Date.now()) {
+    return {
+      kind: 'expired',
+      label: 'Expired',
+      badgeClass: 'bg-red-50 text-red-700 border border-red-200',
+    };
+  }
+  if (d.maxUses !== null && d.usedCount >= d.maxUses) {
+    return {
+      kind: 'exhausted',
+      label: 'Limit reached',
+      badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+    };
+  }
+  return d.isActive
+    ? { kind: 'active', label: 'Active', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200' }
+    : { kind: 'paused', label: 'Paused', badgeClass: 'bg-zinc-100 text-zinc-600 border border-zinc-200' };
+}
+
+function formatExpiry(iso: string | null): string {
+  if (!iso) return 'never';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'never';
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function DiscountsModule({
   store,
   discounts,
@@ -1871,28 +1903,52 @@ export function DiscountsModule({
   const [type, setType] = useState<'percentage' | 'fixed'>('percentage');
   const [value, setValue] = useState('15');
   const [minOrderDollars, setMinOrderDollars] = useState('50');
+  const [maxUses, setMaxUses] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (cleanCode.length < 2) {
-      setError('Discount code must be at least 2 characters.');
+      setError('Discount code must be at least 2 characters (letters, numbers, - or _).');
       return;
     }
-    const rawVal = Number(value) || 10;
+    const rawVal = Number(value);
+    if (!Number.isFinite(rawVal) || rawVal <= 0) {
+      setError('Enter a discount value greater than 0.');
+      return;
+    }
+    if (type === 'percentage' && rawVal > 100) {
+      setError('Percentage discounts are capped at 100%.');
+      return;
+    }
+    const trimmedMax = maxUses.trim();
+    const parsedMax = trimmedMax === '' ? null : Number(trimmedMax);
+    if (parsedMax !== null && (!Number.isInteger(parsedMax) || parsedMax <= 0)) {
+      setError('Usage limit must be a whole number greater than 0.');
+      return;
+    }
+    const expiresIso = expiresAt ? new Date(expiresAt).toISOString() : null;
+    if (expiresIso === null && expiresAt !== '') {
+      setError('Enter a valid expiry date.');
+      return;
+    }
     const payload = {
       code: cleanCode,
       description: description.trim() || `${cleanCode} store discount`,
       type,
-      value: type === 'fixed' ? Math.round(rawVal * 100) : Math.min(90, Math.round(rawVal)),
+      value: type === 'fixed' ? Math.round(rawVal * 100) : Math.round(rawVal),
       minOrderCents: Math.max(0, Math.round((Number(minOrderDollars) || 0) * 100)),
+      maxUses: parsedMax,
+      expiresAt: expiresIso,
       isActive: true,
     };
-    setError(null);
     setBusy(true);
     try {
       if (demoMode) {
@@ -1901,8 +1957,6 @@ export function DiscountsModule({
             id: `disc-${Date.now()}`,
             storeId: store.id,
             usedCount: 0,
-            maxUses: null,
-            expiresAt: null,
             createdAt: new Date().toISOString(),
             ...payload,
           },
@@ -1914,6 +1968,8 @@ export function DiscountsModule({
       }
       setCode('');
       setDescription('');
+      setMaxUses('');
+      setExpiresAt('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create discount code.');
     } finally {
@@ -1921,134 +1977,216 @@ export function DiscountsModule({
     }
   };
 
+  const toggleActive = async (d: DiscountDTO) => {
+    setError(null);
+    setBusyId(d.id);
+    try {
+      if (demoMode) {
+        onDiscountsChange(
+          discounts.map((item) => (item.id === d.id ? { ...item, isActive: !item.isActive } : item))
+        );
+      } else {
+        const updated = await sellerApi.updateDiscount(store.id, d.id, { isActive: !d.isActive });
+        onDiscountsChange(discounts.map((item) => (item.id === d.id ? updated : item)));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update discount code.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-stone-900">Discounts & Promo Codes</h2>
+        <h2 className="text-xl font-semibold text-stone-900">Discounts &amp; Promo Codes</h2>
         <p className="text-xs text-stone-500">
-          Verified codes apply server-side at checkout per store.
+          Verified codes apply server-side at checkout per store. Add a usage limit or expiry so
+          promos retire themselves.
         </p>
       </div>
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
           {error}
         </div>
       ) : null}
 
       <form
         onSubmit={handleCreate}
-        className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-5"
+        className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5"
       >
-        <input
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="CODE (e.g. SAVE20)"
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-mono uppercase"
-        />
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as 'percentage' | 'fixed')}
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
-        >
-          <option value="percentage">Percentage (%)</option>
-          <option value="fixed">Fixed Amount ({store.currency})</option>
-        </select>
-        <input
-          type="number"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={type === 'percentage' ? '15' : '10.00'}
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
-        />
-        <input
-          type="number"
-          value={minOrderDollars}
-          onChange={(e) => setMinOrderDollars(e.target.value)}
-          placeholder="Min order $"
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-        >
-          <Tag className="h-3.5 w-3.5" />
-          <span>Create Code</span>
-        </button>
+        <div className="grid gap-3 sm:grid-cols-5">
+          <input
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="CODE (e.g. SAVE20)"
+            aria-label="Discount code"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-mono uppercase"
+          />
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as 'percentage' | 'fixed')}
+            aria-label="Discount type"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          >
+            <option value="percentage">Percentage (%)</option>
+            <option value="fixed">Fixed Amount ({store.currency})</option>
+          </select>
+          <input
+            required
+            type="number"
+            min={1}
+            max={type === 'percentage' ? 100 : undefined}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={type === 'percentage' ? '15 (max 100)' : '10.00'}
+            aria-label="Discount value"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            value={minOrderDollars}
+            onChange={(e) => setMinOrderDollars(e.target.value)}
+            placeholder={`Min order (${store.currency})`}
+            aria-label="Minimum order amount"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            value={maxUses}
+            onChange={(e) => setMaxUses(e.target.value)}
+            placeholder="Usage limit (optional)"
+            aria-label="Usage limit"
+            title="Leave empty for unlimited redemptions"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input
+            type="datetime-local"
+            value={expiresAt}
+            onChange={(e) => setExpiresAt(e.target.value)}
+            aria-label="Expiry date and time (optional)"
+            title="Leave empty for no expiry"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-700"
+          />
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Internal note (e.g. Weekend flash promo)"
+            aria-label="Discount description"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          />
+        </div>
+        <div className="flex items-center justify-end">
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            <span>{busy ? 'Creating...' : 'Create Code'}</span>
+          </button>
+        </div>
       </form>
 
-      <div className="grid gap-3">
-        {discounts.map((d) => (
-          <div
-            key={d.id}
-            className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
-          >
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
-                  {d.code}
-                </span>
-                <span className="text-xs font-medium text-stone-700">
-                  {d.type === 'percentage'
-                    ? `${d.value}% OFF`
-                    : `${formatMoneyCents(d.value, store.currency)} OFF`}
-                </span>
-                <span className="text-xs text-stone-500">
-                  • Min order {formatMoneyCents(d.minOrderCents, store.currency)} • Used {d.usedCount}×
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-stone-500">{d.description}</p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                aria-label={`Copy discount code ${d.code}`}
-                onClick={() => {
-                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    void navigator.clipboard.writeText(d.code).catch(() => {});
-                  }
-                  setCopiedId(d.id);
-                  setTimeout(() => setCopiedId((cur) => (cur === d.id ? null : cur)), 1500);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+      {discounts.length === 0 ? (
+        <EmptyBox text="No discount codes yet. Create your first promo above — e.g. WELCOME10 for 10% off first orders, with a usage cap so it cannot run away." />
+      ) : (
+        <div className="grid gap-3">
+          {discounts.map((d) => {
+            const status = discountStatus(d);
+            const canToggle = status.kind !== 'expired';
+            return (
+              <div
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
               >
-                {copiedId === d.id ? (
-                  <>
-                    <Check className="h-3 w-3 text-emerald-600" aria-hidden />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" aria-hidden />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-              <button
-              type="button"
-              aria-label={`Delete discount ${d.code}`}
-              disabled={busy}
-              onClick={async () => {
-                setError(null);
-                setBusy(true);
-                try {
-                  if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
-                  onDiscountsChange(discounts.filter((item) => item.id !== d.id));
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Unable to delete discount code.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-            </div>
-          </div>
-        ))}
-      </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
+                      {d.code}
+                    </span>
+                    <span className="text-xs font-medium text-stone-700">
+                      {d.type === 'percentage'
+                        ? `${d.value}% OFF`
+                        : `${formatMoneyCents(d.value, store.currency)} OFF`}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${status.badgeClass}`}>
+                      {status.label}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Min order {formatMoneyCents(d.minOrderCents, store.currency)} · Used {d.usedCount}
+                    {d.maxUses !== null ? ` of ${d.maxUses}` : '×'} · Expires {formatExpiry(d.expiresAt)}
+                  </p>
+                  {d.description ? <p className="mt-0.5 text-xs text-stone-400">{d.description}</p> : null}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Copy discount code ${d.code}`}
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(d.code).catch(() => {});
+                      }
+                      setCopiedId(d.id);
+                      setTimeout(() => setCopiedId((cur) => (cur === d.id ? null : cur)), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                  >
+                    {copiedId === d.id ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" aria-hidden />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                  {canToggle ? (
+                    <button
+                      type="button"
+                      aria-label={d.isActive ? `Pause discount ${d.code}` : `Resume discount ${d.code}`}
+                      disabled={busyId === d.id}
+                      onClick={() => void toggleActive(d)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Power className="h-3 w-3" aria-hidden />
+                      <span>{d.isActive ? 'Pause' : 'Resume'}</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={`Delete discount ${d.code}`}
+                    disabled={busyId === d.id}
+                    onClick={async () => {
+                      setError(null);
+                      setBusyId(d.id);
+                      try {
+                        if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
+                        onDiscountsChange(discounts.filter((item) => item.id !== d.id));
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Unable to delete discount code.');
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
