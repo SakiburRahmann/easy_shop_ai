@@ -169,6 +169,8 @@ export function normalizeSearchSort(value: string | null | undefined): SearchSor
     if (s.value === candidate) return s.value;
   }
   return 'relevance';
+}
+
 /** Canonical /stores directory sort values — mirrors StoresDirectoryQuerySchema. */
 export const STORE_SORTS = [
   'featured',

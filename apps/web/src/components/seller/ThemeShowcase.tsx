@@ -77,8 +77,7 @@ export function ThemeShowcase({ templates }: { templates: ShowcaseTemplate[] }) 
                   Card={cardsReady ? LiveCard : null}
                   className="h-auto w-full"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- remote Unsplash URLs, same pattern as the dashboard pickers */}
-                  <img
+                                    <img
                     src={tpl.previewImageUrl}
                     alt={`${tpl.name} storefront template`}
                     loading="lazy"

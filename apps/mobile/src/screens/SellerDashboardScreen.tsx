@@ -280,6 +280,11 @@ export function SellerDashboardScreen() {
       },
     });
     return dispose;
+    // openConversation is a hoisted async function declaration whose identity
+    // changes every render; listing it would re-subscribe the realtime
+    // transcript on every render. The subscription keys on conversation id +
+    // store id only, which are both in deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openConversationId, activeStoreId, refreshChats]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
