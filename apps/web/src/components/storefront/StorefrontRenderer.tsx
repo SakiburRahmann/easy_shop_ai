@@ -50,6 +50,7 @@ import {
   buildStorefrontMobileNavItems,
   getCardHoverClass,
   resolveStorefrontNavAction,
+  sanitizeStorefrontImageUrl,
 } from '@/lib/storefront-helpers';
 import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
 
@@ -108,13 +109,16 @@ function SafeImage({
   src,
   alt,
   className = '',
+  priority = false,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+  const safeSrc = sanitizeStorefrontImageUrl(src);
+  if (!safeSrc || failed) {
     return (
       <div
         className={`flex items-center justify-center bg-black/5 text-current/40 ${className}`}
@@ -126,9 +130,12 @@ function SafeImage({
   }
   return (
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={priority ? 'high' : undefined}
       onError={() => setFailed(true)}
       className={className}
     />
@@ -337,6 +344,7 @@ export function StorefrontRenderer({
                   className="h-8 w-8 rounded-lg object-cover shrink-0 border border-black/10"
                   wrapperClassName="relative h-8 w-8 shrink-0 rounded-lg overflow-hidden"
                   editable={interactiveEditorMode}
+                  priority
                   onRequestChange={
                     onRequestImageEdit
                       ? () =>
@@ -379,6 +387,7 @@ export function StorefrontRenderer({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(item.href)}
                   className={`text-sm font-medium transition-opacity cursor-pointer ${
                     isActive ? 'opacity-100 underline underline-offset-8' : 'opacity-70 hover:opacity-100'
@@ -394,6 +403,7 @@ export function StorefrontRenderer({
             {ast.header.showSearch ? (
               <button
                 type="button"
+                aria-expanded={searchOpen}
                 onClick={() => setSearchOpen((v) => !v)}
                 className={`p-2 transition-colors hover:bg-black/5 ${radius} cursor-pointer`}
                 aria-label="Search store catalog"
@@ -454,6 +464,7 @@ export function StorefrontRenderer({
               <button
                 key={item.id}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleNavClick(item.href)}
                 className={`shrink-0 font-medium cursor-pointer ${
                   isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-70 hover:opacity-100'
@@ -471,6 +482,7 @@ export function StorefrontRenderer({
               <Search className="h-4 w-4 opacity-50 shrink-0" />
               <input
                 type="search"
+                aria-label={`Search ${store.name} products`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search ${store.name} products...`}
@@ -885,6 +897,7 @@ function SectionBlock({
               <SafeImage
                 src={imageUrl}
                 alt={headline}
+                priority
                 className={`absolute inset-0 h-full w-full object-cover ${motionAllowed ? 'sb-kenburns' : ''}`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
@@ -1027,6 +1040,7 @@ function SectionBlock({
                   <EditableImage
                     src={imageUrl}
                     alt={headline}
+                    priority
                     className="h-full w-full object-cover"
                     wrapperClassName="relative h-full w-full"
                     editable={interactiveEditorMode}
@@ -1731,6 +1745,8 @@ function SectionBlock({
                 <iframe
                   src={embedUrl}
                   title={String(props.title ?? 'Store Film')}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   className="w-full h-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
@@ -1809,6 +1825,8 @@ function FaqAccordionSection({
         <div className="space-y-3">
           {items.map((item, idx) => {
             const isOpen = openIdx === idx;
+            const btnId = `faq-btn-${idx}`;
+            const panelId = `faq-panel-${idx}`;
             return (
               <div
                 key={idx}
@@ -1816,7 +1834,10 @@ function FaqAccordionSection({
                 style={{ backgroundColor: palette.surface, borderColor: `${palette.text}14` }}
               >
                 <button
+                  id={btnId}
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
                   className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm sm:text-base font-medium cursor-pointer"
                 >
@@ -1824,7 +1845,14 @@ function FaqAccordionSection({
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {isOpen ? (
-                  <div className="px-5 pb-4 text-sm opacity-75 leading-relaxed">{item.answer}</div>
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={btnId}
+                    className="px-5 pb-4 text-sm opacity-75 leading-relaxed"
+                  >
+                    {item.answer}
+                  </div>
                 ) : null}
               </div>
             );
@@ -1975,7 +2003,7 @@ function LeadContactSection({
                 />
               </label>
 
-              {error ? <p className="text-xs text-rose-600 sm:col-span-2">{error}</p> : null}
+              {error ? <p role="alert" className="text-xs text-rose-600 sm:col-span-2">{error}</p> : null}
 
               <div className="sm:col-span-2 flex justify-end">
                 <button
@@ -2051,13 +2079,14 @@ function NewsletterBannerSection({
           </h3>
           {props.subtitle ? <p className="text-sm opacity-70 max-w-lg mx-auto">{String(props.subtitle)}</p> : null}
           {joined ? (
-            <p className="text-sm font-medium text-emerald-700">Subscribed! Watch your inbox for our next release.</p>
+            <p role="status" className="text-sm font-medium text-emerald-700">Subscribed! Watch your inbox for our next release.</p>
           ) : (
             <form onSubmit={handleJoin} className="mx-auto flex max-w-md flex-col gap-2">
               <div className="flex gap-2">
                 <input
                   type="email"
                   required
+                  aria-label="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
@@ -2073,7 +2102,7 @@ function NewsletterBannerSection({
                   {submitting ? 'Joining...' : String(props.ctaLabel ?? 'Join')}
                 </button>
               </div>
-              {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+              {error ? <p role="alert" className="text-xs text-rose-600">{error}</p> : null}
             </form>
           )}
         </div>

@@ -152,7 +152,7 @@ export const onRequest = async (context: {
         // for an unavailable entity: structured data for a store that does
         // not exist publicly is exactly the zombie signal we are removing.
         if (meta.jsonLd && !entityUnavailable) {
-          el.append(`<script type="application/ld+json">${meta.jsonLd}</script>`, { html: true });
+          el.append(`<script type="application/ld+json" id="easyshop-jsonld">${meta.jsonLd}</script>`, { html: true });
         }
         el.append(`<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`, { html: true });
         el.append(`<meta property="og:title" content="${escapeHtmlAttr(meta.title)}" />`, { html: true });

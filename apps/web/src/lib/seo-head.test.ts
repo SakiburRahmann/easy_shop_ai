@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildProductJsonLd, buildStoresJsonLd, type SeoProduct, type SeoStore } from './seo-head';
+import { buildProductJsonLd, buildStoreJsonLd, buildStoresJsonLd, type SeoProduct, type SeoStore } from './seo-head';
 
 function product(overrides: Partial<SeoProduct> = {}): SeoProduct {
   return {
@@ -126,4 +126,40 @@ test('ratings above the 5 ceiling clamp; empty list stays a valid ItemList', () 
   assert.equal(empty['@type'], 'ItemList');
   assert.equal(empty.numberOfItems, 0);
   assert.deepEqual(empty.itemListElement, []);
+});
+
+
+test('buildStoreJsonLd emits Store + BreadcrumbList graph and optional FAQPage', () => {
+  const homeLd = buildStoreJsonLd({
+    slug: 'nordic-hearth',
+    name: 'Nordic Hearth',
+    description: 'Sculptural lighting & stoneware',
+    coverUrl: 'https://images.unsplash.com/photo-1.jpg',
+    ratingAvg: 4.9,
+    ratingCount: 14,
+    origin: 'https://easyshopai.pages.dev',
+  }) as { '@context': string; '@graph': Array<Record<string, any>> };
+
+  assert.equal(homeLd['@context'], 'https://schema.org');
+  assert.equal(homeLd['@graph'].length, 2);
+  const storeNode = homeLd['@graph'][0]!;
+  assert.equal(storeNode['@type'], 'Store');
+  assert.equal(storeNode.url, 'https://easyshopai.pages.dev/store/nordic-hearth');
+  assert.equal(storeNode.aggregateRating.ratingValue, 4.9);
+  const crumbs = homeLd['@graph'][1]!;
+  assert.equal(crumbs['@type'], 'BreadcrumbList');
+  assert.equal(crumbs.itemListElement.length, 3);
+
+  const faqLd = buildStoreJsonLd({
+    slug: 'nordic-hearth',
+    name: 'Nordic Hearth',
+    pageSlug: 'faq',
+    pageTitle: 'FAQ',
+    origin: 'https://easyshopai.pages.dev',
+    faqItems: [{ question: 'Shipping speed?', answer: '1-2 business days.' }],
+  }) as { '@graph': Array<Record<string, any>> };
+  assert.equal(faqLd['@graph'].length, 3);
+  assert.equal(faqLd['@graph'][1]!.itemListElement.length, 4);
+  assert.equal(faqLd['@graph'][2]!['@type'], 'FAQPage');
+  assert.equal(faqLd['@graph'][2]!.mainEntity[0].name, 'Shipping speed?');
 });
