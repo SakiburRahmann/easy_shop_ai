@@ -1,5 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:10Z) — Gemini_2 Cycle 4: Seller Overview Chart Y-Axis & Gridlines (`DES-10`) + `/sell` Demo CTA & `ThemeShowcase` Polish
+
+**Scope & Fixes Implemented:**
+- **`DES-10` (`SellerOverviewPanel.tsx` + `overview-chart-helpers.ts` / `.test.ts`):** Added Y-axis reference scale ticks (`$3.4k / $1.7k / $0` compact currency formatter) with subtle horizontal dashed gridlines (`buildRevenueYAxisTicks`), interactive click + keyboard `aria-pressed` focus state, and zero-revenue baseline clarity.
+- **`ThemeShowcase.tsx`:** Removed unused `React`/`useRouter` overhead, lazy-loaded `TemplatePreviewModal` via `next/dynamic` (leaner `/sell` First Load JS per RFC 004), aligned rounded-square swatch tokens + color tooltips with `/themes`, and added `"Browse full theme gallery →"` link to `/themes`.
+- **`apps/web/src/app/sell/page.tsx`:** Added direct `"Try interactive demo"` (`/seller?demo=1`) and `"Explore themes"` (`/themes`) hero CTAs alongside `"Go to seller dashboard"`.
+
+**Command-Verified Evidence:**
+- `npm run typecheck --workspace=@easyshop/web` — **PASS**
+- `npm run build --workspace=@easyshop/web` — **PASS** (33/33 static routes)
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/components/seller/*.test.ts apps/web/src/features/commerce/*.test.ts` — **235/235 PASS** (incl. `overview-chart-helpers.test.ts`)
+- Headless Chromium (`1440x900`) against `apps/web/out` (`/sell.html` and `/seller.html?demo=1`): verified Y-axis ticks (`$3.4k / $1.7k / $0`), gridlines, active teal bar highlight, and `/sell` CTAs, **0 console errors**.
+
 ## 2026-12-10 (~18:06Z) — Gemini_2 Cycle 3: Mobile Ink & Teal Design Token Alignment + WCAG Contrast Suite (`DES-03`)
 
 **Scope (`apps/mobile/src/lib/theme.ts` + `theme.test.ts`):**
