@@ -90,6 +90,11 @@ jobs:
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || 'https://easyshopai.pages.dev' }}
         run: npm run build --workspace=@easyshop/web
 
+      # RFC 004 / scorecard §10: per-route first-load JS may not grow past its
+      # budget without a justified one-time bump in the same PR.
+      - name: Per-route JS bundle budget gate (RFC 004)
+        run: python3 scripts/ci/check_bundle_budgets.py
+
       - name: Dry-run Worker bundle (apps/api)
         working-directory: apps/api
         run: npx wrangler deploy --dry-run --outdir=.wrangler-dist
