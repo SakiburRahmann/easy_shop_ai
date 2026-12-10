@@ -147,7 +147,7 @@ export default function HomeClient() {
     : `${BUSINESS_TAXONOMY.length} categories`;
 
   return (
-    <div className="space-y-14 py-6">
+    <div className="space-y-11 py-5">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -159,7 +159,7 @@ export default function HomeClient() {
           Contentful Paint is never delayed by motion (DESIGN.md §2.4). The
           old rise-in on the whole section delayed the LCP sample — removed. */}
       <section className="overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
-        <div className="grid grid-cols-1 items-center gap-5 px-5 py-6 sm:gap-8 sm:px-10 sm:py-10 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:py-12">
+        <div className="grid grid-cols-1 items-center gap-5 px-5 py-6 sm:gap-7 sm:px-9 sm:py-8 lg:grid-cols-12 lg:gap-10 lg:px-11 lg:py-9">
           <div className="lg:col-span-7">
             <p
               data-hero
@@ -186,11 +186,11 @@ export default function HomeClient() {
             <div
               data-hero
               style={{ '--motion-delay': '210ms' } as React.CSSProperties}
-              className="mt-5 flex flex-wrap gap-2.5 sm:mt-7 sm:gap-3"
+              className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6"
             >
               <Link
                 href="/search"
-                className="group inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
+                className="btn-motion group inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
               >
                 Start shopping
                 <ArrowRight
@@ -200,15 +200,16 @@ export default function HomeClient() {
               </Link>
               <Link
                 href="/stores"
-                className="rounded-lg border border-white/35 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="btn-motion rounded-lg border border-white/35 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                Browse all stores
+                Browse stores
               </Link>
               <Link
-                href="/seller"
-                className="rounded-lg border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+                href="/sell"
+                className="link-underline inline-flex items-center gap-1 px-2 py-2 text-sm font-medium text-zinc-200 hover:text-white"
               >
-                Seller Studio
+                Launch your store
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
             </div>
           </div>
@@ -358,22 +359,75 @@ export default function HomeClient() {
       )}
 
       <Reveal>
-      <section className="rounded-2xl border border-zinc-200 bg-white px-6 py-10 text-center sm:px-12">
-        <h2 className="font-display text-2xl font-semibold text-zinc-900">Ready to sell?</h2>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-zinc-600">
-          Create multiple stores, pick a beautiful template, customize everything visually, and let
-          your own AI assistant handle customer chat — all free to start.
-        </p>
-        <Link
-          href="/sell"
-          className="btn-motion group mt-6 inline-flex items-center gap-2 rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-ink-strong"
-        >
-          Become a seller
-          <ArrowRight
-            className="h-4 w-4 transition-transform group-hover:translate-x-1"
-            aria-hidden
-          />
-        </Link>
+      <section
+        aria-labelledby="seller-cta-heading"
+        className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-10"
+      >
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+              For independent brands
+            </p>
+            <h2
+              id="seller-cta-heading"
+              className="mt-2 max-w-md font-display text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl"
+            >
+              Launch your storefront without hiring a studio
+            </h2>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-zinc-600">
+              Start free with an agency-grade template, customize sections visually, and let your
+              store AI answer buyer questions directly from your live catalog.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                href="/sell"
+                className="btn-motion group inline-flex items-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-strong"
+              >
+                Become a seller
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden
+                />
+              </Link>
+              <Link
+                href="/themes"
+                className="link-underline inline-flex items-center gap-1 px-2 py-2 text-sm font-medium text-accent hover:text-accent-strong"
+              >
+                Browse 39 live themes
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+            </div>
+          </div>
+          <ol className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-zinc-50/70 lg:col-span-6">
+            {[
+              {
+                step: '01',
+                title: 'Pick a curated storefront theme',
+                detail: 'Responsive typography, palettes, and category-tuned sections built in.',
+              },
+              {
+                step: '02',
+                title: 'Customize visually in minutes',
+                detail: 'Reorder blocks, edit photos and copy live — zero code required.',
+              },
+              {
+                step: '03',
+                title: 'Sell with grounded Store AI',
+                detail: 'Answers shopper questions with real stock, variants, and policies.',
+              },
+            ].map((item) => (
+              <li key={item.step} className="flex items-start gap-4 px-5 py-4">
+                <span className="font-mono text-xs font-semibold tabular-nums text-accent pt-0.5">
+                  {item.step}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-zinc-900">{item.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-zinc-600">{item.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
       </Reveal>
     </div>
