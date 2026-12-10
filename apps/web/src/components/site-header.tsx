@@ -29,6 +29,7 @@ import {
   suggestStatusMessage,
   type SuggestResponse,
 } from '@/lib/search-suggest';
+import { pluralize } from '@/features/commerce/format';
 import { buildOptionId, SearchSuggestPanel } from '@/components/search-suggest-panel';
 
 const NAV_LINKS = [
@@ -211,7 +212,7 @@ export function SiteHeader() {
           : 'border-zinc-200/70'
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 min-[380px]:gap-3 min-[380px]:px-4 sm:gap-5 sm:px-6">
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -225,7 +226,7 @@ export function SiteHeader() {
 
           <Link
             href="/"
-            className="font-display text-xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 transition-opacity hover:opacity-85"
+            className="font-display text-lg font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 transition-opacity hover:opacity-85 min-[380px]:text-xl"
           >
             EasyShop<span className="text-accent">AI</span>
           </Link>
@@ -346,7 +347,7 @@ export function SiteHeader() {
             aria-label="Get Android app"
           >
             <Smartphone className="h-3.5 w-3.5" aria-hidden />
-            <span>App</span>
+            <span className="hidden min-[380px]:inline">App</span>
           </Link>
 
           <button
@@ -364,7 +365,7 @@ export function SiteHeader() {
           <Link
             href="/cart"
             className="btn-motion relative flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
-            aria-label={`Cart, ${totalItems} items`}
+            aria-label={`Cart, ${pluralize(totalItems, 'item')}`}
           >
             <ShoppingCart className="h-5 w-5" aria-hidden />
             {totalItems > 0 && (
