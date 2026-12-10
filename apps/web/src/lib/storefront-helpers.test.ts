@@ -242,3 +242,11 @@ test('buildStorefrontAddToCartPlan selects available variant/slot and redirects 
     { kind: 'redirect', href: '/product/item-1', reason: 'select_slot' }
   );
 });
+
+test('resolveStorefrontNavAction blocks protocol-relative URLs and control characters', () => {
+  const pages = [{ slug: 'home', title: 'Home', seo: { title: '', description: '' }, sections: [] }];
+  assert.deepEqual(resolveStorefrontNavAction('//evil.example/phish', pages), { type: 'noop' });
+  assert.deepEqual(resolveStorefrontNavAction('/\\evil.example/phish', pages), { type: 'noop' });
+  assert.deepEqual(resolveStorefrontNavAction('/shop\r\nSet-Cookie: bad=1', pages), { type: 'noop' });
+  assert.deepEqual(resolveStorefrontNavAction('/stores', pages), { type: 'internal_route', href: '/stores' });
+});

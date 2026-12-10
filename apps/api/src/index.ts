@@ -38,7 +38,8 @@ app.use(
       // Deploy-time allowlist: CORS_ORIGIN (wrangler.toml) / CORS_ALLOWED_ORIGINS
       // (comma-separated extra origins, e.g. a custom domain). Defaults still
       // cover the pages.dev web app + preview subdomains + local dev.
-      const env = (c as { env?: { Bindings?: Env } } | undefined)?.env?.Bindings;
+      // In Hono, c.env is the Worker Bindings object directly (not c.env.Bindings).
+      const env = (c as { env?: Env } | undefined)?.env;
       const extraOrigins = env?.CORS_ORIGIN ?? env?.CORS_ALLOWED_ORIGINS;
       return isAllowedCorsOrigin(origin, extraOrigins) ? origin : null;
     },
