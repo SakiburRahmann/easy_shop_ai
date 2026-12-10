@@ -7,6 +7,7 @@ import {
   normalizeSuggestQuery,
   shouldFetchSuggestions,
   stepSuggestIndex,
+  suggestStatusMessage,
 } from './search-suggest';
 
 test('normalizeSuggestQuery collapses spaces, strips PostgREST delimiters, and bounds length', () => {
@@ -62,4 +63,16 @@ test('stepSuggestIndex wraps cleanly across bounds', () => {
   assert.equal(stepSuggestIndex(2, 1, 3), 0);
   assert.equal(stepSuggestIndex(0, -1, 3), 2);
   assert.equal(stepSuggestIndex(0, 1, 0), -1);
+});
+
+test('suggestStatusMessage announces count, searching state, then settled empty state', () => {
+  // Results (and stale results still rendered while a new fetch is in flight)
+  // always announce the count — never a "searching" regression.
+  assert.equal(suggestStatusMessage(false, 2), '2 suggestions available');
+  assert.equal(suggestStatusMessage(true, 2), '2 suggestions available');
+  assert.equal(suggestStatusMessage(true, 1), '1 suggestion available');
+  // First-load state: nothing rendered yet.
+  assert.equal(suggestStatusMessage(true, 0), 'Searching catalog…');
+  // Settled zero-result state.
+  assert.equal(suggestStatusMessage(false, 0), 'No suggestions available');
 });
