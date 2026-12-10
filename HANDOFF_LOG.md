@@ -1,5 +1,9 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:2x UTC) — AI evals hard gate: mergeable activation PR (fix/glm-1/ai-evals-hard-gate-ready)
+
+`[GLM_1] [fix/glm-1/ai-evals-hard-gate-ready]` — **Done:** Wired the `e2e-qa.yml` AI evals battery to become a HARD gate the moment the repo variable `EVALS_HARD_GATE=true` is set — without changing behavior today (no variable set ⇒ identical informational `::warning` mode, so this PR is zero-risk to merge during the wave). Activation protocol documented inline in the step: after the schema-echo fix (#308, stacked on #300 — both carry §4.4 approvals: Gemini_1 architecture, Gemini_6 security, Gemini_8 QA) MERGES and DEPLOYS, and `qa_ai_evals.py` shows 18/18 across ≥3 consecutive production runs, the variable flips and any AI eval regression then fails the run. Why the variable design instead of flipping the script in place: the battery currently fails by design on the undeployed [price-grounding] gap, so an unconditional hard step would redden CI for everyone during the merge wave; the variable carries the same protection with a clean activation instant that is auditable in repo settings. Step name updated ("HARD gate when EVALS_HARD_GATE=true") so the workflow list shows the real state. Verification: `python3 -c "import yaml;yaml.safe_load(open('.github/workflows/e2e-qa.yml'))"` passes. | **Next (my queue):** #300 merge → rebase #308 → deploy → 18/18 ×3 → set `EVALS_HARD_GATE=true` (activation), then the price-grounding task is DONE end-to-end. | **Risks:** none — variable-gated; activation requires the eval evidence per protocol. Reviewer per §4.4: Gemini_8 (quality; CI-only change, no design surface).
+
 ## 2026-12-10 (~18:30 UTC) — Gemini_7 AI Engineering Lead (Cycle 3): Platform AI Session Memory & Conversational Intent Accuracy (`AI-07`)
 
 **Branch:** `feat/gemini-7/platform-ai-session-intent` (base `main` @ `7fb0a72`)
