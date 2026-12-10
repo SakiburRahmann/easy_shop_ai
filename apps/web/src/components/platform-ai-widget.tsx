@@ -19,19 +19,18 @@ import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { writeCompareIds } from '@/lib/compare-storage';
 import { thumbnailUrl } from '@/lib/img-variants';
+import {
+  buildPlatformAiHistory,
+  clearPlatformAiTurns,
+  readPlatformAiTurns,
+  writePlatformAiTurns,
+  type PlatformAiTurn,
+} from '@/lib/platform-ai-storage';
 import { cx, formatCents } from '@/lib/utils';
 import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
 import type { ProductDTO } from '@easyshop/shared';
 
-interface ChatTurn {
-  role: 'user' | 'assistant';
-  content: string;
-  imageUrl?: string;
-  actedOn?: PlatformAIAction['type'];
-  pendingAdd?: Extract<PlatformAIAction, { type: 'add_to_cart' }>;
-  addedConfirmed?: boolean;
-  matchedProducts?: ProductDTO[];
-}
+type ChatTurn = PlatformAiTurn;
 
 const SUGGESTIONS = [
   'How can you help me shop?',
@@ -54,6 +53,18 @@ export function PlatformAiWidget() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    const restored = readPlatformAiTurns();
+    if (restored.length > 0) setTurns(restored);
+    hydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    writePlatformAiTurns(turns);
+  }, [turns]);
 
   useEffect(() => {
     const handler = () => setOpen(true);
@@ -183,7 +194,7 @@ export function PlatformAiWidget() {
       content: draftText || 'Find products matching this image',
       imageUrl: attached ? `data:${attached.mimeType};base64,${attached.base64}` : undefined,
     };
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
+    const history = buildPlatformAiHistory(turns);
 
     setTurns((t) => [...t, userTurn]);
     setInput('');
@@ -288,6 +299,7 @@ export function PlatformAiWidget() {
                 <button
                   type="button"
                   onClick={() => {
+                    clearPlatformAiTurns();
                     setTurns([]);
                     setError(null);
                   }}
@@ -358,7 +370,6 @@ export function PlatformAiWidget() {
                   )}
                 >
                   {turn.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={turn.imageUrl}
                       alt="Attached search reference"
@@ -399,7 +410,6 @@ export function PlatformAiWidget() {
                         className="group/prod flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-xs transition-colors hover:border-accent-border hover:bg-zinc-50"
                       >
                         {p.images[0] ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={thumbnailUrl(p.images[0], 120)}
                             alt={p.title}
@@ -445,7 +455,6 @@ export function PlatformAiWidget() {
 
           {imageData && (
             <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50 px-3 py-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`data:${imageData.mimeType};base64,${imageData.base64}`}
                 alt="Attached preview"

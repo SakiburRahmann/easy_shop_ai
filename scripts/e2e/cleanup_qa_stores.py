@@ -58,6 +58,10 @@ QA_SLUG_PREFIXES = (
     "qa-nudge-probe-",  # ad-hoc nudge RCA probe (GLM_4, 2026-12-10)
     "glm6-verify-",  # GLM_6 ad-hoc verification store (2026-12-09 session)
     "qa-xt-",  # qa_cross_tenant_security.py fixture stores (cross-tenant battery)
+    "qa-ai-eval-",  # qa_ai_evals.py fixture store (GLM_5, 2026-12-10: shop-1d2ca4 leaked active after an interrupted run — the battery only sweeps on CLEANUP=1 success)
+    "diag-shop-",  # ad-hoc diagnostics probe store (drafted rows already in prod DB)
+    "qa-depth-",  # qa depth-probe store family (drafted rows already in prod DB)
+    "qa-verify-",  # qa verify-probe store family (drafted rows already in prod DB)
 )
 
 # Product slug prefixes created by QA suites (qa_api_e2e.py creates
@@ -69,6 +73,7 @@ QA_PRODUCT_SLUG_PREFIXES = (
     "prd-qa-",  # qa_prd_compliance.py catalog fixtures (physical/digital/service)
     "qa-nudge-toy-",  # ad-hoc nudge RCA probe product
     "qa-xt-",  # qa_cross_tenant_security.py fixture products (cross-tenant battery)
+    "qa-ai-eval-",  # qa_ai_evals.py fixture products (battery sweeps by store_id on success; prefix entry is the belt-and-braces path for interrupted runs)
 )
 
 TABLES = (

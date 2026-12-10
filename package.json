@@ -13,7 +13,11 @@
     "build": "npm run build --workspace=@easyshop/shared && npm run build --workspace=@easyshop/api && npm run build --workspace=@easyshop/web"
   },
   "devDependencies": {
-    "typescript": "^5.8.2"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "expo": "~53.0.27",
