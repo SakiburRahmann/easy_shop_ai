@@ -186,7 +186,7 @@ export function StoreChatModal({
       }
     })();
     void loadChat(false);
-  }, [visible, storeId, loadChat]);
+  }, [visible, storeId, cacheKey, loadChat]);
 
   // Audit D4: polling is the FALLBACK transport, not a constant companion.
   // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
@@ -202,7 +202,7 @@ export function StoreChatModal({
       void loadChat(true);
     }, pollMs);
     return () => clearInterval(timer);
-  }, [visible, storeId, cacheKey, user, rtSubscribed, loadChat]);
+  }, [visible, user, rtSubscribed, loadChat]);
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
