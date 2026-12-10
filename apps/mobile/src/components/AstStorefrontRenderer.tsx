@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
-import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { COLORS, RADII } from '../lib/theme';
 import { useEntrance } from '../lib/motion';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
 import {

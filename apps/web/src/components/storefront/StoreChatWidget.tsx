@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Bot,
   CheckCircle2,
-  MessageSquare,
   Send,
   ShoppingBag,
   UserCheck,
@@ -72,7 +71,9 @@ export function StoreChatWidget({
     let cached: { messages?: ChatMessageDTO[] } = {};
     try {
       cached = JSON.parse(window.localStorage.getItem(cacheKey) ?? '{}');
-    } catch {}
+    } catch {
+      // localStorage can be unavailable (private mode); cache is best-effort
+    }
     const cachedMsgs = Array.isArray(cached.messages) ? cached.messages : [];
     if (cachedMsgs.length > 0) {
       setMessages((prev) => (prev.length > 0 ? prev : cachedMsgs));
@@ -87,7 +88,9 @@ export function StoreChatWidget({
           `esai_chat_${store.id}`,
           JSON.stringify({ messages: msgs.slice(-100) })
         );
-      } catch {}
+      } catch {
+      // localStorage can be unavailable (private mode); cache is best-effort
+    }
     },
     [store.id]
   );
@@ -150,7 +153,7 @@ export function StoreChatWidget({
     } finally {
       setLoadingChat(false);
     }
-  }, [demoMode, user, store.id, store.name, store.slug, personaName, products]);
+  }, [demoMode, user, store.id, store.name, store.slug, personaName, products, persistChat]);
 
   useEffect(() => {
     if (isOpen) {

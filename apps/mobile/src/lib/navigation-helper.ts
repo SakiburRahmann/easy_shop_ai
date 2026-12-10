@@ -71,8 +71,8 @@ export function parseNotificationLink(
   const trimmed = link.trim();
   if (!trimmed) return null;
 
-  let pathname = '';
-  let searchParams = new URLSearchParams();
+  let pathname: string;
+  let searchParams: URLSearchParams;
   if (trimmed.startsWith('/')) {
     const [pathPart = '', queryPart = ''] = trimmed.split('?');
     pathname = pathPart.replace(/\/+$/, '') || '/';

@@ -38,6 +38,7 @@ export function useResource<T>(loader: () => Promise<T>, deps: ReadonlyArray<unk
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- custom hook: the caller owns this dependency list by design
   }, deps);
 
   useEffect(() => {
@@ -91,8 +92,15 @@ export function useRealtime(
   const callbackRef = useRef(onChange);
   callbackRef.current = onChange;
 
+  // Destructured so the effect below depends on the stable fields, not the
+  // `options` object identity (a new object every render would resubscribe
+  // the realtime channel on every render).
+  const table = options?.table;
+  const filter = options?.filter;
+  const event = options?.event;
+
   useEffect(() => {
-    if (!options) return;
+    if (!table) return;
     let cancelled = false;
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
     let client: SupabaseClient | null = null;
@@ -100,11 +108,11 @@ export function useRealtime(
       .then((supabase) => {
         if (cancelled) return;
         client = supabase;
-        channel = supabase.channel(`rt:${options.table}:${options.filter ?? 'all'}:${Math.random().toString(36).slice(2, 8)}`);
+        channel = supabase.channel(`rt:${table}:${filter ?? 'all'}:${Math.random().toString(36).slice(2, 8)}`);
         channel
           .on(
             'postgres_changes',
-            { event: options.event ?? '*', schema: 'public', table: options.table, filter: options.filter },
+            { event: event ?? '*', schema: 'public', table, filter },
             (payload: RealtimePayload) => callbackRef.current(payload),
           )
           .subscribe((status) => setLive(status === 'SUBSCRIBED'));
@@ -115,7 +123,7 @@ export function useRealtime(
       if (channel && client) void client.removeChannel(channel);
       setLive(false);
     };
-  }, [options?.table, options?.filter, options?.event]);
+  }, [table, filter, event]);
 
   return live;
 }

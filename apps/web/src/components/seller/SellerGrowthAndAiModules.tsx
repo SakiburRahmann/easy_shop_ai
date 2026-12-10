@@ -148,9 +148,12 @@ export function ChatsModule({
     chats[0] ??
     null;
 
+  // Stable id for the effect below: using the `activeThread` object itself
+  // would teardown/re-arm the 5s poll interval on every parent re-render.
+  const activeConvId = activeThread?.conversation.id ?? null;
   useEffect(() => {
-    if (demoMode || !activeThread) return;
-    const convId = activeThread.conversation.id;
+    if (demoMode || !activeConvId) return;
+    const convId = activeConvId;
     let cancelled = false;
     const fetchLatest = () => {
       void sellerApi
@@ -176,7 +179,7 @@ export function ChatsModule({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [demoMode, activeThread?.conversation.id, store.id]);
+  }, [demoMode, activeConvId, store.id]);
 
   const handleModeChange = async (mode: 'takeover' | 'resume') => {
     if (!activeThread) return;
@@ -725,7 +728,6 @@ export function GrowthSeoModule({
             <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
               <div className="aspect-[1.91/1] bg-zinc-100 overflow-hidden">
                 {ogImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={ogImageUrl}
                     alt={seoTitle}
@@ -983,7 +985,6 @@ export function ContentsModule({
               >
                 <div className="flex items-start gap-3 min-w-0">
                   {item.mediaUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.mediaUrl}
                       alt={item.title}
@@ -2124,7 +2125,6 @@ export function OnlineStoreModule({
                   }`}
                 >
                   <div className="group relative aspect-[16/9] overflow-hidden bg-zinc-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={tpl.previewImageUrl}
                       alt={tpl.name}

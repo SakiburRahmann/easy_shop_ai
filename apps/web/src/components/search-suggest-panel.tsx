@@ -99,7 +99,6 @@ export function SearchSuggestPanel({
                       }`}
                     >
                       {product.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={thumbnailUrl(product.image, 120)}
                           alt=""
@@ -152,7 +151,6 @@ export function SearchSuggestPanel({
                       }`}
                     >
                       {store.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={thumbnailUrl(store.logoUrl, 96)}
                           alt=""

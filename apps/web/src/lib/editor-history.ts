@@ -737,7 +737,7 @@ export function moveSectionOnPage(
   if (!page) return next;
   const currentIdx = page.sections.findIndex((s) => s.id === sectionId);
   if (currentIdx === -1) return next;
-  let targetIdx = currentIdx;
+  let targetIdx: number;
   if (directionOrIndex === 'up') targetIdx = Math.max(0, currentIdx - 1);
   else if (directionOrIndex === 'down') targetIdx = Math.min(page.sections.length - 1, currentIdx + 1);
   else targetIdx = Math.max(0, Math.min(page.sections.length - 1, directionOrIndex));

@@ -44,7 +44,7 @@ function makeDo(now: () => number) {
 }
 
 test('DO limiter: allows up to max then denies within the same fixed window', async () => {
-  let nowMs = 10_000_000;
+  const nowMs = 10_000_000;
   const { limiter } = makeDo(() => nowMs);
   for (let i = 0; i < 5; i++) {
     assert.equal(await limiter.limit('ip:1.2.3.4', 5, 60_000), true, `call ${i} allowed`);
@@ -65,7 +65,7 @@ test('DO limiter: new fixed window resets the counter', async () => {
 });
 
 test('DO limiter: fetch() surface returns success JSON and 400s bad params', async () => {
-  let nowMs = 30_000_000;
+  const nowMs = 30_000_000;
   const { limiter } = makeDo(() => nowMs);
   const ok = await limiter.fetch(new Request('https://do/limit?key=k1&max=1&windowMs=60000'));
   assert.equal(ok.status, 200);
@@ -96,7 +96,7 @@ test('DO limiter: alarm purge removes windows older than two windowMs', async ()
 });
 
 test('DO limiter: counters survive a simulated restart (storage is the same Map)', async () => {
-  let nowMs = 50_000_000;
+  const nowMs = 50_000_000;
   const { storage, limiter } = makeDo(() => nowMs);
   await limiter.limit('ip:9.9.9.9', 1, 60_000);
   // A new DO instance over the same storage = cold start after eviction.

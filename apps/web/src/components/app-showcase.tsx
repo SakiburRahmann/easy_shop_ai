@@ -320,7 +320,6 @@ export function AppShowcase() {
 
             <div className="mt-8 hidden items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900/70 p-3.5 sm:inline-flex">
               <span className="shrink-0 rounded-xl bg-white p-2 shadow-md">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/app-qr.svg"
                   alt="QR code — scan with your phone camera to open this download page"

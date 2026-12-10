@@ -193,7 +193,7 @@ export function TemplatePreviewSurface({
       </header>
 
       {/* Body sections */}
-      {sections.map((section, index) => {
+      {sections.map((section) => {
         const props = section.props ?? {};
         switch (section.type) {
           case 'hero': {
@@ -205,7 +205,6 @@ export function TemplatePreviewSurface({
               return (
                 <section key={section.id} className="relative overflow-hidden">
                   <div className={`relative flex items-center ${mobile ? 'min-h-[420px]' : 'min-h-[540px]'}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={imageUrl}
                       alt=""
@@ -295,7 +294,6 @@ export function TemplatePreviewSurface({
                           className={`aspect-[4/3] overflow-hidden border shadow-sm ${radius}`}
                           style={{ borderColor: `${palette.text}14`, backgroundColor: palette.surface }}
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                         </div>
                       </div>
@@ -348,7 +346,6 @@ export function TemplatePreviewSurface({
                           className={`aspect-square overflow-hidden border ${radius}`}
                           style={{ borderColor: `${palette.text}14`, backgroundColor: palette.surface }}
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={placeholderImage(section, imagery, i)}
                             alt=""
@@ -385,7 +382,6 @@ export function TemplatePreviewSurface({
                       className={`aspect-[4/3] overflow-hidden border ${radius}`}
                       style={{ borderColor: `${palette.text}14`, backgroundColor: palette.surface }}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                     </div>
                   </div>
