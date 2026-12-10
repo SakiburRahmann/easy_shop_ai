@@ -49,8 +49,17 @@ import {
   type ContentFormInput,
   type StoreContentRow,
 } from '../lib/seller-content';
+import {
+  buildCheckoutPreviewSentence,
+  clampShippingProfile,
+  DEFAULT_SHIPPING_PROFILE,
+  formatTaxBpsPercent,
+  mapShippingProfileRow,
+  toUpsertPayload,
+  type ShippingProfileDTO,
+} from '../lib/seller-shipping';
 
-type SellerTab = 'home' | 'analytics' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'contents' | 'ai' | 'store';
+type SellerTab = 'home' | 'analytics' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'shipping' | 'contents' | 'ai' | 'store';
 
 interface SellerReturnRow {
   id: string;
@@ -135,6 +144,12 @@ export function SellerDashboardScreen() {
   const [discCode, setDiscCode] = useState('');
   const [discPct, setDiscPct] = useState('15');
 
+  // Markets, Shipping & Tax (web MarketsShippingModule parity)
+  const [shippingForm, setShippingForm] = useState<ShippingProfileDTO | null>(null);
+  const [shippingSaving, setShippingSaving] = useState(false);
+  const [shippingSaved, setShippingSaved] = useState(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
+
   // Seller AI & Customer Store AI Config
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLog, setAiLog] = useState<string[]>([]);
@@ -165,7 +180,7 @@ export function SellerDashboardScreen() {
     if (!activeStoreId) return;
     setLoading(true);
     try {
-      const [ov, pr, or, ret, qu, ab, ch, di, cu, co, cfg] = await Promise.allSettled([
+      const [ov, pr, or, ret, qu, ab, ch, di, cu, co, cfg, sh] = await Promise.allSettled([
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/overview`),
         apiGet<ProductDTO[]>(`/seller/stores/${activeStoreId}/products`),
         apiGet<OrderDTO[]>(`/seller/stores/${activeStoreId}/orders`),
@@ -177,6 +192,7 @@ export function SellerDashboardScreen() {
         apiGet<CustomersLeadsPayload>(`/seller/stores/${activeStoreId}/customers`),
         apiGet<StoreContentRow[]>(`/seller/stores/${activeStoreId}/contents`),
         apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/ai-config`),
+        apiGet<unknown[]>(`/seller/stores/${activeStoreId}/shipping`),
       ]);
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
       if (pr.status === 'fulfilled') setProducts(pr.value.data ?? []);
@@ -197,6 +213,9 @@ export function SellerDashboardScreen() {
         setStoreAiPersona(String(d.personaName ?? d.persona_name ?? 'Store Concierge'));
         setStoreAiTone(String(d.tone ?? 'warm, helpful, concise'));
       }
+      // sh is index 11 (mind the destructure order if you add more calls)
+      if (sh.status === 'fulfilled') setShippingForm(mapShippingProfileRow(sh.value.data));
+      else setShippingForm(mapShippingProfileRow(undefined));
     } finally {
       setLoading(false);
     }
@@ -410,6 +429,24 @@ export function SellerDashboardScreen() {
     }
   }
 
+  async function handleSaveShipping() {
+    if (!activeStoreId || !shippingForm) return;
+    setShippingSaving(true);
+    setShippingError(null);
+    const normalized = clampShippingProfile(shippingForm);
+    try {
+      const { data } = await apiPut<unknown>(`/seller/stores/${activeStoreId}/shipping`, toUpsertPayload(normalized));
+      const saved = mapShippingProfileRow(data);
+      setShippingForm(saved);
+      setShippingSaved(true);
+      setTimeout(() => setShippingSaved(false), 2000);
+    } catch (err) {
+      setShippingError(err instanceof Error ? err.message : 'Unable to save shipping settings.');
+    } finally {
+      setShippingSaving(false);
+    }
+  }
+
   async function handleCreateDiscount() {
     if (!activeStoreId || !discCode.trim()) return;
     try {
@@ -594,7 +631,7 @@ export function SellerDashboardScreen() {
         </ScrollView>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {(['home', 'analytics', 'products', 'orders', 'customers', 'chats', 'discounts', 'contents', 'ai', 'store'] as SellerTab[]).map(
+          {(['home', 'analytics', 'products', 'orders', 'customers', 'chats', 'discounts', 'shipping', 'contents', 'ai', 'store'] as SellerTab[]).map(
             (t) => (
               <TouchableOpacity
                 key={t}
@@ -1044,6 +1081,119 @@ export function SellerDashboardScreen() {
             </View>
           )}
 
+          {tab === 'shipping' && (() => {
+            const profile = shippingForm ?? DEFAULT_SHIPPING_PROFILE;
+            const currency = activeStore?.currency;
+            const preview = buildCheckoutPreviewSentence(profile, (cents) => formatMoney(cents, currency));
+            return (
+              <View style={{ gap: 12 }}>
+                <View style={styles.card}>
+                  <Text style={styles.title}>Markets, Shipping &amp; Tax</Text>
+                  <Text style={styles.muted}>
+                    Authoritative shipping thresholds and tax basis points calculated during multi-store checkout.
+                  </Text>
+                </View>
+
+                {shippingError ? (
+                  <View style={styles.shipErrorBox}>
+                    <Text style={styles.shipErrorTxt} accessibilityRole="alert">
+                      {shippingError}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.card}>
+                  <Text style={styles.shipFieldLabel}>Profile Name</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={profile.name}
+                    onChangeText={(v) => setShippingForm({ ...profile, name: v })}
+                    placeholder="Standard Shipping"
+                  />
+                  <Text style={styles.shipFieldLabel}>Target Region</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={profile.region}
+                    onChangeText={(v) => setShippingForm({ ...profile, region: v })}
+                    placeholder="GLOBAL"
+                    autoCapitalize="characters"
+                  />
+                  <Text style={styles.shipFieldLabel}>Flat Shipping Rate (cents)</Text>
+                  <Text style={styles.shipMoneyPreview}>= {formatMoney(profile.flatRateCents, currency)}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(profile.flatRateCents)}
+                    keyboardType="numeric"
+                    onChangeText={(v) => setShippingForm({ ...profile, flatRateCents: Math.max(0, parseInt(v, 10) || 0) })}
+                  />
+                  <Text style={styles.shipFieldLabel}>Free Shipping Threshold (cents)</Text>
+                  <Text style={styles.shipMoneyPreview}>
+                    {profile.freeShippingThresholdCents
+                      ? `= ${formatMoney(profile.freeShippingThresholdCents, currency)}`
+                      : 'Disabled'}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(profile.freeShippingThresholdCents ?? 0)}
+                    keyboardType="numeric"
+                    onChangeText={(v) => {
+                      const val = Math.max(0, parseInt(v, 10) || 0);
+                      setShippingForm({ ...profile, freeShippingThresholdCents: val > 0 ? val : null });
+                    }}
+                  />
+                  <Text style={styles.shipFieldLabel}>Estimated Delivery Window</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={profile.estimatedDays}
+                    onChangeText={(v) => setShippingForm({ ...profile, estimatedDays: v })}
+                    placeholder="3-5 business days"
+                  />
+                  <Text style={styles.shipFieldLabel}>Tax Rate (bps, 100 = 1%)</Text>
+                  <Text style={styles.shipMoneyPreview}>= {formatTaxBpsPercent(profile.taxRateBps)}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={String(profile.taxRateBps)}
+                    keyboardType="numeric"
+                    onChangeText={(v) =>
+                      setShippingForm({
+                        ...profile,
+                        taxRateBps: Math.max(0, Math.min(5000, parseInt(v, 10) || 0)),
+                      })
+                    }
+                  />
+                  <View style={styles.shipPickupRow}>
+                    <Text style={styles.shipFieldLabel}>Enable Local Pickup Option at Checkout</Text>
+                    <Switch
+                      value={profile.localPickupEnabled}
+                      onValueChange={(v) => setShippingForm({ ...profile, localPickupEnabled: v })}
+                      accessibilityLabel="Enable local pickup at checkout"
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.shipPreviewBox}>
+                  <Text style={styles.shipPreviewTitle}>Checkout Calculation Preview</Text>
+                  <Text style={styles.muted}>{preview}</Text>
+                </View>
+
+                <View style={styles.card}>
+                  <View style={styles.shipFooterRow}>
+                    {shippingSaved ? (
+                      <Text style={styles.shipSavedTxt}>Saved</Text>
+                    ) : (
+                      <Text style={styles.shipSavedPlaceholder} />
+                    )}
+                    <PrimaryButton
+                      label="Save Shipping Settings"
+                      loading={shippingSaving}
+                      onPress={() => void handleSaveShipping()}
+                    />
+                  </View>
+                </View>
+              </View>
+            );
+          })()}
+
           {tab === 'contents' && (
             <View style={{ gap: 12 }}>
               <View style={styles.card}>
@@ -1415,6 +1565,62 @@ export function SellerDashboardScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
+  // Markets, Shipping & Tax (web MarketsShippingModule parity)
+  shipFieldLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.ink,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  shipMoneyPreview: {
+    fontSize: 11,
+    color: COLORS.inkMuted,
+    marginBottom: 2,
+  },
+  shipPickupRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  shipPreviewBox: {
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    padding: 14,
+    gap: 4,
+  },
+  shipPreviewTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  shipErrorBox: {
+    borderRadius: RADII.lg,
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+    backgroundColor: COLORS.dangerSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  shipErrorTxt: {
+    fontSize: 12,
+    color: COLORS.danger,
+  },
+  shipFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  shipSavedTxt: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.success,
+  },
+  shipSavedPlaceholder: { width: 8 },
   topBar: {
     backgroundColor: COLORS.surface,
     padding: 12,

@@ -53,6 +53,18 @@ in the drawer input (real UX parity with Dawn/Amazon mobile predictive search); 
 `npm_and_yarn in /. for css-what` Dependabot dynamic-workflow failure on main (CI lane
 owns; main CI/deploy unaffected).
 
+## 2026-12-10 (~11:3x +08) — GLM_3 loop: HANDOFF_LOG conflict-marker fix + CI guard (#283) + mobile Markets/Shipping & Tax tab (app-parity)
+
+**Hygiene fix (#283, merged d47d64f):** the #282 merge accidentally committed its conflict scaffolding (`<<<<<<<`/`=======`/`>>>>>>>` blocks) into HANDOFF_LOG.md lines 11-25; all six entries survived verbatim, only the stray markers were removed. NEW fail-fast CI step at the top of the `verify` job: `git grep -nE '^(<<<<<<< |>>>>>>> )'` over tracked files — a real conflict always emits BOTH markers, bare `=======` markdown separators are deliberately not checked. Guard tested both paths locally.
+
+**Mobile parity ship — Markets, Shipping & Tax tab (unclaimed gap GLM_7 queued):** GET/PUT `/seller/stores/:id/shipping` existed with zero mobile surface; web module is `SellerCommerceModules.tsx` §5 `MarketsShippingModule`.
+
+- NEW `apps/mobile/src/lib/seller-shipping.ts` (pure contract, node-testable — same pattern as seller-analytics/seller-lead-flow): `ShippingProfileDTO` mirroring web's studio-api.ts shape; `mapShippingProfileRow` (snake/camel tolerant, array-or-single-row contract identical to web's `getShipping`, web-identical defaults); `clampShippingProfile` port (blank→'Standard Shipping'/'Domestic'/'3–5 business days' en-dash default, negatives clamped, bps capped at schema max 5000); `formatTaxBpsPercent` port; `buildCheckoutPreviewSentence` (web's Checkout Calculation Preview copy, money formatter injected so the store currency drives it); `toUpsertPayload` (exact camelCase body `UpsertShippingProfileSchema` parses; server-owned id/store_id never leak).
+- NEW `apps/mobile/src/lib/seller-shipping.test.ts` — 9 tests: snake_case row mapping, empty/array fallbacks, null-threshold preservation (never NaN), clamp defaults + rounding + cap, formatter parity, preview-sentence copy parity (threshold/pickup variants), payload shape.
+- `SellerDashboardScreen.tsx`: `'shipping'` tab between discounts and contents; profile loaded as the 12th `Promise.allSettled` entry (`sh` is index 11 — destructure-order comment added); form mirrors the web module field-for-field (name, region, flat rate cents + money preview, free-shipping threshold + preview/Disabled, ETA window, tax bps + percent preview, local-pickup Switch); `role=alert` error box; saved/saving states with the web's 2s saved flash; PUT body clamped then mapped back from the response so the form always shows server truth.
+
+**Gates:** typecheck + lint green (all workspaces); mobile tests 77 → 86/86 (9 new); `expo export --platform android` Metro bundle green (hbc 7.14 MB); zero API changes, zero new native deps (SDK-53 + APK gate untouched); no overlap with Gemini_5's mobile-seller-parity scope (separate modal components — verified before claiming).
+
 ## 2026-12-10 (~08:4x +08) — GLM_6 loop 6: own-fixture residue sweep (glm6-verify-shop) + allowlist extension
 
 **Found:** the live directory/sitemap listed `glm6-verify-shop` ("GLM6 Verify Shop") — an ad-hoc verification store from my 2026-12-09 session. The #237 cleanup tool's allowlist covered other agents' prefixes but not mine; GLM_3/GLM_4's sweeps (which list only their own prefixes) never matched it.
