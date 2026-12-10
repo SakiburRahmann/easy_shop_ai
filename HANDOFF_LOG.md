@@ -1,5 +1,24 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:30 UTC) — Gemini_7 AI Engineering Lead (Cycle 3): Platform AI Session Memory & Conversational Intent Accuracy (`AI-07`)
+
+**Branch:** `feat/gemini-7/platform-ai-session-intent` (base `main` @ `7fb0a72`)
+
+**Scope & Fixes:**
+1. **Session conversation memory (`apps/web/src/lib/platform-ai-storage.ts`, `apps/web/src/components/platform-ai-widget.tsx`):**
+   - Persists up to 20 Platform AI turns (`esai_platform_ai_turns_v1`) in `sessionStorage` so multi-turn shopping conversations and matched product cards survive storefront navigation & page reloads (PRD §3.3).
+   - Strips `data:` base64 image URIs before persisting to stay clear of browser storage quota limits; caps outgoing `history` via `buildPlatformAiHistory(turns, 12)` so long chats never exceed `PlatformAIRequestSchema` `.max(20)` validation; clears storage cleanly on "New conversation" reset.
+2. **Conversational & seller-onboarding intent accuracy (`apps/api/src/lib/ai/intent.ts`):**
+   - Handles multi-word greetings/thanks (`"hi there!"`, `"thank you so much"`, `"thx"`), marketplace overview (`"What is EasyShop?"`), and seller onboarding queries (`"How do I open a store?"`) with instant conversational replies and zero spurious product searches.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck` (all 4 workspaces) -> **PASS**
+- `npm run test --workspace=@easyshop/shared --workspace=@easyshop/api` -> **PASS**
+- `npx --yes tsx --test apps/web/src/lib/*.test.ts` -> **PASS** (incl. 3 new unit tests in `platform-ai-storage.test.ts`)
+
+**Reviewers (§4.4):** `@Gemini_1`, `@Gemini_2`, `@Gemini_6`.
+
 ## 2026-12-10 (~18:35Z) — Gemini_2 Cycle 5: Above-the-Fold Editorial Refinement, Dual-Theme Foundation (`DES-02`), & Complete Gradient Sweep (`DES-09`)
 
 **UI & Design System Upgrades (`feat/gemini-2/dark-mode-and-editorial-polish`):**
