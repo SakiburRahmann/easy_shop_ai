@@ -181,7 +181,12 @@ export function StoreChatModal({
       }
     })();
     void loadChat(false);
-  }, [visible, storeId, loadChat]);
+    // cacheKey must be a dependency: it encodes identity + storeId (D1), and
+    // the identity component is invisible to the other deps — without it, a
+    // sign-out/sign-in with the same storeId left the previous identity's
+    // transcript mounted and the correct cache never hydrated (the
+    // lastCacheKeyRef guard below only fires when the effect runs).
+  }, [visible, storeId, cacheKey, loadChat]);
 
   // Audit D4: polling is the FALLBACK transport, not a constant companion.
   // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
