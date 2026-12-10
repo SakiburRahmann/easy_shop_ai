@@ -94,6 +94,7 @@ export function normalizeStoreAiCapabilities(raw: unknown): StoreAiCapabilities 
 export function sanitizeAiPromptField(value: unknown, maxLen = 400): string {
   if (typeof value !== 'string') return '';
   return value
+    // eslint-disable-next-line no-control-regex -- intentional: stripping control chars + zero-width obfuscation IS the prompt-injection defense
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, ' ')
     .replace(/<\/?untrusted_data[^>]*>/gi, '')
     .replace(/\s+/g, ' ')
