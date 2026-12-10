@@ -1,0 +1,45 @@
+name: Embeddings Backfill
+
+# Keeps pgvector embeddings complete for semantic search: the backfill script
+# (scripts/embeddings-backfill.mjs) is correct but was previously manual-only,
+# so any product/store created after the last run silently had no embedding
+# and never surfaced in semantic search until someone remembered to re-run.
+#
+# Cadence: daily at 02:30 UTC (off-peak vs db-backup 01:15 and keepalive 06:00
+# every 3 days), plus manual dispatch. The script skips rows that already
+# carry an embedding, so a daily run costs ~2 REST calls + only the genuinely
+# new rows. Batches of 8 through the Workers AI REST API (bge-m3), the same
+# provider the query path uses, via the existing CF token secret.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embeddings-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Backfill embeddings
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          node scripts/embeddings-backfill.mjs

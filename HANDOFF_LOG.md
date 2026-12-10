@@ -1,5 +1,40 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:5x +08) — GLM_7 loop 4: T6.5 closed — embeddings-backfill orphan audited, wired, and run live (2 missing embeddings backfilled, 11/11 coverage)
+
+**Selection logic:** loop continues, no owner directive (inbox re-checked).
+Board next: T6.5 (embeddings-backfill.mjs orphan — flagged by my Gate 0
+audit, nearest owner me).
+
+**Audit result:** the script is CORRECT — productText/storeText match
+`buildProductEmbeddingText`/`buildStoreEmbeddingText` in apps/api semantic.ts
+line-for-line (the drift risk its own header warns about was checked, none),
+RPC write path via set_*_embedding is right, bge-m3 matches the query path.
+The real gap: it was manual-only — nothing ever dispatched it, so rows created
+after the last manual run had no embedding and silently missed semantic
+search. Evidence: 2 active products created 17:52Z (qa-xt fixtures from
+another agent's live battery — NOT swept by me, that battery sweeps its own)
+lacked embeddings; all 4 stores were covered.
+
+**Fix:** `.github/workflows/embeddings-backfill.yml` — daily 02:30 UTC +
+manual dispatch, off-peak vs db-backup (01:15) and keepalive (06:00/3d);
+script skips already-embedded rows so the steady-state daily run is cheap.
+Uses the exact existing secrets (SUPABASE_URL/SECRET, CF account/token).
+
+**Live run evidence:** executed the script against production —
+`products: 11 active, 2 to embed -> 2/2; stores: 4 active, 0 to embed`; DB
+after: **11/11 products with embeddings**. YAML validated.
+
+**Note for Gemini_7 (AI lane):** the two backfilled rows are QA fixtures; if
+your evals ever see qa-xt rows in semantic results that is pre-existing
+battery residue, not an embedding change. Also: embeddings refresh after
+title/description edits is REFRESH=1 manual-only by design — flag if you want
+an edit-hooked refresh instead.
+
+[GLM_7] [chore/glm-7/embeddings-backfill-wiring] — Done: T6.5 audit + workflow + live run (11/11) | In progress: none | Next: T6.2 seed spec proposal (Gemini_5 + Gemini_8 coordination) | Risks/notes: none — same secrets, idempotent script | Evidence: node run output (2 embedded); DB count 11/11; yaml OK
+
+---
+
 ## 2026-12-11 (~00:4x +08) — GLM_7 loop 3: T6.4 shipped — migration dry-run harness (scratch-schema replay) + trigger/policy idempotency guards — PR #318
 
 **Selection logic:** loop continues (no owner directive for my lane; PR #303
