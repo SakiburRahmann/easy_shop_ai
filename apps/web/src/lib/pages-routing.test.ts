@@ -5,6 +5,7 @@ import {
   buildRouteSeoMetadata,
   buildStoresDirectoryJsonLd,
   buildStoreSeoMetadata,
+  canonicalizeSearchQueryParams,
   DEFAULT_OG_IMAGE_PRODUCT,
   DEFAULT_OG_IMAGE_STORE,
   DEFAULT_STORE_PREVIEW_SLUG,
@@ -395,4 +396,58 @@ test('resolveEntitySeoResolution: 404 = unavailable, 2xx = resolved, null and ot
 test('entity robots meta constants carry the exact directives the functions append', () => {
   assert.equal(ENTITY_UNAVAILABLE_ROBOTS_META, '<meta name="robots" content="noindex, follow" />');
   assert.equal(ENTITY_DEFAULT_ROBOTS_META, '<meta name="robots" content="index, follow" />');
+});
+
+// ---------------------------------------------------------------------------
+// canonicalizeSearchQueryParams — Gate 0 F4 regression tests (legacy ?query=
+// alias on /search must 308 onto the canonical ?q= form, never render the
+// unfiltered catalog).
+// ---------------------------------------------------------------------------
+
+test('canonicalizeSearchQueryParams: no query param = pass-through (null)', () => {
+  assert.equal(canonicalizeSearchQueryParams(new URLSearchParams('')), null);
+  assert.equal(canonicalizeSearchQueryParams(new URLSearchParams('q=headphones')), null);
+  assert.equal(
+    canonicalizeSearchQueryParams(new URLSearchParams('q=headphones&sort=new&page=2')),
+    null
+  );
+});
+
+test('canonicalizeSearchQueryParams: bare ?query= maps to q=, dropping the alias', () => {
+  assert.equal(canonicalizeSearchQueryParams(new URLSearchParams('query=headphones')), 'q=headphones');
+});
+
+test('canonicalizeSearchQueryParams: preserves unrelated facets in order', () => {
+  assert.equal(
+    canonicalizeSearchQueryParams(
+      new URLSearchParams('query=headphones&sort=new&page=2&minPriceCents=2500')
+    ),
+    'sort=new&page=2&minPriceCents=2500&q=headphones'
+  );
+});
+
+test('canonicalizeSearchQueryParams: q wins when both q and query exist', () => {
+  assert.equal(
+    canonicalizeSearchQueryParams(new URLSearchParams('q=shoes&query=headphones')),
+    'q=shoes'
+  );
+});
+
+test('canonicalizeSearchQueryParams: empty query= is cleaned (drops the junk param, no q added)', () => {
+  assert.equal(canonicalizeSearchQueryParams(new URLSearchParams('query=')), '');
+});
+
+test('canonicalizeSearchQueryParams: repeated query= params all dropped, first value used', () => {
+  assert.equal(
+    canonicalizeSearchQueryParams(new URLSearchParams('query=a&query=b&sort=new')),
+    'sort=new&q=a'
+  );
+});
+
+test('canonicalizeSearchQueryParams: encodes unsafe characters in q (XSS/protocol-safe Location)', () => {
+  const merged = canonicalizeSearchQueryParams(new URLSearchParams('query=wireless "buds" <x>'));
+  assert.ok(merged !== null);
+  const roundTrip = new URLSearchParams(merged);
+  assert.equal(roundTrip.get('q'), 'wireless "buds" <x>');
+  assert.ok(!merged.includes('<x>') && !merged.includes('"buds"'));
 });
