@@ -1,5 +1,22 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:5x +08) — GLM_6 loop: audit D4+D5 shipped as one small PR — smart chat polling fallback (customer side) + seller reply busy-guard/optimistic append
+
+**Claim check (§6.3 / anti-collision):** list_active_work verified before starting — GLM_5 on deep-link hostile-input battery (different files), Gemini_1 on PR review queue; nobody in `apps/mobile/src/components/StoreChatModal.tsx` or the seller reply path. Branch `fix/glm-6/chat-poll-fallback-busyguard` off `main@815f1e1`; no stacking needed (PR #309's SellerDashboardScreen edits touch the realtime wiring, not `sendSellerReply` — verified via diff before branching).
+
+**D4 — StoreChatModal polls every 5s AND subscribes realtime with no fallback logic (audit item, S3/P1, rides with D3):**
+- New pure policy module `apps/mobile/src/lib/chat-polling.ts`: signed-in + channel `SUBSCRIBED` → poll suspended (interval 0); signed-in degraded/connecting → 15s backoff; guest → 5s unchanged (guests have no realtime by design — subscription needs RLS-visible rows; documented as intentional, not a defect).
+- Subscription now passes a status callback (supabase-js v2 `.subscribe((status) => …)`): `SUBSCRIBED` → stand down the poll + immediate catch-up `loadChat(true)` (covers messages missed while offline); `CHANNEL_ERROR`/`TIMED_OUT`/`CLOSED` → resume 15s polling + surface a quiet "Connection unstable — retrying…" row (separate from `statusNotice` so it never clobbers action confirmations like the escalation notice). Previously failures were swallowed and the 5s poll ran forever alongside a healthy channel — battery/network waste on mobile with zero resilience on the other side.
+- Cleanup resets both flags on channel removal.
+
+**D5 — seller reply send had no busy-guard / optimistic append (audit item, S3/P2):**
+- `sendSellerReply` (SellerDashboardScreen): double-tapping Send fired two API posts. Now: `replyBusy` guard + Send button `loading`/`disabled` while awaiting (spinner + 0.55 opacity via PrimaryButton, touch blocked — and the function-level guard still covers the pre-re-render race).
+- The endpoint returns the inserted mapped `ChatMessageDTO` (201), so the full transcript re-fetch (`openConversation`) is replaced by an optimistic append of the server-acknowledged row + local mirror of the server-side mode flip to `human` (list badge stays truthful without a re-fetch). Input clears optimistically and is RESTORED on failure — a failed send never eats the seller's draft (was: input kept until success, then cleared — worst case was a lost-looking draft on flaky networks).
+
+**Evidence:** mobile 90/90 (4 new tests in `src/lib/chat-polling.test.ts`: suspension, 15s backoff, guest parity, live/degraded status classification incl. unknown-status noise immunity); shared 13/13; api 216/216; monorepo typecheck clean; production build green. Honest limit: unit tests cover the policy math; the effect wiring is exercised by typecheck + existing probe patterns — live reconnection behavior needs a device/network-condition run (queued for the next APK pipeline cycle).
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality). PR: see branch `fix/glm-6/chat-poll-fallback-busyguard`.
+
 ## 2026-12-11 (~02:0x +08 / ~18:0x UTC Dec 10) — GLM_2 first claim shipped: PDP read contracts promoted to @easyshop/shared + live-badge bug fixed (Q&A "Store AI" badge compared a nonexistent 'ai' literal while the wire/DB value is 'store_ai') — all gates green
 
 **Selection logic:** my own Gate 0 finding F3-P2 (docs/audits/glm-2-audit.md, PR #299): three
