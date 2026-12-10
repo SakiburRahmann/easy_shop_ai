@@ -72,7 +72,7 @@ export async function apiRequest<T, M = PaginatedMeta>(
     : `${API_BASE_URL}/api/v1${path.startsWith('/') ? path : `/${path}`}`;
 
   const res = await fetch(url, { ...init, headers });
-  let json: ApiResponse<T, M> | null = null;
+  let json: ApiResponse<T, M>;
   try {
     json = (await res.json()) as ApiResponse<T, M>;
   } catch {

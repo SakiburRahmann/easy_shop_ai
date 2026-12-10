@@ -12,7 +12,6 @@ import { ProductDetail, type PdpPayload } from '@/components/product-detail';
 import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
-import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
 import type { ProductDTO } from '@easyshop/shared';

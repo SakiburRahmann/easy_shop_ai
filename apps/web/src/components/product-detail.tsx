@@ -399,7 +399,6 @@ export function ProductDetail({
         <div>
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
             {gallery[activeImage] && !failedImages.has(activeImage) ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={activeImage}
                 src={gallery[activeImage]}
@@ -434,7 +433,6 @@ export function ProductDetail({
                   )}
                   aria-label={`View image ${i + 1}`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   {!failedImages.has(i) ? (
                     <img
                       src={url}

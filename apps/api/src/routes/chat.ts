@@ -322,7 +322,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       content: String(m.content),
     }));
 
-  let aiParsed = {
+  const aiParsed = {
     // Honest fallback (GLM_4 finding 2026-12-11): the old default claimed "I am
     // forwarding your question to the store owner" even in the empty-reply path
     // where NOTHING is forwarded and NO seller notification is sent — violating
@@ -387,7 +387,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         requiresConfirmation: true,
       });
     }
-  } catch (err) {
+  } catch {
     // Owner directive 2026-12-07: an AI outage must not permanently stop the
     // conversation. Reply honestly, notify the seller, and stay in AI mode —
     // the next customer message self-heals once the provider recovers. Only

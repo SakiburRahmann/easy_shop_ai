@@ -132,7 +132,9 @@ export function StoreChatModal({
             setMessages((prev) => (prev.length > 0 ? prev : (cachedMsgs as typeof messages)));
           }
         }
-      } catch {}
+      } catch {
+        // cache read is best-effort; a corrupt entry is equivalent to no cache
+      }
     })();
     void loadChat(false);
     const timer = setInterval(() => {

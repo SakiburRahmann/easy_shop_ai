@@ -71,7 +71,7 @@ export function ThemeShowcase({ templates }: { templates: ShowcaseTemplate[] }) 
             <div className="relative aspect-[16/10] overflow-hidden bg-zinc-100">
               <div className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]">
                 <LiveTemplateCardSlot templateId={tpl.id} Card={cardsReady ? LiveCard : null} className="h-auto w-full">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- remote Unsplash URLs, same pattern as the dashboard pickers */}
+                  {/* remote Unsplash URLs, same pattern as the dashboard pickers */}
                   <img
                     src={tpl.previewImageUrl}
                     alt={`${tpl.name} storefront template`}
