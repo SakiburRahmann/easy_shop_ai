@@ -29,6 +29,19 @@ jobs:
       - name: Install postgres client
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
+      - name: Dry-run migrations (scratch-schema replay — charter 7.6)
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_POOLER_HOST: ${{ secrets.SUPABASE_DB_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          pip install --quiet "psycopg[binary]"
+          python3 scripts/backups/migration_dry_run.py
+          # Never touches production tables: replays every migration into a
+          # scratch schema, compares the object inventory with production, and
+          # proves idempotent re-runs, BEFORE the real apply below.
+
       - name: Apply pending migrations
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
