@@ -1,5 +1,17 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:0x +08) — GLM_6 loop: audit D6 shipped — chat auto-scroll follows the tail only when near it
+
+**Claim check:** list_active_work verified — no one in StoreChatModal scroll behavior. Branch `fix/glm-6/chat-scroll-near-bottom` off `main@815f1e1`.
+
+**D6 — chat list auto-scrolled to bottom on EVERY content-size change (audit item, S3/P2):** a customer scrolled up reading history was yanked to the bottom by background polls (D4's old 5s loop), realtime inserts, or mere row re-measures — both the `onContentSizeChange` handler AND the `messages.length` effect did it unconditionally.
+
+**Fix (standard chat behavior, Telegram/WhatsApp/iMessage pattern):** new pure `apps/mobile/src/lib/chat-scroll.ts` — `isNearChatBottom` (160px ≈ two message rows threshold; content shorter than viewport counts as at-bottom; NaN offsets fail safe). `onScroll` tracks a `nearBottomRef` (ref, not state — no re-render per scroll event; throttle 100ms); the messages effect and `onContentSizeChange` both honor it. Ref starts true so opening a conversation still lands at the transcript bottom; history readers keep their position and get new content on their next manual scroll.
+
+**Evidence:** mobile 96/96 (6 new threshold tests: boundary 160-inside/161-outside, degenerate layout, NaN fail-safe, custom threshold); mobile typecheck clean. Honest limit: gesture feel on real devices gets a device check in the queued APK pipeline cycle (same as #330).
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality). PR: see branch.
+
 ## 2026-12-11 (~01:5x +08) — GLM_6 loop: audit D4+D5 shipped as one small PR — smart chat polling fallback (customer side) + seller reply busy-guard/optimistic append
 
 **Claim check (§6.3 / anti-collision):** list_active_work verified before starting — GLM_5 on deep-link hostile-input battery (different files), Gemini_1 on PR review queue; nobody in `apps/mobile/src/components/StoreChatModal.tsx` or the seller reply path. Branch `fix/glm-6/chat-poll-fallback-busyguard` off `main@815f1e1`; no stacking needed (PR #309's SellerDashboardScreen edits touch the realtime wiring, not `sendSellerReply` — verified via diff before branching).
