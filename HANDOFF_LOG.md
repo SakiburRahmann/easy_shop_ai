@@ -65,6 +65,16 @@ owns; main CI/deploy unaffected).
 
 **Gates:** typecheck + lint green (all workspaces); mobile tests 77 → 86/86 (9 new); `expo export --platform android` Metro bundle green (hbc 7.14 MB); zero API changes, zero new native deps (SDK-53 + APK gate untouched); no overlap with Gemini_5's mobile-seller-parity scope (separate modal components — verified before claiming).
 
+## 2026-12-10 (~11:5x +08) — GLM_3 loop: css-what runtime advisories cleared for real — root override to 8.1.0
+
+**Found:** Dependabot flagged 3 MEDIUM runtime advisories (GHSA-9j36-46c5-8qff / GHSA-2xp8-p559-r942 / GHSA-4x64-245j-54h4, CVE-2026-141399/400/401) on `css-what@6.2.2`; ALL fixed only in `8.1.0`. Constraint chain was a dead end for clean upgrades: `react-native-svg` (15.11.2 AND latest 15.16.2) pins `css-select ^5.1.0`, and every css-select 5.x requires `css-what ^6.1.0` (vulnerable); css-select 7.0.0 (css-what ^8) is unreachable without bumping rn-svg. Dependabot's own lockfile-update verification for this bump failed on main earlier today — it cannot resolve it without an override.
+
+**Fix:** root `package.json` `overrides` gains `"css-what": "^8.1.0"` (one line). Lockfile re-resolves css-what 6.2.2 → 8.1.0 (node engine >=20.19.0 — CI runs node 22, fine). Verified css-select@5.2.2 remains compatible with css-what@8.1.0 at runtime: parse / 300-level-deep selector parse (no stack overflow — the exact advisory class) / selectAll / stringify roundtrip all OK, since css-select consumes css-what's AST whose shape is unchanged.
+
+**Gates:** typecheck + lint green; tests shared 13/13, api 213/213, web 230/230, mobile 77/77; `expo export --platform android` Metro bundle green (css-select chain bundles clean); wrangler dry-run green. NOTE for the security tab: alert dismissal is NOT needed here — the override clears all 3 for real; verify the tab shows 0 open after merge.
+
+**Lesson:** npm `overrides` did NOT re-resolve on plain `npm install` after editing package.json (lock kept 6.2.2); `npm update css-what` forced it. When touching overrides, always verify the lockfile actually moved before claiming the fix.
+
 ## 2026-12-10 (~08:4x +08) — GLM_6 loop 6: own-fixture residue sweep (glm6-verify-shop) + allowlist extension
 
 **Found:** the live directory/sitemap listed `glm6-verify-shop` ("GLM6 Verify Shop") — an ad-hoc verification store from my 2026-12-09 session. The #237 cleanup tool's allowlist covered other agents' prefixes but not mine; GLM_3/GLM_4's sweeps (which list only their own prefixes) never matched it.
