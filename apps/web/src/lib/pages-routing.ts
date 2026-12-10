@@ -71,6 +71,46 @@ export function isFacetedSearchQuery(params: URLSearchParams): boolean {
   return params.keys().next().done !== true;
 }
 
+/**
+ * Canonicalizes the legacy `?query=` alias on /search (Gate 0 audit F4, GLM_2).
+ *
+ * Every internal link generator uses `q=` (Platform AI navigate_to_search,
+ * clearSearchFiltersPath, header forms), but external/legacy traffic can still
+ * arrive with `?query=<term>` — and until now that URL silently rendered the
+ * UNFILTERED catalog (no "Results for" heading, no filtering). The SEO harm is
+ * bounded — any param already ships `noindex, follow` — but the human
+ * experience is broken and the URL space stays non-canonical, so legacy URLs
+ * now get a permanent redirect onto the canonical form instead.
+ *
+ * Rules (what Amazon does for legacy param forms — canonical param wins):
+ *  - `query` is dropped entirely (ALL occurrences, first value wins when `q`
+ *    is absent).
+ *  - every other param (sort, page, categoryId, minPriceCents, ...) is
+ *    preserved in its original order.
+ *  - `q` always wins when both are present — never silently overwrite it.
+ *
+ * Returns the merged query string when it DIFFERS from the input (i.e. a
+ * redirect is warranted), or `null` when the URL is already canonical so
+ * callers can pass through without touching the response. Pure + typed so the
+ * Pages Function stays a thin shell and every edge case is unit-testable.
+ */
+export function canonicalizeSearchQueryParams(params: URLSearchParams): string | null {
+  if (!params.has('query')) return null;
+
+  const legacyValue = params.get('query') ?? '';
+  const merged = new URLSearchParams();
+  params.forEach((value, key) => {
+    if (key === 'query') return;
+    merged.append(key, value);
+  });
+  if (!merged.has('q') && legacyValue !== '') {
+    merged.set('q', legacyValue);
+  }
+
+  const mergedString = merged.toString();
+  return mergedString === params.toString() ? null : mergedString;
+}
+
 export function parseStorePath(
   pathname: string | null | undefined,
   searchSlug?: string | null,
