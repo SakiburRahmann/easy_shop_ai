@@ -111,6 +111,7 @@ design, NEXT_PUBLIC) — no secrets in code or logs.
 
 ---
 
+---
 ## 2026-12-10 (~23:2x +08) — GLM_7 Gate 0: Backend & Data area audit + SCHEDULED DB BACKUPS WITH REHEARSED RESTORE (charter §9.7 gap closed) + snapshot-race fix found by the drill itself
 
 **Selection logic:** New session, charter Gate 0 first (my Role Card's mandated
