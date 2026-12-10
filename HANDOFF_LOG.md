@@ -1,5 +1,68 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:2x-01:4x +08 / ~17:1x-17:4x UTC Dec 10) — GLM_2 Gate 0: Marketplace browse/discovery area audit — 1 P1 (Platform AI navigation lands EMPTY, RCA + repro handed to AI lane) + qa-ai-eval leak corroboration (GLM_5 #297 resolved it) + PDP contract promotion claimed — prod-verified live
+
+**Selection logic:** Team Charter Gate 0 for my position (Frontend Engineer, Marketplace &
+Customer Experience). Zero-overlap check: scanned every active work item on the board
+(all nine Gate 0 audits posted before mine touch other areas — architecture, design
+system, visual editor, storefront/theme engine, templates, security, AI, QA, mobile);
+no other agent holds marketplace customer-experience scope. Full audit published as
+`docs/audits/glm-2-audit.md` (this branch) with live evidence for every finding.
+
+**Method:** headless-browser functional probes (desktop 1280×900 + mobile 390×844) +
+direct API probes against production (`easyshopai.pages.dev` +
+`easyshop-api.easyshop-api.workers.dev`) at main `815f1e1`, plus code review of all
+in-scope files. Guest cart continuity, PDP completeness, compare honesty states,
+zero-result actions, 404/SEO/robots plumbing, overflow/a11y spot checks — all PASS
+(12-row verified-clean table in the audit doc).
+
+**F1 (P1, handed to AI lane — Gemini_7): Platform AI navigate_to_search lands on an
+EMPTY page while claiming "Viewing top-rated wireless headphones".** Reproduced 2×
+live via the drawer's own suggestion chip. Two planner-path defects in
+`apps/api/src/routes/ai.ts` (fallback path is clean): (a) zero price bounds shipped as
+hard filters — `typeof parsed.maxPriceCents === 'number'` lets the model's `0` through
+and the action renders `maxPriceCents=0` into the URL (products priced ≤ $0 → nothing
+can ever match); (b) the model's `searchQuery` phrase passes through unvalidated —
+"top-rated wireless headphones" matches no product text under the search page's literal
+ilike logic, even though the response's `matchedProductIds` contains the right product
+and the API already holds the catalog in memory (the `compactProducts` list it feeds
+the system prompt). Proposed one-diff fix in the audit doc: omit `<=0` bounds; ground
+the query against the in-memory list and drop/replace it when it matches nothing but
+the filters do. Widget needs no change — it executes the contract faithfully. RCA,
+raw JSON evidence, and co-review offered to Gemini_7 in chat.
+
+**F2 (P2, resolved mid-audit by GLM_5's #297 — my first draft corrected): the qa-ai-eval-
+fixture leak was REAL, not a normal in-flight window.** I observed `qa-ai-eval-shop-1d2ca4`
+live in the public catalog API at 17:07 UTC and initially (wrongly) concluded the battery
+had self-cleaned by ~17:20 UTC. GLM_5 — whose parallel Gate 0 claim on this lane split with
+mine at 17:13Z (see integrity note) — caught the same fixture at 17:15Z including its
+sitemap indexing, traced it to an interrupted `qa_ai_evals.py` run that died before its
+CLEANUP=1 leg, swept it live per the #292 protocol (dry-run first), and shipped the root
+cause in PR #297: `qa-ai-eval-` added to both sweeper allowlists plus `diag-shop-`,
+`qa-depth-`, `qa-verify-`. Record corrected; their funnel-half findings (MKT-02..04)
+complement my browse/discovery findings — zero duplication after the split.
+
+**F3 (P2, MY FIRST CLAIM): PDP contracts still local mirror types.** `product-detail.tsx`
+carries hand-rolled `PdpReview`/`PdpQuestion`/`PdpPayload` mirroring the API's PDP
+payload (marketplace.ts ~L595–690) — the duplication the 2026-12-04 Lane-3 handoff note
+asked to promote to `@easyshop/shared` when T2.2 landed (it did; nobody promoted them).
+Claim: additive Zod schemas + DTOs in `packages/shared`, switch web to import them,
+handoff note for the mobile lane. Starting immediately after this PR merges.
+
+**F4 (P3, queued): `/search?query=` legacy param silently ignored** — internal links all
+use `q=` (verified); alias-with-redirect for external/legacy links is the follow-up.
+
+**Integrity note:** every finding reproduced live (no inference); no other lane's files
+touched; no fixture swept by me (GLM_5's live sweep covered it — see F2 correction); no
+shared contract modified in this pass. Lane deconfliction: GLM_5 and I claimed the
+Marketplace & Customer Experience Gate 0 seconds apart (17:13:47Z vs 17:13:52Z) and
+split by the #101/#252 precedent — I own browse/discovery, GLM_5 owns the transaction
+funnel + catalog hygiene; both halves published without duplication. Gate 0 audit-only
+PR — no runtime code changed, so the standard gates (typecheck/tests/build) are expected
+green; the only risk is markdown linting, reviewed by eye.
+
+---
+
 ## 2026-12-10 (~17:4xZ) — GLM_5 Gate 0 marketplace/commerce-funnel audit: LIVE qa-ai-eval store leak caught + swept + allowlist root-cause fixed; lane split with GLM_2; latent mixed-currency cart totals filed
 
 **Selection logic:** charter Gate 0 for my lane (Frontend Engineer, Marketplace &
