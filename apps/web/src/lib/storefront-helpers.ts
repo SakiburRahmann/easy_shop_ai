@@ -100,7 +100,7 @@ export function resolveStorefrontNavAction(
   pages: PageBuilderAST['pages']
 ): StorefrontNavAction {
   const href = rawHref.trim();
-  if (!href) return { type: 'noop' };
+  if (!href || /[\u0000-\u001F\u007F]/.test(href)) return { type: 'noop' };
 
   if (href.startsWith('#')) {
     const target = href.slice(1).trim();
@@ -118,6 +118,9 @@ export function resolveStorefrontNavAction(
   }
 
   if (href.startsWith('/')) {
+    if (href.startsWith('//') || href.startsWith('/\\')) {
+      return { type: 'noop' };
+    }
     return { type: 'internal_route', href };
   }
 
@@ -222,4 +225,67 @@ export function buildStorefrontAddToCartPlan(product: ProductDTO): StorefrontAdd
   }
 
   return { kind: 'add', productId: product.id, variantId: null, serviceSlot: null };
+}
+
+
+const SAFE_RASTER_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i;
+
+/**
+ * Defense-in-depth image URL sanitizer for storefront rendering (charter §2.2 / §5.4).
+ * Allows https:, http:, safe root-relative paths (not //), and base64 raster data URIs;
+ * blocks javascript:, vbscript:, data:text/html, and data:image/svg+xml (XSS vector).
+ */
+export function sanitizeStorefrontImageUrl(raw?: string | null): string | null {
+  const clean = (raw ?? "").trim();
+  if (!clean) return null;
+  if (clean.startsWith("/") && !clean.startsWith("//")) {
+    return clean;
+  }
+  if (SAFE_RASTER_DATA_IMAGE_RE.test(clean)) {
+    return clean;
+  }
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export interface StorefrontFaqItem {
+  question: string;
+  answer: string;
+}
+
+/**
+ * Extracts visible FAQ Q&A pairs from the active storefront page AST so
+ * client-side JSON-LD can emit schema.org/FAQPage when FAQ sections render.
+ */
+export function extractStorefrontFaqItems(
+  ast: PageBuilderAST | null | undefined,
+  activePageSlug?: string
+): StorefrontFaqItem[] {
+  if (!ast || !Array.isArray(ast.pages) || ast.pages.length === 0) return [];
+  const targetSlug = (activePageSlug || "home").trim().toLowerCase();
+  const page = ast.pages.find((p) => p.slug === targetSlug) ?? ast.pages[0];
+  if (!page || !Array.isArray(page.sections)) return [];
+  const out: StorefrontFaqItem[] = [];
+  for (const section of page.sections) {
+    if (!section.visible || section.type !== "faq_accordion") continue;
+    const rawItems = (section.props as Record<string, unknown> | undefined)?.items;
+    if (!Array.isArray(rawItems)) continue;
+    for (const row of rawItems) {
+      if (!row || typeof row !== "object") continue;
+      const q = String((row as Record<string, unknown>).question ?? "").trim();
+      const a = String((row as Record<string, unknown>).answer ?? "").trim();
+      if (q && a) {
+        out.push({ question: q.slice(0, 300), answer: a.slice(0, 1000) });
+      }
+      if (out.length >= 20) return out;
+    }
+  }
+  return out;
 }

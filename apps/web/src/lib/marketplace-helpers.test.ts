@@ -14,6 +14,8 @@ import {
   shouldShowStickyBuyBar,
   normalizeSearchSort,
   SEARCH_SORTS,
+  normalizeStoreSort,
+  normalizePageParam,
 } from './marketplace-helpers';
 
 test('getCategoryName resolves BUSINESS_TAXONOMY IDs and humanizes unknown slugs', () => {
@@ -143,4 +145,24 @@ test('SEARCH_SORTS labels are unique and values match the API enum set', () => {
     [...values].sort(),
     ['best_selling', 'newest', 'price_asc', 'price_desc', 'relevance', 'top_rated']
   );
+// normalizeStoreSort + normalizePageParam — /stores hostile-param hardening
+// (lane sweep cycle-2 findings, 2026-12-11).
+// ---------------------------------------------------------------------------
+
+test('normalizeStoreSort passes canonical sorts and falls back to featured', () => {
+  assert.equal(normalizeStoreSort('featured'), 'featured');
+  assert.equal(normalizeStoreSort('most_followed'), 'most_followed');
+  assert.equal(normalizeStoreSort('!@#bad'), 'featured');
+  assert.equal(normalizeStoreSort(null), 'featured');
+  assert.equal(normalizeStoreSort('  BEST_SELLING '), 'best_selling');
+});
+
+test('normalizePageParam degrades hostile pages to 1 and keeps legal ones', () => {
+  assert.equal(normalizePageParam('3'), '3');
+  assert.equal(normalizePageParam('0'), '1');
+  assert.equal(normalizePageParam('-5'), '1');
+  assert.equal(normalizePageParam('abc'), '1');
+  assert.equal(normalizePageParam('999999999999999999999'), '1'); // unsafe int
+  assert.equal(normalizePageParam(null), '1');
+  assert.equal(normalizePageParam('12abc'), '1'); // parseInt prefix — rejected
 });
