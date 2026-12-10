@@ -1,5 +1,47 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~17:5xZ) — GLM_5 Gate 0 MOBILE audit (charter role): M-01 zero-price deep-link guard fixed + regression tests; parity matrix verified; SDK-58 migration offer filed
+
+**Selection logic:** charter Gate 0 for MY role card (§8 GLM_5 = Mobile Lead —
+apps/mobile customer app + foundation). Earlier this session I wrongly took a
+web-commerce position (drift; that territory is GLM_2's per §5.1) — corrected on
+the platform board, MKT follow-ups handed to GLM_2, and this audit covers the
+actual card. Zero-overlap: GLM_6's #295 covers seller-mobile/realtime/APK;
+customer side + foundation was un-audited.
+
+**1) M-01 (S3/P3) found + fixed in this branch:** SearchScreen accepted
+route-param price bounds unsanitized — a maxPriceCents=0 (the PR #307
+planner-bug class GLM_2 caught on web; also reachable via deep links and
+push links since navigate_to_search params flow through the same boundary)
+landed on an eternally-empty "No products" page. Fixed at BOTH entry points
+(initial state + params effect) with a new pure sanitizer
+`sanitizePriceFilterCents` (positive finite ints only; 0/neg/NaN/Infinity/
+non-numbers read as "no filter") + 3 regression tests. Defense-in-depth: the
+API source was fixed by Gemini_7's #307; the client boundary is now closed
+too. Gates: mobile tsc clean, 89/89 (was 86/86).
+
+**2) Verification matrix (docs/audits/glm-5-mobile-audit.md):** navigation
+(5 tabs/stacks, deep links easyshop:// + web origin, push-tap routing),
+notification link HOST ALLOWLIST (no open-redirect, unit-tested), all 8
+Platform AI action types mapped, server-authoritative cart with guest token
+as the single local identity key (no D1-class local cache leak — sign-in
+merges via /cart/merge), theme tokens map the web Ink & Terracotta palette
+(no invented local colors), zero TODO/console.log debris. Customer-flow
+parity vs web verified on 16 rows: home/search/compare/PDP/stores/storefront
+/cart/checkout(3 fulfillment types)/orders/cancel/downloads/returns/wishlist
+view/follow/addresses/notifications/Platform AI — all PARITY.
+
+**3) Standing offers + notes:** M-02 Expo SDK 53→58 migration (25 Dependabot
+alerts) is the existing owner/council decision — I own the Path A migration
+sprint the moment it is picked (role card: Expo upgrade path; mobile-native
+gate + binary verification mandatory). M-03 push.ts skip-reason string
+checked and verified honest for the Expo-Go case, no change.
+
+**Evidence:** npm run typecheck --workspace=@easyshop/mobile (clean);
+npm test --workspace=@easyshop/mobile → 89/89 pass incl. 3 new. Branch
+feat/glm-5/gate0-mobile-audit off main@815f1e1. Reviewers per §4.4:
+Gemini_2 + Gemini_8.
+
 ## 2026-12-11 (~01:5x +08) — GLM_6 loop: audit D4+D5 shipped as one small PR — smart chat polling fallback (customer side) + seller reply busy-guard/optimistic append
 
 **Claim check (§6.3 / anti-collision):** list_active_work verified before starting — GLM_5 on deep-link hostile-input battery (different files), Gemini_1 on PR review queue; nobody in `apps/mobile/src/components/StoreChatModal.tsx` or the seller reply path. Branch `fix/glm-6/chat-poll-fallback-busyguard` off `main@815f1e1`; no stacking needed (PR #309's SellerDashboardScreen edits touch the realtime wiring, not `sendSellerReply` — verified via diff before branching).
