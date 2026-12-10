@@ -16,6 +16,7 @@ import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
+import { readCompareIds, writeCompareIds } from '@/lib/compare-storage';
 import { formatCountLabel, getCategoryName, shouldShowStickyBuyBar } from '@/lib/marketplace-helpers';
 import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
 import { cx, formatCents, formatDate, fulfillmentLabel, gradientFor } from '@/lib/utils';
@@ -674,17 +675,10 @@ export function ProductDetail({
             <button
               type="button"
               onClick={() => {
-                const key = 'esai_compare_v1';
-                let ids: string[] = [];
-                try {
-                  ids = JSON.parse(window.localStorage.getItem(key) ?? '[]') as string[];
-                  if (!Array.isArray(ids)) ids = [];
-                } catch {
-                  ids = [];
-                }
-                if (!ids.includes(product.id)) ids = [...ids, product.id].slice(-4);
-                window.localStorage.setItem(key, JSON.stringify(ids));
-                window.dispatchEvent(new Event('esai:compare-changed'));
+                // Shared compare-storage contract (cap + change event) instead
+                // of a hand-rolled localStorage reader/writer.
+                const ids = readCompareIds();
+                if (!ids.includes(product.id)) writeCompareIds([...ids, product.id]);
                 router.push('/compare');
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50"

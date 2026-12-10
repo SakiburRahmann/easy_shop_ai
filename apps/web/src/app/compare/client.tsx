@@ -2,55 +2,77 @@
 
 /**
  * Side-by-side product comparison (PRD 3.1): 2–4 products compared by price,
- * rating, and specs. Selection lives in localStorage; data via GET /products/compare?ids=.
+ * rating, and specs. Selection lives in localStorage (shared compare-storage
+ * contract); data via GET /products/compare?ids=.
+ *
+ * Resilience: the endpoint silently drops ids that no longer resolve to an
+ * active product (deleted/archived product, or a product whose store went
+ * draft/suspended). The page prunes those dead ids from the selection, keeps
+ * the healthy remainder on screen, and says so in a dismissible notice —
+ * instead of showing a misleading "1 product selected" state and letting the
+ * stale ids rot in localStorage forever (Amazon compare pattern).
  */
 
 import { EmptyState, Skeleton } from '@/components/ui';
 import { availabilityLabel, isProductUnavailable } from '@/features/commerce/catalog-availability';
+import {
+  SINGLE_SELECT_UNAVAILABLE_NOTICE,
+  missingCompareIds,
+  orderCompareProducts,
+  pruneCompareIds,
+  unavailableCompareNotice,
+} from '@/lib/compare-resilience';
+import {
+  COMPARE_CHANGED_EVENT,
+  clearCompare,
+  readCompareIds,
+  writeCompareIds,
+} from '@/lib/compare-storage';
 import { apiGet } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Reveal } from '@/components/motion/reveal';
-
-const COMPARE_KEY = 'esai_compare_v1';
-const MAX_COMPARE = 4;
-
-function readIds(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(COMPARE_KEY) ?? '[]') as string[];
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_COMPARE) : [];
-  } catch {
-    return [];
-  }
-}
 
 export default function ComparePage() {
   const { addItem } = useCart();
   const [products, setProducts] = useState<ProductDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
+  // Events fired by OUR OWN prune/clear writes must not re-trigger load()
+  // (the listener exists for external changes: card toggles, other tabs).
+  const selfChangeRef = useRef(false);
 
   const load = useCallback(async () => {
-    const ids = readIds();
-    if (ids.length === 0) {
+    const requestedIds = readCompareIds();
+    if (requestedIds.length === 0) {
       setProducts([]);
       setLoading(false);
       return;
     }
-    if (ids.length < 2) {
-      // Fetch the single selected product via /products/:id so users see what they picked.
+    if (requestedIds.length < 2) {
+      // Fetch the single selected product via /products/:id so users see what
+      // they picked. A 404 here means the product (or its store) is no longer
+      // available — prune it and say so instead of a silent empty state.
       setLoading(true);
       setError(null);
       try {
-        const { data } = await apiGet<{ product: ProductDTO }>(`/products/${ids[0]}`);
-        setProducts(data.product ? [data.product] : []);
+        const { data } = await apiGet<{ product: ProductDTO }>(`/products/${requestedIds[0]}`);
+        setProducts(data.product ? orderCompareProducts(requestedIds, [data.product]) : []);
+        if (!data.product) {
+          selfChangeRef.current = true;
+          writeCompareIds([]);
+          setNotice(SINGLE_SELECT_UNAVAILABLE_NOTICE);
+        }
       } catch {
+        selfChangeRef.current = true;
+        writeCompareIds([]);
+        setNotice(SINGLE_SELECT_UNAVAILABLE_NOTICE);
         setProducts([]);
       } finally {
         setLoading(false);
@@ -61,9 +83,20 @@ export default function ComparePage() {
     setError(null);
     try {
       const { data } = await apiGet<{ products: ProductDTO[] }>('/products/compare', {
-        ids: ids.join(','),
+        ids: requestedIds.join(','),
       });
-      setProducts(Array.isArray(data) ? data : (data.products ?? []));
+      const returned = Array.isArray(data) ? data : (data.products ?? []);
+      const ordered = orderCompareProducts(requestedIds, returned);
+      setProducts(ordered);
+      // The server silently drops unavailable ids: prune them from the saved
+      // selection and announce it (count-aware copy) instead of letting the
+      // user wonder where their product went.
+      const missing = missingCompareIds(requestedIds, returned);
+      if (missing.length > 0) {
+        selfChangeRef.current = true;
+        writeCompareIds(pruneCompareIds(requestedIds, missing));
+        setNotice(unavailableCompareNotice(missing.length));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Comparison data unavailable.');
     } finally {
@@ -73,20 +106,24 @@ export default function ComparePage() {
 
   useEffect(() => {
     void load();
-    const handler = () => void load();
-    window.addEventListener('esai:compare-changed', handler);
-    return () => window.removeEventListener('esai:compare-changed', handler);
+    const handler = () => {
+      if (selfChangeRef.current) {
+        selfChangeRef.current = false;
+        return;
+      }
+      setNotice(null);
+      void load();
+    };
+    window.addEventListener(COMPARE_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(COMPARE_CHANGED_EVENT, handler);
   }, [load]);
 
   function remove(productId: string) {
-    const ids = readIds().filter((id) => id !== productId);
-    window.localStorage.setItem(COMPARE_KEY, JSON.stringify(ids));
-    window.dispatchEvent(new Event('esai:compare-changed'));
+    writeCompareIds(readCompareIds().filter((id) => id !== productId));
   }
 
   function clearAll() {
-    window.localStorage.setItem(COMPARE_KEY, '[]');
-    window.dispatchEvent(new Event('esai:compare-changed'));
+    clearCompare();
   }
 
   async function quickAdd(product: ProductDTO) {
@@ -121,9 +158,28 @@ export default function ComparePage() {
     return (
       <div className="py-6">
         <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
-        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          <span>{error}</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearCompare();
+                setError(null);
+              }}
+              className="text-xs font-medium underline hover:no-underline"
+            >
+              Clear selection
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -137,6 +193,21 @@ export default function ComparePage() {
             ? `1 product selected (${products[0]!.title}). Pick at least 1 more product to compare side-by-side.`
             : 'Compare 2–4 products side by side by specs, price, and ratings.'}
         </p>
+        {notice ? (
+          <div
+            className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800"
+            role="status"
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-xs font-medium underline hover:no-underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
         <div className="mt-6">
           <EmptyState
             title={products.length === 1 ? 'Select one more product' : 'No products selected to compare'}
@@ -195,6 +266,22 @@ export default function ComparePage() {
           </button>
         </div>
       </div>
+
+      {notice ? (
+        <div
+          className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800"
+          role="status"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-xs font-medium underline hover:no-underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       {actionError ? (
         <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700" role="alert">
