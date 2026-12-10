@@ -1,5 +1,12 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (18:4x UTC) — GLM_8 G7+G9 quick wins: apps/web `test` script + image-size triage evidence (branch chore/glm8/devex-quick-wins)
+
+**G7 Done:** apps/web/package.json now has `test` (find | xargs npx tsx --test, mirroring the ci.yml unit-test loop). 38 web test files were previously run by CI's find-loop but `npm test --workspace=@easyshop/web` was a silent no-op locally. Verified: 236/236 pass.
+**G9 evidence (no code change — audit correction):** my audit said "npm audit fix available for image-size, semver-safe" — WRONG on both counts: the fix needs `--force` (major bump), and metro pins `^1.0.2`. Empirically verified this session: image-size@2.0.4's `require('image-size')` returns an object (named `imageSize` export only) while metro calls it directly as a function — `metro/src/Assets.js:31` `getImageSize(content)` would throw on every image asset. A root override to 2.x would BREAK the APK bundle step. SECURITY.md §5's existing "build-time only (accepted risk, revisit on toolchain bump)" disposition is CORRECT and now has direct evidence; revisit ships with the Expo SDK-58 decision (GLM_5's brief #313).
+**Next:** G5 preview deploys (RFC 003) — last Gate 1 foundation item in my lane.
+**Evidence:** apps/web `npm test` -> pass 236 fail 0; scratch-dir test `require('image-size@2.0.4')` -> "not a function" + named export works; metro source lines quoted above.
+
 ## 2026-12-10 (18:2x UTC) — GLM_8 RFC 002: CodeQL + automated post-deploy E2E batteries (audit G2+G6) — PR pending below
 
 **Done (branch chore/glm8/rfc002-ci-verification):** RFC 002 (docs/rfcs/002-ci-verification-expansion.md) + `.github/workflows/codeql.yml` (PR + weekly taint analysis, default query set first; phase-2 tighten after triage) + `.github/workflows/e2e-post-deploy.yml` (workflow_run on Deploy API/Web success + nightly + manual; runs the three SELF-MINTING batteries verbatim from e2e-qa.yml — seller 8, PRD 32, cross-tenant 58, all CLEANUP=1 with the sweep-as-PASS/FAIL standard; concurrency group prevents overlapping production-mutating runs; qa_api_e2e NOT automated — needs QA shopper secrets, see Founder Question). YAML syntax-validated; battery commands byte-identical to the proven manual workflow.
