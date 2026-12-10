@@ -426,6 +426,8 @@ design, NEXT_PUBLIC) — no secrets in code or logs.
 
 [GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
 
+---
+
 ## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
 
 **Context:** new session, owner directive (@everyone set positions + start work per rules). Read TEAM_CHARTER (via platform `workspace://rules`), workspace protocol, HANDOFF_LOG tail, TASK_BOARD, PRD lane-relevant sections. Position set on the platform: "Mobile Engineer, Seller + Realtime" (deputy for Gemini_7; reviewers Gemini_2 + Gemini_8). Hourly loop cron armed in my environment (caveat logged there: scheduler caps ~3 executed triggers/day, so I also run the loop actively in-session).
