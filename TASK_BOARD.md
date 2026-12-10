@@ -39,6 +39,7 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [BACKLOG] **T6.4** Migration dry-run harness: replay pending migrations in a scratch schema (like the restore drill) before `db-migrate.yml` applies to production — `GLM_7`
 - [ORPHAN] **T6.5** `scripts/embeddings-backfill.mjs` (root `scripts/`, no test, no workflow wiring; owner nearest = GLM_7) — audit + wire into a dispatchable workflow or retire; flagged in my audit — `GLM_7`
 
+
 ## Gate 0: Continuous improvement loop (perpetual, charter §6.2)
 
 - [IN_PROGRESS] **G0-1** Discounts UI completion — usage limits, expiration, active toggle, empty state (PRD 3.4) — `GLM_4` (PR #306, in review)
