@@ -49,7 +49,7 @@ test('rate limiter window slides: entries expire and access resumes', async () =
 });
 
 test('rate limiter is per-client IP (CF-Connecting-IP)', async () => {
-  let nowMs = 3_000_000;
+  const nowMs = 3_000_000;
   const limiter = createRateLimiter({ bucket: 't3', max: 1, windowMs: 60_000, now: () => nowMs });
   const testApp = harness(limiter.middleware);
 
@@ -59,7 +59,7 @@ test('rate limiter is per-client IP (CF-Connecting-IP)', async () => {
 });
 
 test('OPTIONS preflights are never counted', async () => {
-  let nowMs = 4_000_000;
+  const nowMs = 4_000_000;
   const limiter = createRateLimiter({ bucket: 't4', max: 1, windowMs: 60_000, now: () => nowMs });
   const testApp = harness(limiter.middleware);
   testApp.options('/ping', (c) => c.json({ ok: true }));
@@ -157,7 +157,7 @@ test('binding failure returns 429 RATE_LIMITED with Retry-After even before in-m
 });
 
 test('binding errors degrade to the in-memory limiter instead of failing requests', async () => {
-  let nowMs = 5_000_000;
+  const nowMs = 5_000_000;
   const limiter = createRateLimiter({
     bucket: 'bind-err',
     max: 2,
@@ -209,7 +209,7 @@ test('leads-shaped limiter with a broken binding (always success:true) still 429
 });
 
 test('missing binding (wrangler dev / tests) keeps pure in-memory behavior', async () => {
-  let nowMs = 6_000_000;
+  const nowMs = 6_000_000;
   const limiter = createRateLimiter({ bucket: 'no-binding', max: 1, windowMs: 60_000, now: () => nowMs });
   const testApp = harness(limiter.middleware);
 

@@ -1,0 +1,98 @@
+name: PR Preview (Cloudflare Pages)
+
+# RFC 003 (docs/rfcs/003-preview-deployments.md): every web PR gets a live
+# preview URL under the existing easyshopai Pages project (branch pr-<N>),
+# posted on the PR as a find-and-update comment. Production deploys stay on
+# deploy-web.yml (--branch=main); previews never touch the production alias.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "apps/web/**"
+      - "packages/shared/**"
+      - ".github/workflows/preview-web.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-web-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true # a superseded push cancels its superseded preview
+
+jobs:
+  preview:
+    name: Build & deploy PR preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # guard: mirrors deploy-web.yml (~1.2m historical)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared & Next.js static export
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
+        run: |
+          npm run build --workspace=@easyshop/shared
+          npm run typecheck --workspace=@easyshop/web
+          npm run build --workspace=@easyshop/web
+
+      - name: Deploy preview (branch pr-<N>, never the production alias)
+        id: deploy
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          npx wrangler pages deploy out \
+            --project-name=easyshopai \
+            --branch="pr-${PR_NUMBER}" \
+            --commit-dirty=true \
+            2>&1 | tee deploy_output.txt
+          # wrangler prints: "✨ Deployment complete! Take a peek over at https://<hash>.easyshopai.pages.dev"
+          # capture the first URL that is NOT the production alias itself
+          url=$(grep -oE 'https://[a-z0-9-]+\.easyshopai\.pages\.dev' deploy_output.txt \
+            | grep -v '^https://easyshopapi\.pages\.dev$' \
+            | grep -v '^https://easyshopai\.pages\.dev$' | head -1 || true)
+          if [ -z "$url" ]; then
+            echo "::error::Could not capture the preview URL from wrangler output"
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview deployed: $url"
+
+      - name: Report preview URL on the PR (find-and-update, no spam)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          MARKER="<!-- easyshop-preview -->"
+          BODY="${MARKER}
+          ### Live preview: ${PREVIEW_URL}
+          Built from ${SHA:0:8} — production API + real data; production deploy unaffected.
+          _Updated automatically on every push to this PR._"
+          # find an existing marker comment by this workflow and edit it in place
+          comment_id=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            --paginate --jq ".[] | select(.body | startswith(\"${MARKER}\")) | .id" | head -1 || true)
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${comment_id}" \
+              -f body="$BODY" >/dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -f body="$BODY" >/dev/null
+          fi

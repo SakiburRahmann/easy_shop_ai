@@ -63,7 +63,6 @@ export function StoreCard({
         {store.coverUrl && !coverFailed ? (
           <>
             {!coverLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={coverRef}
               src={thumbnailUrl(store.coverUrl, 640)}
@@ -92,7 +91,6 @@ export function StoreCard({
           {store.logoUrl && !logoFailed ? (
             <>
               {!logoLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 ref={logoRef}
                 src={thumbnailUrl(store.logoUrl, 160)}
@@ -202,7 +200,6 @@ function StorePreviewTile({ item, currency }: { item: StorePreviewProduct; curre
       {item.image && !failed ? (
         <>
           {!loaded && <div className="skeleton absolute inset-0" aria-hidden />}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             ref={ref}
             src={thumbnailUrl(item.image, 160)}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractOrderItemImageUrl, mapOrderItemRow, mapOrderRow } from './mappers.js';
+import { extractOrderItemImageUrl, mapOrderRow } from './mappers.js';
 
 test('extractOrderItemImageUrl prefers explicit image_url, falls back to joined product images', () => {
   assert.equal(

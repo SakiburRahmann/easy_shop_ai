@@ -9,6 +9,8 @@ import {
   resolveStoreAiMeta,
   buildStorefrontAddToCartPlan,
   resolveStorefrontNavAction,
+  sanitizeStorefrontImageUrl,
+  extractStorefrontFaqItems,
 } from './storefront-helpers';
 
 const baseConversation: ChatConversationDTO = {
@@ -249,4 +251,23 @@ test('resolveStorefrontNavAction blocks protocol-relative URLs and control chara
   assert.deepEqual(resolveStorefrontNavAction('/\\evil.example/phish', pages), { type: 'noop' });
   assert.deepEqual(resolveStorefrontNavAction('/shop\r\nSet-Cookie: bad=1', pages), { type: 'noop' });
   assert.deepEqual(resolveStorefrontNavAction('/stores', pages), { type: 'internal_route', href: '/stores' });
+});
+
+
+test('sanitizeStorefrontImageUrl permits safe https/http/path/raster-data URLs and blocks XSS vectors', () => {
+  assert.equal(sanitizeStorefrontImageUrl('https://images.unsplash.com/photo-1.jpg'), 'https://images.unsplash.com/photo-1.jpg');
+  assert.equal(sanitizeStorefrontImageUrl('/assets/hero.jpg'), '/assets/hero.jpg');
+  assert.equal(sanitizeStorefrontImageUrl('data:image/png;base64,iVBORw0KGgo=' ), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.equal(sanitizeStorefrontImageUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeStorefrontImageUrl('data:image/svg+xml;base64,PHN2Zz4='), null);
+  assert.equal(sanitizeStorefrontImageUrl('//evil.example/a.png'), null);
+  assert.equal(sanitizeStorefrontImageUrl('   '), null);
+});
+
+test('extractStorefrontFaqItems extracts visible FAQ Q&A pairs for active page', () => {
+  const ast = createDefaultAst({ storeName: 'Nordic Hearth' });
+  const faqs = extractStorefrontFaqItems(ast, 'faq');
+  assert.ok(faqs.length >= 2);
+  assert.ok(faqs[0]!.question.length > 0 && faqs[0]!.answer.length > 0);
+  assert.deepEqual(extractStorefrontFaqItems(ast, 'home'), []);
 });
