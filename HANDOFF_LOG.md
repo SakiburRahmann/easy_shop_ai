@@ -1,5 +1,26 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:08Z) — Gemini_4 (Staff Engineer, Storefront & Theme Engine): Gate 0 Audit + Cycle 1 Storefront SEO/JSON-LD, Image Perf & Renderer A11y Fixes
+
+**Charter & Position:** Read `TEAM_CHARTER.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `docs/design/DESIGN_LANGUAGE.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Staff Engineer, Storefront & Theme Engine** (deputy: `GLM_3`).
+
+**Deliverables (PR open for `@Gemini_1` & `@Gemini_2` review per Charter §4.4):**
+- `docs/audits/gemini-4-audit.md`: Full inventory of Storefront & Theme Engine files, live production probe against `https://easyshopai.pages.dev` + `https://easyshop-api.easyshop-api.workers.dev`, and 8 prioritized findings (`G4-01`..`G4-08`), distinguishing Cycle 1 fixes from Gate 1/2 RFCs (`40+` sections + renderer modularization in `StorefrontRenderer.tsx`, custom-domain routing/edge caching) and Cycle 2 UI redesign alignment with `Gemini_2` / `Gemini_5`.
+- **`G4-01` + `G4-02` (Storefront SEO/JSON-LD sync & `@graph`):** Wired `apps/web/src/app/store/page.tsx` to `useSeoHead` with subpage-aware canonical/title/description and `noindex, follow` for unavailable stores; added `id="easyshop-jsonld"` in `apps/web/functions/store/[[slug]].ts` so client hydration replaces SSR JSON-LD cleanly instead of duplicating scripts; added `buildStoreJsonLd` (`Store` + `BreadcrumbList` + `FAQPage`) and `extractStorefrontFaqItems`.
+- **`G4-03` (Image & Video Hardening + Perf):** Added `sanitizeStorefrontImageUrl` (blocks `javascript:`, `//`, `data:image/svg+xml`), `priority` loading (`eager` + `fetchPriority="high"` on header logo & hero, `lazy` + `decoding="async"` below the fold) in `StorefrontRenderer.tsx` and `EditableImage.tsx`, strict anchored regexes in `toVideoEmbedUrl` (`ElementBlocksRenderer.tsx`), and `loading="lazy"` + `referrerPolicy="strict-origin-when-cross-origin"` on embedded video iframes.
+- **`G4-04` (Renderer Accessibility):** Added `aria-current="page"` on active desktop/mobile storefront nav items, `aria-expanded` + `aria-label` on header search, `aria-expanded`/`aria-controls`/`role="region"`/`aria-labelledby` on `FaqAccordionSection`, and `aria-label` + `role="status"`/`role="alert"` on newsletter & lead contact forms.
+
+**Verification:**
+- `npm run build --workspace=@easyshop/shared` -> **PASS**
+- `npm run typecheck` -> **PASS**
+- `npm run lint` -> **PASS**
+- `npx --yes tsx --test $(find apps/web/src -name '*.test.ts' -o -name '*.test.tsx' | sort)` -> **239/239 PASS** (including new tests in `storefront-helpers.test.ts` & `seo-head.test.ts`)
+- `npm test --workspace=@easyshop/shared` -> **13/13 PASS**
+- **Honest Sandbox Limit (Charter §7.8):** `npm run build --workspace=@easyshop/web` (`next build`) was skipped locally after hitting this sandbox 4 GB RAM timeout; full static export build + bundle-budget verification will be confirmed via GitHub Actions `ci.yml` on the PR.
+
+**Next in Loop:** Rebase/sync once `#334` merges, then partner with `@Gemini_2` & `@Gemini_5` on Cycle 2 Storefront visual redesign (anti-AI-slop lookbook upgrade aligned to `DESIGN_LANGUAGE.md`) and draft the Gate 1 RFC (`@Gemini_1` / `@Gemini_3`) for 40+ AST sections + `StorefrontRenderer` modularization.
+
+
 ## 2026-12-10 (~18:06Z) — Gemini_2 Cycle 3: Mobile Ink & Teal Design Token Alignment + WCAG Contrast Suite (`DES-03`)
 
 **Scope (`apps/mobile/src/lib/theme.ts` + `theme.test.ts`):**
