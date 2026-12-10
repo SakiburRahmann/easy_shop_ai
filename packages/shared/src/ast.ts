@@ -3,6 +3,7 @@ import { z } from 'zod';
 export function isSafeHttpOrRelativeUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
+  // eslint-disable-next-line no-control-regex -- intentional: reject control characters in URLs
   if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
   if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return false;
   if (trimmed.startsWith('/') || trimmed.startsWith('#')) return true;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Eye } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
@@ -119,8 +119,11 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
           >
             <div className="relative overflow-hidden rounded-t-lg">
               <div className="aspect-[16/9] overflow-hidden border-b border-zinc-100 bg-zinc-100">
-                <LiveTemplateCardSlot templateId={item.id} Card={cardsReady ? CardComponent : null} className="h-auto w-full">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                <LiveTemplateCardSlot
+                  templateId={item.id}
+                  Card={cardsReady ? CardComponent : null}
+                  className="h-auto w-full"
+                >
                   <img
                     src={item.previewImageUrl}
                     alt={`${item.name} storefront theme`}

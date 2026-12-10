@@ -13,7 +13,6 @@ import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import { trackStorefrontEvent } from '@/lib/studio-api';
-import { mapApiQnaToPdp, type ApiQnaRow } from '@/lib/pdp-helpers';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
 import type { PdpPayloadDTO, ProductDTO } from '@easyshop/shared';
