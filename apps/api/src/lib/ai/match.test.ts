@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichPlatformAiMatches } from './match.js';
+import { enrichPlatformAiMatches, normalizePlatformPriceBounds, resolveGroundedSearchQuery } from './match.js';
 
 const stores = [
   { id: 's1', slug: 'soniclabs-audio', name: 'SonicLabs Audio', tagline: 'Studio headphones', category_id: 'electronics', subcategory_id: 'audio', sales_count: 40 },
@@ -32,4 +32,57 @@ test('enrichPlatformAiMatches preserves explicit Gemini IDs when provided', () =
   });
   assert.deepEqual(res.matchedProductIds, ['p2']);
   assert.deepEqual(res.matchedStoreIds, ['s2']);
+});
+
+
+test('normalizePlatformPriceBounds omits zero, negative, non-finite, and inverted bounds', () => {
+  assert.deepEqual(normalizePlatformPriceBounds(0, 0), {});
+  assert.deepEqual(normalizePlatformPriceBounds(0, 5000), { maxPriceCents: 5000 });
+  assert.deepEqual(normalizePlatformPriceBounds(1500, 0), { minPriceCents: 1500 });
+  assert.deepEqual(normalizePlatformPriceBounds(9000, 2000), {});
+  assert.deepEqual(normalizePlatformPriceBounds(undefined, Number.NaN), {});
+});
+
+test('resolveGroundedSearchQuery cleans "top-rated wireless headphones" to a catalog-matching term', () => {
+  const realProducts = [
+    {
+      id: 'p1',
+      store_id: 's1',
+      slug: 'sonicpro-anc',
+      title: 'SonicPro ANC Wireless Headphones',
+      brand: 'SonicLabs',
+      category_id: 'electronics-tech',
+      subcategory_id: 'audio-cameras-gadgets',
+      price_cents: 4800,
+      sales_count: 95,
+      tags: ['wireless', 'headphones'],
+    },
+  ];
+  assert.equal(
+    resolveGroundedSearchQuery(realProducts, {
+      rawSearchQuery: 'top-rated wireless headphones',
+      categoryId: 'electronics-tech',
+      subcategoryId: 'audio-cameras-gadgets',
+      matchedProductIds: ['p1'],
+    }),
+    'wireless headphones'
+  );
+  // If cleaned phrase still doesn't match literally, falls back to matching token
+  assert.equal(
+    resolveGroundedSearchQuery(realProducts, {
+      rawSearchQuery: 'best studio headphones under $100',
+      categoryId: 'electronics-tech',
+      matchedProductIds: ['p1'],
+    }),
+    'headphones'
+  );
+  // If nothing matches substring but valid facet filters exist, omits query instead of forcing 0 results
+  assert.equal(
+    resolveGroundedSearchQuery(realProducts, {
+      rawSearchQuery: 'audiophile gear',
+      categoryId: 'electronics-tech',
+      matchedProductIds: ['p1'],
+    }),
+    undefined
+  );
 });

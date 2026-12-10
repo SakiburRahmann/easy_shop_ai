@@ -128,3 +128,150 @@ export function cleanSearchQuery(message: string, maxLen = 80): string {
   const cleaned = kept.join(' ').trim();
   return (cleaned || message).slice(0, maxLen).trim();
 }
+
+
+const SEARCH_MODIFIER_WORDS = new Set([
+  'top', 'rated', 'top-rated', 'highest', 'selling', 'bestselling', 'best-selling',
+  'popular', 'featured', 'cheapest', 'affordable', 'expensive', 'budget',
+  'new', 'newest', 'latest', 'trending', 'products', 'product', 'items', 'item',
+  'stores', 'store', 'shops', 'shop', 'brand', 'brands', 'category', 'categories',
+]);
+
+/**
+ * Normalizes AI planner price bounds.
+ * Zero or non-positive values (e.g. Gemini schema default `maxPriceCents: 0`)
+ * are treated as "not provided" so /search never filters for products <= $0.
+ */
+export function normalizePlatformPriceBounds(
+  minRaw: unknown,
+  maxRaw: unknown
+): { minPriceCents?: number; maxPriceCents?: number } {
+  const minVal =
+    typeof minRaw === 'number' && Number.isFinite(minRaw) && minRaw > 0
+      ? Math.round(minRaw)
+      : undefined;
+  const maxVal =
+    typeof maxRaw === 'number' && Number.isFinite(maxRaw) && maxRaw > 0
+      ? Math.round(maxRaw)
+      : undefined;
+  if (minVal !== undefined && maxVal !== undefined && minVal > maxVal) {
+    return {};
+  }
+  return {
+    ...(minVal !== undefined ? { minPriceCents: minVal } : {}),
+    ...(maxVal !== undefined ? { maxPriceCents: maxVal } : {}),
+  };
+}
+
+function stripModifierWords(raw: string): string {
+  const cleaned = cleanSearchQuery(raw, 80);
+  const words = cleaned
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => {
+      if (!w) return false;
+      if (w.startsWith('$')) return false;
+      if (/^\d+(?:\.\d+)?$/.test(w)) return false;
+      return !SEARCH_MODIFIER_WORDS.has(w.toLowerCase());
+    });
+  return words.join(' ').trim();
+}
+
+export interface GroundedSearchQueryOptions {
+  rawSearchQuery?: string;
+  userMessage?: string;
+  categoryId?: string;
+  subcategoryId?: string;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+  matchedProductIds?: string[];
+}
+
+/**
+ * Resolves a search query for Platform AI `navigate_to_search` that is safe
+ * against `/api/v1/products?q=` substring matching.
+ *
+ * Descriptive planner phrases like "top-rated wireless headphones" fail `ilike`
+ * when product titles are "SonicPro ANC Wireless Headphones". We clean
+ * sorting/price modifiers and prefer the longest candidate phrase or token
+ * that matches a live catalog title/brand within the active filters; if none
+ * matches and valid facet filters exist, returns `undefined` so the search page
+ * renders the facet-filtered results instead of an empty page.
+ */
+export function resolveGroundedSearchQuery(
+  products: CompactProductMatchInput[],
+  options: GroundedSearchQueryOptions
+): string | undefined {
+  const facetPool = products.filter((p) => {
+    if (options.categoryId && p.category_id !== options.categoryId) return false;
+    if (options.subcategoryId && p.subcategory_id !== options.subcategoryId) return false;
+    if (options.minPriceCents !== undefined && p.price_cents < options.minPriceCents) return false;
+    if (options.maxPriceCents !== undefined && p.price_cents > options.maxPriceCents) return false;
+    return true;
+  });
+
+  const matchedSet = new Set(options.matchedProductIds ?? []);
+  const matchedPool = matchedSet.size > 0
+    ? facetPool.filter((p) => matchedSet.has(p.id))
+    : [];
+  const candidatesPool = matchedPool.length > 0 ? matchedPool : facetPool;
+
+  const matchesCatalogSubstring = (term: string): boolean => {
+    const lower = term.trim().toLowerCase();
+    if (!lower) return false;
+    return candidatesPool.some((p) => {
+      const hay = `${p.title} ${p.brand ?? ''}`.toLowerCase();
+      return hay.includes(lower);
+    });
+  };
+
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+  const addCandidate = (value: string | undefined) => {
+    const v = (value ?? '').trim();
+    if (!v) return;
+    const key = v.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push(v);
+  };
+
+  const strippedRaw = options.rawSearchQuery ? stripModifierWords(options.rawSearchQuery) : '';
+  const strippedMsg = options.userMessage ? stripModifierWords(options.userMessage) : '';
+
+  if (options.rawSearchQuery) {
+    if (strippedRaw && strippedRaw.toLowerCase() !== options.rawSearchQuery.trim().toLowerCase()) {
+      addCandidate(strippedRaw);
+    }
+    addCandidate(options.rawSearchQuery);
+  }
+  addCandidate(strippedMsg);
+
+  const tokenSource = `${strippedRaw} ${strippedMsg}`.trim();
+  const tokens = tokenSource
+    .split(/[^a-zA-Z0-9-]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !SEARCH_MODIFIER_WORDS.has(t.toLowerCase()))
+    .sort((a, b) => b.length - a.length);
+  for (const tok of tokens) {
+    addCandidate(tok);
+  }
+
+  for (const cand of candidates) {
+    if (matchesCatalogSubstring(cand)) {
+      return cand.slice(0, 80);
+    }
+  }
+
+  const hasFilters = Boolean(
+    options.categoryId ||
+      options.subcategoryId ||
+      options.minPriceCents !== undefined ||
+      options.maxPriceCents !== undefined
+  );
+  if (hasFilters && facetPool.length > 0) {
+    return undefined;
+  }
+
+  return candidates[0]?.slice(0, 80) || undefined;
+}
