@@ -111,8 +111,9 @@ test('POST /checkout rolls back committed Store A order when Store B hits INSUFF
     if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
     if (p.includes('/rest/v1/orders')) {
       if (method === 'PATCH') {
-        clearedOrderPatches.push(u.searchParams.get('id') ?? '');
-        return jsonResponse([{ id: ORDER_ID }]);
+        const bodyText = typeof (init as { body?: unknown })?.body === 'string' ? String((init as { body: string }).body) : '';
+        clearedOrderPatches.push(`${u.searchParams.get('id') ?? ''}:${bodyText}`);
+        return jsonResponse({ id: ORDER_ID });
       }
       return jsonResponse([]);
     }
@@ -191,9 +192,9 @@ test('POST /checkout rolls back committed Store A order when Store B hits INSUFF
       }
       return jsonResponse({ message: 'INSUFFICIENT_STOCK: Film Roll' }, 400);
     }
-    if (p.includes('/rest/v1/rpc/cancel_order_restock')) {
-      rpcCalls.push('cancel_order_restock');
-      return jsonResponse({ id: ORDER_ID, status: 'cancelled' });
+    if (p.includes('/rest/v1/rpc/restore_stock_atomic')) {
+      rpcCalls.push('restore_stock_atomic');
+      return jsonResponse(true);
     }
     return jsonResponse([]);
   }) as FetchLike);
@@ -225,8 +226,13 @@ test('POST /checkout rolls back committed Store A order when Store B hits INSUFF
   assert.equal(res.status, 409);
   const body = (await res.json()) as { ok: boolean; error: { code: string } };
   assert.equal(body.error.code, 'INSUFFICIENT_STOCK');
-  assert.ok(rpcCalls.includes('cancel_order_restock'));
-  assert.ok(clearedOrderPatches.some((v) => v.includes(ORDER_ID)));
+  assert.ok(!rpcCalls.includes('cancel_order_restock'));
+  assert.ok(rpcCalls.includes('restore_stock_atomic'));
+  assert.ok(
+    clearedOrderPatches.some(
+      (v) => v.includes(ORDER_ID) && v.includes('"status":"cancelled"') && v.includes('"idempotency_key":null')
+    )
+  );
 });
 
 test('POST /orders/:orderId/returns blocks unshipped physical orders and invalid statuses', async (t) => {

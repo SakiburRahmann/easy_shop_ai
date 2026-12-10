@@ -239,7 +239,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   // run compensation rollback on previously committed orders in this batch so multi-store checkouts
   // never strand a half-completed cart with duplicate-replay hazards.
   const createdOrders: OrderDTO[] = [];
-  const committedMeta: Array<{ orderId: string; discountId: string | null; discountCents: number }> = [];
+  const committedMeta: Array<{ orderId: string; discountId: string | null; discountCents: number; paymentMethod: string; items: Record<string, unknown>[] }> = [];
 
   for (const batch of preparedBatches) {
     try {
@@ -272,17 +272,41 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
           orderId: mappedOrder.id,
           discountId: batch.discountId,
           discountCents: batch.discountCents,
+          paymentMethod,
+          items: batch.itemPayloads,
         });
       }
     } catch (err) {
       for (const prev of committedMeta.reverse()) {
         try {
-          await admin.rpc('cancel_order_restock', {
-            p_order_id: prev.orderId,
-            p_customer_id: userId,
-          });
-          // Clear idempotency_key on the rolled-back row so buyer retries create fresh orders cleanly.
-          await admin.from('orders').update({ idempotency_key: null }).eq('id', prev.orderId);
+          // cancel_order_restock was dropped in 2002_superseded_rpcs.sql. Cancel the
+          // order and clear idempotency_key in one conditional update so a failed cancel
+          // never strips replay protection or triggers a duplicate charge on retry.
+          const { data: cancelledOrder, error: cancelErr } = await admin
+            .from('orders')
+            .update({
+              status: 'cancelled',
+              payment_status: prev.paymentMethod === 'simulated_card' ? 'refunded' : 'pending',
+              idempotency_key: null,
+            })
+            .eq('id', prev.orderId)
+            .eq('customer_id', userId)
+            .in('status', ['pending', 'confirmed', 'processing'])
+            .select('id')
+            .maybeSingle();
+          if (cancelErr || !cancelledOrder) {
+            continue;
+          }
+          for (const item of prev.items) {
+            if (String(item.fulfillment_type ?? 'physical') !== 'physical') continue;
+            const qty = Number(item.quantity ?? 0);
+            if (qty <= 0) continue;
+            await admin.rpc('restore_stock_atomic', {
+              p_product_id: String(item.product_id),
+              p_variant_id: item.variant_id ? String(item.variant_id) : null,
+              p_quantity: qty,
+            });
+          }
           if (prev.discountId && prev.discountCents > 0) {
             const { data: discount } = await admin
               .from('discounts')
