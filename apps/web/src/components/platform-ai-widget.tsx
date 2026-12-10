@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
+import { writeCompareIds } from '@/lib/compare-storage';
 import { thumbnailUrl } from '@/lib/img-variants';
 import { cx, formatCents } from '@/lib/utils';
 import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
@@ -122,8 +123,8 @@ export function PlatformAiWidget() {
             router.push('/cart');
             return;
           case 'open_compare':
-            window.localStorage.setItem('esai_compare_v1', JSON.stringify(action.productIds));
-            window.dispatchEvent(new Event('esai:compare-changed'));
+            // Shared compare-storage contract (cap + change event).
+            writeCompareIds(action.productIds);
             router.push('/compare');
             return;
           case 'add_to_cart':

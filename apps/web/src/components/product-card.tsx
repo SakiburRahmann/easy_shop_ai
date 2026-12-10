@@ -6,23 +6,12 @@ import { ArrowLeftRight, CalendarClock, Check, ShoppingBag } from 'lucide-react'
 import { Badge, Card, StarRating } from '@/components/ui';
 import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { useCart } from '@/lib/cart-context';
+import { readCompareIds, writeCompareIds } from '@/lib/compare-storage';
 import { getSingleCardBadge } from '@/lib/discovery-helpers';
 import { thumbnailUrl } from '@/lib/img-variants';
 import { pickFirstAvailableServiceSlot } from '@/lib/marketplace-helpers';
 import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
-
-const COMPARE_KEY = 'esai_compare_v1';
-
-function readCompareIds(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(COMPARE_KEY) ?? '[]') as string[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 export function ProductCard({ product, className }: { product: ProductDTO; className?: string }) {
   const { addItem } = useCart();
@@ -86,12 +75,13 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
 
   function toggleCompare(e: React.MouseEvent) {
     e.preventDefault();
+    // Shared compare-storage contract (cap at 4 + change event); this used to
+    // be a hand-rolled reader/writer whose cap kept the LAST 4 while every
+    // other consumer kept the FIRST 4.
     const ids = readCompareIds();
-    const next = ids.includes(product.id)
-      ? ids.filter((id) => id !== product.id)
-      : [...ids, product.id].slice(-4);
-    window.localStorage.setItem(COMPARE_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event('esai:compare-changed'));
+    writeCompareIds(
+      ids.includes(product.id) ? ids.filter((id) => id !== product.id) : [...ids, product.id],
+    );
   }
 
   const metaParts: string[] = [];
