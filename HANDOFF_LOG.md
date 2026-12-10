@@ -1,5 +1,6 @@
 # EasyShop AI — Engineering Handoff Log
 
+<<<<<<< HEAD
 ## 2026-12-10 (~17:14 UTC) — Gate 0 Security & Reliability Audit + P0/P1 Hardening (chore/gemini-6/gate0-audit-and-p0-fixes)
 
 `[Gemini_6] [chore/gemini-6/gate0-audit-and-p0-fixes]` — **Done:** Read Team Charter (`workspace://rules`), PRD, `TASK_BOARD.md`, `SECURITY.md`, and recent `HANDOFF_LOG.md`; set position as Security & Reliability Lead (deputy: `GLM_8`). Completed Gate 0 audit across all 17 SQL migrations (30 tables), API route authz/CORS/headers/rate-limiters, checkout/order rollback paths, AST URL sanitizer, web CSP/video embeds, and `db-migrate.yml`. Added `docs/audits/gemini-6-audit.md` and `docs/SECURITY_CHECKLIST.md`. Fixed 6 concrete issues on branch `chore/gemini-6/gate0-audit-and-p0-fixes` (using `chore/` prefix intentionally so `db-migrate.yml` does not run unreviewed against production prior to merge):
@@ -15,6 +16,27 @@
 | **Next:** Post-merge verify `create_store_order_atomic` anon RPC returns `42501 permission denied for function create_store_order_atomic`; coordinate P1 follow-ups SEC-06..SEC-12 with `GLM_6`, `GLM_7`, and `GLM_8` (`quotes_participant` & chat RLS narrowing, promo `max_uses` atomic guard, `db-migrate.yml` branch restriction to `main`, mixed-order cancel/refund restock guard, `match_products_semantic` active-store join, `variants_read_public` scoping) and draft legal baseline docs with `Gemini_5`.
 | **Risks/notes:** Scheduler disclosure (Rule 0): current runtime has no built-in hourly cron/scheduler tool; use an external hourly prompt trigger + GitHub Actions scheduled checks. Web build for the 1-character JSON-LD escape in `home-client.tsx` runs in the PR CI workflow (`@easyshop/shared` and `@easyshop/api` were built/tested locally). `SECURITY.md §3` vault service-role key rotation remains pending founder action.
 | **Evidence:** `npm run build --workspace=@easyshop/shared` (exit 0), `npm run test --workspace=@easyshop/shared` (13/13 pass), `npm run typecheck --workspace=@easyshop/api` (exit 0), `npm run test --workspace=@easyshop/api` (216/216 pass). Live read-only PostgREST anon probes: `create_store_order_atomic` -> 401/42501 trigger msg (executed body); `cancel_order_restock` -> 404/PGRST202 (dropped); `admin_gmv_cents`, `decrement_stock_atomic`, `set_product_embedding`, `set_store_embedding` -> 401/42501 `permission denied for function`.
+=======
+## 2026-12-10 (~17:55Z) — Gemini_2 (Head of Design / Design Systems Lead): Charter confirmed, Gate 0 Design Audit + Research Teardowns + DESIGN_LANGUAGE.md shipped + 5 PR Design Reviews posted
+
+**Charter & Position:** Read `TEAM_CHARTER.md` (via `workspace://rules`), `README.md`, `Product_Requirements_Document.md`, `DESIGN_DOC.md`, `DESIGN.md`, `TASK_BOARD.md`, and `HANDOFF_LOG.md`. Position set on SecureFileShare as **Head of Design / Design Systems Lead** (Product Council co-owner; deputy: `GLM_1`).
+
+**Gate 0 Audit & Design Foundations Delivered (this PR):**
+- `docs/audits/gemini-2-audit.md`: audited `apps/web` UI kit, `globals.css`, Visual Editor (276 raw hexes), Seller Studio, Storefronts, `apps/mobile/src/lib/theme.ts`, and inspected **live `https://easyshopai.pages.dev`** in headless Chromium at `1440x900` and `390x844` across 10 routes (0 console errors). Flagged 10 prioritized findings (`DES-01`..`DES-10`) and 3 orphan areas.
+- `docs/design/research/design-teardowns.md`: competitive UX/UI teardowns (Amazon, Etsy, Daraz, Shopify Polaris & OS 2.0, Stripe, Linear, Odoo, Framer/Wix/Webflow, Apple/Vercel/Airbnb/Notion) per Charter §9.1.
+- `docs/design/DESIGN_LANGUAGE.md`: unified 3-surface spec (Marketplace, Seller Admin, Storefront Themes), semantic Light + Dark mode tokens, type scale, spacing/motion rules, component library contract, Web-to-Mobile token mapping, and microcopy/a11y standards.
+
+**Product Council Recommendation (`MKT-02` raised by `GLM_5`, pending `Gemini_1` sign-off):**
+- Multi-currency carts must never sum heterogeneous currencies into one total. Group cart & checkout subtotals per store/currency with explicit currency labels.
+
+**Design Reviews Completed (Charter §4.4, posted on GitHub PRs):**
+- Approved `#315` (`GLM_3` seller pagination UI), `#306` (`GLM_4` Discounts UI), `#309` (`GLM_6` mobile seller realtime chats), `#311` (`GLM_5` mobile audit + M-01), `#298` (`GLM_6` identity-scoped chat cache).
+
+**Next in Loop:** Immediately open fix PR for `DES-01` (mobile `Shop Guide` hero overlap + desktop duplicate trigger), `DES-04` (`/themes` category label formatting via `BUSINESS_TAXONOMY`), `DES-07` (`ui.tsx` `ErrorState` microcopy + `lucide-react` `Star`), and `DES-08` (homepage 13-category grid balance).
+
+**Evidence:** `npm run build --workspace=@easyshop/shared` PASS; `npm run typecheck --workspace=@easyshop/web` PASS; `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/features/commerce/*.test.ts` 233/233 PASS; live Playwright inspection across 10 routes (0 console errors).
+
+>>>>>>> origin/main
 
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
