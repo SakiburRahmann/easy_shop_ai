@@ -100,7 +100,7 @@ export function resolveStorefrontNavAction(
   pages: PageBuilderAST['pages']
 ): StorefrontNavAction {
   const href = rawHref.trim();
-  if (!href) return { type: 'noop' };
+  if (!href || /[\u0000-\u001F\u007F]/.test(href)) return { type: 'noop' };
 
   if (href.startsWith('#')) {
     const target = href.slice(1).trim();
@@ -118,6 +118,9 @@ export function resolveStorefrontNavAction(
   }
 
   if (href.startsWith('/')) {
+    if (href.startsWith('//') || href.startsWith('/\\')) {
+      return { type: 'noop' };
+    }
     return { type: 'internal_route', href };
   }
 
