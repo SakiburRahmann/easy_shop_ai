@@ -273,6 +273,7 @@ export function SellerStudioShell({
           revenueCents30d: 0,
           ordersCount30d: 0,
           funnel: { pageViews: 0, productViews: 0, addToCarts: 0, checkoutStarts: 0, ordersCompleted: 0 },
+          chatMetrics: { totalConversations: 0, aiHandled: 0, humanOrEscalated: 0 },
           timeseries: [],
           topProducts: [],
         });

@@ -225,6 +225,11 @@ export interface AnalyticsPayload {
     checkoutStarts: number;
     ordersCompleted: number;
   };
+  chatMetrics: {
+    totalConversations: number;
+    aiHandled: number;
+    humanOrEscalated: number;
+  };
   timeseries: Array<{ date: string; revenueCents: number; orders: number }>;
   topProducts: Array<{ productId: string; title: string; unitsSold: number; revenueCents: number }>;
 }
@@ -870,6 +875,7 @@ export const sellerApi = {
       orders: Number(pt.orders ?? pt.ordersCount ?? 0),
     }));
     const rawFunnel = (data.funnel ?? {}) as AnyRecord;
+    const rawChat = (data.chatMetrics ?? {}) as AnyRecord;
     const rawTop = Array.isArray(data.topProducts) ? (data.topProducts as AnyRecord[]) : [];
     const pageViews = Number(rawFunnel.pageViews ?? 0);
     const ordersCompleted = Number(rawFunnel.ordersCompleted ?? rawFunnel.completedOrders ?? 0);
@@ -892,6 +898,11 @@ export const sellerApi = {
         addToCarts: Number(rawFunnel.addToCarts ?? 0),
         checkoutStarts: Number(rawFunnel.checkoutStarts ?? 0),
         ordersCompleted,
+      },
+      chatMetrics: {
+        totalConversations: Number(rawChat.totalConversations ?? 0),
+        aiHandled: Number(rawChat.aiHandled ?? 0),
+        humanOrEscalated: Number(rawChat.humanOrEscalated ?? 0),
       },
       timeseries,
       topProducts: rawTop.map((p) => ({

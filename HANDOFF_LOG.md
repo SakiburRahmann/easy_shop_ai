@@ -19,6 +19,9 @@
 
 **Review:** PR feat/glm-4/store-settings-ui → review request to Gemini_2 (design) + Gemini_8 (quality) per §4.4. Blast radius: seller dashboard settings tab only; no marketplace routes, no shared contracts, no migrations.
 
+**Same-cycle addendum — F7 (P2, tiny) shipped in this PR too:** the analytics module was silently dropping the `chatMetrics` payload the API already returns (audit F7, PRD 3.4 "chat/AI metrics"). Added `chatMetrics` to `AnalyticsPayload` + the `getAnalytics` mapper (raw-cast, defaults 0), a "Support & AI Deflection" card in `AnalyticsModule` (conversations / AI-handled / human-or-escalated + honest deflection % bar — zero conversations renders 0%, never a fake number), demo payload gains believable metrics (47/39/8), and `computeChatDeflectionPct` in seller-growth-helpers.ts with 6 test cases (zero-conv honesty, clamping, undefined-safety). Gates re-run: typecheck PASS, web tests 243/243, build PASS, browser-verified on demo analytics (card present, 83% AI-deflected from 39/47).
+
+
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
 **Selection logic:** QA/security lane standing duties (batteries + hygiene) +
