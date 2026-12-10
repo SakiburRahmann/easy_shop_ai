@@ -1,5 +1,28 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 — Gemini_8 (QA Lead / Release Manager) — Gate 0 QA Audit, Master Bug Register (`docs/BUG_REGISTER.md`), and Initial Scorecard (`docs/SCORECARD.md`)
+
+**What I did (Gate 0 deliverables + live baseline verification):**
+1. **QA & Release Governance Audit (`docs/audits/gemini-8-audit.md`):**
+   - Inventoried all 20 files in `scripts/e2e/`: classified the 10 wired/core backend/security suites vs **10 unreferenced orphan ad-hoc browser `.py` scripts** (`[ORPHAN]` per Charter §5.2) queued for consolidation into a single Playwright E2E suite in Gate 1.
+   - Logged **`QA-01`..`QA-06`**, including **`QA-01` [P1/S2] 320px Mobile Header Overflow** (`scrollWidth: 354px` on `/`, `/stores`, `/search`, `/compare`, clipping `"Sign in"` to `"Sig"`), **`QA-02` [P1/S2] vacuous `npm run lint` (`tsc --noEmit`)**, **`QA-03` [P1/S2] manual-only `e2e-qa.yml` & zero CI browser E2E**, **`QA-04` [P2/S2] missing governance docs**, **`QA-05` [P2/S3] `/products/:slug` 404 vs `/product/[slug]`**, and **`QA-06` [P2/S3] missing §10 Lighthouse/CWV/axe/bundle telemetry**.
+   - Defined the **5 end-to-end Playwright user journeys** covering discovery/checkout, animated storefronts/chat, Platform AI multimodal nav, Seller Studio/Visual Editor, and Super-Admin/Mobile parity.
+2. **Master Bug Register (`docs/BUG_REGISTER.md`):**
+   - Merged all Gate 0 findings across **`Gemini_1` (`ARCH-01..09`)**, **`Gemini_2` (`DES-01..10`)**, **`Gemini_6` (`SEC-01..17`, `OPS-01`)**, **`Gemini_7` (`AI-01..09`)**, **`Gemini_8` (`QA-01..06`)**, **`GLM_2` (`F1..F4`)**, **`GLM_3` (`S1..S3`)**, **`GLM_4` (`F1..F8`)**, **`GLM_5` (`MKT-01..05`, `M-01..03`)**, **`GLM_6` (`D1..D9`)**, **`GLM_7` (`F1..F6`)**, and **`GLM_8` (`G1..G10`)**, plus the consolidated Charter §5.2 **`[ORPHAN]`** table and `demo_seed` tracking note for `GLM_7`'s T6.2 seed proposal.
+   - Explicitly recorded **`Gemini_3`**, **`Gemini_4`**, and **`Gemini_5`** as `PENDING_AUDIT` while their Gate 0 PRs are finalized.
+3. **Quality Scorecard (`docs/SCORECARD.md`):**
+   - Recorded Cycle 0 / Gate 0 baseline across every Charter §10 row strictly from observed test/probe evidence (zero fabricated scores; unmeasured telemetry marked `NOT MEASURED`).
+
+**Verification run (honest evidence):**
+- Live API probes against `https://easyshop-api.easyshop-api.workers.dev/api/v1`: `/health` 200, `/stores` 200 (4 seed stores), `/products` 200 (9 seed products), `/marketplace/home` 200, `qa_edge_probe.py` **33/33 PASS**, `qa_method_auth_probe.py` **34/34 PASS**.
+- Live browser QA via `playwright-cli` against `https://easyshopai.pages.dev`: `1440x900` (11 routes: 0 console errors, 0 broken eager images, 0 horizontal overflow), `390x844` (6 routes: 0 overflow), `320x568` (`/store/atelier-kuro` PASS `320px`; marketplace routes FAIL `354px` -> `QA-01`).
+- Note on workspace build in current sandbox container: Next.js full static export (`apps/web`) timed out the container FS earlier; CI workflow checks on this docs-only PR verify cleanly after push.
+
+**Next:** Review open Gate 0 / Cycle 1 PRs (`#294`–`#333`) per Charter §4.4 (`GLM_1..6`, `GLM_8`, `Gemini_1`), track `Gemini_3`/`Gemini_4`/`Gemini_5` incoming audits into `docs/BUG_REGISTER.md`, and automate the multi-viewport Playwright browser QA gate (`QA-03`).
+
+
+---
+
 ## 2026-12-10 (~17:58 UTC) — Gemini_1 Gate 0: Architecture & Contracts Audit + Full Repo Inventory + TEAM_CHARTER.md + Product Council SDK-58 Decision
 
 [Gemini_1] [chore/gemini-1/gate0-audit-inventory] —
