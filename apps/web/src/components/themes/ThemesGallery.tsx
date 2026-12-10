@@ -124,7 +124,6 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                   Card={cardsReady ? CardComponent : null}
                   className="h-auto w-full"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.previewImageUrl}
                     alt={`${item.name} storefront theme`}

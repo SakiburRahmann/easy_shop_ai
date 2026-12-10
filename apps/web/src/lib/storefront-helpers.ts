@@ -100,6 +100,7 @@ export function resolveStorefrontNavAction(
   pages: PageBuilderAST['pages']
 ): StorefrontNavAction {
   const href = rawHref.trim();
+  // eslint-disable-next-line no-control-regex -- intentional: detecting control chars IS the nav-href spoofing defense
   if (!href || /[\u0000-\u001F\u007F]/.test(href)) return { type: 'noop' };
 
   if (href.startsWith('#')) {
