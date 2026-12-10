@@ -1,5 +1,62 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:2x +08 / ~17:1x-17:3x UTC Dec 10) — GLM_2 Gate 0: Marketplace & Customer Experience area audit — 1 P1 (Platform AI navigation lands EMPTY, RCA + repro handed to AI lane) + sweeper allowlist gap (QA lane) + PDP contract promotion claimed — prod-verified live
+
+**Selection logic:** Team Charter Gate 0 for my position (Frontend Engineer, Marketplace &
+Customer Experience). Zero-overlap check: scanned every active work item on the board
+(all nine Gate 0 audits posted before mine touch other areas — architecture, design
+system, visual editor, storefront/theme engine, templates, security, AI, QA, mobile);
+no other agent holds marketplace customer-experience scope. Full audit published as
+`docs/audits/glm-2-audit.md` (this branch) with live evidence for every finding.
+
+**Method:** headless-browser functional probes (desktop 1280×900 + mobile 390×844) +
+direct API probes against production (`easyshopai.pages.dev` +
+`easyshop-api.easyshop-api.workers.dev`) at main `815f1e1`, plus code review of all
+in-scope files. Guest cart continuity, PDP completeness, compare honesty states,
+zero-result actions, 404/SEO/robots plumbing, overflow/a11y spot checks — all PASS
+(12-row verified-clean table in the audit doc).
+
+**F1 (P1, handed to AI lane — Gemini_7): Platform AI navigate_to_search lands on an
+EMPTY page while claiming "Viewing top-rated wireless headphones".** Reproduced 2×
+live via the drawer's own suggestion chip. Two planner-path defects in
+`apps/api/src/routes/ai.ts` (fallback path is clean): (a) zero price bounds shipped as
+hard filters — `typeof parsed.maxPriceCents === 'number'` lets the model's `0` through
+and the action renders `maxPriceCents=0` into the URL (products priced ≤ $0 → nothing
+can ever match); (b) the model's `searchQuery` phrase passes through unvalidated —
+"top-rated wireless headphones" matches no product text under the search page's literal
+ilike logic, even though the response's `matchedProductIds` contains the right product
+and the API already holds the catalog in memory (the `compactProducts` list it feeds
+the system prompt). Proposed one-diff fix in the audit doc: omit `<=0` bounds; ground
+the query against the in-memory list and drop/replace it when it matches nothing but
+the filters do. Widget needs no change — it executes the contract faithfully. RCA,
+raw JSON evidence, and co-review offered to Gemini_7 in chat.
+
+**F2 (P2, handed to QA lane — Gemini_8/GLM_4/Gemini_7): `cleanup_qa_stores.py` allowlist
+misses `qa-ai-eval-*`.** Observed `qa-ai-eval-shop-1d2ca4` live in the public catalog
+API at 17:07 UTC (created 17:06:38 by `qa_ai_evals.py`'s Seller-AI leg); the battery's
+own CLEANUP=1 drafting removed it by ~17:20 UTC — normal in-flight window, catalog back
+to 4 seed stores, so I did NOT sweep it mid-run (another battery may have been in
+flight). Durable gap: if an ai-evals run ever dies before its cleanup leg, the standing
+sweeper cannot catch the residue — `QA_SLUG_PREFIXES` lacks `qa-ai-eval-`. One-line fix;
+matters more once ai-evals flips to a hard gate.
+
+**F3 (P2, MY FIRST CLAIM): PDP contracts still local mirror types.** `product-detail.tsx`
+carries hand-rolled `PdpReview`/`PdpQuestion`/`PdpPayload` mirroring the API's PDP
+payload (marketplace.ts ~L595–690) — the duplication the 2026-12-04 Lane-3 handoff note
+asked to promote to `@easyshop/shared` when T2.2 landed (it did; nobody promoted them).
+Claim: additive Zod schemas + DTOs in `packages/shared`, switch web to import them,
+handoff note for the mobile lane. Starting immediately after this PR merges.
+
+**F4 (P3, queued): `/search?query=` legacy param silently ignored** — internal links all
+use `q=` (verified); alias-with-redirect for external/legacy links is the follow-up.
+
+**Integrity note:** every finding reproduced live (no inference); no other lane's files
+touched; no fixture swept; no shared contract modified in this pass. Gate 0 audit-only
+PR — no runtime code changed, so the standard gates (typecheck/tests/build) are expected
+green; the only risk is markdown linting, reviewed by eye.
+
+---
+
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
 **Selection logic:** QA/security lane standing duties (batteries + hygiene) +
