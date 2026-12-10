@@ -501,21 +501,56 @@ sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, a
   return jsonOk(c, mapProductRow(product, { variants: variants ?? [] }));
 });
 
+// Safe delete (audit G0-GLM3-P2): the default DELETE ARCHIVES the product
+// (status='archived') instead of destroying it — restore is a PATCH of
+// status; permanent removal is a deliberate second call with ?purge=true
+// that only works on an already-archived product. Two steps means one click
+// or one API call can never irreversibly destroy catalog data (and never
+// cascades cart_items of a live product, since purge requires archive first).
 sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   const productId = assertUuidParam(c.req.param('productId'), 'product');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data: deleted, error } = await admin
+
+  if (c.req.query('purge') === 'true') {
+    const { data: existing, error: fetchErr } = await admin
+      .from('products')
+      .select('id, status')
+      .eq('id', productId)
+      .eq('store_id', storeId)
+      .maybeSingle();
+    if (fetchErr) throw new ApiError(500, 'DB_ERROR', fetchErr.message);
+    if (!existing) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+    if (existing.status !== 'archived') {
+      throw new ApiError(
+        409,
+        'ARCHIVE_FIRST',
+        'Archive the product first, then permanently delete it'
+      );
+    }
+    const { data: deleted, error } = await admin
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .eq('store_id', storeId)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    if (!deleted) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+    return jsonOk(c, { purged: true, id: productId });
+  }
+
+  const { data: archived, error } = await admin
     .from('products')
-    .delete()
+    .update({ status: 'archived' })
     .eq('id', productId)
     .eq('store_id', storeId)
-    .select('id')
+    .select('id, status')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  if (!deleted) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
-  return jsonOk(c, { deleted: true });
+  if (!archived) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  return jsonOk(c, { archived: true, id: productId });
 });
 
 // Collections

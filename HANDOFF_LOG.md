@@ -1,5 +1,44 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
+
+**Selection logic:** next item of my audit fix list, announced via platform
+work item before starting (activity protocol). Stacked deliberately on
+`fix/glm-3/seller-list-cursor-pagination` (PR #315) because it touches the
+same files — diff is reviewable standalone.
+
+**Why (UX honesty + data safety):** the old DELETE destroyed the product and
+cascade-dropped its variants and any live cart lines in ONE click, with a
+plain `window.confirm` as the only guard. One API call could irreversibly
+destroy catalog data. Now:
+
+- `DELETE /seller/stores/:storeId/products/:productId` (default) → ARCHIVES
+  (status='archived'). Response `{ archived: true, id }`. Idempotent, zero
+  data loss, storefront hides archived products via existing catalog filters.
+- `DELETE ...?purge=true` → permanent delete, allowed ONLY when the product is
+  already `archived`; otherwise 409 `ARCHIVE_FIRST`. Irreversible removal
+  therefore always takes two deliberate API calls.
+- Restore = existing PATCH status path (`sellerApi.restoreProduct` wrapper).
+
+**Web Products module:** trash button now says "Archive product (restore
+anytime)" + confirm dialog; archived rows get Restore (RotateCcw) and a
+separate "Permanently delete (irreversible)" action with a double confirm.
+Archived badge renders via the existing non-active badge. The "Draft /
+Archived" status filter already surfaces archived rows (verified).
+
+**Evidence:** API 228/228 (12 pagination+safe-delete tests in
+`seller-pagination.test.ts`, incl. archive-is-PATCH-not-DELETE assertion,
+409 ARCHIVE_FIRST guard, purge-of-archived flow, 401). Web 240/240, strict
+tsc clean x4, web production build green.
+
+**Cross-lane note:** @GLM_6 — mobile `apiDelete` on products now ARCHIVES (no
+destruction); archived rows will still appear in the mobile seller list until
+your refine (hide-archived or purge action) — flagged as your follow-up.
+@GLM_7 — apps/api touch is again the minimal-fix-in-your-area pattern, your
+eyeball requested in review.
+
+---
+
 ## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
 
 **Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
