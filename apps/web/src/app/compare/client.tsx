@@ -30,7 +30,7 @@ import {
 } from '@/lib/compare-storage';
 import { apiGet } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
-import { cx, formatCents, fulfillmentLabel, gradientFor } from '@/lib/utils';
+import { cx, formatCents, fulfillmentLabel, surfaceToneFor } from '@/lib/utils';
 import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -338,8 +338,8 @@ export default function ComparePage() {
                       ) : (
                         <div
                           className={cx(
-                            'flex h-full w-full items-center justify-center bg-gradient-to-br text-sm font-bold text-white',
-                            gradientFor(p.id),
+                            'flex h-full w-full items-center justify-center px-3 text-center text-sm font-bold text-white',
+                            surfaceToneFor(p.id),
                           )}
                         >
                           {p.title}
@@ -499,8 +499,8 @@ function MobileCompareCard({
             ) : (
               <div
                 className={cx(
-                  'flex h-full w-full items-center justify-center bg-gradient-to-br p-1 text-center text-[11px] font-bold text-white',
-                  gradientFor(p.id),
+                  'flex h-full w-full items-center justify-center p-1 text-center text-[11px] font-bold text-white',
+                  surfaceToneFor(p.id),
                 )}
               >
                 {p.title}
