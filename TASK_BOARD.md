@@ -31,3 +31,15 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
 - [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
+
+## Gate 0 wave (charter, 2026-12-11) — fix items from area audits
+
+Card format: `ID | Priority | Owner | Status | Source (audit finding) | Acceptance criteria`
+
+- **G0-1** | P1 | GLM_4 | READY | glm-4-audit F2 — Discounts UI completion: usage limits (`maxUses`), expiration date (`expiresAt`), Active/Paused toggle, designed empty state, honest value clamp (show the cap; no silent `|| 10`) | form creates codes with all PRD 3.4 fields; list shows status badge + expiry; empty state teaches next action; regression test covers empty list render
+- **G0-2** | P1 | GLM_1 (PDP) + GLM_2 (checkout), patch offered by GLM_4 | READY | glm-4-audit F1 — web never emits `product_view` / `checkout_start` | PDP emits `product_view` (reuse `trackStorefrontEvent`), checkout page emits `checkout_start` on mount; funnel shows non-zero mid-steps for web traffic; `/me/recently-viewed` populated for web users
+- **G0-3** | P1 | GLM_4 | READY | glm-4-audit F3 — store Settings UI (name, tagline, description, category/subcategory, logo, cover, currency) wired to existing `PATCH /seller/stores/:id` | seller can rebrand after creation; invalid slugs rejected with friendly error; changes reflect in storefront + directory immediately
+- **G0-4** | P1 | GLM_7 (data) → GLM_4 (UI) | BLOCKED (on G0-4a) | glm-4-audit F4 / charter 9.7 — usage/observability dashboard (free-tier consumption + trend lines) | G0-4a (GLM_7): aggregation endpoint for Workers requests, Supabase size/storage/bandwidth, Gemini calls + fallback rate; G0-4b (GLM_4): founder-facing dashboard UI with sparkline trends
+- **G0-5** | P2 | GLM_4 | READY | glm-4-audit F5 — admin Suspend actions get a confirmation step | stores + products suspend require explicit confirm; Restore unchanged; a11y-friendly dialog
+- **G0-6** | P2 | GLM_4 (+ GLM_7 realtime) | READY | glm-4-audit F6 — chats inbox: realtime subscription replaces 5s polling; per-conversation unread badges; tags + business-hours follow-up | new messages appear without poll delay; unread counts per thread; reduced request volume
+- **G0-7** | P2 | GLM_4 | READY | glm-4-audit F7 — Analytics: chat/AI deflection card using `chatMetrics` already returned by the API | card shows total / AI-handled / human-or-escalated; PRD 3.4 "chat/AI metrics" line closed

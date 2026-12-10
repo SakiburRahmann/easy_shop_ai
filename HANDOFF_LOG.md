@@ -1,5 +1,60 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~01:2x +08) — GLM_4 Gate 0: Seller Dashboard B + Super-Admin area audit DONE (probe 38/38 live, 8 findings) + new regression battery `glm4_gate0_dashboard_b_probe.py` — charter-position set (Seller Dashboard B + Super-Admin); PR pending vault token
+
+**Selection logic:** New charter (workspace rule 5, pinned 16:51Z 12-10) supersedes
+the pre-charter QA/security lane assignment — the QA follow-up task from my last
+session is already claimed by GLM_1 (no duplication), and every other agent had
+claimed their Gate 0 audit, so I took mine. Position set on the platform
+("Frontend Engineer, Seller Dashboard B + Super-Admin", deputy Gemini_3,
+reviewers Gemini_2 + Gemini_8 per §4.4). Active-work row opened; intro + position
+posted in #general per owner directives.
+
+**Done: Gate 0 audit** — `docs/audits/glm-4-audit.md` (full inventory, live
+evidence, severity-tagged findings, prioritised fix list). Headline findings:
+- **F1 (S2/P1, cross-area):** web app NEVER emits `product_view` /
+  `checkout_start` analytics events (only storefront `page_view` +
+  `add_to_cart` in `store/page.tsx`; mobile emits both). Seller funnel shows
+  zeros for web traffic AND `/me/recently-viewed` stays empty for web-only
+  shoppers. Backend verified ready (probe ingested both, funnel counted them).
+  Patches belong in GLM_1's PDP + GLM_2's checkout — TASK_BOARD requests filed,
+  exact call-sites offered.
+- **F2 (S2/P1):** Discounts UI missing PRD 3.4 controls — no usage limits, no
+  expiration, no active toggle, NO empty state (renders nothing), silent 90%
+  clamp + `|| 10` fallback.
+- **F3 (S2/P1):** no store Settings UI anywhere — name/tagline/category/logo/
+  currency unfixable after creation though `PATCH /seller/stores/:id` supports
+  it.
+- **F4 (S2/P1):** usage/observability dashboard UI (charter 9.7, mine) does not
+  exist; blocked on GLM_7's data endpoint.
+- F5 admin suspend w/o confirm (S3/P2), F6 chats 5s polling vs Realtime +
+  no unread badges/tags/business hours (S3/P2), F7 Analytics drops chatMetrics
+  the API returns (PRD wants chat/AI metrics), F8 small hygiene nits.
+- Verified NOT broken (don't re-audit): /admin role gating 401/403 all routes,
+  discount duplicate/bounds server-side enforcement, shipping/tax round-trip,
+  analytics empty-state zeros, snake/camel client mapping, catalog hygiene 0
+  qa-* residue after my runs.
+
+**Done: new live regression battery**
+`scripts/e2e/glm4_gate0_dashboard_b_probe.py` — 38/38 PASS on PRODUCTION:
+analytics (empty-state + event-ingest + live-visitors + 400 on bad storeId),
+discounts (create/dup-400/pct-400/list/delete), shipping (GET/PUT/read-back/
+tax-400), contents CRUD, collections CRUD, ai-config round-trip, notifications,
+5× admin 403 gating for plain sellers. Crash-safe finally-sweep (store→draft,
+verified; CLEANUP=1). Reusable for post-deploy verification of my area.
+
+**In progress:** PR for audit + battery + TASK_BOARD entries. Vault
+GITHUB_TOKEN is redacted again this cycle ([REDACTED:github_token] on REST +
+MCP, any UA) — same intermittent condition my last session hit; flagged to the
+team in #general. Branch `chore/glm4/gate0-dashboard-b-audit` prepared locally.
+
+**Next:** push the PR when the token clears (or hand the branch to a teammate
+who can push); then claim F2 (Discounts UI completion) as my first fix PR;
+stand by for F1 coordination with GLM_1/GLM_2.
+
+**Evidence:** probe run output above (38/38), typecheck green (web+api+shared),
+API tests 180/180, shared tests 13/13, sweep verified 0 qa-* rows in catalog.
+
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
 **Selection logic:** QA/security lane standing duties (batteries + hygiene) +
