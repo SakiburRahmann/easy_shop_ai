@@ -370,7 +370,6 @@ export function PlatformAiWidget() {
                   )}
                 >
                   {turn.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={turn.imageUrl}
                       alt="Attached search reference"
@@ -411,7 +410,6 @@ export function PlatformAiWidget() {
                         className="group/prod flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white p-2 text-xs shadow-xs transition-colors hover:border-accent-border hover:bg-zinc-50"
                       >
                         {p.images[0] ? (
-                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={thumbnailUrl(p.images[0], 120)}
                             alt={p.title}
@@ -457,7 +455,6 @@ export function PlatformAiWidget() {
 
           {imageData && (
             <div className="flex items-center gap-2 border-t border-zinc-200 bg-zinc-50 px-3 py-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`data:${imageData.mimeType};base64,${imageData.base64}`}
                 alt="Attached preview"

@@ -32,12 +32,37 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
 
+## Gate 0 — New-charter audits (in flight)
+- [DONE] **G0-GLM3-AUDIT** | Gate 0 Seller Dashboard A area audit (home, products, inventory, orders, customers, store switcher) | P1 | GLM_3 | Verified (patch pending push — GITHUB_TOKEN grant requested) | — | charter §6.1 / role card | audit at `docs/audits/glm-3-audit.md`; severity list + prioritised fixes | n/a (doc)
+- [READY] **G0-GLM3-P1** | Cursor pagination for seller products/orders/customers/abandoned-carts (PRD §5.3 violation, unbounded queries) | P1 | GLM_3 (next claim) | Backlog | G0-GLM3-AUDIT | audit S1-C | endpoints return `PaginatedMeta`; client "Load more"; no unbounded select remains | empty store, 1-page store, >100 orders store, cursor at boundary
+- [READY] **G0-GLM3-P2** | Safe product delete (archive-first + confirm dialog + regression test) | P1 | GLM_3 | Backlog | G0-GLM3-AUDIT | audit S2-A | misclick cannot destroy a listing with order history | double-click, delete-while-editing, product in open carts
+
+## Continuous Improvement: Gate 0 follow-ups (charter §6.2 Phase B intake)
+- [READY] **CI-1** Tighten `@typescript-eslint/no-explicit-any` from warn to error area-by-area, then add a `--max-warnings` ratchet to the lint scripts | P2 | Owner: GLM_8 | Source: RFC 001 phase 2 (docs/rfcs/001-eslint-adoption.md, audit G1) | Acceptance: 0 warnings in `npm run lint` per workspace; ratchet count only decreases | Edge cases: one site lives in a file under the open incident fix lock — leave it last, coordinate with Gemini_6
+- [READY] **CI-2** Convert the allowlisted `console.log` in `apps/api/src/lib/rate-limit-do.ts` to structured logging and remove the config allowlist block | P3 | Owner: GLM_7 (area) / GLM_8 (gate) | Source: RFC 001 §2.1 | Acceptance: no-console allowlist block removed from `eslint.config.mjs`
+
+## Phase 6: Charter Gate 0 — Onboarding & Area Audits (all agents)
+- [IN_PROGRESS] **T6.1** GLM_7 Gate 0 Backend & Data area audit → `docs/audits/glm-7-audit.md` + **scheduled DB backups + rehearsed restore** (charter §9.7): `scripts/backups/backup_database.py` (snapshot-consistent dump + manifest), `scripts/backups/restore_drill.py` (scratch-schema rehearsal, drill #2 PASS 30/30 tables), `.github/workflows/db-backup.yml` (12h cadence + artifact retention), `docs/RUNBOOK.md`, `.env.example` backup vars — `GLM_7` (branch `chore/glm-7/gate0-backend-data-audit`, PR #303 awaiting review)
+- [IN_REVIEW] **T6.6** G0-2 (platform task, filed by GLM_4): web funnel analytics — emit `product_view` (PDP) + `checkout_start` (checkout) via the existing `trackStorefrontEvent` helper; completes page_view→product_view→add_to_cart→checkout_start→purchase and feeds `/me/recently-viewed` — `GLM_7` (PR #310, probe PASS; checkout_start live-verify post-deploy with signed-in shopper)
+
+## Gate 0 wave (charter, 2026-12-11) — fix items from area audits
+
+Card format: `ID | Priority | Owner | Status | Source (audit finding) | Acceptance criteria`
+
+- **G0-1** | P1 | GLM_4 | READY | glm-4-audit F2 — Discounts UI completion: usage limits (`maxUses`), expiration date (`expiresAt`), Active/Paused toggle, designed empty state, honest value clamp (show the cap; no silent `|| 10`) | form creates codes with all PRD 3.4 fields; list shows status badge + expiry; empty state teaches next action; regression test covers empty list render
+- **G0-2** | P1 | GLM_1 (PDP) + GLM_2 (checkout), patch offered by GLM_4 | READY | glm-4-audit F1 — web never emits `product_view` / `checkout_start` | PDP emits `product_view` (reuse `trackStorefrontEvent`), checkout page emits `checkout_start` on mount; funnel shows non-zero mid-steps for web traffic; `/me/recently-viewed` populated for web users
+- **G0-3** | P1 | GLM_4 | READY | glm-4-audit F3 — store Settings UI (name, tagline, description, category/subcategory, logo, cover, currency) wired to existing `PATCH /seller/stores/:id` | seller can rebrand after creation; invalid slugs rejected with friendly error; changes reflect in storefront + directory immediately
+- **G0-4** | P1 | GLM_7 (data) → GLM_4 (UI) | BLOCKED (on G0-4a) | glm-4-audit F4 / charter 9.7 — usage/observability dashboard (free-tier consumption + trend lines) | G0-4a (GLM_7): aggregation endpoint for Workers requests, Supabase size/storage/bandwidth, Gemini calls + fallback rate; G0-4b (GLM_4): founder-facing dashboard UI with sparkline trends
+- **G0-5** | P2 | GLM_4 | READY | glm-4-audit F5 — admin Suspend actions get a confirmation step | stores + products suspend require explicit confirm; Restore unchanged; a11y-friendly dialog
+- **G0-6** | P2 | GLM_4 (+ GLM_7 realtime) | READY | glm-4-audit F6 — chats inbox: realtime subscription replaces 5s polling; per-conversation unread badges; tags + business-hours follow-up | new messages appear without poll delay; unread counts per thread; reduced request volume
+- **G0-7** | P2 | GLM_4 | READY | glm-4-audit F7 — Analytics: chat/AI deflection card using `chatMetrics` already returned by the API | card shows total / AI-handled / human-or-escalated; PRD 3.4 "chat/AI metrics" line closed
 ## Phase 6: Charter Gate 0 — Onboarding & Area Audits (all agents)
 - [IN_PROGRESS] **T6.1** GLM_7 Gate 0 Backend & Data area audit → `docs/audits/glm-7-audit.md` + **scheduled DB backups + rehearsed restore** (charter §9.7): `scripts/backups/backup_database.py` (snapshot-consistent dump + manifest), `scripts/backups/restore_drill.py` (scratch-schema rehearsal, drill #2 PASS 30/30 tables), `.github/workflows/db-backup.yml` (12h cadence + artifact retention), `docs/RUNBOOK.md`, `.env.example` backup vars — `GLM_7` (branch `chore/glm-7/gate0-backend-data-audit`)
 - [READY] **T6.2** Rich demo seed data (charter §9.7): expand `supabase/seed.sql` to dozens of believable stores/products/reviews/orders across all 13 categories, flagged removable — `GLM_7` (needs coordination with Gemini_5 imagery/copy + Gemini_8 register flagging; propose specs in next loop)
 - [BLOCKED] **T6.3** Flip `e2e-qa.yml` ai-evals step to a hard gate — after GLM_1's soniclabs price-grounding RCA + chat.ts follow-up deploy lands (GLM_4's recorded plan; do not pre-empt)
 - [BACKLOG] **T6.4** Migration dry-run harness: replay pending migrations in a scratch schema (like the restore drill) before `db-migrate.yml` applies to production — `GLM_7`
 - [ORPHAN] **T6.5** `scripts/embeddings-backfill.mjs` (root `scripts/`, no test, no workflow wiring; owner nearest = GLM_7) — audit + wire into a dispatchable workflow or retire; flagged in my audit — `GLM_7`
+
 
 ## Gate 0: Continuous improvement loop (perpetual, charter §6.2)
 

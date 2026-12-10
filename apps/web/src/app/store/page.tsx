@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Check, MessageSquare, Store as StoreIcon, X } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
-import { createDefaultAst } from '@easyshop/shared';
+import { createDefaultAst, getPageBySlug } from '@easyshop/shared';
 import { parseStorePath } from '@/lib/pages-routing';
 import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
@@ -15,7 +15,8 @@ import {
   trackStorefrontEvent,
   type StorefrontPayload,
 } from '@/lib/studio-api';
-import { buildStorefrontAddToCartPlan, resolveStoreAiMeta } from '@/lib/storefront-helpers';
+import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, resolveStoreAiMeta } from '@/lib/storefront-helpers';
+import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 
 /**
@@ -103,10 +104,64 @@ function StorefrontViewInner() {
     return () => clearTimeout(timer);
   }, [cartNotice]);
 
-  useEffect(() => {
-    if (!data?.store?.name) return;
-    document.title = `${data.store.name} — Storefront | EasyShop AI`;
-  }, [data?.store?.name]);
+  const ast = data
+    ? data.website?.ast ||
+      data.website?.publishedAst ||
+      data.website?.draftAst ||
+      createDefaultAst({
+        storeName: data.store.name,
+        tagline: data.store.tagline,
+        templateId: data.website?.templateId,
+        heroImageUrl: data.store.coverUrl ?? undefined,
+      })
+    : null;
+
+  const activeAstPage = ast ? getPageBySlug(ast, activePageSlug) : null;
+  const isHomeSubpage = !activePageSlug || activePageSlug === 'home';
+  const seoTitle = data?.store
+    ? isHomeSubpage
+      ? data.store.seoTitle?.trim() || `${data.store.name} — Storefront | EasyShop AI`
+      : `${activeAstPage?.title || activePageSlug} — ${data.store.name} | EasyShop AI`
+    : !loading && (error || !data)
+      ? 'Storefront Unavailable — EasyShop AI'
+      : undefined;
+  const seoDescription = data?.store
+    ? (isHomeSubpage
+        ? data.store.seoDescription?.trim() || data.store.tagline?.trim()
+        : activeAstPage?.seo?.description?.trim() || data.store.seoDescription?.trim() || data.store.tagline?.trim()) ||
+      'Explore products, live Store AI chat, and curated collections.'
+    : undefined;
+  const canonicalPath = data?.store
+    ? isHomeSubpage
+      ? `/store/${encodeURIComponent(data.store.slug)}`
+      : `/store/${encodeURIComponent(data.store.slug)}/${encodeURIComponent(activePageSlug)}`
+    : undefined;
+  const storeFaqItems = ast ? extractStorefrontFaqItems(ast, activePageSlug) : [];
+  const storeJsonLd = data?.store
+    ? buildStoreJsonLd({
+        slug: data.store.slug,
+        name: data.store.name,
+        description: seoDescription,
+        tagline: data.store.tagline,
+        ogImage: data.store.ogImageUrl || data.store.coverUrl,
+        coverUrl: data.store.coverUrl,
+        ratingAvg: data.store.ratingAvg,
+        ratingCount: data.store.ratingCount,
+        pageSlug: activePageSlug,
+        pageTitle: activeAstPage?.title,
+        origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        faqItems: storeFaqItems,
+      })
+    : null;
+
+  useSeoHead({
+    title: seoTitle,
+    description: seoDescription,
+    canonicalPath,
+    robots: !loading && (error || !data) ? 'noindex, follow' : undefined,
+    jsonLd: storeJsonLd,
+    jsonLdId: 'easyshop-jsonld',
+  });
 
   if (loading) {
     return (
@@ -144,16 +199,7 @@ function StorefrontViewInner() {
     );
   }
 
-  const ast =
-    data.website?.ast ||
-    data.website?.publishedAst ||
-    data.website?.draftAst ||
-    createDefaultAst({
-      storeName: data.store.name,
-      tagline: data.store.tagline,
-      templateId: data.website?.templateId,
-      heroImageUrl: data.store.coverUrl ?? undefined,
-    });
+  const resolvedAst = ast!;
 
   const aiMeta = resolveStoreAiMeta(data);
 
@@ -221,7 +267,7 @@ function StorefrontViewInner() {
 
       <StorefrontRenderer
         store={data.store}
-        ast={ast}
+        ast={resolvedAst}
         products={data.products}
         collections={data.collections}
         reviews={data.reviews}
@@ -239,9 +285,9 @@ function StorefrontViewInner() {
           type="button"
           onClick={() => setChatOpen(true)}
           className={`fixed bottom-5 right-5 z-40 ${
-            ast.header.showChat ? 'hidden md:inline-flex' : 'inline-flex'
+            resolvedAst.header.showChat ? 'hidden md:inline-flex' : 'inline-flex'
           } items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer`}
-          style={{ backgroundColor: ast.theme.palette.accent }}
+          style={{ backgroundColor: resolvedAst.theme.palette.accent }}
         >
           <MessageSquare className="h-4 w-4" />
           <span>Chat with {aiMeta.personaName}</span>
@@ -253,7 +299,7 @@ function StorefrontViewInner() {
           store={data.store}
           products={data.products}
           personaName={aiMeta.personaName}
-          accentColor={ast.theme.palette.accent}
+          accentColor={resolvedAst.theme.palette.accent}
           isOpen={chatOpen}
           onClose={() => setChatOpen(false)}
           onAddToCart={handleAddToCart}

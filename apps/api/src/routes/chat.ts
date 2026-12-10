@@ -19,6 +19,7 @@ import {
   looksLikeRawJsonFragment,
   parseStructuredAiJson,
   sanitizePlainTextAiReply,
+  unwrapSchemaEchoReply,
   STORE_AI_EMPTY_REPLY_FALLBACK,
   STORE_AI_ERROR_REPLY,
 } from '../lib/ai-route-helpers.js';
@@ -382,7 +383,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       content: String(m.content),
     }));
 
-  let aiParsed = {
+  const aiParsed = {
     // Honest fallback (GLM_4 finding 2026-12-11): the old default claimed "I am
     // forwarding your question to the store owner" even in the empty-reply path
     // where NOTHING is forwarded and NO seller notification is sent — violating
@@ -426,6 +427,16 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         if (plain) {
           parsedRaw = { reply: plain } as Record<string, any>;
         }
+      } else {
+        // Schema-echo recovery (GLM_1 production RCA 2026-12-10): the fallback
+        // model sometimes fills the schema TEMPLATE — a valid JSON object whose
+        // real reply sits in `properties.reply`. The plain-text fallback above
+        // is skipped precisely because this parses, and both attempts then die
+        // the same way. The wrapped content is real and grounded — unwrap it.
+        const unwrapped = unwrapSchemaEchoReply(parsedRaw);
+        if (unwrapped) {
+          parsedRaw = unwrapped;
+        }
       }
       const candidate = (parsedRaw ?? {}) as Record<string, any>;
       if (
@@ -455,7 +466,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         requiresConfirmation: true,
       });
     }
-  } catch (err) {
+  } catch {
     // Owner directive 2026-12-07: an AI outage must not permanently stop the
     // conversation. Reply honestly, notify the seller, and stay in AI mode —
     // the next customer message self-heals once the provider recovers. Only
