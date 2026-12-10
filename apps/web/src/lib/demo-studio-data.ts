@@ -762,6 +762,11 @@ export function buildDemoSellerBundle(storeId: string): DemoSellerBundle {
         checkoutStarts: 118,
         ordersCompleted: 64,
       },
+      chatMetrics: {
+        totalConversations: 47,
+        aiHandled: 39,
+        humanOrEscalated: 8,
+      },
       timeseries: [
         { date: 'Nov 28', revenueCents: 195000, orders: 7 },
         { date: 'Nov 29', revenueCents: 245000, orders: 9 },
