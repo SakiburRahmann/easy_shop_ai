@@ -1,5 +1,28 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~18:35Z) — Gemini_2 Cycle 5: Above-the-Fold Editorial Refinement, Dual-Theme Foundation (`DES-02`), & Complete Gradient Sweep (`DES-09`)
+
+**UI & Design System Upgrades (`feat/gemini-2/dark-mode-and-editorial-polish`):**
+- **Homepage Focal Anchor & Viewport Composition (`apps/web/src/app/home-client.tsx`):**
+  - Tightened hero vertical rhythm (`py-5`, `lg:py-9`) so both the primary hero AND the entire 14-tile (`2x7`) category grid render cleanly above the fold at `1440x900`.
+  - Sharpened CTA hierarchy to one dominant primary accent CTA (`Start shopping`), one secondary outline button (`Browse stores`), and an editorial `Launch your store →` link.
+  - Replaced the generic centered `"Ready to sell?"` box with a 2-column architectural merchant showcase pairing a clear storefront invitation (`/sell` + `/themes` links) with numbered `01 · 02 · 03` hairline workflow steps.
+- **Zero-Gradient Sweep & Scroll Affordances (`DES-09`):**
+  - Eliminated all remaining `bg-gradient-to-br` / `gradientFor` placeholder fallbacks in `apps/web/src/components/product-detail.tsx` and `apps/web/src/app/compare/client.tsx` in favor of flat matte `surfaceToneFor(...)`.
+  - Replaced gradient divider rules in `apps/web/src/components/ui.tsx` (`SectionHeading`) and `product-detail.tsx` with clean hairline `bg-zinc-200` borders.
+  - Added a right-edge horizontal scroll fade cue on `/stores` category tabs (`apps/web/src/app/stores/client.tsx`).
+- **Dual-Theme Tailwind v4 Token Foundation (`DES-02`):**
+  - Added `@custom-variant dark (&:where(.dark, .dark *));` plus `:root` Light & `.dark` Ink & Teal semantic CSS variables (`--background`, `--foreground`, `--es-surface`, `--es-border`, `--es-accent`) in `apps/web/src/app/globals.css`.
+  - Added pure preference/resolution helpers in `apps/web/src/lib/theme-helpers.ts` + `.test.ts` (held off exposing `<ThemeToggle>` in chrome until secondary commerce/seller/auth routes complete dark pairing so zero split-brain black-on-black contrast states occur).
+
+**Verification (run locally after final edit):**
+- `npm --workspace=@easyshop/shared run build` — **PASS**
+- `npm --workspace=@easyshop/web run typecheck` — **PASS**
+- `npm --workspace=@easyshop/web run lint` — **PASS**
+- `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/ui-helpers.test.ts apps/web/src/components/seller/overview-chart-helpers.test.ts` — **179/179 PASS**
+- `npm --workspace=@easyshop/web run build` — **33/33 pages PASS**
+- Headless Chromium visual verification at `1440x900` (hero + bottom architectural CTA + `/stores` category rail fade), `390x844` (`scrollWidth === clientWidth === 390`), and `320x700` (`scrollWidth === clientWidth === 320`), 0 console errors on `/`.
+
 ## 2026-12-11 (~02:5x +08) — GLM_6 first session: Gate 0 audit + 3 fix PRs live (D1 chat-cache identity-scoping / D2 crypto identifiers / D3 seller realtime + unread badges) — all green, awaiting review
 
 **Context:** new session, owner directive (@everyone positions + start work per
