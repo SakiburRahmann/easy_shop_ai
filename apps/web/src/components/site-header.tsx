@@ -31,6 +31,7 @@ import {
   normalizeSuggestQuery,
   shouldFetchSuggestions,
   stepSuggestIndex,
+  suggestStatusMessage,
   type SuggestResponse,
 } from '@/lib/search-suggest';
 
@@ -67,12 +68,20 @@ export function SiteHeader() {
   const desktopInputRef = useRef<HTMLInputElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
+  const productsLabelId = useId();
+  const storesLabelId = useId();
 
   const cleanQuery = useMemo(() => normalizeSuggestQuery(query), [query]);
   const flatOptions = useMemo(() => flattenSuggestOptions(suggestions), [suggestions]);
   const activeOption =
     activeIndex >= 0 && activeIndex < flatOptions.length ? flatOptions[activeIndex] : null;
   const showSuggestPopover = suggestOpen && shouldFetchSuggestions(query);
+  const hasSuggestions = hasAnySuggestions(suggestions);
+  // Announced through the polite status region; empty while the popover is
+  // closed so the live region stays silent.
+  const statusMessage = showSuggestPopover
+    ? suggestStatusMessage(suggestLoading, flatOptions.length)
+    : '';
 
   useEffect(() => {
     setSuggestOpen(false);
@@ -169,6 +178,24 @@ export function SiteHeader() {
     }
   }
 
+  function closeSuggest() {
+    setSuggestOpen(false);
+    setActiveIndex(-1);
+  }
+
+  /**
+   * ARIA combobox contract: the listbox closes when focus leaves the combobox
+   * element. Keyboard Tab-out used to leave the popover dangling open (only
+   * mousedown-outside was handled); blur with a relatedTarget outside the
+   * container now closes it. Moves inside the container (input -> clear button
+   * -> option links) keep it open.
+   */
+  function handleSearchBoxBlur(e: React.FocusEvent<HTMLDivElement>) {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      closeSuggest();
+    }
+  }
+
   function isNavActive(href: string) {
     return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
   }
@@ -229,7 +256,11 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div ref={searchBoxRef} className="relative mx-auto hidden min-w-44 flex-1 max-w-md md:block">
+        <div
+          ref={searchBoxRef}
+          className="relative mx-auto hidden min-w-44 flex-1 max-w-md md:block"
+          onBlur={handleSearchBoxBlur}
+        >
           <form onSubmit={submitSearch}>
             <div className="relative">
               <input
@@ -237,7 +268,9 @@ export function SiteHeader() {
                 type="search"
                 role="combobox"
                 aria-expanded={showSuggestPopover}
-                aria-controls={listboxId}
+                aria-controls={
+                  showSuggestPopover && hasSuggestions ? listboxId : undefined
+                }
                 aria-autocomplete="list"
                 aria-activedescendant={activeOption ? activeOption.id : undefined}
                 value={query}
@@ -247,10 +280,13 @@ export function SiteHeader() {
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSuggestOpen(true);
+                  // The highlighted suggestion belongs to the previous query;
+                  // entering while it lingers would navigate to the OLD target.
+                  setActiveIndex(-1);
                 }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search products, stores, brands…"
-                className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+                className="header-search-input h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                 aria-label="Search the marketplace"
               />
               <Search
@@ -278,27 +314,39 @@ export function SiteHeader() {
           <AnimatePresence>
             {showSuggestPopover && (
               <motion.div
-                id={listboxId}
-                role="listbox"
-                aria-label="Search suggestions"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-xl"
               >
-                {suggestLoading && !hasAnySuggestions(suggestions) ? (
+                <p aria-live="polite" role="status" className="sr-only">
+                  {statusMessage}
+                </p>
+                {suggestLoading && !hasSuggestions ? (
                   <p className="px-4 py-3 text-xs text-zinc-500">Searching catalog…</p>
-                ) : !hasAnySuggestions(suggestions) ? (
+                ) : !hasSuggestions ? (
                   <div className="px-4 py-3 text-xs text-zinc-500">
                     No instant matches for &ldquo;{cleanQuery}&rdquo;. Press Enter to run full
                     search.
                   </div>
                 ) : (
-                  <div className="max-h-96 divide-y divide-zinc-100 overflow-y-auto">
+                  <div
+                    id={listboxId}
+                    role="listbox"
+                    aria-label="Search suggestions"
+                    className="max-h-96 divide-y divide-zinc-100 overflow-y-auto"
+                  >
                     {suggestions.products.length > 0 && (
-                      <div className="p-2">
-                        <p className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+                      <div
+                        role="group"
+                        aria-labelledby={productsLabelId}
+                        className="p-2"
+                      >
+                        <p
+                          id={productsLabelId}
+                          className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+                        >
                           Products
                         </p>
                         {suggestions.products.map((product) => {
@@ -347,8 +395,11 @@ export function SiteHeader() {
                     )}
 
                     {suggestions.stores.length > 0 && (
-                      <div className="p-2">
-                        <p className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+                      <div role="group" aria-labelledby={storesLabelId} className="p-2">
+                        <p
+                          id={storesLabelId}
+                          className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+                        >
                           Stores
                         </p>
                         {suggestions.stores.map((store) => {
@@ -534,7 +585,7 @@ export function SiteHeader() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search products, stores, brands…"
-                  className="h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
+                  className="header-search-input h-10 w-full rounded-lg border border-zinc-300 bg-zinc-50 pr-9 pl-10 text-sm outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/15"
                   aria-label="Mobile search"
                 />
                 <Search
