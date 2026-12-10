@@ -11,6 +11,11 @@ import {
   validateCartLinesBeforeCheckout,
   validateShippingAddressFields,
 } from '../lib/cart-checkout-policy.js';
+import {
+  assertOrderBelongsToCustomer,
+  buildCustomerIdempotencyKeys,
+  scopeCheckoutIdempotencyKey,
+} from '../lib/checkout-security.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
@@ -42,12 +47,15 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
   const paymentMethod = body.paymentMethod ?? 'cod';
   const admin = createAdminClient(c.env);
 
-  // Idempotency replay
+  const scopedIdempotencyKey = scopeCheckoutIdempotencyKey(userId, body.idempotencyKey);
+  const candidateIdempotencyKeys = buildCustomerIdempotencyKeys(userId, body.idempotencyKey);
+
+  // Idempotency replay (strictly scoped to authenticated customer)
   const { data: existingOrders } = await admin
     .from('orders')
     .select('*, stores(name, slug)')
     .eq('customer_id', userId)
-    .eq('idempotency_key', body.idempotencyKey);
+    .in('idempotency_key', candidateIdempotencyKeys);
 
   if (existingOrders && existingOrders.length > 0) {
     const orderIds = existingOrders.map((o) => String(o.id));
@@ -196,7 +204,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
     const orderPayload = {
       store_id: storeId,
       customer_id: userId,
-      idempotency_key: body.idempotencyKey,
+      idempotency_key: scopedIdempotencyKey,
       status: 'confirmed',
       payment_method: paymentMethod,
       payment_status: paymentMethod === 'simulated_card' ? 'paid' : 'pending',
@@ -252,6 +260,20 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
         if (msg.includes('INSUFFICIENT_STOCK')) {
           throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
         }
+        if (msg.includes('IDEMPOTENCY_CONFLICT')) {
+          throw new ApiError(
+            409,
+            'IDEMPOTENCY_CONFLICT',
+            'This checkout request key conflicts with another order. Please retry with a fresh checkout.'
+          );
+        }
+        if (msg.includes('DISCOUNT_EXHAUSTED')) {
+          throw new ApiError(
+            409,
+            'DISCOUNT_EXHAUSTED',
+            'The promo code reached its usage limit before checkout completed. Remove it or try another code.'
+          );
+        }
         throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create order');
       }
       const result = (rpcResult ?? {}) as {
@@ -262,6 +284,7 @@ checkoutRoutes.post('/checkout', requireAuth, async (c) => {
       if (!result.order) {
         throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
       }
+      assertOrderBelongsToCustomer(result.order, userId);
       const mappedOrder = mapOrderRow(
         { ...result.order, stores: { name: batch.storeName, slug: batch.storeSlug } },
         result.items ?? []

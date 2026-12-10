@@ -3,6 +3,7 @@ import { z } from 'zod';
 export function isSafeHttpOrRelativeUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
   if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return false;
   if (trimmed.startsWith('/') || trimmed.startsWith('#')) return true;
   try {

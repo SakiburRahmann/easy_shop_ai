@@ -300,3 +300,186 @@ test('GET /orders rejects invalid ?status= filter cleanly with 400', async (t) =
   const body = (await res.json()) as { ok: boolean; error: { code: string } };
   assert.equal(body.error.code, 'INVALID_STATUS');
 });
+
+test('POST /checkout namespaces idempotency_key per customer and fails closed on foreign customer_id replay', async (t) => {
+  const OTHER_BUYER_ID = '99999999-9999-4999-8999-999999999999';
+  let capturedIdempotencyKey = '';
+
+  t.mock.method(globalThis, 'fetch', (async (input: unknown, init?: { method?: string; body?: string }): Promise<Response> => {
+    const url = String((input as { url?: string })?.url ?? input);
+    const p = new URL(url).pathname;
+    if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
+    if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
+    if (p.includes('/rest/v1/orders')) return jsonResponse([]);
+    if (p.includes('/rest/v1/carts')) return jsonResponse({ id: CART_ID, user_id: BUYER_ID, status: 'active' });
+    if (p.includes('/rest/v1/cart_items')) {
+      return jsonResponse([
+        {
+          id: 'ci-a',
+          cart_id: CART_ID,
+          store_id: STORE_A,
+          product_id: 'prod-a',
+          variant_id: null,
+          quantity: 1,
+          service_slot: null,
+          products: {
+            id: 'prod-a',
+            title: 'Digital Guide',
+            status: 'active',
+            fulfillment_type: 'digital',
+            track_inventory: false,
+            stock_qty: 999,
+            price_cents: 1500,
+            wholesale_tiers: [],
+            digital_file_url: 'https://cdn.example.com/secret-guide.pdf',
+          },
+          product_variants: null,
+          stores: { id: STORE_A, name: 'Store A', slug: 'store-a', owner_id: 'o1', status: 'active' },
+        },
+      ]);
+    }
+    if (p.includes('/rest/v1/shipping_profiles')) return jsonResponse(null);
+    if (p.includes('/rest/v1/rpc/create_store_order_atomic')) {
+      const parsedBody = JSON.parse(String(init?.body ?? '{}')) as { p_order?: { idempotency_key?: string } };
+      capturedIdempotencyKey = String(parsedBody.p_order?.idempotency_key ?? '');
+      return jsonResponse({
+        replayed: true,
+        order: {
+          id: ORDER_ID,
+          order_number: 'ES-261210-VICTIM',
+          customer_id: OTHER_BUYER_ID,
+          store_id: STORE_A,
+          status: 'confirmed',
+          payment_method: 'simulated_card',
+          payment_status: 'paid',
+          subtotal_cents: 1500,
+          discount_cents: 0,
+          shipping_cents: 0,
+          tax_cents: 0,
+          total_cents: 1500,
+          created_at: '2026-12-10T00:00:00Z',
+          updated_at: '2026-12-10T00:00:00Z',
+        },
+        items: [],
+      });
+    }
+    return jsonResponse([]);
+  }) as FetchLike);
+
+  const res = await app.request(
+    '/api/v1/checkout',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${AUTH_TOKEN}`,
+      },
+      body: JSON.stringify({
+        idempotencyKey: 'shared-guessable-key',
+        paymentMethod: 'simulated_card',
+      }),
+    },
+    TEST_ENV
+  );
+
+  assert.equal(capturedIdempotencyKey, `${BUYER_ID}:shared-guessable-key`);
+  assert.equal(res.status, 409);
+  const body = (await res.json()) as { ok: boolean; error: { code: string } };
+  assert.equal(body.ok, false);
+  assert.equal(body.error.code, 'IDEMPOTENCY_CONFLICT');
+});
+
+test('POST /checkout maps DISCOUNT_EXHAUSTED RPC error cleanly to 409', async (t) => {
+  t.mock.method(globalThis, 'fetch', (async (input: unknown): Promise<Response> => {
+    const url = String((input as { url?: string })?.url ?? input);
+    const p = new URL(url).pathname;
+    if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
+    if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
+    if (p.includes('/rest/v1/orders')) return jsonResponse([]);
+    if (p.includes('/rest/v1/carts')) return jsonResponse({ id: CART_ID, user_id: BUYER_ID, status: 'active' });
+    if (p.includes('/rest/v1/cart_items')) {
+      return jsonResponse([
+        {
+          id: 'ci-a',
+          cart_id: CART_ID,
+          store_id: STORE_A,
+          product_id: 'prod-a',
+          variant_id: null,
+          quantity: 1,
+          service_slot: null,
+          products: {
+            id: 'prod-a',
+            title: 'Digital Pack',
+            status: 'active',
+            fulfillment_type: 'digital',
+            track_inventory: false,
+            stock_qty: 999,
+            price_cents: 2500,
+            wholesale_tiers: [],
+          },
+          product_variants: null,
+          stores: { id: STORE_A, name: 'Store A', slug: 'store-a', owner_id: 'o1', status: 'active' },
+        },
+      ]);
+    }
+    if (p.includes('/rest/v1/shipping_profiles')) return jsonResponse(null);
+    if (p.includes('/rest/v1/discounts')) {
+      return jsonResponse({
+        id: 'dddddddd-1111-4111-8111-111111111111',
+        code: 'ONCEONLY',
+        type: 'percentage',
+        value: 20,
+        min_order_cents: 0,
+        max_uses: 1,
+        used_count: 0,
+        is_active: true,
+        expires_at: null,
+      });
+    }
+    if (p.includes('/rest/v1/rpc/create_store_order_atomic')) {
+      return jsonResponse({ message: 'DISCOUNT_EXHAUSTED: promo code is no longer available' }, 400);
+    }
+    return jsonResponse([]);
+  }) as FetchLike);
+
+  const res = await app.request(
+    '/api/v1/checkout',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${AUTH_TOKEN}`,
+      },
+      body: JSON.stringify({
+        idempotencyKey: 'idem-discount-race',
+        paymentMethod: 'simulated_card',
+        discountCodesByStore: { [STORE_A]: 'ONCEONLY' },
+      }),
+    },
+    TEST_ENV
+  );
+
+  assert.equal(res.status, 409);
+  const body = (await res.json()) as { ok: boolean; error: { code: string } };
+  assert.equal(body.error.code, 'DISCOUNT_EXHAUSTED');
+});
+
+test('CORS middleware honors runtime CORS_ORIGIN and CORS_ALLOWED_ORIGINS Worker bindings', async () => {
+  const envWithCustomOrigin = {
+    ...TEST_ENV,
+    CORS_ORIGIN: 'https://custom-brand.example.com',
+  };
+  const allowed = await app.request(
+    '/api/v1/health',
+    { headers: { Origin: 'https://custom-brand.example.com' } },
+    envWithCustomOrigin
+  );
+  assert.equal(allowed.headers.get('Access-Control-Allow-Origin'), 'https://custom-brand.example.com');
+
+  const blocked = await app.request(
+    '/api/v1/health',
+    { headers: { Origin: 'https://evil-attacker.example.com' } },
+    envWithCustomOrigin
+  );
+  assert.equal(blocked.headers.get('Access-Control-Allow-Origin'), null);
+});

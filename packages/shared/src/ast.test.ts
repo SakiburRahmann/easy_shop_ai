@@ -71,3 +71,7 @@ test('composable elements and element_canvas section pass PageBuilderASTSchema a
   });
   assert.equal(PageBuilderASTSchema.safeParse(ast).success, false);
 });
+
+test('isSafeHttpOrRelativeUrl rejects control characters in URLs', () => {
+  assert.equal(isSafeHttpOrRelativeUrl('/products\r\nLocation: https://evil.example'), false);
+});
