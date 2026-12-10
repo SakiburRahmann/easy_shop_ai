@@ -45,6 +45,7 @@
     "@expo/metro-config": {
       "glob": "^14.0.6",
       "minimatch": "^11.0.8"
-    }
+    },
+    "css-what": "^8.1.0"
   }
 }
