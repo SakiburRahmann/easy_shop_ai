@@ -539,3 +539,16 @@ html.js-motion [data-hero] {
 .tab-fade {
   animation: soft-fade 0.3s ease both;
 }
+
+/*
+ * Header search (combobox): Safari keeps rendering its native cancel "X" on
+ * type="search" inputs, which doubles with the accessible clear button the
+ * header provides. Hide it on the header inputs only — other type="search"
+ * fields (seller modules, storefront, stores directory) have no custom clear
+ * and keep the native affordance.
+ */
+.header-search-input::-webkit-search-cancel-button,
+.header-search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
