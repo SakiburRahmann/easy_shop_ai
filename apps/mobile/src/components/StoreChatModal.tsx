@@ -32,6 +32,7 @@ import {
   isRealtimeLive,
   resolveChatPollIntervalMs,
 } from '../lib/chat-polling';
+import { isNearChatBottom } from '../lib/chat-scroll';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
@@ -90,6 +91,9 @@ export function StoreChatModal({
   const [rtSubscribed, setRtSubscribed] = useState(false);
   const [connDegraded, setConnDegraded] = useState(false);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
+  // Audit D6: whether the reader is near the live tail (tracked on scroll —
+  // a ref, not state, so scroll events never re-render the modal).
+  const nearBottomRef = useRef(true);
 
   const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
 
@@ -163,11 +167,24 @@ export function StoreChatModal({
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
+    // Audit D6: follow the tail only while the reader is already near it.
+    // A customer scrolled up reading history is never yanked down by a
+    // background poll or an incoming message (they get the unread content on
+    // their next manual scroll — standard chat behavior).
+    if (!nearBottomRef.current) return;
     const timer = setTimeout(() => {
       listRef.current?.scrollToEnd({ animated: true });
     }, 80);
     return () => clearTimeout(timer);
   }, [visible, messages.length]);
+
+  const handleChatScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
+    nearBottomRef.current = isNearChatBottom({
+      offsetY: e.nativeEvent.contentOffset.y,
+      contentHeight: e.nativeEvent.contentSize.height,
+      viewportHeight: e.nativeEvent.layoutMeasurement.height,
+    });
+  }, []);
 
   useEffect(() => {
     if (!visible || !user || !conversation?.id) return;
@@ -382,7 +399,17 @@ export function StoreChatModal({
               data={messages}
               keyExtractor={(m) => m.id}
               contentContainerStyle={styles.msgList}
-              onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+              onContentSizeChange={() => {
+                // Audit D6: same near-bottom rule for re-measures — a row
+                // resize must not steal the reader's position either. The
+                // ref starts true, so the FIRST render still lands at the
+                // bottom of the freshly opened conversation.
+                if (nearBottomRef.current) {
+                  listRef.current?.scrollToEnd({ animated: false });
+                }
+              }}
+              onScroll={handleChatScroll}
+              scrollEventThrottle={100}
               ListEmptyComponent={
                 <View style={styles.emptyWrap}>
                   <View style={styles.emptyIcon}>
