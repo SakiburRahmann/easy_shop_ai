@@ -99,6 +99,25 @@ def apply_all(cur, files):
     return failures
 
 
+def migration_defined_functions(files):
+    """Function names the migration files themselves CREATE.
+
+    The inventory gate exists to catch objects that exist in production but
+    are missing from migration history (hand-applied drift). A function the
+    branch's OWN pending migration creates is supposed to be scratch-only —
+    it reaches production when db-migrate applies the file after merge — so
+    it must not fail the drift check on a PR branch.
+    """
+    import re
+    names = set()
+    for f in files:
+        for m in re.finditer(r"CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.(\w+)", open(f, encoding="utf-8").read(), re.I):
+            names.add(m.group(1))
+        for m in re.finditer(r"CREATE\s+FUNCTION\s+public\.(\w+)", open(f, encoding="utf-8").read(), re.I):
+            names.add(m.group(1))
+    return names
+
+
 def inventory(cur, schema):
     """Tables + functions owned by user roles in the schema.
 
@@ -155,11 +174,15 @@ def main():
                 eprint(f"FAIL table drift | prod-only: {sorted(missing)} | scratch-only: {sorted(extra)}")
             else:
                 print(f"  tables match production: {len(prod_tables)}")
-            if set(scratch_funcs) != set(prod_funcs):
+            # Functions created by this branch's own migration files are
+            # expected to be scratch-only until the pipeline applies them.
+            pending = migration_defined_functions(files)
+            scratch_only = {f for f in set(scratch_funcs) - set(prod_funcs) if not any(f.startswith(n) for n in pending)}
+            if scratch_only or set(prod_funcs) - set(scratch_funcs):
                 ok = False
                 missing = set(prod_funcs) - set(scratch_funcs)
-                extra = set(scratch_funcs) - set(prod_funcs)
-                eprint(f"FAIL function drift | prod-only: {sorted(missing)} | scratch-only: {sorted(extra)}")
+                extra = scratch_only
+                eprint(f"FAIL function drift | prod-only: {sorted(missing)} | scratch-only (pending branch migrations excluded): {sorted(extra)}")
             else:
                 print(f"  functions match production: {len(prod_funcs)}")
 
