@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Copy,
+  ExternalLink,
   Pencil,
   Plus,
+  Power,
+  RotateCcw,
   Search,
   Send,
   Tag,
@@ -16,12 +20,22 @@ import {
 } from 'lucide-react';
 import {
   BUSINESS_TAXONOMY,
+  isValidCategoryPair,
   type FulfillmentType,
   type OrderDTO,
   type ProductDTO,
   type StoreDTO,
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
+import {
+  buildStoreSettingsPatch,
+  countStoreSettingsChanges,
+  STORE_SETTINGS_LIMITS,
+  storeSettingsDraftFromStore,
+  validateStoreSettingsDraft,
+  type StoreSettingsDraft,
+  type StoreSettingsErrors,
+} from '@/lib/seller-studio-helpers';
 import { clampShippingProfile, formatTaxBpsPercent } from '@/lib/seller-studio-helpers';
 import {
   filterOrders,
@@ -1854,8 +1868,39 @@ export function CustomersLeadsModule({
 }
 
 // ============================================================================
-// 4. DISCOUNTS MODULE
+// 4b. DISCOUNTS MODULE (charter owner: GLM_4 — Seller Dashboard B)
 // ============================================================================
+function discountStatus(d: DiscountDTO): {
+  kind: 'active' | 'paused' | 'expired' | 'exhausted';
+  label: string;
+  badgeClass: string;
+} {
+  if (d.expiresAt && new Date(d.expiresAt).getTime() <= Date.now()) {
+    return {
+      kind: 'expired',
+      label: 'Expired',
+      badgeClass: 'bg-red-50 text-red-700 border border-red-200',
+    };
+  }
+  if (d.maxUses !== null && d.usedCount >= d.maxUses) {
+    return {
+      kind: 'exhausted',
+      label: 'Limit reached',
+      badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+    };
+  }
+  return d.isActive
+    ? { kind: 'active', label: 'Active', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200' }
+    : { kind: 'paused', label: 'Paused', badgeClass: 'bg-zinc-100 text-zinc-600 border border-zinc-200' };
+}
+
+function formatExpiry(iso: string | null): string {
+  if (!iso) return 'never';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'never';
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function DiscountsModule({
   store,
   discounts,
@@ -1871,28 +1916,52 @@ export function DiscountsModule({
   const [type, setType] = useState<'percentage' | 'fixed'>('percentage');
   const [value, setValue] = useState('15');
   const [minOrderDollars, setMinOrderDollars] = useState('50');
+  const [maxUses, setMaxUses] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (cleanCode.length < 2) {
-      setError('Discount code must be at least 2 characters.');
+      setError('Discount code must be at least 2 characters (letters, numbers, - or _).');
       return;
     }
-    const rawVal = Number(value) || 10;
+    const rawVal = Number(value);
+    if (!Number.isFinite(rawVal) || rawVal <= 0) {
+      setError('Enter a discount value greater than 0.');
+      return;
+    }
+    if (type === 'percentage' && rawVal > 100) {
+      setError('Percentage discounts are capped at 100%.');
+      return;
+    }
+    const trimmedMax = maxUses.trim();
+    const parsedMax = trimmedMax === '' ? null : Number(trimmedMax);
+    if (parsedMax !== null && (!Number.isInteger(parsedMax) || parsedMax <= 0)) {
+      setError('Usage limit must be a whole number greater than 0.');
+      return;
+    }
+    const expiresIso = expiresAt ? new Date(expiresAt).toISOString() : null;
+    if (expiresIso === null && expiresAt !== '') {
+      setError('Enter a valid expiry date.');
+      return;
+    }
     const payload = {
       code: cleanCode,
       description: description.trim() || `${cleanCode} store discount`,
       type,
-      value: type === 'fixed' ? Math.round(rawVal * 100) : Math.min(90, Math.round(rawVal)),
+      value: type === 'fixed' ? Math.round(rawVal * 100) : Math.round(rawVal),
       minOrderCents: Math.max(0, Math.round((Number(minOrderDollars) || 0) * 100)),
+      maxUses: parsedMax,
+      expiresAt: expiresIso,
       isActive: true,
     };
-    setError(null);
     setBusy(true);
     try {
       if (demoMode) {
@@ -1901,8 +1970,6 @@ export function DiscountsModule({
             id: `disc-${Date.now()}`,
             storeId: store.id,
             usedCount: 0,
-            maxUses: null,
-            expiresAt: null,
             createdAt: new Date().toISOString(),
             ...payload,
           },
@@ -1914,6 +1981,8 @@ export function DiscountsModule({
       }
       setCode('');
       setDescription('');
+      setMaxUses('');
+      setExpiresAt('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create discount code.');
     } finally {
@@ -1921,134 +1990,216 @@ export function DiscountsModule({
     }
   };
 
+  const toggleActive = async (d: DiscountDTO) => {
+    setError(null);
+    setBusyId(d.id);
+    try {
+      if (demoMode) {
+        onDiscountsChange(
+          discounts.map((item) => (item.id === d.id ? { ...item, isActive: !item.isActive } : item))
+        );
+      } else {
+        const updated = await sellerApi.updateDiscount(store.id, d.id, { isActive: !d.isActive });
+        onDiscountsChange(discounts.map((item) => (item.id === d.id ? updated : item)));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update discount code.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-stone-900">Discounts & Promo Codes</h2>
+        <h2 className="text-xl font-semibold text-stone-900">Discounts &amp; Promo Codes</h2>
         <p className="text-xs text-stone-500">
-          Verified codes apply server-side at checkout per store.
+          Verified codes apply server-side at checkout per store. Add a usage limit or expiry so
+          promos retire themselves.
         </p>
       </div>
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
           {error}
         </div>
       ) : null}
 
       <form
         onSubmit={handleCreate}
-        className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-5"
+        className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5"
       >
-        <input
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="CODE (e.g. SAVE20)"
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-mono uppercase"
-        />
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as 'percentage' | 'fixed')}
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
-        >
-          <option value="percentage">Percentage (%)</option>
-          <option value="fixed">Fixed Amount ({store.currency})</option>
-        </select>
-        <input
-          type="number"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={type === 'percentage' ? '15' : '10.00'}
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
-        />
-        <input
-          type="number"
-          value={minOrderDollars}
-          onChange={(e) => setMinOrderDollars(e.target.value)}
-          placeholder="Min order $"
-          className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-        >
-          <Tag className="h-3.5 w-3.5" />
-          <span>Create Code</span>
-        </button>
+        <div className="grid gap-3 sm:grid-cols-5">
+          <input
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="CODE (e.g. SAVE20)"
+            aria-label="Discount code"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-mono uppercase"
+          />
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value as 'percentage' | 'fixed')}
+            aria-label="Discount type"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          >
+            <option value="percentage">Percentage (%)</option>
+            <option value="fixed">Fixed Amount ({store.currency})</option>
+          </select>
+          <input
+            required
+            type="number"
+            min={1}
+            max={type === 'percentage' ? 100 : undefined}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={type === 'percentage' ? '15 (max 100)' : '10.00'}
+            aria-label="Discount value"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            value={minOrderDollars}
+            onChange={(e) => setMinOrderDollars(e.target.value)}
+            placeholder={`Min order (${store.currency})`}
+            aria-label="Minimum order amount"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+          <input
+            type="number"
+            value={maxUses}
+            onChange={(e) => setMaxUses(e.target.value)}
+            placeholder="Usage limit (optional)"
+            aria-label="Usage limit"
+            title="Leave empty for unlimited redemptions"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input
+            type="datetime-local"
+            value={expiresAt}
+            onChange={(e) => setExpiresAt(e.target.value)}
+            aria-label="Expiry date and time (optional)"
+            title="Leave empty for no expiry"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-700"
+          />
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Internal note (e.g. Weekend flash promo)"
+            aria-label="Discount description"
+            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+          />
+        </div>
+        <div className="flex items-center justify-end">
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            <span>{busy ? 'Creating...' : 'Create Code'}</span>
+          </button>
+        </div>
       </form>
 
-      <div className="grid gap-3">
-        {discounts.map((d) => (
-          <div
-            key={d.id}
-            className="flex items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
-          >
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
-                  {d.code}
-                </span>
-                <span className="text-xs font-medium text-stone-700">
-                  {d.type === 'percentage'
-                    ? `${d.value}% OFF`
-                    : `${formatMoneyCents(d.value, store.currency)} OFF`}
-                </span>
-                <span className="text-xs text-stone-500">
-                  • Min order {formatMoneyCents(d.minOrderCents, store.currency)} • Used {d.usedCount}×
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-stone-500">{d.description}</p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                aria-label={`Copy discount code ${d.code}`}
-                onClick={() => {
-                  if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                    void navigator.clipboard.writeText(d.code).catch(() => {});
-                  }
-                  setCopiedId(d.id);
-                  setTimeout(() => setCopiedId((cur) => (cur === d.id ? null : cur)), 1500);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+      {discounts.length === 0 ? (
+        <EmptyBox text="No discount codes yet. Create your first promo above — e.g. WELCOME10 for 10% off first orders, with a usage cap so it cannot run away." />
+      ) : (
+        <div className="grid gap-3">
+          {discounts.map((d) => {
+            const status = discountStatus(d);
+            const canToggle = status.kind !== 'expired';
+            return (
+              <div
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
               >
-                {copiedId === d.id ? (
-                  <>
-                    <Check className="h-3 w-3 text-emerald-600" aria-hidden />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" aria-hidden />
-                    <span>Copy</span>
-                  </>
-                )}
-              </button>
-              <button
-              type="button"
-              aria-label={`Delete discount ${d.code}`}
-              disabled={busy}
-              onClick={async () => {
-                setError(null);
-                setBusy(true);
-                try {
-                  if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
-                  onDiscountsChange(discounts.filter((item) => item.id !== d.id));
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Unable to delete discount code.');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-            </div>
-          </div>
-        ))}
-      </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
+                      {d.code}
+                    </span>
+                    <span className="text-xs font-medium text-stone-700">
+                      {d.type === 'percentage'
+                        ? `${d.value}% OFF`
+                        : `${formatMoneyCents(d.value, store.currency)} OFF`}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${status.badgeClass}`}>
+                      {status.label}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-stone-500">
+                    Min order {formatMoneyCents(d.minOrderCents, store.currency)} · Used {d.usedCount}
+                    {d.maxUses !== null ? ` of ${d.maxUses}` : '×'} · Expires {formatExpiry(d.expiresAt)}
+                  </p>
+                  {d.description ? <p className="mt-0.5 text-xs text-stone-400">{d.description}</p> : null}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Copy discount code ${d.code}`}
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(d.code).catch(() => {});
+                      }
+                      setCopiedId(d.id);
+                      setTimeout(() => setCopiedId((cur) => (cur === d.id ? null : cur)), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                  >
+                    {copiedId === d.id ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" aria-hidden />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                  {canToggle ? (
+                    <button
+                      type="button"
+                      aria-label={d.isActive ? `Pause discount ${d.code}` : `Resume discount ${d.code}`}
+                      disabled={busyId === d.id}
+                      onClick={() => void toggleActive(d)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Power className="h-3 w-3" aria-hidden />
+                      <span>{d.isActive ? 'Pause' : 'Resume'}</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    aria-label={`Delete discount ${d.code}`}
+                    disabled={busyId === d.id}
+                    onClick={async () => {
+                      setError(null);
+                      setBusyId(d.id);
+                      try {
+                        if (!demoMode) await sellerApi.deleteDiscount(store.id, d.id);
+                        onDiscountsChange(discounts.filter((item) => item.id !== d.id));
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Unable to delete discount code.');
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                    className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -2248,5 +2399,605 @@ function EmptyBox({ text }: { text: string }) {
     <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-xs text-stone-500">
       {text}
     </div>
+  );
+}
+
+// ============================================================================
+// 6. STORE SETTINGS MODULE (GLM_4 audit F3, PRD/charter "store settings")
+// ============================================================================
+
+const SETTINGS_STATUS_TONE: Record<StoreDTO['status'], string> = {
+  draft: 'bg-amber-50 text-amber-800 border-amber-200',
+  active: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  suspended: 'bg-red-50 text-red-800 border-red-200',
+};
+
+function SettingsFieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-[11px] font-medium text-red-700">
+      {message}
+    </p>
+  );
+}
+
+function StoreAssetPicker({
+  label,
+  hint,
+  value,
+  busy,
+  error,
+  onFile,
+  onClear,
+  onUrlChange,
+  disabled,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  busy: boolean;
+  error?: string;
+  onFile: (file: File | undefined) => void;
+  onClear: () => void;
+  onUrlChange: (url: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100">
+          {value ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value} alt={`${label} preview`} className="h-full w-full object-cover" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-400">
+              None
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="text-xs font-semibold text-zinc-800">{label}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50">
+              <Upload className="h-3.5 w-3.5" aria-hidden />
+              <span>{busy ? 'Uploading…' : 'Upload image'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={disabled || busy}
+                onChange={(e) => {
+                  onFile(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {value ? (
+              <button
+                type="button"
+                onClick={onClear}
+                disabled={disabled}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+                Remove
+              </button>
+            ) : null}
+          </div>
+          <p className="text-[11px] text-zinc-500">{hint}</p>
+        </div>
+      </div>
+      <input
+        value={value}
+        onChange={(e) => onUrlChange(e.target.value)}
+        placeholder="…or paste an image URL"
+        disabled={disabled}
+        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs text-zinc-900 outline-none focus:border-ink disabled:bg-zinc-50"
+      />
+      <SettingsFieldError message={error} />
+    </div>
+  );
+}
+
+export function StoreSettingsModule({
+  store,
+  demoMode,
+  onStoreUpdate,
+}: {
+  store: StoreDTO;
+  demoMode: boolean;
+  onStoreUpdate: (next: StoreDTO) => void;
+}) {
+  const [draft, setDraft] = useState<StoreSettingsDraft>(() => storeSettingsDraftFromStore(store));
+  const [touched, setTouched] = useState<Partial<Record<keyof StoreSettingsDraft, boolean>>>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [uploadBusy, setUploadBusy] = useState<{ logoUrl?: boolean; coverUrl?: boolean }>({});
+  const [uploadError, setUploadError] = useState<Partial<Record<'logoUrl' | 'coverUrl', string>>>({});
+  const [closeStage, setCloseStage] = useState<'idle' | 'confirm'>('idle');
+  const [closeSlugInput, setCloseSlugInput] = useState('');
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+  const [closeNotice, setCloseNotice] = useState<string | null>(null);
+  const [copiedSlug, setCopiedSlug] = useState(false);
+
+  // Re-sync the draft whenever the underlying store record changes (store
+  // switch or a fresh server payload after save). Mirrors GrowthSeoModule.
+  useEffect(() => {
+    setDraft(storeSettingsDraftFromStore(store));
+    setTouched({});
+    setSubmitAttempted(false);
+    setSaveError(null);
+    setCloseStage('idle');
+    setCloseSlugInput('');
+    setCloseError(null);
+  }, [store.id, store.name, store.tagline, store.description, store.categoryId, store.subcategoryId, store.logoUrl, store.coverUrl, store.currency]);
+
+  const errors: StoreSettingsErrors = useMemo(() => validateStoreSettingsDraft(draft), [draft]);
+  const changeCount = useMemo(() => countStoreSettingsChanges(draft, store), [draft, store]);
+  const hasErrors = Object.keys(errors).length > 0;
+  const currencyChanged = draft.currency.trim().toUpperCase() !== (store.currency ?? '');
+
+  const showFieldError = (field: keyof StoreSettingsDraft): string | undefined => {
+    if (!touched[field] && !submitAttempted) return undefined;
+    return errors[field];
+  };
+
+  const updateField = (field: keyof StoreSettingsDraft, value: string) => {
+    setDraft((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'categoryId' && value !== prev.categoryId) {
+        const category = BUSINESS_TAXONOMY.find((c) => c.id === value);
+        const stillValid = category?.subcategories.some((s) => s.id === prev.subcategoryId);
+        if (!stillValid) {
+          next.subcategoryId = category?.subcategories[0]?.id ?? '';
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleAssetUpload = async (field: 'logoUrl' | 'coverUrl', file: File | undefined) => {
+    if (!file) return;
+    setUploadError((prev) => ({ ...prev, [field]: undefined }));
+    if (demoMode) {
+      // Demo mode never touches the server: local preview only.
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setDraft((prev) => ({ ...prev, [field]: reader.result as string }));
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    setUploadBusy((prev) => ({ ...prev, [field]: true }));
+    try {
+      const url = await uploadMediaAsset('store-assets', store.id, file);
+      setDraft((prev) => ({ ...prev, [field]: url }));
+    } catch (err) {
+      setUploadError((prev) => ({
+        ...prev,
+        [field]: err instanceof Error ? err.message : 'Upload failed. Try a smaller image or a URL instead.',
+      }));
+    } finally {
+      setUploadBusy((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitAttempted(true);
+    setSaveError(null);
+    const currentErrors = validateStoreSettingsDraft(draft);
+    if (Object.keys(currentErrors).length > 0) return;
+    const currentPatch = buildStoreSettingsPatch(draft, store);
+    if (!currentPatch) return;
+    setSaving(true);
+    try {
+      if (demoMode) {
+        onStoreUpdate({ ...store, ...currentPatch });
+      } else {
+        const updated = await sellerApi.updateStore(store.id, currentPatch);
+        onStoreUpdate(updated);
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save store settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDiscard = () => {
+    setDraft(storeSettingsDraftFromStore(store));
+    setTouched({});
+    setSubmitAttempted(false);
+    setSaveError(null);
+  };
+
+  const handleCopySlug = async () => {
+    try {
+      await navigator.clipboard.writeText(store.slug);
+      setCopiedSlug(true);
+      setTimeout(() => setCopiedSlug(false), 1800);
+    } catch {
+      setSaveError('Clipboard copy was blocked by the browser — select the slug text and copy manually.');
+    }
+  };
+
+  const handleCloseStore = async () => {
+    if (demoMode) return;
+    setCloseError(null);
+    setClosing(true);
+    try {
+      const result = await sellerApi.closeStore(store.id);
+      onStoreUpdate(result.store);
+      setCloseStage('idle');
+      setCloseSlugInput('');
+      setCloseNotice(
+        result.archived
+          ? 'Store closed: all products were archived and the storefront is hidden from the marketplace. Reopening is not self-serve yet — the backend team has been notified.'
+          : 'Store closed.',
+      );
+    } catch (err) {
+      setCloseError(err instanceof Error ? err.message : 'Unable to close the store.');
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  const selectedCategory = BUSINESS_TAXONOMY.find((c) => c.id === draft.categoryId) ?? null;
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6 pb-24">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-zinc-900">Store settings</h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Brand identity, catalog classification and regional format for{' '}
+            <strong className="font-semibold text-zinc-800">{store.name}</strong>.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${
+              SETTINGS_STATUS_TONE[store.status] ?? 'bg-zinc-50 text-zinc-700 border-zinc-200'
+            }`}
+          >
+            {store.status}
+          </span>
+          <a
+            href={`/store/${store.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            View storefront
+          </a>
+        </div>
+      </div>
+
+      {closeNotice ? (
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+          {closeNotice}
+        </div>
+      ) : null}
+      {saveError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+          {saveError}
+        </div>
+      ) : null}
+
+      {/* Brand identity */}
+      <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6" aria-labelledby="settings-brand-heading">
+        <div>
+          <h3 id="settings-brand-heading" className="text-sm font-semibold text-zinc-900">Brand identity</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">How your store appears across the marketplace, search results and the storefront header.</p>
+        </div>
+
+        <label htmlFor="settings-name" className="block space-y-1.5">
+          <span className="flex items-baseline justify-between text-xs font-medium text-zinc-800">
+            <span>Store name</span>
+            <span className={`tabular-nums ${draft.name.trim().length > STORE_SETTINGS_LIMITS.nameMax ? 'text-red-700' : 'text-zinc-400'}`}>
+              {draft.name.trim().length}/{STORE_SETTINGS_LIMITS.nameMax}
+            </span>
+          </span>
+          <input
+            id="settings-name"
+            value={draft.name}
+            onChange={(e) => updateField('name', e.target.value)}
+            onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+            aria-invalid={showFieldError('name') ? true : undefined}
+            className="w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink"
+          />
+          <SettingsFieldError message={showFieldError('name')} />
+        </label>
+
+        <label htmlFor="settings-tagline" className="block space-y-1.5">
+          <span className="flex items-baseline justify-between text-xs font-medium text-zinc-800">
+            <span>Tagline</span>
+            <span className={`tabular-nums ${draft.tagline.trim().length > STORE_SETTINGS_LIMITS.taglineMax ? 'text-red-700' : 'text-zinc-400'}`}>
+              {draft.tagline.trim().length}/{STORE_SETTINGS_LIMITS.taglineMax}
+            </span>
+          </span>
+          <input
+            id="settings-tagline"
+            value={draft.tagline}
+            onChange={(e) => updateField('tagline', e.target.value)}
+            onBlur={() => setTouched((prev) => ({ ...prev, tagline: true }))}
+            aria-invalid={showFieldError('tagline') ? true : undefined}
+            placeholder="One line that tells shoppers what you sell"
+            className="w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink"
+          />
+          <SettingsFieldError message={showFieldError('tagline')} />
+        </label>
+
+        <label htmlFor="settings-description" className="block space-y-1.5">
+          <span className="flex items-baseline justify-between text-xs font-medium text-zinc-800">
+            <span>Description</span>
+            <span className={`tabular-nums ${draft.description.trim().length > STORE_SETTINGS_LIMITS.descriptionMax ? 'text-red-700' : 'text-zinc-400'}`}>
+              {draft.description.trim().length}/{STORE_SETTINGS_LIMITS.descriptionMax}
+            </span>
+          </span>
+          <textarea
+            id="settings-description"
+            rows={4}
+            value={draft.description}
+            onChange={(e) => updateField('description', e.target.value)}
+            onBlur={() => setTouched((prev) => ({ ...prev, description: true }))}
+            aria-invalid={showFieldError('description') ? true : undefined}
+            className="w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink"
+          />
+          <SettingsFieldError message={showFieldError('description')} />
+        </label>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <StoreAssetPicker
+            label="Logo"
+            hint="Square image, shown in the storefront header and directory cards."
+            value={draft.logoUrl}
+            busy={Boolean(uploadBusy.logoUrl)}
+            error={uploadError.logoUrl ?? showFieldError('logoUrl')}
+            onFile={(file) => void handleAssetUpload('logoUrl', file)}
+            onClear={() => updateField('logoUrl', '')}
+            onUrlChange={(url) => updateField('logoUrl', url)}
+          />
+          <StoreAssetPicker
+            label="Cover image"
+            hint="Wide image shown at the top of your storefront and on directory shelves."
+            value={draft.coverUrl}
+            busy={Boolean(uploadBusy.coverUrl)}
+            error={uploadError.coverUrl ?? showFieldError('coverUrl')}
+            onFile={(file) => void handleAssetUpload('coverUrl', file)}
+            onClear={() => updateField('coverUrl', '')}
+            onUrlChange={(url) => updateField('coverUrl', url)}
+          />
+        </div>
+      </section>
+
+      {/* Catalog classification */}
+      <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6" aria-labelledby="settings-catalog-heading">
+        <div>
+          <h3 id="settings-catalog-heading" className="text-sm font-semibold text-zinc-900">Catalog classification</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">Determines which template suggestions and directory shelves your store appears in.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label htmlFor="settings-category" className="block space-y-1.5">
+            <span className="text-xs font-medium text-zinc-800">Business category</span>
+            <select
+              id="settings-category"
+              value={draft.categoryId}
+              onChange={(e) => {
+                updateField('categoryId', e.target.value);
+                setTouched((prev) => ({ ...prev, categoryId: true, subcategoryId: true }));
+              }}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink"
+            >
+              {BUSINESS_TAXONOMY.map((cat) => (
+                <option key={cat.id} value={cat.id}>{cat.name}</option>
+              ))}
+            </select>
+            <SettingsFieldError message={showFieldError('categoryId')} />
+          </label>
+          <label htmlFor="settings-subcategory" className="block space-y-1.5">
+            <span className="text-xs font-medium text-zinc-800">Subcategory</span>
+            <select
+              id="settings-subcategory"
+              value={draft.subcategoryId}
+              onChange={(e) => {
+                updateField('subcategoryId', e.target.value);
+                setTouched((prev) => ({ ...prev, subcategoryId: true }));
+              }}
+              disabled={!selectedCategory}
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink disabled:bg-zinc-50"
+            >
+              {(selectedCategory?.subcategories ?? []).map((sub) => (
+                <option key={sub.id} value={sub.id}>{sub.name}</option>
+              ))}
+            </select>
+            <SettingsFieldError message={showFieldError('subcategoryId')} />
+          </label>
+        </div>
+      </section>
+
+      {/* Regional */}
+      <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6" aria-labelledby="settings-regional-heading">
+        <div>
+          <h3 id="settings-regional-heading" className="text-sm font-semibold text-zinc-900">Regional</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">Currency used to display every price across your storefront and dashboard.</p>
+        </div>
+        <label htmlFor="settings-currency" className="block max-w-xs space-y-1.5">
+          <span className="text-xs font-medium text-zinc-800">Currency</span>
+          <select
+            id="settings-currency"
+            value={draft.currency}
+            onChange={(e) => {
+              updateField('currency', e.target.value);
+              setTouched((prev) => ({ ...prev, currency: true }));
+            }}
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-ink"
+          >
+            {STORE_SETTINGS_LIMITS.currencies.map((code) => (
+              <option key={code} value={code}>{code}</option>
+            ))}
+          </select>
+          <SettingsFieldError message={showFieldError('currency')} />
+        </label>
+        {currencyChanged ? (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>
+              Prices are stored as plain numbers and rendered in this currency. Changing it reinterprets every existing
+              product price and historical order amount (e.g. a $54.00 order would read as €54.00). Choose carefully.
+            </span>
+          </div>
+        ) : null}
+      </section>
+
+      {/* Store identity (read-only) */}
+      <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6" aria-labelledby="settings-identity-heading">
+        <div>
+          <h3 id="settings-identity-heading" className="text-sm font-semibold text-zinc-900">Store identity</h3>
+          <p className="mt-0.5 text-xs text-zinc-500">Fixed identifiers. Changing them would break customer links, so they are read-only here.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-800">Store handle (slug)</span>
+            <div className="flex items-center gap-2">
+              <input
+                value={store.slug}
+                readOnly
+                aria-readonly="true"
+                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 font-mono text-xs text-zinc-600"
+              />
+              <button
+                type="button"
+                onClick={() => void handleCopySlug()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-50 cursor-pointer"
+              >
+                {copiedSlug ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+                {copiedSlug ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-800">Created</span>
+            <input
+              value={new Date(store.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+              readOnly
+              aria-readonly="true"
+              className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-xs text-zinc-600"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Danger zone */}
+      <section className="space-y-3 rounded-xl border border-red-200 bg-red-50/40 p-5 sm:p-6" aria-labelledby="settings-danger-heading">
+        <div className="flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden />
+          <div>
+            <h3 id="settings-danger-heading" className="text-sm font-semibold text-red-900">Danger zone</h3>
+            <p className="mt-0.5 text-xs text-red-800/80">
+              Closing the store archives <strong>all products</strong> and hides the storefront from the marketplace.
+              Reopening is currently not self-serve (backend gap reported to the data team) — do not close unless you
+              are certain.
+            </p>
+          </div>
+        </div>
+        {demoMode ? (
+          <p className="text-xs italic text-zinc-500">Demo mode: closing stores is disabled because nothing here is real.</p>
+        ) : closeStage === 'idle' ? (
+          <button
+            type="button"
+            onClick={() => setCloseStage('confirm')}
+            className="min-h-[44px] rounded-lg border border-red-300 bg-white px-4 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+          >
+            Close this store…
+          </button>
+        ) : (
+          <div className="space-y-2.5 rounded-lg border border-red-200 bg-white p-4">
+            <label htmlFor="settings-close-confirm" className="block space-y-1.5">
+              <span className="text-xs font-medium text-zinc-800">
+                Type <strong className="font-mono">{store.slug}</strong> to confirm. This cannot be undone from the dashboard.
+              </span>
+              <input
+                id="settings-close-confirm"
+                value={closeSlugInput}
+                onChange={(e) => setCloseSlugInput(e.target.value)}
+                autoComplete="off"
+                className="w-full max-w-sm rounded-lg border border-red-300 px-3 py-2.5 font-mono text-xs outline-none focus:border-red-600"
+              />
+            </label>
+            <SettingsFieldError message={closeError ?? undefined} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCloseStore()}
+                disabled={closing || closeSlugInput !== store.slug}
+                className="min-h-[44px] rounded-lg bg-red-600 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              >
+                {closing ? 'Closing…' : 'Close store permanently'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCloseStage('idle');
+                  setCloseSlugInput('');
+                  setCloseError(null);
+                }}
+                className="min-h-[44px] rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Sticky save bar */}
+      <div className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-zinc-600" aria-live="polite">
+            {changeCount === 0 ? (
+              <span className="text-zinc-400">No unsaved changes</span>
+            ) : (
+              <span className="font-medium text-zinc-800">
+                {changeCount} unsaved {changeCount === 1 ? 'change' : 'changes'}
+                {hasErrors ? ' — fix the highlighted fields first' : ''}
+              </span>
+            )}
+            {saved ? (
+              <span className="ml-2 inline-flex items-center gap-1 font-medium text-emerald-700">
+                <Check className="h-3.5 w-3.5" aria-hidden /> Saved
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDiscard}
+              disabled={changeCount === 0 || saving}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Discard
+            </button>
+            <button
+              type="submit"
+              disabled={changeCount === 0 || saving}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            >
+              <span>{saving ? 'Saving…' : 'Save changes'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
   );
 }

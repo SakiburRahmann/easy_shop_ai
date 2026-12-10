@@ -25,6 +25,8 @@ import {
   formatFacetPriceBucketLabel,
   getCategoryName,
   isSemanticFallbackResults,
+  normalizeSearchSort,
+  SEARCH_SORTS,
 } from '@/lib/marketplace-helpers';
 import { isFacetedSearchQuery } from '@/lib/pages-routing';
 import { useSeoHead } from '@/lib/seo-head';
@@ -42,14 +44,10 @@ interface ProductFacetsPayload {
   }>;
 }
 
-const SORTS = [
-  { value: 'relevance', label: 'Relevance' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'best_selling', label: 'Best selling' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'top_rated', label: 'Highest rated' },
-] as const;
+// Sort options live in marketplace-helpers (SEARCH_SORTS) as the single
+// source of truth shared with ?sort= URL normalization — the API enum and
+// the <select> options can never drift apart.
+const SORTS = SEARCH_SORTS;
 
 export default function SearchPage() {
   return (
@@ -127,7 +125,10 @@ function SearchInner() {
   const activeMinPriceCents = params.get('minPriceCents') ?? undefined;
   const activeMaxPriceCents = params.get('maxPriceCents') ?? undefined;
   const activeMinRating = params.get('minRating') ?? undefined;
-  const activeSort = params.get('sort') ?? 'relevance';
+  // ?sort= hostile/stale values must never reach the API (400 → lying
+  // zero-result page). normalizeSearchSort allowlists the API enum and falls
+  // back to relevance — server stays authoritative for genuine mismatches.
+  const activeSort = normalizeSearchSort(params.get('sort'));
   const activePage = params.get('page') ?? '1';
 
   const load = useCallback(() => {
@@ -661,7 +662,7 @@ function SearchInner() {
 
           <div key={loading ? 'loading' : 'results'} className="tab-fade">
             {loading && <ResultsSkeleton />}
-            {!loading && error && <ErrorState message={error} />}
+            {!loading && error && <ErrorState message={error} onRetry={load} />}
             {!loading && !error && items.length === 0 && (
               <EmptyState
                 title="No products match your filters"
