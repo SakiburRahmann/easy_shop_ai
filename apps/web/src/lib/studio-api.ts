@@ -8,8 +8,53 @@ import type {
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from './api-client';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, withQuery } from './api-client';
 import { loadSupabaseClient } from './supabase';
+
+/** Envelope `meta` returned by the paginated seller list endpoints (see
+ * apps/api seller routes — PRD §5.3-3). Body shapes are unchanged; the cursor
+ * rides in `meta` so existing consumers keep working. */
+export interface SellerListPageMeta {
+  limit: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+/** One page of a paginated seller list. */
+export interface SellerPage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/** What a "Load more" button in the seller dashboard needs to know. */
+export interface LoadMoreHandle {
+  available: boolean;
+  loading: boolean;
+  onLoadMore: () => void;
+}
+
+/** Append newly fetched pages without duplicating rows on page-boundary
+ * collisions (keyset cursors make this rare, idempotence makes it free). */
+export function mergeUniqueById<T extends { id: string }>(prev: T[], next: T[]): T[] {
+  if (next.length === 0) return prev;
+  const seen = new Map<string, T>();
+  for (const item of prev) seen.set(item.id, item);
+  for (const item of next) if (!seen.has(item.id)) seen.set(item.id, item);
+  return Array.from(seen.values());
+}
+
+/** Meta for the combined customers + leads endpoint (two cursors). */
+export interface CustomersLeadsPageMeta {
+  limit: number;
+  hasMore: boolean;
+  customers: { hasMore: boolean; nextCursor: string | null };
+  leads: { hasMore: boolean; nextCursor: string | null };
+}
+
+export interface CustomersLeadsPage {
+  customers: SellerPage<StoreCustomerDTO>;
+  leads: SellerPage<LeadSubmissionDTO>;
+}
 
 export function formatMoneyCents(cents: number, currency = 'USD'): string {
   const value = Number.isFinite(cents) ? cents / 100 : 0;
@@ -230,6 +275,40 @@ export interface AnalyticsPayload {
 }
 
 type AnyRecord = Record<string, unknown>;
+
+/**
+ * Group raw abandoned-cart item rows (cart_items joined with products/carts)
+ * into one AbandonedCartDTO per cart. Exported because the seller shell
+ * accumulates paginated raw rows and re-groups after each "Load more" —
+ * that way a cart whose items span a page boundary is never shown twice.
+ */
+export function groupAbandonedCartRows(rows: AnyRecord[]): AbandonedCartDTO[] {
+  const grouped = new Map<string, AbandonedCartDTO>();
+  for (const row of rows) {
+    const cart = (row.carts && typeof row.carts === 'object' ? row.carts : null) as AnyRecord | null;
+    const prod = (row.products && typeof row.products === 'object' ? row.products : null) as AnyRecord | null;
+    const prof = (cart?.profiles && typeof cart.profiles === 'object' ? cart.profiles : null) as AnyRecord | null;
+    const cartId = String(row.cart_id ?? cart?.id ?? row.id);
+    const qty = Number(row.quantity ?? 1);
+    const lineCents = Number(prod?.price_cents ?? 0) * qty;
+    const prev = grouped.get(cartId);
+    if (prev) {
+      prev.itemCount += qty;
+      prev.subtotalCents += lineCents;
+    } else {
+      grouped.set(cartId, {
+        id: cartId,
+        customerEmail: prof?.email ? String(prof.email) : null,
+        customerName: prof?.full_name ? String(prof.full_name) : null,
+        itemCount: qty,
+        subtotalCents: lineCents,
+        updatedAt: String(row.created_at ?? new Date().toISOString()),
+        nudgedAt: cart?.nudge_discount_code ? String(row.created_at) : null,
+      });
+    }
+  }
+  return Array.from(grouped.values());
+}
 
 function mapReturnRow(r: AnyRecord): ReturnRequestDTO {
   const ord = (r.orders && typeof r.orders === 'object' ? (r.orders as AnyRecord) : null);
@@ -537,8 +616,16 @@ export const sellerApi = {
   },
 
   async listProducts(storeId: string): Promise<ProductDTO[]> {
-    const { data } = await apiGet<ProductDTO[]>(`/seller/stores/${storeId}/products`);
-    return data;
+    const page = await this.listProductsPage(storeId);
+    return page.items;
+  },
+
+  /** First page (or `cursor` continuation) of the paginated products list. */
+  async listProductsPage(storeId: string, cursor?: string): Promise<SellerPage<ProductDTO>> {
+    const { data, meta } = await apiGet<ProductDTO[], SellerListPageMeta>(
+      withQuery(`/seller/stores/${storeId}/products`, cursor ? { cursor } : undefined)
+    );
+    return { items: data ?? [], nextCursor: meta?.nextCursor ?? null };
   },
 
   async createProduct(storeId: string, payload: Record<string, unknown>): Promise<ProductDTO> {
@@ -588,8 +675,16 @@ export const sellerApi = {
   },
 
   async listOrders(storeId: string): Promise<OrderDTO[]> {
-    const { data } = await apiGet<OrderDTO[]>(`/seller/stores/${storeId}/orders`);
-    return data;
+    const page = await this.listOrdersPage(storeId);
+    return page.items;
+  },
+
+  /** First page (or `cursor` continuation) of the paginated orders list. */
+  async listOrdersPage(storeId: string, cursor?: string): Promise<SellerPage<OrderDTO>> {
+    const { data, meta } = await apiGet<OrderDTO[], SellerListPageMeta>(
+      withQuery(`/seller/stores/${storeId}/orders`, cursor ? { cursor } : undefined)
+    );
+    return { items: data ?? [], nextCursor: meta?.nextCursor ?? null };
   },
 
   async updateOrderStatus(
@@ -633,32 +728,18 @@ export const sellerApi = {
   },
 
   async listAbandonedCarts(storeId: string): Promise<AbandonedCartDTO[]> {
-    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/abandoned-carts`);
-    const grouped = new Map<string, AbandonedCartDTO>();
-    for (const row of data ?? []) {
-      const cart = (row.carts && typeof row.carts === 'object' ? row.carts : null) as AnyRecord | null;
-      const prod = (row.products && typeof row.products === 'object' ? row.products : null) as AnyRecord | null;
-      const prof = (cart?.profiles && typeof cart.profiles === 'object' ? cart.profiles : null) as AnyRecord | null;
-      const cartId = String(row.cart_id ?? cart?.id ?? row.id);
-      const qty = Number(row.quantity ?? 1);
-      const lineCents = Number(prod?.price_cents ?? 0) * qty;
-      const prev = grouped.get(cartId);
-      if (prev) {
-        prev.itemCount += qty;
-        prev.subtotalCents += lineCents;
-      } else {
-        grouped.set(cartId, {
-          id: cartId,
-          customerEmail: prof?.email ? String(prof.email) : null,
-          customerName: prof?.full_name ? String(prof.full_name) : null,
-          itemCount: qty,
-          subtotalCents: lineCents,
-          updatedAt: String(row.created_at ?? new Date().toISOString()),
-          nudgedAt: cart?.nudge_discount_code ? String(row.created_at) : null,
-        });
-      }
-    }
-    return Array.from(grouped.values());
+    const page = await this.listAbandonedCartsPage(storeId);
+    return groupAbandonedCartRows(page.items);
+  },
+
+  /** Raw abandoned-cart item rows are paginated server-side; the shell keeps
+   * accumulating rows and re-groups so a cart split across a page boundary
+   * never renders twice. */
+  async listAbandonedCartsPage(storeId: string, cursor?: string): Promise<SellerPage<AnyRecord>> {
+    const { data, meta } = await apiGet<AnyRecord[], SellerListPageMeta>(
+      withQuery(`/seller/stores/${storeId}/abandoned-carts`, cursor ? { cursor } : undefined)
+    );
+    return { items: data ?? [], nextCursor: meta?.nextCursor ?? null };
   },
 
   async nudgeAbandonedCart(storeId: string, cartId: string): Promise<{ sent: boolean }> {
@@ -672,19 +753,40 @@ export const sellerApi = {
     customers: StoreCustomerDTO[];
     leads: LeadSubmissionDTO[];
   }> {
-    const { data } = await apiGet<{ customers: AnyRecord[]; leads: AnyRecord[] }>(
-      `/seller/stores/${storeId}/customers`
+    const page = await this.getCustomersAndLeadsPage(storeId);
+    return { customers: page.customers.items, leads: page.leads.items };
+  },
+
+  /** Paginated customers + leads (independent cursors per sub-list). */
+  async getCustomersAndLeadsPage(
+    storeId: string,
+    cursors?: { customersCursor?: string; leadsCursor?: string }
+  ): Promise<CustomersLeadsPage> {
+    const { data, meta } = await apiGet<
+      { customers: AnyRecord[]; leads: AnyRecord[] },
+      CustomersLeadsPageMeta
+    >(
+      withQuery(`/seller/stores/${storeId}/customers`, {
+        customersCursor: cursors?.customersCursor,
+        leadsCursor: cursors?.leadsCursor,
+      })
     );
     return {
-      customers: (data.customers ?? []).map((c) => ({
-        id: String(c.id ?? c.customerId ?? ''),
-        fullName: String(c.fullName ?? 'Customer'),
-        email: String(c.email ?? ''),
-        ordersCount: Number(c.ordersCount ?? 0),
-        lifetimeSpendCents: Number(c.lifetimeSpendCents ?? 0),
-        lastOrderAt: (c.lastOrderAt ?? null) as string | null,
-      })),
-      leads: (data.leads ?? []).map(mapLeadRow),
+      customers: {
+        items: (data?.customers ?? []).map((c) => ({
+          id: String(c.id ?? c.customerId ?? ''),
+          fullName: String(c.fullName ?? 'Customer'),
+          email: String(c.email ?? ''),
+          ordersCount: Number(c.ordersCount ?? 0),
+          lifetimeSpendCents: Number(c.lifetimeSpendCents ?? 0),
+          lastOrderAt: (c.lastOrderAt ?? null) as string | null,
+        })),
+        nextCursor: meta?.customers?.nextCursor ?? null,
+      },
+      leads: {
+        items: (data?.leads ?? []).map(mapLeadRow),
+        nextCursor: meta?.leads?.nextCursor ?? null,
+      },
     };
   },
 

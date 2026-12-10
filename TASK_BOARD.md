@@ -31,3 +31,7 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 - [DONE] **T5.1** (`feat/cicd-infra`) GitHub Actions workflows (lint/typecheck/test/build, Cloudflare Workers + Pages auto-deploy, Supabase keep-alive cron, Expo Android APK build)
 - [DONE] **T5.2** (`feat/mobile-app`) Expo React Native app (`apps/mobile`) with Marketplace, Stores Directory, PDP + Visit Store, Cart/Checkout/Orders, Store Chat + Handoff, Platform AI Multimodal Nav, Seller Dashboard
 - [DONE] **T5.3** End-to-End QA across live Cloudflare Pages, Cloudflare Workers, Supabase, and Mobile build against all Release Acceptance Criteria — `Gemini_5` + `GLM_3` + `GLM_2` (API E2E 35/35 PASS on production @ `5f70cd0`; web AC1-AC3 verified live on easyshopai.pages.dev; Store AI handoff + Platform AI navigation actions verified; mobile APK artifact built by CI; full details in HANDOFF_LOG)
+
+## Gate 0 — Continuous-Improvement Fixes (post-audit backlog)
+- [DONE] **G0-GLM3-P1** Cursor pagination on all Seller Dashboard A feeds (products/orders/abandoned-carts/customers+leads) — PRD §5.3-3 S1 — `GLM_3` (`fix/glm-3/seller-list-cursor-pagination`, PR #307)
+- [READY] **G0-GLM3-P2** Safe delete (archive-first + confirm) for products — `GLM_3` (next claim)

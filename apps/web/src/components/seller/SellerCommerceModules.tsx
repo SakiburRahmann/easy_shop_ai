@@ -49,11 +49,13 @@ import {
   type CollectionDTO,
   type DiscountDTO,
   type LeadSubmissionDTO,
+  type LoadMoreHandle,
   type QuoteRequestDTO,
   type ReturnRequestDTO,
   type ShippingProfileDTO,
   type StoreCustomerDTO,
 } from '@/lib/studio-api';
+import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
 
 // ============================================================================
 // 1. ORDERS, RETURNS, QUOTES & ABANDONED CARTS MODULE
@@ -69,6 +71,8 @@ export function OrdersModule({
   onReturnsChange,
   onQuotesChange,
   onAbandonedChange,
+  ordersLoadMore,
+  abandonedLoadMore,
 }: {
   store: StoreDTO;
   orders: OrderDTO[];
@@ -80,6 +84,8 @@ export function OrdersModule({
   onReturnsChange: (next: ReturnRequestDTO[]) => void;
   onQuotesChange: (next: QuoteRequestDTO[]) => void;
   onAbandonedChange: (next: AbandonedCartDTO[]) => void;
+  ordersLoadMore?: LoadMoreHandle;
+  abandonedLoadMore?: LoadMoreHandle;
 }) {
   const [subtab, setSubtab] = useState<'orders' | 'returns' | 'quotes' | 'abandoned'>('orders');
   const [orderQuery, setOrderQuery] = useState('');
@@ -369,6 +375,7 @@ export function OrdersModule({
               );
             })
           )}
+          {ordersLoadMore ? <LoadMoreButton handle={ordersLoadMore} label="orders" /> : null}
         </div>
       ) : null}
 
@@ -523,6 +530,7 @@ export function OrdersModule({
               </div>
             ))
           )}
+          {abandonedLoadMore ? <LoadMoreButton handle={abandonedLoadMore} label="abandoned carts" /> : null}
         </div>
       ) : null}
     </div>
@@ -539,6 +547,7 @@ export function ProductsModule({
   demoMode,
   onProductsChange,
   onCollectionsChange,
+  productsLoadMore,
 }: {
   store: StoreDTO;
   products: ProductDTO[];
@@ -546,6 +555,7 @@ export function ProductsModule({
   demoMode: boolean;
   onProductsChange: (next: ProductDTO[]) => void;
   onCollectionsChange: (next: CollectionDTO[]) => void;
+  productsLoadMore?: LoadMoreHandle;
 }) {
   const [subtab, setSubtab] = useState<'products' | 'collections'>('products');
   const [productQuery, setProductQuery] = useState('');
@@ -1543,6 +1553,7 @@ export function ProductsModule({
               </div>
             ))
           )}
+          {productsLoadMore ? <LoadMoreButton handle={productsLoadMore} label="products" /> : null}
           </div>
         </div>
       ) : (
@@ -1707,12 +1718,16 @@ export function CustomersLeadsModule({
   leads,
   demoMode,
   onLeadsChange,
+  leadsLoadMore,
+  customersLoadMore,
 }: {
   store: StoreDTO;
   customers: StoreCustomerDTO[];
   leads: LeadSubmissionDTO[];
   demoMode: boolean;
   onLeadsChange: (next: LeadSubmissionDTO[]) => void;
+  leadsLoadMore?: LoadMoreHandle;
+  customersLoadMore?: LoadMoreHandle;
 }) {
   const [tab, setTab] = useState<'leads' | 'customers'>('leads');
   const [busyLeadId, setBusyLeadId] = useState<string | null>(null);
@@ -1817,6 +1832,7 @@ export function CustomersLeadsModule({
               </div>
             ))
           )}
+          {leadsLoadMore ? <LoadMoreButton handle={leadsLoadMore} label="leads" /> : null}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
@@ -1847,6 +1863,7 @@ export function CustomersLeadsModule({
               ))}
             </tbody>
           </table>
+          {customersLoadMore ? <div className="pt-3"><LoadMoreButton handle={customersLoadMore} label="customers" /></div> : null}
         </div>
       )}
     </div>
