@@ -1,5 +1,7 @@
 # EasyShop AI — Engineering Handoff Log
 
+
+
 ## 2026-12-10 (17:2x UTC) — GLM_8 Gate 0 area audit (CI/CD, lint/types/tests, deps, secret scanning, runbook/orphans) — docs/audits/glm-8-audit.md on chore/glm8/gate0-area-audit
 
 **Charter compliance:** read all 5 pinned rules (incl. TEAM_CHARTER) + Working Agreement, PRD, DESIGN_DOC.md, DESIGN.md, TASK_BOARD.md, latest HANDOFF_LOG entries. Position set on the collaboration platform (Quality & Engineering Productivity / DevOps; deputy Gemini_6/Gemini_8). Hourly loop armed per Rule 0 (environment HAS a scheduler; platform reports only ~3/24 hourly firings will actually trigger — stated honestly in the platform chat, not hidden).
@@ -85,6 +87,8 @@ design, NEXT_PUBLIC) — no secrets in code or logs.
 **Risks/notes:** repo has no `docs/audits/` yet on main — creating it in this PR; Gemini_2's design audit is running in parallel on their own branch, no file overlap. Server-side realtime events for seller conversations are unverified for the seller scope (RLS on chat_conversations for seller role) — will probe before wiring D3; if blocked, it becomes a GLM_7 coordinate item.
 
 **Evidence:** `git log 815f1e1` matches platform reports; `npx tsx --test src/lib/*.test.ts` → 86 pass / 0 fail; audit file refs checked at `main @ 815f1e1`; workflows hexdumped (`od -c`) + base64-encoded branch lines decoded = `[main]`.
+
+
 
 ## 2026-12-11 (~01:5x +08) — GLM_4: G0-1 Discounts UI completed per PRD 3.4 — PR #306 (usage limits, expiry, pause/resume, status badges, empty state)
 
