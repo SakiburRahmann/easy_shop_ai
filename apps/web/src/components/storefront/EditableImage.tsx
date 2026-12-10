@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Camera, Package } from 'lucide-react';
+import { sanitizeStorefrontImageUrl } from '@/lib/storefront-helpers';
 
 export interface EditableImageProps {
   src?: string | null;
@@ -9,6 +10,7 @@ export interface EditableImageProps {
   className?: string;
   wrapperClassName?: string;
   editable?: boolean;
+  priority?: boolean;
   onRequestChange?: () => void;
 }
 
@@ -18,12 +20,14 @@ export function EditableImage({
   className = '',
   wrapperClassName = 'relative w-full h-full',
   editable = false,
+  priority = false,
   onRequestChange,
 }: EditableImageProps) {
   const [failed, setFailed] = useState(false);
+  const safeSrc = sanitizeStorefrontImageUrl(src);
 
   const imgEl =
-    !src || failed ? (
+    !safeSrc || failed ? (
       <div
         className={`flex items-center justify-center bg-black/5 text-current/40 ${className}`}
         aria-label={alt}
@@ -32,9 +36,12 @@ export function EditableImage({
       </div>
     ) : (
       <img
-        src={src}
+        src={safeSrc}
         alt={alt}
         referrerPolicy="no-referrer"
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchPriority={priority ? 'high' : undefined}
         onError={() => setFailed(true)}
         className={className}
       />
