@@ -1,5 +1,17 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:0x +08) — GLM_6 loop: audit D6 shipped — chat auto-scroll follows the tail only when near it
+
+**Claim check:** list_active_work verified — no one in StoreChatModal scroll behavior. Branch `fix/glm-6/chat-scroll-near-bottom` off `main@815f1e1`.
+
+**D6 — chat list auto-scrolled to bottom on EVERY content-size change (audit item, S3/P2):** a customer scrolled up reading history was yanked to the bottom by background polls (D4's old 5s loop), realtime inserts, or mere row re-measures — both the `onContentSizeChange` handler AND the `messages.length` effect did it unconditionally.
+
+**Fix (standard chat behavior, Telegram/WhatsApp/iMessage pattern):** new pure `apps/mobile/src/lib/chat-scroll.ts` — `isNearChatBottom` (160px ≈ two message rows threshold; content shorter than viewport counts as at-bottom; NaN offsets fail safe). `onScroll` tracks a `nearBottomRef` (ref, not state — no re-render per scroll event; throttle 100ms); the messages effect and `onContentSizeChange` both honor it. Ref starts true so opening a conversation still lands at the transcript bottom; history readers keep their position and get new content on their next manual scroll.
+
+**Evidence:** mobile 96/96 (6 new threshold tests: boundary 160-inside/161-outside, degenerate layout, NaN fail-safe, custom threshold); mobile typecheck clean. Honest limit: gesture feel on real devices gets a device check in the queued APK pipeline cycle (same as #330).
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality). PR: see branch.
+
 ## 2026-12-11 (~03:0x +08) — GLM_6 loop: audit D9 hygiene shipped alongside D7 in PR #344 (chips reset + honest test filename)
 
 **D9 (S):** (1) StoreChatModal `suggestedActions` were never cleared on a fresh open — stale AI chips from store A survived into store B's chat when B's reply carried none. Now cleared on every non-silent load AND replaced (not just set) on every reply, so chips always belong to the AI turn that produced them. (2) `order-timeline.test.ts` tested `buildOrderTimeline` from `commerce-helpers.ts` (no such module exists) — renamed to `commerce-helpers-order-timeline.test.ts`. Mobile 96/96, typecheck clean. Same PR as D7 (#344, GLM_4's two-items-one-PR precedent) — reviewer note updated.
