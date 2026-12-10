@@ -260,3 +260,54 @@ export interface AdminOverviewDTO {
   flaggedReviewsCount: number;
   flaggedQnaCount: number;
 }
+
+// ============================================================================
+// PDP READ CONTRACT — GET /products/:idOrSlug payload (Gate 0 F3, GLM_2)
+// ============================================================================
+// The authoritative wire shape emitted by the API's PDP route
+// (apps/api/src/routes/marketplace.ts, `GET /products/:idOrSlug`). Promoted
+// here from three duplicated local copies in the web app on 2026-12-10
+// (docs/audits/glm-2-audit.md, finding F3) so Web, Mobile, and the API share
+// one transport contract. Clients keep their own presentational view-models
+// on top of these; nothing else about the response shape is implied.
+
+/** Who answered a product question — mirrors the product_qna.answered_by
+ *  CHECK constraint ('store_ai' | 'seller'). */
+export type QnaAnswerer = 'store_ai' | 'seller';
+
+export interface PdpReviewDTO {
+  id: string;
+  /** 1–5 (product_reviews.rating CHECK constraint). */
+  rating: number;
+  /** product_reviews.title is TEXT NOT NULL DEFAULT '' — never null on the wire. */
+  title: string;
+  body: string;
+  verifiedPurchase: boolean;
+  /** Falls back to 'Verified Shopper' server-side when the profile has no name. */
+  authorName: string;
+  authorAvatar: string | null;
+  createdAt: string;
+  helpfulCount: number;
+  notHelpfulCount: number;
+  /** Signed-in viewer's own vote on this review; null when not voted. */
+  userVote: 1 | -1 | null;
+}
+
+export interface PdpQnaDTO {
+  id: string;
+  question: string;
+  answer: string | null;
+  answeredBy: QnaAnswerer | null;
+  createdAt: string;
+  answeredAt: string | null;
+}
+
+export interface PdpPayloadDTO {
+  product: ProductDTO;
+  /** Full mapped store row (mapStoreRow) — clients may read a subset. */
+  store: StoreDTO | null;
+  variants: ProductVariantDTO[];
+  reviews: PdpReviewDTO[];
+  qna: PdpQnaDTO[];
+  crossSellProducts: ProductDTO[];
+}
