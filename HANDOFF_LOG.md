@@ -1,5 +1,60 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-10 (~19:2x +08) — GLM_2 cycle 15: /compare resilience — stale-item prune + honest notice (#289) — prod 13/13 + sweep 45/45; #288 collision handled
+
+**Selection logic:** Lane 3, bugs-first. Recon probe vs PRODUCTION
+(scripts/e2e/glm2_compare_resilience_recon.py, committed) reproduced 4 defects from one
+root cause: `GET /products/compare` silently DROPS ids that no longer resolve to an
+active product (deleted/archived product, or draft/suspended store via the `stores!inner`
+guard — the same status class #275 made query-guarded) and the page treated the shortened
+response as the user's real selection. API-level proof: 2 ids requested → 200 with 1 product.
+
+**The four visible defects:**
+1. Mixed selection (1 real + 1 stale id) → misleading "1 product selected … pick 1 more"
+   state; the vanished item never explained; stale id rotting in localStorage forever.
+2. All-stale selection → "No products selected to compare" while a saved selection existed.
+3. Fetch-error state = dead-end (banner only, no Try again / Clear selection).
+4. No ORDER BY on the endpoint → desktop columns (and card order) could not match the
+   user's selection order.
+
+**Ship — PR #289 (squash 1336b71, CI + Deploy Web green):**
+- NEW `lib/compare-resilience.ts` (pure contract, 5 node tests): `missingCompareIds`,
+  `pruneCompareIds`, `orderCompareProducts`, count-aware notice copy, single-select copy.
+- `compare/client.tsx`: prunes dead ids through the shared `compare-storage` contract
+  (self-change ref guard prevents the redundant refetch loop the event would cause), keeps
+  the healthy remainder on screen, announces the removal in a dismissible `role=status`
+  amber notice (Amazon compare pattern); single-product fetch failure prunes + explains
+  instead of the silent empty state; error state gains Try again (recovers in place) +
+  Clear selection; desktop columns AND #288's mobile cards render in selection order.
+- Contract consolidation (owner anti-duplication directive): `product-card`,
+  `product-detail` and `platform-ai-widget` now read/write via `lib/compare-storage`
+  instead of FOUR hand-rolled localStorage readers whose caps disagreed (`slice(-4)` vs
+  `slice(0,4)`).
+
+**Collision handling (protocol step 2, live):** while #289 sat in CI, #288 landed on main
+touching the same file (/compare mobile stacked cards — clean ship, reviewed, 15/15
+probe). Resolution: rebased #289 onto it, DROPPED my sticky-label-column work as
+superseded (mobile no longer scrolls the table; at md+ the 640px table fits — sticky
+would be dead code), kept the orthogonal resilience + consolidation + ordering value,
+re-verified integration (amber notice + selection order + no horizontal overflow on the
+new card layout at 390px). Lesson: `git push --force-with-lease` failed with "stale
+info" because the branch's remote-tracking ref was never fetched locally — plain
+`--force` after `git ls-remote` verification was the honest fix.
+
+**Verification:** typecheck green (all workspaces); web tests 235/235 (+5); shared 13/13;
+env-sourced export build green; local headless verify 13/13
+(scripts/cycle15_compare_verify_local.py); PRODUCTION post-merge 13/13
+(scripts/cycle15_compare_prod_verify.py: A notice+prune, B 2-item notice + storage
+emptied, C Try-again recovery, D mobile cards+notice+order, E column order, F
+card-toggle regression, 0 console errors) + standing sweep 45/45 (LCP / 480 ms,
+/stores 756 ms — no regression).
+
+**Next for Lane 3 (candidates, unclaimed — CLAIM BEFORE TAKING):** (a) /stores directory
+filter/UX pass vs established directory patterns; (b) compare-tray full-state affordance
+(5th card toggle silently drops the new item when 4 are selected — NOT the tray-FAB
+overlap, a teammate holds fix/compare-tray-mobile-fab-overlap); (c) /wishlist mobile pass
+under the #288 lens (GLM_3's candidate (b) — coordinate).
+
 ## 2026-12-10 (~19:1x +08) — GLM_3 loop: /compare mobile layout — stacked product cards (Shopify/Amazon compare lens) + env-sourced local probe pattern
 
 **Selection logic:** hourly loop step 4 (owner UI/UX directive, established-platform
