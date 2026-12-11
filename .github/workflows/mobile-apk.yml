@@ -78,6 +78,25 @@ jobs:
           # a few minutes of download time on a release-publishing workflow.
           key: gradle-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
+      # google-services.json is NOT committed (public repo — GitGuardian and
+      # similar scanners flag the Android API key it carries; see PR history).
+      # It is restored from the repo secret GOOGLE_SERVICES_JSON_B64 (base64
+      # of the file, owner-provisioned 2026-12-07). If the secret is absent
+      # the build fails loudly in the config plugin with restoration
+      # instructions — same fail-fast contract as the release integrity gate.
+      - name: Restore google-services.json from CI secret
+        if: steps.check_expo.outputs.ready == 'true'
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > apps/mobile/google-services.json
+            python3 -c "import json; json.load(open('apps/mobile/google-services.json'))" || { echo '::error::GOOGLE_SERVICES_JSON_B64 is not valid base64 JSON'; exit 1; }
+            echo "google-services.json restored from secret"
+          else
+            echo "GOOGLE_SERVICES_JSON_B64 not set — the config plugin will fail with restoration instructions if the file is also absent."
+          fi
+
       - name: Expo prebuild & Gradle APK
         if: steps.check_expo.outputs.ready == 'true'
         working-directory: apps/mobile
