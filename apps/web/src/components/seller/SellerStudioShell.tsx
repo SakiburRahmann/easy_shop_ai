@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
@@ -44,24 +44,54 @@ import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib
 import { computeOrderPipeline } from '@/lib/seller-dashboard-helpers';
 import { sellerApi } from '@/lib/studio-api';
 import { CreateStoreWizard } from './CreateStoreWizard';
-import {
-  CustomersLeadsModule,
-  DiscountsModule,
-  MarketsShippingModule,
-  OrdersModule,
-  ProductsModule,
-  StoreSettingsModule,
-} from './SellerCommerceModules';
-import {
-  AgenticAiModule,
-  AnalyticsModule,
-  ChatsModule,
-  ContentsModule,
-  GrowthSeoModule,
-  NotificationsModule,
-  OnlineStoreModule,
-} from './SellerGrowthAndAiModules';
 import { SellerOverviewPanel } from './SellerOverviewPanel';
+
+// RFC-004 bundle-budget follow-up (task dea4dc3f): the shell previously
+// statically imported ~5.3k lines across the 13 non-home tab modules
+// (SellerCommerceModules + SellerGrowthAndAiModules), so every seller route
+// visit paid for all of them while only ONE tab renders at a time. Each is
+// now a lazy chunk loaded on first tab activation, with the shell's own
+// StudioSkeleton as the Suspense fallback. SellerOverviewPanel stays eager:
+// it is the home tab's first paint (LCP) — do not move it behind Suspense.
+const OrdersModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.OrdersModule })),
+);
+const ProductsModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.ProductsModule })),
+);
+const CustomersLeadsModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.CustomersLeadsModule })),
+);
+const DiscountsModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.DiscountsModule })),
+);
+const MarketsShippingModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.MarketsShippingModule })),
+);
+const StoreSettingsModule = lazy(() =>
+  import('./SellerCommerceModules').then((m) => ({ default: m.StoreSettingsModule })),
+);
+const AgenticAiModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.AgenticAiModule })),
+);
+const AnalyticsModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.AnalyticsModule })),
+);
+const ChatsModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.ChatsModule })),
+);
+const ContentsModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.ContentsModule })),
+);
+const GrowthSeoModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.GrowthSeoModule })),
+);
+const NotificationsModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.NotificationsModule })),
+);
+const OnlineStoreModule = lazy(() =>
+  import('./SellerGrowthAndAiModules').then((m) => ({ default: m.OnlineStoreModule })),
+);
 
 export type SellerTab =
   | 'home'
@@ -998,6 +1028,7 @@ export function SellerStudioShell({
                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 >
+                  <Suspense fallback={<StudioSkeleton />}>
                   {activeTab === 'home' ? (
                     <SellerOverviewPanel
                       store={activeStore}
@@ -1163,6 +1194,7 @@ export function SellerStudioShell({
                       onWebsiteUpdated={(website) => setBundle((prev) => (prev ? { ...prev, website } : prev))}
                     />
                   ) : null}
+                  </Suspense>
                 </motion.div>
               </AnimatePresence>
             </>
