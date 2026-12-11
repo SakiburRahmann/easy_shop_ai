@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Banknote, Check, ChevronDown, CreditCard, Lock, ShieldCheck, ShoppingBag } from 'lucide-react';
 import type { CartDTO, CartItemDTO } from '@easyshop/shared';
@@ -43,9 +44,34 @@ import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/f
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
 import { ProductThumb } from '@/features/commerce/components/cart-parts';
-import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
+import type { CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
 import { Button, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Textarea } from '@/features/commerce/components/primitives';
-import { SignInPanel } from '@/features/commerce/components/sign-in-panel';
+
+// Bundle-budget trim (RFC 004): the appointment picker only renders for bookable
+// service items, so it is loaded on demand instead of riding in the first-load
+// JS of every checkout view (same pattern as PR #359 for /seller).
+const ServiceSlotPicker = dynamic(
+  () => import('@/features/commerce/components/service-slot-picker').then((m) => m.ServiceSlotPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-500" aria-live="polite">
+        Loading the appointment picker…
+      </p>
+    ),
+  }
+);
+
+// Bundle-budget trim (RFC 004): the sign-in panel only renders for guests at
+// step 1 below, so it loads on demand instead of riding in the first-load JS
+// of every checkout view.
+const SignInPanel = dynamic(
+  () => import('@/features/commerce/components/sign-in-panel').then((m) => m.SignInPanel),
+  {
+    ssr: false,
+    loading: () => <LoadingBlock rows={4} />,
+  }
+);
 
 type PaymentMethod = 'cod' | 'simulated_card';
 
