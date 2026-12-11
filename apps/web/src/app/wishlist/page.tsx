@@ -10,6 +10,7 @@ import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { errorMessage, getWishlist, removeWishlistEntry } from '@/features/commerce/api';
 import { formatMoney, percentOff } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
+import { collectWishlistResults, planWishlistFetch } from '@/features/commerce/wishlist-hydration';
 import { Reveal } from '@/components/motion/reveal';
 import type { WishlistEntry } from '@/features/commerce/normalize';
 import { ProductThumb } from '@/features/commerce/components/cart-parts';
@@ -40,18 +41,18 @@ function WishlistView() {
     for (const id of [...failedIdsRef.current]) {
       if (!present.has(id)) failedIdsRef.current.delete(id);
     }
-    const missing = entries
-      .filter(
-        (entry) =>
-          !entry.product &&
-          !hydrated[entry.productId] &&
-          !hydrating.has(entry.productId) &&
-          !failedIdsRef.current.has(entry.productId),
-      )
-      .map((entry) => entry.productId)
-      .slice(0, 24);
+    const missing = planWishlistFetch(entries, {
+      hydrated,
+      hydrating,
+      failedIds: failedIdsRef.current,
+    });
     if (missing.length === 0) return;
-    let cancelled = false;
+    // Marking ids in-flight re-renders this effect at once, and React tears
+    // this closure down long before the network resolves — so there is
+    // deliberately no `cancelled` flag (GLM_6 review on PR #361: the guard
+    // discarded every batch and left id-only rows skeleton-stuck). Late
+    // results are safe: the merges below are functional updaters and
+    // planWishlistFetch keeps overlapping runs disjoint.
     setHydrating((current) => new Set([...current, ...missing]));
     const chunks: string[][] = [];
     for (let i = 0; i < missing.length; i += 4) chunks.push(missing.slice(i, i + 4));
@@ -62,7 +63,7 @@ function WishlistView() {
           try {
             const { data } = await apiGet<{ product?: ProductDTO } | ProductDTO>(`/products/${encodeURIComponent(chunk[0]!)}`);
             const product = data && 'product' in data && data.product ? data.product : (data as ProductDTO | null);
-            return product ? ([chunk[0], product] as const) : null;
+            return product ? ([chunk[0]!, product] as const) : null;
           } catch {
             return null;
           }
@@ -79,28 +80,25 @@ function WishlistView() {
         }
       }),
     ).then((results) => {
-      if (cancelled) return;
-      const found = results.flat().filter((row): row is readonly [string, ProductDTO] => row !== null);
+      const { found, failedIds } = collectWishlistResults(missing, results);
       for (const [id] of found) failedIdsRef.current.delete(id);
+      for (const id of failedIds) failedIdsRef.current.add(id);
+      // Functional updaters: a late batch merges into the latest state even
+      // when another batch landed first.
       setHydrated((current) => {
         const next = { ...current };
         for (const [id, product] of found) next[id] = product;
         return next;
       });
-      // Found ids hydrate; the rest are confirmed absent this session.
-      const foundIds = new Set(found.map(([id]) => id));
-      for (const id of missing) {
-        if (!foundIds.has(id)) failedIdsRef.current.add(id);
-      }
+      // Every id from this batch leaves the in-flight set: found ones are in
+      // `hydrated`, absent ones are recorded in failedIdsRef, so both stop
+      // rendering skeletons and nothing stalls.
       setHydrating((current) => {
         const next = new Set(current);
         for (const id of missing) next.delete(id);
         return next;
       });
     });
-    return () => {
-      cancelled = true;
-    };
   }, [data, hydrated, hydrating]);
 
   async function remove(entry: WishlistEntry) {
