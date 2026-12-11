@@ -15,9 +15,15 @@ import {
   normalizePromoCode,
   readStoredPromoCodes,
   sumValidDiscountCents,
+  validPromoCentsByStore,
   writeStoredPromoCodes,
   type PromoDiscountState,
 } from '@/features/commerce/cart-discounts';
+import {
+  groupCartTotalsByCurrency,
+  hasMixedCurrencies,
+  type CurrencyTotals,
+} from '@/features/commerce/cart-currency-groups';
 import {
   cartHasUnavailableItems,
   cartUnavailabilityNotice,
@@ -251,6 +257,18 @@ function CartView() {
   );
   const promoDiscountCents = sumValidDiscountCents(storeIds, discounts);
   const estimatedTotalCents = calculateCartNetPayableCents(cart.totals.totalCents, promoDiscountCents);
+  // MKT-02: the raw cross-store totals are a meaningless sum when the cart
+  // spans currencies, so mixed carts render one summary per currency built
+  // from the per-store groups instead.
+  const mixedCurrency = hasMixedCurrencies(cart);
+  const currencyGroups: CurrencyTotals[] = useMemo(
+    () => (mixedCurrency ? groupCartTotalsByCurrency(cart, validPromoCentsByStore(storeIds, discounts)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mixedCurrency, cart, discounts],
+  );
+  const mobileTotalLabel = mixedCurrency
+    ? currencyGroups.map((bucket) => formatMoney(bucket.netTotalCents, bucket.currency)).join(' · ')
+    : formatMoney(estimatedTotalCents);
 
   return (
     <>
@@ -528,6 +546,32 @@ function CartView() {
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-lg border border-zinc-200 bg-white p-6">
               <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-900">Order summary</h2>
+              {mixedCurrency ? (
+                <div className="mt-4 space-y-3">
+                  {currencyGroups.map((bucket) => (
+                    <dl key={bucket.currency} className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 text-sm">
+                      <div className="flex items-center justify-between">
+                        <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying in {bucket.currency}</dt>
+                      </div>
+                      <SummaryLine label="Subtotal" value={formatMoney(bucket.subtotalCents, bucket.currency)} />
+                      {bucket.discountCents > 0 ? (
+                        <SummaryLine label="Discount" value={formatSignedMoney(-bucket.discountCents, bucket.currency)} valueClass="text-emerald-700" />
+                      ) : null}
+                      {bucket.promoCents > 0 ? (
+                        <SummaryLine label="Promo codes" value={formatSignedMoney(-bucket.promoCents, bucket.currency)} valueClass="text-emerald-700" />
+                      ) : null}
+                      <SummaryLine label="Shipping" value={formatMoney(bucket.shippingCents, bucket.currency)} />
+                      {bucket.taxCents > 0 ? (
+                        <SummaryLine label="Tax" value={formatMoney(bucket.taxCents, bucket.currency)} />
+                      ) : null}
+                      <div className="flex items-center justify-between border-t border-zinc-200 pt-2 text-base font-semibold text-zinc-900">
+                        <dt>Total</dt>
+                        <dd className="tabular-nums">{formatMoney(bucket.netTotalCents, bucket.currency)}</dd>
+                      </div>
+                    </dl>
+                  ))}
+                </div>
+              ) : (
               <dl className="mt-4 space-y-2 text-sm">
                 <SummaryLine label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
                 {cart.totals.discountCents > 0 ? (
@@ -553,6 +597,7 @@ function CartView() {
                   <dd className="tabular-nums">{formatMoney(estimatedTotalCents)}</dd>
                 </div>
               </dl>
+              )}
               <p className="mt-3 text-xs leading-5 text-zinc-500">
                 Shipping, tax, and promo codes are recalculated by each store and carried straight into checkout.
               </p>
@@ -621,7 +666,7 @@ function CartView() {
                   <p className="truncate text-xs text-zinc-500">
                     {pluralize(cart.totals.itemCount, 'item')} · {pluralize(cart.stores.length, 'store')}
                   </p>
-                  <p className="text-base font-semibold text-zinc-900 tabular-nums">{formatMoney(estimatedTotalCents)}</p>
+                  <p className="text-base font-semibold text-zinc-900 tabular-nums">{mobileTotalLabel}</p>
                 </div>
                 {hasUnavailable ? (
                   <span
