@@ -76,18 +76,29 @@ export function clearStoredPromoCodes(
   }
 }
 
+/** Valid promo cents keyed by store id — the per-store attribution the
+ * multi-currency rollup (cart-currency-groups) needs. */
+export function validPromoCentsByStore(
+  storeIds: string[],
+  discounts: Record<string, PromoDiscountState | undefined>,
+): Record<string, number> {
+  const byStore: Record<string, number> = {};
+  for (const storeId of storeIds) {
+    const entry = discounts[storeId];
+    if (entry?.status !== 'valid') continue;
+    const cents = typeof entry.discountCents === 'number' && Number.isFinite(entry.discountCents)
+      ? Math.max(0, entry.discountCents)
+      : 0;
+    if (cents > 0) byStore[storeId] = cents;
+  }
+  return byStore;
+}
+
 export function sumValidDiscountCents(
   storeIds: string[],
   discounts: Record<string, PromoDiscountState | undefined>,
 ): number {
-  return storeIds.reduce((sum, storeId) => {
-    const entry = discounts[storeId];
-    if (entry?.status !== 'valid') return sum;
-    const cents = typeof entry.discountCents === 'number' && Number.isFinite(entry.discountCents)
-      ? Math.max(0, entry.discountCents)
-      : 0;
-    return sum + cents;
-  }, 0);
+  return Object.values(validPromoCentsByStore(storeIds, discounts)).reduce((sum, cents) => sum + cents, 0);
 }
 
 export function calculateCartNetPayableCents(

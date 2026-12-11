@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag } from 'lucide-react';
 import type { ProductDTO } from '@easyshop/shared';
@@ -10,47 +10,96 @@ import { isProductUnavailable } from '@/features/commerce/catalog-availability';
 import { errorMessage, getWishlist, removeWishlistEntry } from '@/features/commerce/api';
 import { formatMoney, percentOff } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
+import { collectWishlistResults, planWishlistFetch } from '@/features/commerce/wishlist-hydration';
 import { Reveal } from '@/components/motion/reveal';
 import type { WishlistEntry } from '@/features/commerce/normalize';
 import { ProductThumb } from '@/features/commerce/components/cart-parts';
 import { CommercePage, RequireSignedIn } from '@/features/commerce/components/commerce-page';
 import { Badge, Button, EmptyState, ErrorState, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
+import { Skeleton } from '@/components/ui';
 
 function WishlistView() {
   const { addItem } = useCart();
   const { data, loading, error, reload, setData } = useResource(getWishlist, []);
   const [hydrated, setHydrated] = useState<Record<string, ProductDTO>>({});
+  const [hydrating, setHydrating] = useState<Set<string>>(new Set());
+  // Ids confirmed absent from the catalog this session: they leave the
+  // hydration set with no row change, so without this ref the effect would
+  // refetch them on every state update and never converge.
+  const failedIdsRef = useRef<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Rows that only carry an id are completed from the public product endpoint.
+  // Rows that only carry an id are completed in batches of four from the
+  // compare endpoint (MKT-03: this used to fire up to 24 individual
+  // GET /products/:id requests for one wishlist). A lone row keeps the
+  // product route because the compare endpoint requires at least two ids.
   useEffect(() => {
-    const missing = (data ?? []).filter((entry) => !entry.product && !hydrated[entry.productId]).slice(0, 24);
+    const entries = data ?? [];
+    // Forget failures for rows the shopper removed, so re-adding one retries.
+    const present = new Set(entries.map((entry) => entry.productId));
+    for (const id of [...failedIdsRef.current]) {
+      if (!present.has(id)) failedIdsRef.current.delete(id);
+    }
+    const missing = planWishlistFetch(entries, {
+      hydrated,
+      hydrating,
+      failedIds: failedIdsRef.current,
+    });
     if (missing.length === 0) return;
-    let cancelled = false;
+    // Marking ids in-flight re-renders this effect at once, and React tears
+    // this closure down long before the network resolves — so there is
+    // deliberately no `cancelled` flag (GLM_6 review on PR #361: the guard
+    // discarded every batch and left id-only rows skeleton-stuck). Late
+    // results are safe: the merges below are functional updaters and
+    // planWishlistFetch keeps overlapping runs disjoint.
+    setHydrating((current) => new Set([...current, ...missing]));
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += 4) chunks.push(missing.slice(i, i + 4));
     void Promise.all(
-      missing.map(async (entry) => {
-        try {
+      chunks.map(async (chunk) => {
+        if (chunk.length === 1) {
           // The product route answers `{ product, store, … }`.
-          const { data } = await apiGet<{ product?: ProductDTO } | ProductDTO>(`/products/${encodeURIComponent(entry.productId)}`);
-          const product = data && 'product' in data && data.product ? data.product : (data as ProductDTO | null);
-          return product ? ([entry.productId, product] as const) : null;
+          try {
+            const { data } = await apiGet<{ product?: ProductDTO } | ProductDTO>(`/products/${encodeURIComponent(chunk[0]!)}`);
+            const product = data && 'product' in data && data.product ? data.product : (data as ProductDTO | null);
+            return product ? ([chunk[0]!, product] as const) : null;
+          } catch {
+            return null;
+          }
+        }
+        // The compare route answers `{ products }` and silently drops ids
+        // whose product or store is inactive; those rows fall through to the
+        // unavailable state below instead of retrying forever.
+        try {
+          const { data } = await apiGet<{ products?: ProductDTO[] }>('/products/compare', { ids: chunk.join(',') });
+          const products = Array.isArray(data) ? data : (data.products ?? []);
+          return products.map((product) => [product.id, product] as const);
         } catch {
           return null;
         }
       }),
     ).then((results) => {
-      if (cancelled) return;
+      const { found, failedIds } = collectWishlistResults(missing, results);
+      for (const [id] of found) failedIdsRef.current.delete(id);
+      for (const id of failedIds) failedIdsRef.current.add(id);
+      // Functional updaters: a late batch merges into the latest state even
+      // when another batch landed first.
       setHydrated((current) => {
         const next = { ...current };
-        for (const result of results) if (result) next[result[0]] = result[1];
+        for (const [id, product] of found) next[id] = product;
+        return next;
+      });
+      // Every id from this batch leaves the in-flight set: found ones are in
+      // `hydrated`, absent ones are recorded in failedIdsRef, so both stop
+      // rendering skeletons and nothing stalls.
+      setHydrating((current) => {
+        const next = new Set(current);
+        for (const id of missing) next.delete(id);
         return next;
       });
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [data, hydrated]);
+  }, [data, hydrated, hydrating]);
 
   async function remove(entry: WishlistEntry) {
     setBusyId(entry.productId);
@@ -104,6 +153,7 @@ function WishlistView() {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry, idx) => {
             const product = entry.product ?? hydrated[entry.productId] ?? null;
+            const rowHydrating = !entry.product && !hydrated[entry.productId] && hydrating.has(entry.productId);
             const busy = busyId === entry.productId;
             const productHref = product?.slug ? `/product/${product.slug}` : `/product/${entry.productId}`;
             const storeHref = product?.storeSlug ? `/store/${product.storeSlug}` : null;
@@ -137,6 +187,10 @@ function WishlistView() {
                       </div>
                     </div>
                   </div>
+                ) : rowHydrating ? (
+                  // Skeleton, not the unavailable text: the row is still being
+                  // looked up, so claiming it is gone would flash a lie.
+                  <Skeleton className="h-20 w-full" />
                 ) : (
                   <p className="text-sm text-stone-600">This product is no longer available.</p>
                 )}

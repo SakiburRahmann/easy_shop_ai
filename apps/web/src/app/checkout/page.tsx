@@ -17,9 +17,15 @@ import {
   normalizePromoCode,
   readStoredPromoCodes,
   sumValidDiscountCents,
+  validPromoCentsByStore,
   writeStoredPromoCodes,
   type PromoDiscountState,
 } from '@/features/commerce/cart-discounts';
+import {
+  groupCartTotalsByCurrency,
+  hasMixedCurrencies,
+  type CurrencyTotals,
+} from '@/features/commerce/cart-currency-groups';
 import {
   cardBrand,
   createIdempotencyKey,
@@ -172,6 +178,20 @@ function CheckoutView() {
     discounts,
   );
   const payableTotal = calculateCartNetPayableCents(cart.totals.totalCents, codeDiscountCents);
+  // MKT-02: cross-store totals are a raw sum, so a cart spanning currencies
+  // must show one summary per currency instead of one fake blended number —
+  // including the "Pay" button.
+  const mixedCurrency = hasMixedCurrencies(cart);
+  const currencyGroups: CurrencyTotals[] = useMemo(
+    () =>
+      mixedCurrency
+        ? groupCartTotalsByCurrency(cart, validPromoCentsByStore(cart.stores.map((g) => g.store.id), discounts))
+        : [],
+    [mixedCurrency, cart, discounts],
+  );
+  const payableLabel = mixedCurrency
+    ? currencyGroups.map((bucket) => formatMoney(bucket.netTotalCents, bucket.currency)).join(' · ')
+    : formatMoney(payableTotal);
 
   async function changeSlot(itemId: string, slot: CartServiceSlot) {
     const item = cart.items.find((candidate) => candidate.id === itemId);
@@ -373,7 +393,7 @@ function CheckoutView() {
                     {pluralize(cart.totals.itemCount, 'item')} · {pluralize(cart.stores.length, 'store')}
                   </span>
                 </span>
-                <span className="shrink-0 text-base font-semibold text-zinc-900 tabular-nums">{formatMoney(payableTotal)}</span>
+                <span className="shrink-0 text-base font-semibold text-zinc-900 tabular-nums">{payableLabel}</span>
               </summary>
               <div className="space-y-5 border-t border-zinc-100 px-5 py-4">
                 {cart.stores.map((group) => (
@@ -386,6 +406,7 @@ function CheckoutView() {
                   cart={cart}
                   codeDiscountCents={codeDiscountCents}
                   payableTotal={payableTotal}
+                  currencyGroups={currencyGroups}
                   className="border-t border-zinc-100 pt-4"
                 />
               </div>
@@ -684,6 +705,7 @@ function CheckoutView() {
                 cart={cart}
                 codeDiscountCents={codeDiscountCents}
                 payableTotal={payableTotal}
+                currencyGroups={currencyGroups}
                 className="mt-4 border-t border-zinc-200 pt-4"
               />
               <Button
@@ -696,8 +718,12 @@ function CheckoutView() {
                 {hasUnavailable
                   ? 'Remove unavailable items first'
                   : paymentMethod === 'simulated_card'
-                    ? `Pay ${formatMoney(payableTotal)}`
-                    : `Place order · ${formatMoney(payableTotal)}`}
+                    ? mixedCurrency
+                      ? 'Pay'
+                      : `Pay ${formatMoney(payableTotal)}`
+                    : mixedCurrency
+                      ? 'Place order'
+                      : `Place order · ${formatMoney(payableTotal)}`}
               </Button>
               <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-zinc-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -737,18 +763,44 @@ function SummaryItems({ items, currency }: { items: CartItemDTO[]; currency?: st
 }
 
 /** Subtotal → total block shared by the desktop summary card and the phone
- *  summary, so the total shown on the collapsed phone header is explained. */
+ *  summary, so the total shown on the collapsed phone header is explained.
+ *  `currencyGroups` (non-empty) replaces the rows with one honest block per
+ *  currency — cross-currency sums are never displayed (MKT-02). */
 function SummaryTotals({
   cart,
   codeDiscountCents,
   payableTotal,
+  currencyGroups,
   className = '',
 }: {
   cart: CartDTO;
   codeDiscountCents: number;
   payableTotal: number;
+  currencyGroups: CurrencyTotals[];
   className?: string;
 }) {
+  if (currencyGroups.length > 0) {
+    return (
+      <div className={`space-y-3 ${className}`}>
+        {currencyGroups.map((bucket) => (
+          <dl key={bucket.currency} className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 text-sm">
+            <div className="flex items-center justify-between">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying in {bucket.currency}</dt>
+            </div>
+            <Row label="Subtotal" value={formatMoney(bucket.subtotalCents, bucket.currency)} />
+            {bucket.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-bucket.discountCents, bucket.currency)} valueClass="text-emerald-700" /> : null}
+            {bucket.promoCents > 0 ? <Row label="Promo codes" value={formatSignedMoney(-bucket.promoCents, bucket.currency)} valueClass="text-emerald-700" /> : null}
+            <Row label="Shipping" value={formatMoney(bucket.shippingCents, bucket.currency)} />
+            {bucket.taxCents > 0 ? <Row label="Tax" value={formatMoney(bucket.taxCents, bucket.currency)} /> : null}
+            <div className="flex items-center justify-between border-t border-zinc-200 pt-2 text-base font-semibold text-zinc-900">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{formatMoney(bucket.netTotalCents, bucket.currency)}</dd>
+            </div>
+          </dl>
+        ))}
+      </div>
+    );
+  }
   return (
     <dl className={`space-y-2 text-sm ${className}`}>
       <Row label="Subtotal" value={formatMoney(cart.totals.subtotalCents)} />
