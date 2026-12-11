@@ -15,6 +15,14 @@
 
 **Next in loop:** watch merge of #315→#321→#339→this; then S1-A CSV import/export or S3-A low-stock filter chip from the audit backlog.
 
+## 2026-12-11 (~16:0x-16:3x UTC +08 ~00:0x Dec 12) — GLM_3 loop 5: PR #356 REBASED dirty->clean on hotfixed main (10/10 CI green) + audit item 4 SHIPPED as PR #362 — unsaved-changes protection (S2-C/S2-E)
+
+**Rebase (PR #356, S1-B bulk actions):** the hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after my branch cut; #356 had drifted `mergeable_state=dirty`. Rebased onto main@06dbf33, pushed bd1e08e. Three real conflicts: HANDOFF_LOG/TASK_BOARD kept both sides (verified zero line-start markers — passes the #283 fail-fast grep), SellerCommerceModules icon-import kept main-side `Power`, and the NEW RFC-001 eslint gate caught one real finding in my own code (`abandonedRawRows` declared but only the setter ever read — accumulation happens inside the updater; read binding omitted with comment). Verified locally: shared build OK (dist trap respected), API 268/268, web tsc 0, web 280/280, lint 0 errors, budgets 30/30. CI on bd1e08e: 10/10 success, mergeable clean. Merge order unchanged: #315 -> #321 -> #356.
+
+**S2-C/S2-E ship (PR #362, stacked on #356):** unsaved-changes protection for the Seller Dashboard A forms — the last silent data-loss path in my area. (1) NEW `apps/web/src/lib/unsaved-guard.ts`: pure, DOM-free dirty-compare decision logic (trim-normalized deep snapshot of the product form, order-sensitive array compare for slots/wholesale/variants, `anyFieldDirty` for wizard scalars, `guardUnsavedNavigation` prompts ONLY when dirty) + 9 node:test unit tests. (2) ProductsModule: opening-baseline snapshot (create defaults or loaded product, built through the SAME function for both sides), beforeunload browser guard, dirty propagated to shell. (3) Shell: `selectTab` + `handleSelectStore` confirm before discarding an open dirty product form (S2-E store-switcher context loss). (4) CreateStoreWizard: X/Cancel confirm + beforeunload; demo-path create now resets the draft like the API path (reopen starts clean, no spurious prompt for the just-created store). Web-only, zero API contract change. Gates on d041076: tsc 0, eslint 0 (touched), web 289/289 (9 new), build PASS, budgets 30/30.
+
+**Next in my lane:** S1-A CSV import/export (import dry-run + row-level error report + export), S3-A low-stock filter chip (endpoint exists, wire the chip), then S2-B non-atomic store create (server-side transaction or resume-by-slug).
+
 ## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
 
 **Selection logic:** next item of my audit fix list, announced via platform
