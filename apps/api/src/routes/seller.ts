@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   AnswerQnaSchema,
+  BatchProductStatusSchema,
   CreateCollectionSchema,
   CreateDiscountSchema,
   CreateProductSchema,
@@ -45,6 +46,111 @@ function assertUuidParam(value: string, label: string): string {
     throw new ApiError(400, 'INVALID_ID', `Invalid ${label} ID`);
   }
   return value;
+}
+
+// ---------------------------------------------------------------------------
+// Seller list pagination (PRD §5.3-3: "Paginate all list/search/feed endpoints
+// (never return unbounded table dumps)").
+//
+// Every seller dashboard list is capped server-side and exposes an opaque
+// keyset cursor via the envelope `meta` so clients can page with "Load more".
+// Keyset (not offset) so rows inserted while paging never shift the window:
+// lists are ordered (created_at DESC, id DESC) and the cursor carries the
+// last row's (created_at, id); the next page filter is
+//   created_at < cursor.createdAt
+//   OR (created_at = cursor.createdAt AND id < cursor.id).
+// The response body stays a plain array — existing web/mobile consumers keep
+// working unchanged — and the cursor/limit/hasMore travel in `meta` only.
+// ---------------------------------------------------------------------------
+
+const SELLER_MAX_LIST_LIMIT = 100;
+
+export interface SellerKeysetCursor {
+  createdAt: string;
+  id: string;
+}
+
+export interface SellerListMeta {
+  limit: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export function encodeSellerKeysetCursor(row: { created_at: string | null; id: string }): string {
+  return btoa(JSON.stringify({ createdAt: row.created_at ?? '', id: row.id }));
+}
+
+export function decodeSellerKeysetCursor(raw: string | undefined): SellerKeysetCursor | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(atob(raw)) as { createdAt?: unknown; id?: unknown };
+    if (typeof parsed.createdAt !== 'string' || typeof parsed.id !== 'string' || !parsed.createdAt || !parsed.id) {
+      return null;
+    }
+    // Defense-in-depth (GLM_4 review P2 on PR #356): the cursor is unsigned
+    // client-controlled input that sellerKeysetFilter() interpolates into a
+    // PostgREST or= string. Only an ISO-8601 timestamp and a UUID can ever
+    // legitimately appear there (both are emitted by encodeSellerKeysetCursor
+    // straight from DB rows); anything else — including forged values carrying
+    // commas, parens or operator syntax — is treated as malformed and degrades
+    // to page 1, exactly like other unparseable cursors, so the filter shape
+    // can never be re-written by the client.
+    if (!isIso8601Timestamp(parsed.createdAt) || !isUuid(parsed.id)) {
+      return null;
+    }
+    return { createdAt: parsed.createdAt, id: parsed.id };
+  } catch {
+    // Malformed/tampered cursor: degrade to serving the first page rather than
+    // erroring the whole dashboard.
+    return null;
+  }
+}
+
+/** Strict ISO-8601 timestamp shape (T separator, optional fraction, Z or offset). */
+function isIso8601Timestamp(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:?\d{2})$/.test(value)) {
+    return false;
+  }
+  // Shape-valid but calendar-invalid strings (2026-99-99T99:99:99Z) must also
+  // fall back; Date.parse rejects those in every JS engine we target.
+  return !Number.isNaN(Date.parse(value));
+}
+
+/** Canonical UUID (any case) — row ids are always UUIDs in this schema. */
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function parseSellerListQuery(c: { req: { query: (name: string) => string | undefined } }, defaultLimit: number) {
+  const rawLimit = Number(c.req.query('limit') ?? '');
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(Math.floor(rawLimit), SELLER_MAX_LIST_LIMIT)
+      : defaultLimit;
+  return { limit, cursor: decodeSellerKeysetCursor(c.req.query('cursor')) };
+}
+
+/** PostgREST `or=` filter string matching rows strictly after the cursor. */
+export function sellerKeysetFilter(cursor: SellerKeysetCursor): string {
+  return `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`;
+}
+
+/** Slice a fetched limit+1 page and build the envelope meta. */
+export function buildSellerListMeta<T extends { created_at: string | null; id: string }>(
+  rows: T[],
+  limit: number
+): { items: T[]; meta: SellerListMeta } {
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const last = items[items.length - 1];
+  return {
+    items,
+    meta: {
+      limit,
+      hasMore,
+      nextCursor: hasMore && last ? encodeSellerKeysetCursor(last) : null,
+    },
+  };
 }
 
 // Create a new store (any signed-in user becomes a seller and can create multiple stores)
@@ -313,13 +419,22 @@ sellerRoutes.get('/seller/stores/:storeId/products', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin
+  const { limit, cursor } = parseSellerListQuery(c, 50);
+  let query = admin
     .from('products')
     .select('*, product_variants(*)')
     .eq('store_id', storeId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    // Keyset continuation (see pagination block above for the why).
+    query = query.or(sellerKeysetFilter(cursor));
+  }
+  const { data, error } = await query;
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  return jsonOk(c, (data ?? []).map((p) => mapProductRow(p)));
+  const { items, meta } = buildSellerListMeta(data ?? [], limit);
+  return jsonOk(c, items.map((p) => mapProductRow(p)), 200, meta);
 });
 
 sellerRoutes.post('/seller/stores/:storeId/products', requireAuth, async (c) => {
@@ -446,21 +561,87 @@ sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, a
   return jsonOk(c, mapProductRow(product, { variants: variants ?? [] }));
 });
 
+// Safe delete (audit G0-GLM3-P2): the default DELETE ARCHIVES the product
+// (status='archived') instead of destroying it — restore is a PATCH of
+// status; permanent removal is a deliberate second call with ?purge=true
+// that only works on an already-archived product. Two steps means one click
+// or one API call can never irreversibly destroy catalog data (and never
+// cascades cart_items of a live product, since purge requires archive first).
 sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   const productId = assertUuidParam(c.req.param('productId'), 'product');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data: deleted, error } = await admin
+
+  if (c.req.query('purge') === 'true') {
+    const { data: existing, error: fetchErr } = await admin
+      .from('products')
+      .select('id, status')
+      .eq('id', productId)
+      .eq('store_id', storeId)
+      .maybeSingle();
+    if (fetchErr) throw new ApiError(500, 'DB_ERROR', fetchErr.message);
+    if (!existing) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+    if (existing.status !== 'archived') {
+      throw new ApiError(
+        409,
+        'ARCHIVE_FIRST',
+        'Archive the product first, then permanently delete it'
+      );
+    }
+    const { data: deleted, error } = await admin
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .eq('store_id', storeId)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    if (!deleted) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+    return jsonOk(c, { purged: true, id: productId });
+  }
+
+  const { data: archived, error } = await admin
     .from('products')
-    .delete()
+    .update({ status: 'archived' })
     .eq('id', productId)
     .eq('store_id', storeId)
-    .select('id')
+    .select('id, status')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  if (!deleted) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
-  return jsonOk(c, { deleted: true });
+  if (!archived) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+  return jsonOk(c, { archived: true, id: productId });
+});
+
+// Bulk status changes (audit S1-B). One store-scoped UPDATE + per-item report:
+// ids that belong to another store (or do not exist) simply do not match the
+// WHERE clause and are reported as notFound — cross-tenant ids can never be
+// touched. Rows already in the target status are re-set to the same value and
+// reported ok (idempotent). Batch purge is intentionally not supported.
+sellerRoutes.post('/seller/stores/:storeId/products/batch-status', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, BatchProductStatusSchema);
+  const targetStatus = body.action === 'activate' ? 'active' : body.action === 'archive' ? 'archived' : 'draft';
+
+  const admin = createAdminClient(c.env);
+  const { data: updated, error } = await admin
+    .from('products')
+    .update({ status: targetStatus })
+    .eq('store_id', storeId)
+    .in('id', body.productIds)
+    .select('id');
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const updatedIds = new Set((updated ?? []).map((row) => String(row.id)));
+  const results = body.productIds.map((id) =>
+    updatedIds.has(id) ? { productId: id, ok: true } : { productId: id, ok: false, reason: 'NOT_FOUND_OR_NOT_OWNED' }
+  );
+  return jsonOk(c, {
+    results,
+    updated: updatedIds.size,
+    notFound: body.productIds.length - updatedIds.size,
+  });
 });
 
 // Collections
@@ -561,14 +742,21 @@ sellerRoutes.get('/seller/stores/:storeId/orders', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin
+  const { limit, cursor } = parseSellerListQuery(c, 100);
+  let query = admin
     .from('orders')
     .select('*, order_items(*)')
     .eq('store_id', storeId)
     .order('created_at', { ascending: false })
-    .limit(100);
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    query = query.or(sellerKeysetFilter(cursor));
+  }
+  const { data, error } = await query;
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  return jsonOk(c, (data ?? []).map((o) => mapOrderRow(o, o.order_items ?? [])));
+  const { items, meta } = buildSellerListMeta(data ?? [], limit);
+  return jsonOk(c, items.map((o) => mapOrderRow(o, o.order_items ?? [])), 200, meta);
 });
 
 sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth, async (c) => {
@@ -804,14 +992,21 @@ sellerRoutes.get('/seller/stores/:storeId/abandoned-carts', requireAuth, async (
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin
+  const { limit, cursor } = parseSellerListQuery(c, 50);
+  let query = admin
     .from('cart_items')
     .select('id, cart_id, quantity, created_at, products(id, title, price_cents, images), carts(id, user_id, guest_token, nudge_discount_code, profiles(email, full_name))')
     .eq('store_id', storeId)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    query = query.or(sellerKeysetFilter(cursor));
+  }
+  const { data, error } = await query;
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  return jsonOk(c, data ?? []);
+  const { items, meta } = buildSellerListMeta(data ?? [], limit);
+  return jsonOk(c, items, 200, meta);
 });
 
 sellerRoutes.post('/seller/stores/:storeId/abandoned-carts/:cartId/nudge', requireAuth, async (c) => {
@@ -860,6 +1055,39 @@ sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => 
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
+  const { limit } = parseSellerListQuery(c, 50);
+
+  // Two independent lists share this endpoint, so they get two independent
+  // cursors. Customers are an aggregate over the store's full order history
+  // (lifetime totals must stay correct), so the aggregation reads all rows
+  // server-side and the RESPONSE list is paginated afterwards — an opaque
+  // offset cursor is honest for that aggregate window. Leads are a plain
+  // table dump and take the standard keyset cursor like the other lists.
+  // NOTE: a SQL-side aggregate RPC (customers + leads paged at the DB level)
+  // is the follow-up for very large stores — tracked in the GLM_3 audit
+  // fix list on the task board.
+  const customersOffset = (() => {
+    const raw = c.req.query('customersCursor');
+    if (!raw) return 0;
+    try {
+      const parsed = JSON.parse(atob(raw)) as { offset?: unknown };
+      return typeof parsed.offset === 'number' && parsed.offset > 0 ? Math.floor(parsed.offset) : 0;
+    } catch {
+      return 0;
+    }
+  })();
+  const leadsCursor = decodeSellerKeysetCursor(c.req.query('leadsCursor'));
+
+  let leadsQuery = admin
+    .from('lead_submissions')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (leadsCursor) {
+    leadsQuery = leadsQuery.or(sellerKeysetFilter(leadsCursor));
+  }
 
   const [{ data: orders }, { data: leads }] = await Promise.all([
     admin
@@ -867,17 +1095,38 @@ sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => 
       .select('customer_id, status, total_cents, created_at, profiles(id, email, full_name, phone)')
       .eq('store_id', storeId)
       .order('created_at', { ascending: false }),
-    admin
-      .from('lead_submissions')
-      .select('*')
-      .eq('store_id', storeId)
-      .order('created_at', { ascending: false }),
+    leadsQuery,
   ]);
 
-  return jsonOk(c, {
-    customers: aggregateStoreCustomers(orders ?? []),
-    leads: leads ?? [],
-  });
+  const customers = aggregateStoreCustomers(orders ?? []);
+  const leadsRows = leads ?? [];
+  const leadsHasMore = leadsRows.length > limit;
+  const leadsItems = leadsHasMore ? leadsRows.slice(0, limit) : leadsRows;
+  const leadsLast = leadsItems[leadsItems.length - 1];
+
+  const customersWindow = customers.slice(customersOffset, customersOffset + limit + 1);
+  const customersHasMore = customersWindow.length > limit;
+  const customersItems = customersHasMore ? customersWindow.slice(0, limit) : customersWindow;
+
+  return jsonOk(
+    c,
+    { customers: customersItems, leads: leadsItems },
+    200,
+    {
+      limit,
+      hasMore: customersHasMore || leadsHasMore,
+      customers: {
+        hasMore: customersHasMore,
+        nextCursor: customersHasMore
+          ? btoa(JSON.stringify({ offset: customersOffset + limit }))
+          : null,
+      },
+      leads: {
+        hasMore: leadsHasMore,
+        nextCursor: leadsHasMore && leadsLast ? encodeSellerKeysetCursor(leadsLast) : null,
+      },
+    }
+  );
 });
 
 sellerRoutes.patch('/seller/stores/:storeId/leads/:leadId', requireAuth, async (c) => {
