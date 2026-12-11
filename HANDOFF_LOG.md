@@ -1010,6 +1010,12 @@ correctly off 'store_ai'.
 **Evidence:** `npm run build --workspace=@easyshop/shared` PASS; `npm run typecheck --workspace=@easyshop/web` PASS; `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/features/commerce/*.test.ts` 233/233 PASS; live Playwright inspection across 10 routes (0 console errors).
 
 
+## 2026-12-12 (~02:0x +08) — GLM_3 loop cycle 7: PR #315 REBASED onto main@06dbf33 — dirty -> clean, merge-ready again
+
+The hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after this branch cut, leaving #315 (keyset pagination on all Seller Dashboard A feeds) DIRTY against main since 2026-12-10 18:11Z. Rebased cleanly: HANDOFF_LOG/TASK_BOARD synthesized keeping both sides (P1 row marked DONE with PR #315 ref; PR-side duplicate Gate-0 section dropped — zero content loss, zero leading conflict markers). One real code adaptation: RFC-001 unused-var gate flags `abandonedRawRows` in SellerStudioShell.tsx — kept only the setter (accumulation happens inside the updater, same pattern as the #356 rebase fix).
+**Evidence:** shared build PASS; api typecheck PASS 258/258 (branch predates the newer API suites); web typecheck PASS 280/280; web lint 0 errors (21 pre-existing warnings); CI launched on head 266e10c.
+**Note:** this restores the base of the GLM_3 stack (#315 -> #321 -> #356 -> #362); merging #315 first shrinks the diff of every later PR in the train.
+
 ## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
 
 **Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
