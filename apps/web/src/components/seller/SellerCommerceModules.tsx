@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -62,11 +62,18 @@ import {
   type CollectionDTO,
   type DiscountDTO,
   type LeadSubmissionDTO,
+  type LoadMoreHandle,
   type QuoteRequestDTO,
   type ReturnRequestDTO,
   type ShippingProfileDTO,
   type StoreCustomerDTO,
 } from '@/lib/studio-api';
+import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
+import {
+  productFormIsDirty,
+  snapshotProductForm,
+  type ProductFormSnapshot,
+} from '@/lib/unsaved-guard';
 
 // ============================================================================
 // 1. ORDERS, RETURNS, QUOTES & ABANDONED CARTS MODULE
@@ -82,6 +89,8 @@ export function OrdersModule({
   onReturnsChange,
   onQuotesChange,
   onAbandonedChange,
+  ordersLoadMore,
+  abandonedLoadMore,
 }: {
   store: StoreDTO;
   orders: OrderDTO[];
@@ -93,6 +102,8 @@ export function OrdersModule({
   onReturnsChange: (next: ReturnRequestDTO[]) => void;
   onQuotesChange: (next: QuoteRequestDTO[]) => void;
   onAbandonedChange: (next: AbandonedCartDTO[]) => void;
+  ordersLoadMore?: LoadMoreHandle;
+  abandonedLoadMore?: LoadMoreHandle;
 }) {
   const [subtab, setSubtab] = useState<'orders' | 'returns' | 'quotes' | 'abandoned'>('orders');
   const [orderQuery, setOrderQuery] = useState('');
@@ -382,6 +393,7 @@ export function OrdersModule({
               );
             })
           )}
+          {ordersLoadMore ? <LoadMoreButton handle={ordersLoadMore} label="orders" /> : null}
         </div>
       ) : null}
 
@@ -536,6 +548,7 @@ export function OrdersModule({
               </div>
             ))
           )}
+          {abandonedLoadMore ? <LoadMoreButton handle={abandonedLoadMore} label="abandoned carts" /> : null}
         </div>
       ) : null}
     </div>
@@ -552,6 +565,8 @@ export function ProductsModule({
   demoMode,
   onProductsChange,
   onCollectionsChange,
+  productsLoadMore,
+  onProductFormDirtyChange,
 }: {
   store: StoreDTO;
   products: ProductDTO[];
@@ -559,12 +574,16 @@ export function ProductsModule({
   demoMode: boolean;
   onProductsChange: (next: ProductDTO[]) => void;
   onCollectionsChange: (next: CollectionDTO[]) => void;
+  productsLoadMore?: LoadMoreHandle;
+  onProductFormDirtyChange?: (dirty: boolean) => void;
 }) {
   const [subtab, setSubtab] = useState<'products' | 'collections'>('products');
   const [productQuery, setProductQuery] = useState('');
   const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'physical' | 'digital' | 'service'>('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [showForm, setShowForm] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<null | 'activate' | 'archive' | 'draft'>(null);
   const filteredProducts = filterProducts(products, {
     query: productQuery,
     fulfillment: fulfillmentFilter,
@@ -589,6 +608,11 @@ export function ProductsModule({
   const [variantsDraft, setVariantsDraft] = useState<ProductVariantDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Unsaved-changes protection (audit S2-C): the baseline is the snapshot the
+  // form had when it was opened (create defaults or the loaded product). The
+  // live form is compared against it on every render; see lib/unsaved-guard.
+  const productFormBaselineRef = useRef<ProductFormSnapshot | null>(null);
 
   const [colTitle, setColTitle] = useState('');
   const [colDesc, setColDesc] = useState('');
@@ -618,6 +642,25 @@ export function ProductsModule({
     setWholesaleDraft([]);
     setVariantsDraft([]);
     setError(null);
+    productFormBaselineRef.current = snapshotProductForm({
+      editingProductId: null,
+      title: '',
+      subtitle: '',
+      description: '',
+      fulfillmentType: 'physical',
+      priceDollars: '49.00',
+      compareAtDollars: '',
+      stockQty: '25',
+      status: 'active',
+      imageUrl: '',
+      digitalUrl: '',
+      serviceMins: '60',
+      serviceSlots: [
+        { date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true },
+      ],
+      wholesaleTiers: [],
+      variants: [],
+    });
   };
 
   const openCreateForm = () => {
@@ -669,8 +712,108 @@ export function ProductsModule({
         isDefault: Boolean(v.isDefault),
       }))
     );
+    productFormBaselineRef.current = snapshotProductForm({
+      editingProductId: prod.id,
+      title: prod.title,
+      subtitle: prod.subtitle ?? '',
+      description: prod.description ?? '',
+      fulfillmentType: prod.fulfillmentType,
+      priceDollars: centsToDollarInput(prod.priceCents) || '0.00',
+      compareAtDollars: centsToDollarInput(prod.compareAtPriceCents),
+      stockQty: String(prod.stockQty ?? 0),
+      status: prod.status === 'draft' || prod.status === 'archived' ? prod.status : 'active',
+      imageUrl: prod.images[0] ?? '',
+      digitalUrl: prod.digitalFileUrl ?? '',
+      serviceMins: String(prod.serviceDurationMins ?? 60),
+      serviceSlots:
+        (prod.serviceSlots ?? []).length > 0
+          ? prod.serviceSlots.map((s) => ({
+              date: s.date ?? '',
+              startTime: s.startTime,
+              endTime: s.endTime,
+              available: s.available !== false,
+            }))
+          : [{ date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true }],
+      wholesaleTiers: (prod.wholesaleTiers ?? []).map((t) => ({
+        minQty: String(t.minQty),
+        unitPriceDollars: centsToDollarInput(t.unitPriceCents),
+      })),
+      variants: (prod.variants ?? []).map((v) => ({
+        id: v.id,
+        title: v.title,
+        sku: v.sku ?? '',
+        priceDollars: centsToDollarInput(v.priceCents),
+        stockQty: String(v.stockQty),
+        isDefault: Boolean(v.isDefault),
+      })),
+    });
     setShowForm(true);
   };
+
+  const currentProductFormSnapshot = useMemo(
+    () =>
+      snapshotProductForm({
+        editingProductId,
+        title,
+        subtitle,
+        description,
+        fulfillmentType,
+        priceDollars,
+        compareAtDollars,
+        stockQty,
+        status,
+        imageUrl,
+        digitalUrl,
+        serviceMins,
+        serviceSlots: serviceSlotsDraft,
+        wholesaleTiers: wholesaleDraft,
+        variants: variantsDraft,
+      }),
+    [
+      editingProductId,
+      title,
+      subtitle,
+      description,
+      fulfillmentType,
+      priceDollars,
+      compareAtDollars,
+      stockQty,
+      status,
+      imageUrl,
+      digitalUrl,
+      serviceMins,
+      serviceSlotsDraft,
+      wholesaleDraft,
+      variantsDraft,
+    ],
+  );
+
+  // Dirty = the form is open AND its content drifted from the opening
+  // baseline. The ref read here is safe: any setStates that change the form
+  // also re-render before this value is consumed.
+  const productFormDirty =
+    showForm &&
+    productFormBaselineRef.current !== null &&
+    productFormIsDirty(currentProductFormSnapshot, productFormBaselineRef.current);
+
+  // Browser-level guard (audit S2-C, charter §7.5 "refresh mid-flow"): the
+  // native "Leave site?" dialog covers tab close, reload and external nav.
+  useEffect(() => {
+    if (!productFormDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [productFormDirty]);
+
+  // Propagate dirty state up so the shell can guard in-app navigation
+  // (sidebar tab switches and the store switcher — audit S2-E).
+  useEffect(() => {
+    onProductFormDirtyChange?.(productFormDirty);
+    return () => onProductFormDirtyChange?.(false);
+  }, [productFormDirty, onProductFormDirtyChange]);
 
   const handleUploadImage = async (file: File | undefined) => {
     if (!file) return;
@@ -855,16 +998,113 @@ export function ProductsModule({
   };
 
   const handleDeleteProduct = async (productId: string) => {
+    // Safe delete (G0-GLM3-P2): the trash button ARCHIVES, never destroys.
+    if (!window.confirm('Archive this product? It will be removed from your storefront immediately and can be restored (or permanently deleted) later.')) {
+      return;
+    }
     setError(null);
     try {
       if (!demoMode) await sellerApi.deleteProduct(store.id, productId);
+      onProductsChange(
+        products.map((p) => (p.id === productId ? { ...p, status: 'archived' as const } : p)),
+      );
+      if (editingProductId === productId) {
+        resetProductForm();
+        setShowForm(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to archive product.');
+    }
+  };
+
+  const handleRestoreProduct = async (productId: string) => {
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.restoreProduct(store.id, productId);
+      onProductsChange(
+        products.map((p) => (p.id === productId ? { ...p, status: 'active' as const } : p)),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to restore product.');
+    }
+  };
+
+  const handlePurgeProduct = async (productId: string, title: string) => {
+    // Second, deliberate step: only archived products reach this path, and it
+    // asks twice — one click can never irreversibly destroy catalog data.
+    if (
+      !window.confirm(
+        `Permanently delete "${title}"? This cannot be undone — variants, images and any cart lines referencing it are removed for good.`,
+      )
+    ) {
+      return;
+    }
+    if (!window.confirm(`Last check: permanently erase "${title}"? Type nothing, just confirm. This is irreversible.`)) {
+      return;
+    }
+    setError(null);
+    try {
+      if (!demoMode) await sellerApi.deleteProduct(store.id, productId, { purge: true });
       onProductsChange(products.filter((p) => p.id !== productId));
       if (editingProductId === productId) {
         resetProductForm();
         setShowForm(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete product.');
+      setError(err instanceof Error ? err.message : 'Unable to permanently delete product.');
+    }
+  };
+
+  // --- Bulk selection & actions (audit S1-B) ---
+  const visibleProductIds = filteredProducts.map((p) => p.id);
+  const allVisibleSelected =
+    visibleProductIds.length > 0 && visibleProductIds.every((id) => selectedProductIds.has(id));
+  const someVisibleSelected = visibleProductIds.some((id) => selectedProductIds.has(id));
+
+  const toggleProductSelected = (productId: string) => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedProductIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleProductIds.forEach((id) => next.delete(id));
+      else visibleProductIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  const handleBulkStatus = async (action: 'activate' | 'archive' | 'draft') => {
+    if (selectedProductIds.size === 0) return;
+    setError(null);
+    setBulkBusy(action);
+    const ids = [...selectedProductIds];
+    try {
+      let notFound = 0;
+      if (!demoMode) {
+        const report = await sellerApi.batchProductStatus(store.id, ids, action);
+        notFound = report.notFound;
+      }
+      const targetStatus = action === 'activate' ? 'active' : action === 'archive' ? 'archived' : 'draft';
+      const touched = new Set(ids);
+      onProductsChange(
+        products.map((p) => (touched.has(p.id) ? { ...p, status: targetStatus as ProductDTO['status'] } : p)),
+      );
+      setSelectedProductIds(new Set());
+      if (notFound > 0) {
+        setError(
+          `${notFound} of ${ids.length} products could not be updated (not found in this store). The rest were updated.`,
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update products.');
+    } finally {
+      setBulkBusy(null);
     }
   };
 
@@ -1466,6 +1706,62 @@ export function ProductsModule({
               </div>
             </div>
           ) : null}
+          {subtab === 'products' && filteredProducts.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-xs">
+              <label className="inline-flex items-center gap-1.5 font-medium text-zinc-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = !allVisibleSelected && someVisibleSelected;
+                  }}
+                  onChange={toggleSelectAllVisible}
+                  aria-label="Select all filtered products"
+                  className="h-3.5 w-3.5 cursor-pointer accent-stone-900"
+                />
+                Select all
+              </label>
+              {selectedProductIds.size > 0 ? (
+                <>
+                  <span className="font-semibold text-stone-900" data-testid="bulk-selection-count">
+                    {selectedProductIds.size} selected
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('activate')}
+                    className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'activate' ? 'Activating…' : 'Activate'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('archive')}
+                    className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'archive' ? 'Archiving…' : 'Archive'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => void handleBulkStatus('draft')}
+                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    {bulkBusy === 'draft' ? 'Saving…' : 'Set Draft'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy !== null}
+                    onClick={() => setSelectedProductIds(new Set())}
+                    className="rounded-lg px-2 py-1 font-medium text-zinc-500 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid gap-3">
           {products.length === 0 ? (
             <EmptyBox text="No products in this store yet. Click Add Product to publish your first listing." />
@@ -1478,6 +1774,13 @@ export function ProductsModule({
                 className="card-lift flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4"
               >
                 <div className="flex items-center gap-4 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={selectedProductIds.has(prod.id)}
+                    onChange={() => toggleProductSelected(prod.id)}
+                    aria-label={`Select ${prod.title}`}
+                    className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-stone-900"
+                  />
                   {prod.images[0] || store.coverUrl ? (
                     <img
                       src={prod.images[0] || store.coverUrl || ''}
@@ -1547,15 +1850,39 @@ export function ProductsModule({
                     type="button"
                     onClick={() => void handleDeleteProduct(prod.id)}
                     className="rounded-lg p-2 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                    title="Delete product"
-                    aria-label={`Delete ${prod.title}`}
+                    title={prod.status === 'archived' ? 'Product is archived' : 'Archive product (restore anytime)'}
+                    aria-label={`Archive ${prod.title}`}
+                    disabled={prod.status === 'archived'}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                  {prod.status === 'archived' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreProduct(prod.id)}
+                        className="rounded-lg p-2 text-stone-500 hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
+                        title="Restore to active"
+                        aria-label={`Restore ${prod.title}`}
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handlePurgeProduct(prod.id, prod.title)}
+                        className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                        title="Permanently delete (irreversible)"
+                        aria-label={`Permanently delete ${prod.title}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               </div>
             ))
           )}
+          {productsLoadMore ? <LoadMoreButton handle={productsLoadMore} label="products" /> : null}
           </div>
         </div>
       ) : (
@@ -1720,12 +2047,16 @@ export function CustomersLeadsModule({
   leads,
   demoMode,
   onLeadsChange,
+  leadsLoadMore,
+  customersLoadMore,
 }: {
   store: StoreDTO;
   customers: StoreCustomerDTO[];
   leads: LeadSubmissionDTO[];
   demoMode: boolean;
   onLeadsChange: (next: LeadSubmissionDTO[]) => void;
+  leadsLoadMore?: LoadMoreHandle;
+  customersLoadMore?: LoadMoreHandle;
 }) {
   const [tab, setTab] = useState<'leads' | 'customers'>('leads');
   const [busyLeadId, setBusyLeadId] = useState<string | null>(null);
@@ -1830,6 +2161,7 @@ export function CustomersLeadsModule({
               </div>
             ))
           )}
+          {leadsLoadMore ? <LoadMoreButton handle={leadsLoadMore} label="leads" /> : null}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
@@ -1860,6 +2192,7 @@ export function CustomersLeadsModule({
               ))}
             </tbody>
           </table>
+          {customersLoadMore ? <div className="pt-3"><LoadMoreButton handle={customersLoadMore} label="customers" /></div> : null}
         </div>
       )}
     </div>

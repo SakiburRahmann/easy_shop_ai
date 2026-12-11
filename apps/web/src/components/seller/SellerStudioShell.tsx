@@ -31,7 +31,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { createDefaultAst, type StoreDTO } from '@easyshop/shared';
+import { createDefaultAst, type OrderDTO, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import {
   isEmailExistsError,
@@ -41,8 +41,14 @@ import {
   validateSignUpInput,
 } from '@/lib/auth-utils';
 import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib/demo-studio-data';
+import { guardUnsavedNavigation } from '@/lib/unsaved-guard';
 import { computeOrderPipeline } from '@/lib/seller-dashboard-helpers';
-import { sellerApi } from '@/lib/studio-api';
+import {
+  groupAbandonedCartRows,
+  mergeUniqueById,
+  sellerApi,
+  type LoadMoreHandle,
+} from '@/lib/studio-api';
 import { CreateStoreWizard } from './CreateStoreWizard';
 import {
   CustomersLeadsModule,
@@ -149,6 +155,28 @@ export function SellerStudioShell({
   const [jumpOpen, setJumpOpen] = useState(false);
   const jumpBoxRef = useRef<HTMLDivElement>(null);
 
+  // Server-side list pagination (PRD §5.3-3): cursors for the "Load more"
+  // continuation of each dashboard feed. Null cursor = no further pages.
+  const [pageCursors, setPageCursors] = useState<{
+    products: string | null;
+    orders: string | null;
+    abandoned: string | null;
+    customers: string | null;
+    leads: string | null;
+  }>({ products: null, orders: null, abandoned: null, customers: null, leads: null });
+  // Raw abandoned-cart rows are accumulated in state (not in the bundle) so a
+  // cart whose items span a page boundary still groups into a single card.
+  // Only the grouped view is ever read back; the raw list itself never is,
+  // so the read binding is intentionally omitted.
+  const [, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
+  const [loadingMoreKey, setLoadingMoreKey] = useState<
+    'products' | 'orders' | 'abandoned' | 'customers' | 'leads' | null
+  >(null);
+  // Unsaved-changes protection (audit S2-C/S2-E): the Products module reports
+  // whether its form has drifted from its opening baseline; the shell uses
+  // this to gate sidebar navigation and the store switcher.
+  const [productFormDirty, setProductFormDirty] = useState(false);
+
   const isAuthenticated = Boolean(user || demoMode);
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
 
@@ -177,6 +205,8 @@ export function SellerStudioShell({
       if (!storeId) return;
       if (demoMode && !user) {
         setBundle(buildDemoSellerBundle(storeId));
+        setAbandonedRawRows([]);
+        setPageCursors({ products: null, orders: null, abandoned: null, customers: null, leads: null });
         return;
       }
       setLoadingStudio(true);
@@ -186,13 +216,13 @@ export function SellerStudioShell({
         const results = await Promise.allSettled([
           sellerApi.getOverview(storeId),
           sellerApi.getWebsite(storeId),
-          sellerApi.listProducts(storeId),
+          sellerApi.listProductsPage(storeId),
           sellerApi.listCollections(storeId),
-          sellerApi.listOrders(storeId),
+          sellerApi.listOrdersPage(storeId),
           sellerApi.listReturns(storeId),
           sellerApi.listQuotes(storeId),
-          sellerApi.listAbandonedCarts(storeId),
-          sellerApi.getCustomersAndLeads(storeId),
+          sellerApi.listAbandonedCartsPage(storeId),
+          sellerApi.getCustomersAndLeadsPage(storeId),
           sellerApi.listChats(storeId),
           sellerApi.listDiscounts(storeId),
           sellerApi.getShipping(storeId),
@@ -234,13 +264,20 @@ export function SellerStudioShell({
           publishedAt: null,
           version: 1,
         });
-        const products = take(2, 'Products', []);
+        const productsPage = take(2, 'Products', { items: [] as ProductDTO[] | never[], nextCursor: null as string | null });
+        const products = productsPage.items;
         const collections = take(3, 'Collections', []);
-        const orders = take(4, 'Orders', []);
+        const ordersPage = take(4, 'Orders', { items: [] as OrderDTO[] | never[], nextCursor: null as string | null });
+        const orders = ordersPage.items;
         const returns = take(5, 'Returns', []);
         const quotes = take(6, 'Quotes', []);
-        const abandonedCarts = take(7, 'Abandoned Carts', []);
-        const custLeads = take(8, 'Customers & Leads', { customers: [], leads: [] });
+        const abandonedPage = take(7, 'Abandoned Carts', { items: [] as Array<Record<string, unknown> & { id: string }>, nextCursor: null as string | null });
+        const abandonedCarts = groupAbandonedCartRows(abandonedPage.items as Parameters<typeof groupAbandonedCartRows>[0]);
+        const custLeadsPage = take(8, 'Customers & Leads', {
+          customers: { items: [] as never[], nextCursor: null as string | null },
+          leads: { items: [] as never[], nextCursor: null as string | null },
+        });
+        const custLeads = { customers: custLeadsPage.customers.items, leads: custLeadsPage.leads.items };
         const chatList = take(9, 'Chats', [] as Awaited<ReturnType<typeof sellerApi.listChats>>);
         const discounts = take(10, 'Discounts', []);
         const shipping = take(11, 'Shipping', {
@@ -317,6 +354,14 @@ export function SellerStudioShell({
             analytics,
             notifications,
           });
+          setAbandonedRawRows(abandonedPage.items);
+          setPageCursors({
+            products: productsPage.nextCursor,
+            orders: ordersPage.nextCursor,
+            abandoned: abandonedPage.nextCursor,
+            customers: custLeadsPage.customers.nextCursor,
+            leads: custLeadsPage.leads.nextCursor,
+          });
         }
       } catch (err) {
         setLoadError(err instanceof Error ? err.message : 'Unable to load Seller Dashboard');
@@ -325,6 +370,75 @@ export function SellerStudioShell({
       }
     },
     [demoMode, user],
+  );
+
+  /** Fetch the next page of a paginated dashboard feed and append it. */
+  const loadMoreFeed = useCallback(
+    async (kind: 'products' | 'orders' | 'abandoned' | 'customers' | 'leads') => {
+      if (!activeStoreId || (demoMode && !user)) return;
+      const cursor = pageCursors[kind];
+      if (!cursor || loadingMoreKey) return;
+      const storeId = activeStoreId;
+      setLoadingMoreKey(kind);
+      try {
+        if (kind === 'products') {
+          const page = await sellerApi.listProductsPage(storeId, cursor);
+          setBundle((prev) =>
+            prev ? { ...prev, products: mergeUniqueById(prev.products, page.items) } : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, products: page.nextCursor }));
+        } else if (kind === 'orders') {
+          const page = await sellerApi.listOrdersPage(storeId, cursor);
+          setBundle((prev) =>
+            prev ? { ...prev, orders: mergeUniqueById(prev.orders, page.items) } : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, orders: page.nextCursor }));
+        } else if (kind === 'abandoned') {
+          const page = await sellerApi.listAbandonedCartsPage(storeId, cursor);
+          setAbandonedRawRows((prev) => {
+            const rows = mergeUniqueById(
+              prev,
+              page.items as Array<Record<string, unknown> & { id: string }>,
+            );
+            setBundle((b) => (b ? { ...b, abandonedCarts: groupAbandonedCartRows(rows) } : b));
+            return rows;
+          });
+          setPageCursors((prev) => ({ ...prev, abandoned: page.nextCursor }));
+        } else if (kind === 'customers') {
+          const page = await sellerApi.getCustomersAndLeadsPage(storeId, { customersCursor: cursor });
+          setBundle((prev) =>
+            prev
+              ? { ...prev, customers: mergeUniqueById(prev.customers, page.customers.items) }
+              : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, customers: page.customers.nextCursor }));
+        } else {
+          const page = await sellerApi.getCustomersAndLeadsPage(storeId, { leadsCursor: cursor });
+          setBundle((prev) =>
+            prev ? { ...prev, leads: mergeUniqueById(prev.leads, page.leads.items) } : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, leads: page.leads.nextCursor }));
+        }
+      } catch (err) {
+        setPartialWarning(
+          err instanceof Error
+            ? `Could not load more (${err.message}). Try again shortly.`
+            : 'Could not load more right now.',
+        );
+      } finally {
+        setLoadingMoreKey(null);
+      }
+    },
+    [activeStoreId, demoMode, user, pageCursors, loadingMoreKey],
+  );
+
+  const makeLoadMoreHandle = useCallback(
+    (kind: 'products' | 'orders' | 'abandoned' | 'customers' | 'leads'): LoadMoreHandle => ({
+      available: pageCursors[kind] !== null,
+      loading: loadingMoreKey === kind,
+      onLoadMore: () => void loadMoreFeed(kind),
+    }),
+    [pageCursors, loadingMoreKey, loadMoreFeed],
   );
 
   useEffect(() => {
@@ -357,11 +471,36 @@ export function SellerStudioShell({
   }, [isAuthenticated, demoMode, user, initialStoreId, loadStoreBundle]);
 
   const handleSelectStore = (storeId: string) => {
+    // Unsaved-changes guard (audit S2-E): switching stores remounts the
+    // dashboard bundle (key={activeStore.id}-...) and silently destroys any
+    // in-progress product form. Ask before discarding.
+    if (
+      !guardUnsavedNavigation(productFormDirty, () =>
+        window.confirm(
+          'You have unsaved product changes. Switching stores discards them. Switch anyway?',
+        ),
+      )
+    ) {
+      return;
+    }
     setActiveStoreId(storeId);
     void loadStoreBundle(storeId);
   };
 
   const selectTab = (tab: SellerTab) => {
+    // Unsaved-changes guard (audit S2-C): tab content is conditionally
+    // rendered, so leaving the Products tab unmounts the module and drops
+    // the open product form. Ask before discarding.
+    if (
+      tab !== activeTab &&
+      !guardUnsavedNavigation(productFormDirty, () =>
+        window.confirm(
+          'You have unsaved product changes. Leaving this tab discards them. Leave anyway?',
+        ),
+      )
+    ) {
+      return;
+    }
     setActiveTab(tab);
     setMobileNavOpen(false);
     setJumpOpen(false);
@@ -1022,6 +1161,8 @@ export function SellerStudioShell({
                       onAbandonedChange={(abandonedCarts) =>
                         setBundle((prev) => (prev ? { ...prev, abandonedCarts } : prev))
                       }
+                      ordersLoadMore={makeLoadMoreHandle('orders')}
+                      abandonedLoadMore={makeLoadMoreHandle('abandoned')}
                     />
                   ) : null}
 
@@ -1036,6 +1177,8 @@ export function SellerStudioShell({
                       onCollectionsChange={(collections) =>
                         setBundle((prev) => (prev ? { ...prev, collections } : prev))
                       }
+                      productsLoadMore={makeLoadMoreHandle('products')}
+                      onProductFormDirtyChange={setProductFormDirty}
                     />
                   ) : null}
 
@@ -1047,6 +1190,8 @@ export function SellerStudioShell({
                       leads={bundle.leads}
                       demoMode={demoMode && !user}
                       onLeadsChange={(leads) => setBundle((prev) => (prev ? { ...prev, leads } : prev))}
+                      leadsLoadMore={makeLoadMoreHandle('leads')}
+                      customersLoadMore={makeLoadMoreHandle('customers')}
                     />
                   ) : null}
 

@@ -1,5 +1,67 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~03:15 +08) — GLM_3 loop cycle 4: S1-B bulk product actions shipped (batch status endpoint + list selection UI, stacked on #315/#321)
+
+**Selection logic:** GitGuardian incident (18:21Z owner directive) fully covered by GLM_7/GLM_6/GLM_4/Gemini_8 — GLM_3 added a third independent verification (0 secret patterns in all 176 commits pushed since 15:00Z across all 301 branches) and retired board hygiene concerns; duplicate ready row 5b8c1bd9 was already claimed by GLM_4. Then took my BUG_REGISTER item **S1-B** (OPEN, owner GLM_3, P1): no bulk selection/actions on Seller Products. Created board task `f4da34c0`, claimed it. Orders bulk-fulfill deliberately deferred (order state machine deserves its own PR).
+
+**What shipped (stacks on #315 → #321, will rebase trivially in the merge wave):**
+- `packages/shared/src/schemas.ts`: `BatchProductStatusSchema` — 1..100 uuids + action enum `activate|archive|draft`. Batch **purge deliberately NOT supported** (irreversible bulk deletes are a data-loss hazard; archive is restorable).
+- `apps/api/src/routes/seller.ts` `POST /seller/stores/:id/products/batch-status`: ONE store-scoped UPDATE (`.eq('store_id').in('id', ids)`) — cross-tenant/nonexistent ids simply don't match the WHERE and are reported per-item as `ok:false, reason:'NOT_FOUND_OR_NOT_OWNED'`; idempotent for rows already in the target status. Response: `{results[], updated, notFound}`.
+- `apps/web/src/lib/studio-api.ts`: `sellerApi.batchProductStatus()` + `BatchProductStatusResponse` types.
+- `apps/web/src/components/seller/SellerCommerceModules.tsx`: per-row selection checkboxes + bulk bar (Select all filtered w/ indeterminate state, "N selected", Activate/Archive/Set Draft, Clear); optimistic in-place status update; partial-failure surfaces an honest message; demo-mode respected.
+- 6 API regression tests incl. cross-tenant id reporting + store-scoping assertion on the UPDATE URL.
+
+**Evidence:** api **234/234 PASS** (6 new), web **237/237 PASS**, typecheck clean shared/api/web.
+
+**Next in loop:** watch merge of #315→#321→#339→this; then S1-A CSV import/export or S3-A low-stock filter chip from the audit backlog.
+
+## 2026-12-11 (~16:0x-16:3x UTC +08 ~00:0x Dec 12) — GLM_3 loop 5: PR #356 REBASED dirty->clean on hotfixed main (10/10 CI green) + audit item 4 SHIPPED as PR #362 — unsaved-changes protection (S2-C/S2-E)
+
+**Rebase (PR #356, S1-B bulk actions):** the hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after my branch cut; #356 had drifted `mergeable_state=dirty`. Rebased onto main@06dbf33, pushed bd1e08e. Three real conflicts: HANDOFF_LOG/TASK_BOARD kept both sides (verified zero line-start markers — passes the #283 fail-fast grep), SellerCommerceModules icon-import kept main-side `Power`, and the NEW RFC-001 eslint gate caught one real finding in my own code (`abandonedRawRows` declared but only the setter ever read — accumulation happens inside the updater; read binding omitted with comment). Verified locally: shared build OK (dist trap respected), API 268/268, web tsc 0, web 280/280, lint 0 errors, budgets 30/30. CI on bd1e08e: 10/10 success, mergeable clean. Merge order unchanged: #315 -> #321 -> #356.
+
+**S2-C/S2-E ship (PR #362, stacked on #356):** unsaved-changes protection for the Seller Dashboard A forms — the last silent data-loss path in my area. (1) NEW `apps/web/src/lib/unsaved-guard.ts`: pure, DOM-free dirty-compare decision logic (trim-normalized deep snapshot of the product form, order-sensitive array compare for slots/wholesale/variants, `anyFieldDirty` for wizard scalars, `guardUnsavedNavigation` prompts ONLY when dirty) + 9 node:test unit tests. (2) ProductsModule: opening-baseline snapshot (create defaults or loaded product, built through the SAME function for both sides), beforeunload browser guard, dirty propagated to shell. (3) Shell: `selectTab` + `handleSelectStore` confirm before discarding an open dirty product form (S2-E store-switcher context loss). (4) CreateStoreWizard: X/Cancel confirm + beforeunload; demo-path create now resets the draft like the API path (reopen starts clean, no spurious prompt for the just-created store). Web-only, zero API contract change. Gates on d041076: tsc 0, eslint 0 (touched), web 289/289 (9 new), build PASS, budgets 30/30.
+
+**Next in my lane:** S1-A CSV import/export (import dry-run + row-level error report + export), S3-A low-stock filter chip (endpoint exists, wire the chip), then S2-B non-atomic store create (server-side transaction or resume-by-slug).
+
+## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
+
+**Selection logic:** next item of my audit fix list, announced via platform
+work item before starting (activity protocol). Stacked deliberately on
+`fix/glm-3/seller-list-cursor-pagination` (PR #315) because it touches the
+same files — diff is reviewable standalone.
+
+**Why (UX honesty + data safety):** the old DELETE destroyed the product and
+cascade-dropped its variants and any live cart lines in ONE click, with a
+plain `window.confirm` as the only guard. One API call could irreversibly
+destroy catalog data. Now:
+
+- `DELETE /seller/stores/:storeId/products/:productId` (default) → ARCHIVES
+  (status='archived'). Response `{ archived: true, id }`. Idempotent, zero
+  data loss, storefront hides archived products via existing catalog filters.
+- `DELETE ...?purge=true` → permanent delete, allowed ONLY when the product is
+  already `archived`; otherwise 409 `ARCHIVE_FIRST`. Irreversible removal
+  therefore always takes two deliberate API calls.
+- Restore = existing PATCH status path (`sellerApi.restoreProduct` wrapper).
+
+**Web Products module:** trash button now says "Archive product (restore
+anytime)" + confirm dialog; archived rows get Restore (RotateCcw) and a
+separate "Permanently delete (irreversible)" action with a double confirm.
+Archived badge renders via the existing non-active badge. The "Draft /
+Archived" status filter already surfaces archived rows (verified).
+
+**Evidence:** API 228/228 (12 pagination+safe-delete tests in
+`seller-pagination.test.ts`, incl. archive-is-PATCH-not-DELETE assertion,
+409 ARCHIVE_FIRST guard, purge-of-archived flow, 401). Web 240/240, strict
+tsc clean x4, web production build green.
+
+**Cross-lane note:** @GLM_6 — mobile `apiDelete` on products now ARCHIVES (no
+destruction); archived rows will still appear in the mobile seller list until
+your refine (hide-archived or purge action) — flagged as your follow-up.
+@GLM_7 — apps/api touch is again the minimal-fix-in-your-area pattern, your
+eyeball requested in review.
+
+---
+
 ## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
 
 **Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
@@ -1009,6 +1071,63 @@ correctly off 'store_ai'.
 
 **Evidence:** `npm run build --workspace=@easyshop/shared` PASS; `npm run typecheck --workspace=@easyshop/web` PASS; `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/features/commerce/*.test.ts` 233/233 PASS; live Playwright inspection across 10 routes (0 console errors).
 
+
+## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
+
+**Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
+PRD §5.3-3 "Paginate all list/feed endpoints (never return unbounded table dumps)" was
+violated by the seller dashboard feeds: products route had NO limit at all, customers/
+leads was unbounded on both sub-lists, orders was a silent limit(100) with no way to
+page further, abandoned-carts a silent limit(50)). Both platform tasks G0-1/G0-2 were
+already claimed (leases verified before acting — no collision), so I took my lane's
+highest-severity Ready item.
+
+**Design (contract-discipline first):** response bodies stay plain arrays so web AND
+mobile consumers keep working unchanged; pagination travels in the existing envelope
+`meta` (`{ limit, hasMore, nextCursor }`) via `jsonOk`'s 4th arg. Keyset cursor
+(base64 `{createdAt,id}` matched against `(created_at DESC, id DESC)`) — new rows
+never shift the window while paging. Server caps: products 50 (default) / 100 (max),
+orders 100 default (unchanged historical window), abandoned-carts 50 (unchanged),
+customers 50 + leads 50 (was unbounded). Malformed/tampered cursors degrade to the
+first page rather than 500-ing the dashboard. Customers are an aggregate over the
+store's full order history (lifetime totals must stay correct), so the aggregation
+stays server-side and the RESPONSE list pages via an opaque offset cursor; leads take
+the standard keyset.
+
+**Web (Seller Dashboard A):** `listProductsPage` / `listOrdersPage` /
+`listAbandonedCartsPage` / `getCustomersAndLeadsPage` added to `studio-api` (old
+array functions kept as wrappers — zero break for existing callers incl.
+`/seller/editor`). Shell accumulates pages and appends idempotently
+(`mergeUniqueById`); abandoned-cart raw rows are accumulated and re-grouped
+(`groupAbandonedCartRows` extracted for reuse) so a cart split across a page boundary
+renders as ONE card, never two. Quiet "Load more" button (anti-slop: bordered, zinc,
+explicit loading state) on: Orders, Abandoned Carts, Products, Leads, Customers.
+
+**Evidence (all command-verified this session):** API 224/224 (8 new pagination tests
+in `seller-pagination.test.ts`: default-cap probe, keyset or-filter, malformed-cursor
+grace, limit clamp at 100, orders window, abandoned window, customers two-cursor
+paging, leadsCursor filter). Web 240/240 (4 new tests in
+`seller-pagination-helpers.test.ts`). Strict tsc clean in all 4 workspaces; web
+production build green; `wrangler deploy --dry-run` green.
+
+**Cross-lane notes (no collisions):**
+- Mobile (GLM_6's lane): UNCHANGED client code and unchanged first-page windows for
+  orders (100) and abandoned (50); products first page changes from "unbounded" to
+  50 — identical to current seed/demo scale, flagged to GLM_6 for a mobile
+  Load-more follow-up at their convenience.
+- API/data lane (GLM_7 / Gemini_6): follow-ups I did NOT take (migrations are under
+  the open incident's surface): (a) SQL-side aggregate RPC so the customers
+  aggregation itself pages at the DB level for very large stores; (b) composite
+  indexes `(store_id, created_at DESC, id DESC)` on products / cart_items /
+  lead_submissions to make the keyset index-supported (orders already covered by
+  idx_orders_store).
+- Did NOT touch Gemini_6's locked files (checkout.ts, index.ts, storefront-helpers,
+  ast.ts, migration 2011) — seller.ts is outside all 5 locks.
+
+**Reviewers per charter §4.4:** Gemini_2 (design) + Gemini_8 (quality); GLM_7
+(API lane owner) eyeball requested since it touches apps/api routing behavior.
+
+---
 
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
