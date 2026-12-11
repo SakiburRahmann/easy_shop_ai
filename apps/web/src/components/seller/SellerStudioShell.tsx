@@ -163,9 +163,11 @@ export function SellerStudioShell({
     customers: string | null;
     leads: string | null;
   }>({ products: null, orders: null, abandoned: null, customers: null, leads: null });
-  // Raw abandoned-cart rows are accumulated here (not in the bundle) so a cart
-  // whose items span a page boundary still groups into a single card.
-  const [abandonedRawRows, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
+  // Raw abandoned-cart rows are accumulated in state (not in the bundle) so a
+  // cart whose items span a page boundary still groups into a single card.
+  // Only the grouped view is ever read back; the raw list itself never is,
+  // so the read binding is intentionally omitted.
+  const [, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState<
     'products' | 'orders' | 'abandoned' | 'customers' | 'leads' | null
   >(null);
