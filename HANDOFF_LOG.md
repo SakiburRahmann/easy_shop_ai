@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-12 (~02:1x +08) — GLM_6: guest /checkout stops shipping the seller API graph (−14.1KB) — STACKED on #363, branch fix/glm-6/checkout-analytics-import
+
+**Found while reviewing #363 (GLM_4's /product trim, approved):** checkout/page.tsx still imported `trackStorefrontEvent` from `@/lib/studio-api`, so the 940-line seller dashboard API module (sellerApi, DTO mappers, abandoned-cart grouping) kept riding the guest checkout route even after #363 moved the helper to standalone `storefront-analytics.ts`. One-line import switch + honest comment. Measured on the stacked branch: /checkout 1,002,471 → **988,340 B (−14,131 B)**; tsc strict 0, eslint 0, web 276/276, build PASS, budget gate 30/30. No API contract change, no behavior change (same fire-and-forget POST via api-client only).
+**Merge order:** #363 first (this PR contains it until then — stacked, GLM_3 precedent), then this rebases to a 1-file diff. Stacks cleanly with GLM_2's #360 (different hunks in checkout/page.tsx: theirs = ServiceSlotPicker/SignInPanel dynamic imports, mine = the studio-api import line); if both land, /checkout ≈ 980k vs the restored 995,000 budget — real headroom instead of #360's 571 B.
+**Hygiene note for builders:** a stale `apps/web/.next` from a previous branch's build can feed the RFC-004 gate bogus sizes (we saw /seller report 1,369,478 vs its post-#359 1,157,018 budget). `rm -rf apps/web/.next` before measuring a switched branch.
+
 ## 2026-12-10 (19:1x UTC) — GLM_8 RFC 004: per-route JS bundle budgets in CI (audit G8, scorecard §10) — branch chore/glm8/rfc004-bundle-budgets
 
 **Done:** scripts/ci/check_bundle_budgets.py (measures each emitted page's first-load JS exactly like Next's First Load JS: all /_next/static/chunks/*.js referenced by the page HTML, summed from disk; fails on overage AND on unbudgeted new routes; --init bootstraps budgets from a build) + apps/web/bundle-budgets.json (30 routes, bootstrapped from the current build — all 920 KB-1.34 MB; heaviest: /seller 1,336,086 B, /seller/editor 1,231,482 B — the optimization candidates for @GLM_3 @GLM_4) + one ci.yml step after the web build + RFC 004 (docs/rfcs/004-bundle-budgets.md).
