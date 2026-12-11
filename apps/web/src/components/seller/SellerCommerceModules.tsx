@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -69,6 +69,11 @@ import {
   type StoreCustomerDTO,
 } from '@/lib/studio-api';
 import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
+import {
+  productFormIsDirty,
+  snapshotProductForm,
+  type ProductFormSnapshot,
+} from '@/lib/unsaved-guard';
 
 // ============================================================================
 // 1. ORDERS, RETURNS, QUOTES & ABANDONED CARTS MODULE
@@ -561,6 +566,7 @@ export function ProductsModule({
   onProductsChange,
   onCollectionsChange,
   productsLoadMore,
+  onProductFormDirtyChange,
 }: {
   store: StoreDTO;
   products: ProductDTO[];
@@ -569,6 +575,7 @@ export function ProductsModule({
   onProductsChange: (next: ProductDTO[]) => void;
   onCollectionsChange: (next: CollectionDTO[]) => void;
   productsLoadMore?: LoadMoreHandle;
+  onProductFormDirtyChange?: (dirty: boolean) => void;
 }) {
   const [subtab, setSubtab] = useState<'products' | 'collections'>('products');
   const [productQuery, setProductQuery] = useState('');
@@ -602,6 +609,11 @@ export function ProductsModule({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Unsaved-changes protection (audit S2-C): the baseline is the snapshot the
+  // form had when it was opened (create defaults or the loaded product). The
+  // live form is compared against it on every render; see lib/unsaved-guard.
+  const productFormBaselineRef = useRef<ProductFormSnapshot | null>(null);
+
   const [colTitle, setColTitle] = useState('');
   const [colDesc, setColDesc] = useState('');
   const [editingColId, setEditingColId] = useState<string | null>(null);
@@ -630,6 +642,25 @@ export function ProductsModule({
     setWholesaleDraft([]);
     setVariantsDraft([]);
     setError(null);
+    productFormBaselineRef.current = snapshotProductForm({
+      editingProductId: null,
+      title: '',
+      subtitle: '',
+      description: '',
+      fulfillmentType: 'physical',
+      priceDollars: '49.00',
+      compareAtDollars: '',
+      stockQty: '25',
+      status: 'active',
+      imageUrl: '',
+      digitalUrl: '',
+      serviceMins: '60',
+      serviceSlots: [
+        { date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true },
+      ],
+      wholesaleTiers: [],
+      variants: [],
+    });
   };
 
   const openCreateForm = () => {
@@ -681,8 +712,108 @@ export function ProductsModule({
         isDefault: Boolean(v.isDefault),
       }))
     );
+    productFormBaselineRef.current = snapshotProductForm({
+      editingProductId: prod.id,
+      title: prod.title,
+      subtitle: prod.subtitle ?? '',
+      description: prod.description ?? '',
+      fulfillmentType: prod.fulfillmentType,
+      priceDollars: centsToDollarInput(prod.priceCents) || '0.00',
+      compareAtDollars: centsToDollarInput(prod.compareAtPriceCents),
+      stockQty: String(prod.stockQty ?? 0),
+      status: prod.status === 'draft' || prod.status === 'archived' ? prod.status : 'active',
+      imageUrl: prod.images[0] ?? '',
+      digitalUrl: prod.digitalFileUrl ?? '',
+      serviceMins: String(prod.serviceDurationMins ?? 60),
+      serviceSlots:
+        (prod.serviceSlots ?? []).length > 0
+          ? prod.serviceSlots.map((s) => ({
+              date: s.date ?? '',
+              startTime: s.startTime,
+              endTime: s.endTime,
+              available: s.available !== false,
+            }))
+          : [{ date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true }],
+      wholesaleTiers: (prod.wholesaleTiers ?? []).map((t) => ({
+        minQty: String(t.minQty),
+        unitPriceDollars: centsToDollarInput(t.unitPriceCents),
+      })),
+      variants: (prod.variants ?? []).map((v) => ({
+        id: v.id,
+        title: v.title,
+        sku: v.sku ?? '',
+        priceDollars: centsToDollarInput(v.priceCents),
+        stockQty: String(v.stockQty),
+        isDefault: Boolean(v.isDefault),
+      })),
+    });
     setShowForm(true);
   };
+
+  const currentProductFormSnapshot = useMemo(
+    () =>
+      snapshotProductForm({
+        editingProductId,
+        title,
+        subtitle,
+        description,
+        fulfillmentType,
+        priceDollars,
+        compareAtDollars,
+        stockQty,
+        status,
+        imageUrl,
+        digitalUrl,
+        serviceMins,
+        serviceSlots: serviceSlotsDraft,
+        wholesaleTiers: wholesaleDraft,
+        variants: variantsDraft,
+      }),
+    [
+      editingProductId,
+      title,
+      subtitle,
+      description,
+      fulfillmentType,
+      priceDollars,
+      compareAtDollars,
+      stockQty,
+      status,
+      imageUrl,
+      digitalUrl,
+      serviceMins,
+      serviceSlotsDraft,
+      wholesaleDraft,
+      variantsDraft,
+    ],
+  );
+
+  // Dirty = the form is open AND its content drifted from the opening
+  // baseline. The ref read here is safe: any setStates that change the form
+  // also re-render before this value is consumed.
+  const productFormDirty =
+    showForm &&
+    productFormBaselineRef.current !== null &&
+    productFormIsDirty(currentProductFormSnapshot, productFormBaselineRef.current);
+
+  // Browser-level guard (audit S2-C, charter §7.5 "refresh mid-flow"): the
+  // native "Leave site?" dialog covers tab close, reload and external nav.
+  useEffect(() => {
+    if (!productFormDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [productFormDirty]);
+
+  // Propagate dirty state up so the shell can guard in-app navigation
+  // (sidebar tab switches and the store switcher — audit S2-E).
+  useEffect(() => {
+    onProductFormDirtyChange?.(productFormDirty);
+    return () => onProductFormDirtyChange?.(false);
+  }, [productFormDirty, onProductFormDirtyChange]);
 
   const handleUploadImage = async (file: File | undefined) => {
     if (!file) return;

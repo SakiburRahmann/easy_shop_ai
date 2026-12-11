@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Eye, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
+import { anyFieldDirty, guardUnsavedNavigation } from '@/lib/unsaved-guard';
 import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
 import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
@@ -48,6 +49,51 @@ export function CreateStoreWizard({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Unsaved-changes protection (audit S2-C): the wizard collects name, slug,
+  // tagline, description, currency and category before anything exists on the
+  // server (the create itself is non-atomic — see audit S2-B); losing a typed
+  // draft to a stray click on the backdrop-close is exactly the class of
+  // silent discard this guard exists for. Baseline = mount-time defaults.
+  const initialWizardRef = useRef({
+    name: '',
+    slug: '',
+    tagline: '',
+    description: '',
+    currency: 'USD',
+    categoryId: BUSINESS_TAXONOMY[0]!.id,
+    subcategoryId: BUSINESS_TAXONOMY[0]!.subcategories[0]!.id,
+  });
+  const wizardDirty = anyFieldDirty(initialWizardRef.current, {
+    name,
+    slug,
+    tagline,
+    description,
+    currency,
+    categoryId,
+    subcategoryId,
+  });
+
+  // Browser-level guard while the wizard holds unsaved input and the create
+  // is not already in flight.
+  useEffect(() => {
+    if (!isOpen || !wizardDirty || submitting) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isOpen, wizardDirty, submitting]);
+
+  /** User-initiated close (X button, Cancel): ask before discarding input. */
+  const requestClose = () => {
+    const mayProceed = guardUnsavedNavigation(wizardDirty && !submitting, () =>
+      window.confirm('You have unsaved store details. Close and discard them?'),
+    );
+    if (!mayProceed) return;
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -105,6 +151,14 @@ export function CreateStoreWizard({
           createdAt: new Date().toISOString(),
         };
         onCreated(created, chosenTpl.id);
+        // Reset the draft so a reopen starts clean and the dirty guard does
+        // not fire for the store that was just created.
+        setName('');
+        setSlug('');
+        setSlugTouched(false);
+        setTagline('');
+        setDescription('');
+        setStep(1);
         onClose();
         return;
       }
@@ -166,7 +220,7 @@ export function CreateStoreWizard({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close store wizard"
             className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 cursor-pointer"
           >
@@ -374,7 +428,7 @@ export function CreateStoreWizard({
         <div className="flex items-center justify-between border-t border-stone-200 bg-stone-50 px-6 py-4">
           <button
             type="button"
-            onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3) : onClose())}
+            onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3) : requestClose())}
             className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
           >
             {step > 1 ? 'Back' : 'Cancel'}

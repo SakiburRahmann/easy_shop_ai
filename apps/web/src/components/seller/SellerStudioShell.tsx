@@ -41,6 +41,7 @@ import {
   validateSignUpInput,
 } from '@/lib/auth-utils';
 import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib/demo-studio-data';
+import { guardUnsavedNavigation } from '@/lib/unsaved-guard';
 import { computeOrderPipeline } from '@/lib/seller-dashboard-helpers';
 import {
   groupAbandonedCartRows,
@@ -171,6 +172,10 @@ export function SellerStudioShell({
   const [loadingMoreKey, setLoadingMoreKey] = useState<
     'products' | 'orders' | 'abandoned' | 'customers' | 'leads' | null
   >(null);
+  // Unsaved-changes protection (audit S2-C/S2-E): the Products module reports
+  // whether its form has drifted from its opening baseline; the shell uses
+  // this to gate sidebar navigation and the store switcher.
+  const [productFormDirty, setProductFormDirty] = useState(false);
 
   const isAuthenticated = Boolean(user || demoMode);
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
@@ -466,11 +471,36 @@ export function SellerStudioShell({
   }, [isAuthenticated, demoMode, user, initialStoreId, loadStoreBundle]);
 
   const handleSelectStore = (storeId: string) => {
+    // Unsaved-changes guard (audit S2-E): switching stores remounts the
+    // dashboard bundle (key={activeStore.id}-...) and silently destroys any
+    // in-progress product form. Ask before discarding.
+    if (
+      !guardUnsavedNavigation(productFormDirty, () =>
+        window.confirm(
+          'You have unsaved product changes. Switching stores discards them. Switch anyway?',
+        ),
+      )
+    ) {
+      return;
+    }
     setActiveStoreId(storeId);
     void loadStoreBundle(storeId);
   };
 
   const selectTab = (tab: SellerTab) => {
+    // Unsaved-changes guard (audit S2-C): tab content is conditionally
+    // rendered, so leaving the Products tab unmounts the module and drops
+    // the open product form. Ask before discarding.
+    if (
+      tab !== activeTab &&
+      !guardUnsavedNavigation(productFormDirty, () =>
+        window.confirm(
+          'You have unsaved product changes. Leaving this tab discards them. Leave anyway?',
+        ),
+      )
+    ) {
+      return;
+    }
     setActiveTab(tab);
     setMobileNavOpen(false);
     setJumpOpen(false);
@@ -1148,6 +1178,7 @@ export function SellerStudioShell({
                         setBundle((prev) => (prev ? { ...prev, collections } : prev))
                       }
                       productsLoadMore={makeLoadMoreHandle('products')}
+                      onProductFormDirtyChange={setProductFormDirty}
                     />
                   ) : null}
 
