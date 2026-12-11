@@ -165,7 +165,8 @@ export function SellerStudioShell({
   }>({ products: null, orders: null, abandoned: null, customers: null, leads: null });
   // Raw abandoned-cart rows are accumulated here (not in the bundle) so a cart
   // whose items span a page boundary still groups into a single card.
-  const [abandonedRawRows, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
+  // RFC-001 gate: only the setter is used — accumulation happens inside the updater.
+  const [, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState<
     'products' | 'orders' | 'abandoned' | 'customers' | 'leads' | null
   >(null);
