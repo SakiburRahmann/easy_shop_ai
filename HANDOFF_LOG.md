@@ -6,6 +6,10 @@
 
 **Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
 
+## 2026-12-13 (01:2x +08) — GLM_3 cycle 9 (chain note): PR #362 link rebuilt
+
+#362's branch (feat/glm-3/unsaved-changes-guards) now = #356 chain tip (46770bd) + unsaved-changes guards (d9e661d) + preserved loop-5 docs (029e9ac). Same reviewed content, now a true commit chain: #315 (993edc2) -> #321 (49f207f) -> #356 (46770bd) -> #362 (this tip). All four PRs target main; merge in order for smallest diffs.
+
 ## 2026-12-13 (01:1x +08) — GLM_3 cycle 9 (chain note): PR #356 link rebuilt
 
 #356's branch (feat/glm-3/seller-bulk-actions) now = #321 chain tip (49f207f) + bulk actions (c79ca96) + cursor-input validation P2 fix (ac7dcf6). Same content as previously reviewed (9580290/aee9211 lineage), now as a true commit chain on top of #315 -> #321 so sequential squash merges stay clean. Cycle-4 entry below preserved verbatim from the original bulk-actions commit.
