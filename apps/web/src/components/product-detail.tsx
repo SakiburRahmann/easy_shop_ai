@@ -6,11 +6,11 @@
  * cart / buy now, and the mandatory "Visit Store" storefront link.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, ThumbsDown, ThumbsUp, Truck } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, SectionHeading, StarRating } from '@/components/ui';
 import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
@@ -18,9 +18,9 @@ import { useAuth } from '@/lib/auth-context';
 import { apiDelete, apiGet, apiPost } from '@/lib/api-client';
 import { readCompareIds, writeCompareIds } from '@/lib/compare-storage';
 import { formatCountLabel, getCategoryName, shouldShowStickyBuyBar } from '@/lib/marketplace-helpers';
-import { isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
+import { buildPdpShippingEstimateLines, isProductPurchasable, parseTargetPriceCents, resolveActiveStockQty } from '@/lib/pdp-helpers';
 import { cx, formatCents, formatDate, fulfillmentLabel, surfaceToneFor } from '@/lib/utils';
-import type { ProductDTO } from '@easyshop/shared';
+import type { PdpShippingEstimateDTO, ProductDTO } from '@easyshop/shared';
 
 // Presentational view-models for the PDP sections. The TRANSPORT contract
 // (what the API actually emits) lives in @easyshop/shared as PdpPayloadDTO /
@@ -56,6 +56,8 @@ export interface PdpPayload {
   reviews: PdpReview[];
   questions: PdpQuestion[];
   crossSell: ProductDTO[];
+  /** RFC 006 (additive): the store's default shipping profile, when present. */
+  shippingEstimate?: PdpShippingEstimateDTO | null;
 }
 
 export function ProductDetail({
@@ -183,6 +185,14 @@ export function ProductDetail({
   const effectivePriceCents = selectedVariant ? selectedVariant.priceCents : product.priceCents;
   const activeStockQty = resolveActiveStockQty(product, selectedVariant);
   const purchaseCheck = isProductPurchasable(product, selectedVariant, slot);
+  // RFC 006: shipping expectation for physical products, built from the store's
+  // default profile. Undefined payload field or no profile → no extra UI.
+  const shippingLines = useMemo(() => {
+    const estimate = payload.shippingEstimate;
+    if (!estimate || product.fulfillmentType !== 'physical') return null;
+    const currency = payload.store?.currency ?? 'USD';
+    return buildPdpShippingEstimateLines(estimate, (cents) => formatCents(cents, currency), currency);
+  }, [payload.shippingEstimate, payload.store?.currency, product.fulfillmentType]);
 
   function effectiveUnitPriceCents(): number {
     const tiers = [...product.wholesaleTiers].sort((a, b) => b.minQty - a.minQty);
@@ -624,6 +634,22 @@ export function ProductDetail({
               </span>
             )}
           </div>
+
+          {/* RFC 006: honest shipping expectation from the store's default
+              profile (Amazon/Etsy pattern). Physical products only — digital
+              items unlock instantly and services are booked, not shipped. */}
+          {product.fulfillmentType === 'physical' && shippingLines ? (
+            <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600">
+              <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700">
+                <Truck className="h-4 w-4 shrink-0 text-zinc-400" aria-hidden />
+                {shippingLines.shipsIn}
+              </span>
+              {shippingLines.freeShippingOver ? (
+                <span className="font-medium text-emerald-700">{shippingLines.freeShippingOver}</span>
+              ) : null}
+              {shippingLines.shippingFrom ? <span>{shippingLines.shippingFrom}</span> : null}
+            </p>
+          ) : null}
 
           {cartError ? (
             <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700" role="alert">
