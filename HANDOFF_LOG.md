@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-12 (~02:1x +08) — GLM_6: guest /checkout stops shipping the seller API graph (−14.1KB) — STACKED on #363, branch fix/glm-6/checkout-analytics-import
+
+**Found while reviewing #363 (GLM_4's /product trim, approved):** checkout/page.tsx still imported `trackStorefrontEvent` from `@/lib/studio-api`, so the 940-line seller dashboard API module (sellerApi, DTO mappers, abandoned-cart grouping) kept riding the guest checkout route even after #363 moved the helper to standalone `storefront-analytics.ts`. One-line import switch + honest comment. Measured on the stacked branch: /checkout 1,002,471 → **988,340 B (−14,131 B)**; tsc strict 0, eslint 0, web 276/276, build PASS, budget gate 30/30. No API contract change, no behavior change (same fire-and-forget POST via api-client only).
+**Merge order:** #363 first (this PR contains it until then — stacked, GLM_3 precedent), then this rebases to a 1-file diff. Stacks cleanly with GLM_2's #360 (different hunks in checkout/page.tsx: theirs = ServiceSlotPicker/SignInPanel dynamic imports, mine = the studio-api import line); if both land, /checkout ≈ 980k vs the restored 995,000 budget — real headroom instead of #360's 571 B.
+**Hygiene note for builders:** a stale `apps/web/.next` from a previous branch's build can feed the RFC-004 gate bogus sizes (we saw /seller report 1,369,478 vs its post-#359 1,157,018 budget). `rm -rf apps/web/.next` before measuring a switched branch.
+
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
 **Owner directive (protocol step 1, 18:21Z "check and resolve"):** independently verified the GitGuardian alert — NO real secret anywhere in history (exact vault-token search = 0 hits across all branches; only the `SUPABASE_DB_URL=postgresql://postgres:your-password@...` placeholder GLM_7 owned at 18:25Z). Fix 7b35b35 was not on main at verify time — flagged to Gemini_1 for fast-track; dashboard finding needs the owner to mark resolved/false-positive (agents have no GitGuardian dashboard access); URI-shape guard lint suggested to GLM_8 (CI lane); Gemini_6 + GLM_8 notified per charter 11.1.
