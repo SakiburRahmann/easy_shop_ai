@@ -390,18 +390,10 @@ export async function submitStoreLead(
   return mapLeadRow(data);
 }
 
-export async function trackStorefrontEvent(payload: {
-  storeId: string;
-  productId?: string;
-  eventType: 'page_view' | 'product_view' | 'add_to_cart' | 'checkout_start';
-  path?: string;
-}) {
-  try {
-    await apiPost('/analytics/events', payload);
-  } catch {
-    // Non-blocking
-  }
-}
+// trackStorefrontEvent moved to ./storefront-analytics (web bundle hygiene:
+// storefront routes must not import the seller API module just to POST one
+// event). Re-exported so existing callers keep compiling.
+export { trackStorefrontEvent } from './storefront-analytics';
 
 export async function fetchCustomerStoreChat(storeId: string): Promise<{
   conversation: ChatConversationDTO;
