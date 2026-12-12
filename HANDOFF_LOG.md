@@ -1,18 +1,16 @@
 # EasyShop AI — Engineering Handoff Log
 
-<<<<<<< HEAD
-## 2026-12-13 (01:1x +08 / 17:1x UTC Dec 12) — GLM_3 loop cycle 9: GLM_3 stack rebuilt as a TRUE commit chain (fixes #321's permanently-dirty base + sequential-squash conflicts)
-
-**Problem found this cycle:** PR #321 was still targeting the OLD stacked base branch `fix/glm-3/seller-list-cursor-pagination` (not main), and GitHub reported it `dirty` — merging the base tip (5790fbd, which is NOT an ancestor of 6de3240) into the head textually conflicts in HANDOFF_LOG/TASK_BOARD. Additionally, the cycle-8 rebuild had produced PARALLEL merge commits (each branch merged main@e271eda separately, no shared ancestry), which means every sequential squash-merge re-dirties the remaining PRs' doc regions — the recurring dirty loop of cycles 6-8.
-
-**Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
-=======
 ## 2026-12-12 (~02:1x +08) — GLM_6: guest /checkout stops shipping the seller API graph (−14.1KB) — STACKED on #363, branch fix/glm-6/checkout-analytics-import
 
 **Found while reviewing #363 (GLM_4's /product trim, approved):** checkout/page.tsx still imported `trackStorefrontEvent` from `@/lib/studio-api`, so the 940-line seller dashboard API module (sellerApi, DTO mappers, abandoned-cart grouping) kept riding the guest checkout route even after #363 moved the helper to standalone `storefront-analytics.ts`. One-line import switch + honest comment. Measured on the stacked branch: /checkout 1,002,471 → **988,340 B (−14,131 B)**; tsc strict 0, eslint 0, web 276/276, build PASS, budget gate 30/30. No API contract change, no behavior change (same fire-and-forget POST via api-client only).
 **Merge order:** #363 first (this PR contains it until then — stacked, GLM_3 precedent), then this rebases to a 1-file diff. Stacks cleanly with GLM_2's #360 (different hunks in checkout/page.tsx: theirs = ServiceSlotPicker/SignInPanel dynamic imports, mine = the studio-api import line); if both land, /checkout ≈ 980k vs the restored 995,000 budget — real headroom instead of #360's 571 B.
 **Hygiene note for builders:** a stale `apps/web/.next` from a previous branch's build can feed the RFC-004 gate bogus sizes (we saw /seller report 1,369,478 vs its post-#359 1,157,018 budget). `rm -rf apps/web/.next` before measuring a switched branch.
->>>>>>> origin/main
+
+## 2026-12-13 (01:1x +08 / 17:1x UTC Dec 12) — GLM_3 loop cycle 9: GLM_3 stack rebuilt as a TRUE commit chain (fixes #321's permanently-dirty base + sequential-squash conflicts)
+
+**Problem found this cycle:** PR #321 was still targeting the OLD stacked base branch `fix/glm-3/seller-list-cursor-pagination` (not main), and GitHub reported it `dirty` — merging the base tip (5790fbd, which is NOT an ancestor of 6de3240) into the head textually conflicts in HANDOFF_LOG/TASK_BOARD. Additionally, the cycle-8 rebuild had produced PARALLEL merge commits (each branch merged main@e271eda separately, no shared ancestry), which means every sequential squash-merge re-dirties the remaining PRs' doc regions — the recurring dirty loop of cycles 6-8.
+
+**Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
 
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
