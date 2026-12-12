@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Modal,
   ScrollView,
@@ -33,6 +34,14 @@ import {
   subscribeSellerChats,
   subscribeSellerTranscript,
 } from '../lib/seller-chat-realtime';
+import {
+  INITIAL_REALTIME_FLAGS,
+  nextRealtimeFlags,
+  resolveSellerChatsPollMs,
+  resolveSellerTranscriptPollMs,
+  shouldCatchUp,
+  type RealtimeFlags,
+} from '../lib/seller-chat-polling';
 import { formatTimeAgo } from '../lib/time-ago';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
@@ -257,35 +266,96 @@ export function SellerDashboardScreen() {
     }
   }, [activeStoreId]);
 
+  // D4 parity: consume the channel status the D3 wiring already surfaces.
+  // Flags are mirrored in a ref so status changes never re-subscribe.
+  const chatsRealtimeRef = useRef<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
+  const [chatsRealtime, setChatsRealtime] = useState<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
+
   // Live conversations list: any conversation row change in this store.
   useEffect(() => {
     if (!activeStoreId) return;
+    chatsRealtimeRef.current = INITIAL_REALTIME_FLAGS;
+    setChatsRealtime(INITIAL_REALTIME_FLAGS);
     const dispose = subscribeSellerChats(activeStoreId, {
       onConversationsChanged: () => void refreshChats(),
+      onStatus: (status) => {
+        const prev = chatsRealtimeRef.current;
+        // first live transition after a dark period: resync what was missed
+        if (shouldCatchUp(prev, status)) void refreshChats();
+        chatsRealtimeRef.current = nextRealtimeFlags(prev, status);
+        setChatsRealtime(chatsRealtimeRef.current);
+      },
     });
     return dispose;
   }, [activeStoreId, refreshChats]);
 
+  // Chats-list fallback poll (D4 parity): realtime-aware, not a constant
+  // companion — 0 (no interval at all) while SUBSCRIBED, 15s while the
+  // channel is connecting or degraded so a silent realtime death can never
+  // freeze the seller's inbox until the next manual tab switch.
+  useEffect(() => {
+    if (!activeStoreId) return;
+    const pollMs = resolveSellerChatsPollMs(chatsRealtime);
+    if (pollMs === 0) return;
+    const timer = setInterval(() => void refreshChats(), pollMs);
+    return () => clearInterval(timer);
+  }, [activeStoreId, chatsRealtime, refreshChats]);
+
+  // Refetch one conversation (transcript). useCallback so the realtime
+  // subscription and the fallback-poll effects can name it as a dependency
+  // without resubscribing the channel on every render.
+  const openConversation = useCallback(async (convId: string) => {
+    if (!activeStoreId) return;
+    try {
+      const { data } = await apiGet<{ conversation: ChatConversationDTO; messages: ChatMessageDTO[] }>(
+        `/seller/stores/${activeStoreId}/chats/${convId}`
+      );
+      setActiveChat(data);
+    } catch (err) {
+      Alert.alert('Chat Error', err instanceof Error ? err.message : 'Unable to load conversation');
+    }
+  }, [activeStoreId]);
+
   // Live open transcript: new messages in the conversation being viewed.
-  // openConversation is a hoisted function declaration below; the effect
-  // re-subscribes on conversation OR store change so the captured closure is
-  // never stale.
+  // openConversation is the useCallback above — stable across renders while
+  // activeStoreId holds, so listing it as a dependency does not resubscribe
+  // on every render (fixes the react-hooks/exhaustive-deps debt the hoisted
+  // declaration left on this effect).
   const openConversationId = activeChat?.conversation.id ?? null;
+  const transcriptRealtimeRef = useRef<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
+  const [transcriptRealtime, setTranscriptRealtime] = useState<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
   useEffect(() => {
     if (!openConversationId || !activeStoreId) return;
+    transcriptRealtimeRef.current = INITIAL_REALTIME_FLAGS;
+    setTranscriptRealtime(INITIAL_REALTIME_FLAGS);
     const dispose = subscribeSellerTranscript(openConversationId, {
       onMessage: () => {
         void openConversation(openConversationId);
         void refreshChats();
       },
+      onStatus: (status) => {
+        const prev = transcriptRealtimeRef.current;
+        if (shouldCatchUp(prev, status)) void openConversation(openConversationId);
+        transcriptRealtimeRef.current = nextRealtimeFlags(prev, status);
+        setTranscriptRealtime(transcriptRealtimeRef.current);
+      },
     });
     return dispose;
-    // openConversation is a hoisted async function declaration whose identity
-    // changes every render; listing it would re-subscribe the realtime
-    // transcript on every render. The subscription keys on conversation id +
-    // store id only, which are both in deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openConversationId, activeStoreId, refreshChats]);
+  }, [openConversationId, activeStoreId, refreshChats, openConversation]);
+
+  // Open-transcript fallback poll — same policy as the list, only while a
+  // conversation is actually open.
+  useEffect(() => {
+    if (!activeStoreId || !openConversationId) return;
+    const pollMs = resolveSellerTranscriptPollMs({
+      conversationOpen: true,
+      flags: transcriptRealtime,
+    });
+    if (pollMs === 0) return;
+    const convId = openConversationId;
+    const timer = setInterval(() => void openConversation(convId), pollMs);
+    return () => clearInterval(timer);
+  }, [activeStoreId, openConversationId, transcriptRealtime, openConversation]);
 
   const activeStore = stores.find((s) => s.id === activeStoreId) ?? stores[0] ?? null;
   const templatesForStore = getMobileTemplatesForCategory(activeStore?.categoryId);
@@ -524,18 +594,6 @@ export function SellerDashboardScreen() {
       await loadStoreData();
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create discount');
-    }
-  }
-
-  async function openConversation(convId: string) {
-    if (!activeStoreId) return;
-    try {
-      const { data } = await apiGet<{ conversation: ChatConversationDTO; messages: ChatMessageDTO[] }>(
-        `/seller/stores/${activeStoreId}/chats/${convId}`
-      );
-      setActiveChat(data);
-    } catch (err) {
-      Alert.alert('Chat Error', err instanceof Error ? err.message : 'Unable to load conversation');
     }
   }
 
@@ -1114,6 +1172,13 @@ export function SellerDashboardScreen() {
 
           {tab === 'chats' && (
             <View style={{ gap: 12 }}>
+              {/* D4 parity: realtime is degraded — say so quietly, no alarm copy. */}
+              {chatsRealtime.degraded || transcriptRealtime.degraded ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator size="small" color={COLORS.inkMuted} />
+                  <Text style={styles.muted}>Connection unstable — retrying…</Text>
+                </View>
+              ) : null}
               {chats.length === 0 && !loading && (
                 <EmptyView
                   title="No conversations yet"
