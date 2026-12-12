@@ -18,6 +18,7 @@ import {
   isValidCategoryPair,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
+import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
 import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
 import { statusAfterReturnRejection } from '../lib/orders-policy.js';
 import {
@@ -616,13 +617,9 @@ sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth
 
   if (body.status === 'cancelled') {
     const items = Array.isArray(order.order_items) ? order.order_items : [];
-    for (const item of items) {
+    for (const rpcArgs of selectPhysicalRestockArgs(items)) {
       try {
-        await admin.rpc('restore_stock_atomic', {
-          p_product_id: String(item.product_id),
-          p_variant_id: item.variant_id ? String(item.variant_id) : null,
-          p_quantity: Number(item.quantity ?? 0),
-        });
+        await admin.rpc('restore_stock_atomic', rpcArgs);
       } catch {
         // The cancellation stands; seller can reconcile stock manually if needed.
       }
@@ -705,21 +702,28 @@ sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, asy
   if (!ret) throw new ApiError(409, 'RETURN_ALREADY_RESOLVED', 'Return request was updated concurrently');
 
   if (body.status === 'refunded') {
-    await admin
+    const { data: refundedOrder } = await admin
       .from('orders')
       .update({ status: 'refunded', payment_status: 'refunded' })
-      .eq('id', ret.order_id);
-    // The returned items go back on the shelf.
-    const { data: returnedItems } = await admin.from('order_items').select('product_id, variant_id, quantity').eq('order_id', ret.order_id);
-    for (const item of returnedItems ?? []) {
-      try {
-        await admin.rpc('restore_stock_atomic', {
-          p_product_id: String(item.product_id),
-          p_variant_id: item.variant_id ? String(item.variant_id) : null,
-          p_quantity: Number(item.quantity ?? 0),
-        });
-      } catch {
-        // The refund stands; the seller can correct the count from the product form.
+      .eq('id', ret.order_id)
+      .eq('store_id', storeId)
+      .neq('status', 'refunded')
+      .neq('status', 'cancelled')
+      .select('id')
+      .maybeSingle();
+    if (refundedOrder) {
+      // Only restore stock once per order transition into `refunded`, and
+      // only for physical line items (SEC-10).
+      const { data: returnedItems } = await admin
+        .from('order_items')
+        .select('product_id, variant_id, quantity, fulfillment_type')
+        .eq('order_id', ret.order_id);
+      for (const rpcArgs of selectPhysicalRestockArgs(returnedItems)) {
+        try {
+          await admin.rpc('restore_stock_atomic', rpcArgs);
+        } catch {
+          // The refund stands; the seller can correct the count from the product form.
+        }
       }
     }
   } else if (body.status === 'rejected') {
