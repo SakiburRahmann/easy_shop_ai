@@ -592,7 +592,7 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
   const storeId = String(row.store_id);
   const storeRow = (row.stores as Record<string, unknown> | null) ?? null;
 
-  const [varRes, revRes, qnaRes, crossRes] = await Promise.all([
+  const [varRes, revRes, qnaRes, crossRes, shippingProfileRes] = await Promise.all([
     admin
       .from('product_variants')
       .select('*')
@@ -621,6 +621,19 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       .or(`store_id.eq.${storeId},category_id.eq.${String(row.category_id)}`)
       .order('sales_count', { ascending: false })
       .limit(6),
+    // RFC 006: the store's default shipping profile powers the PDP shipping
+    // estimate. The catch keeps the PDP healthy if the table is unavailable
+    // (degrades to no estimate, exactly as before this field existed).
+    admin
+      .from('shipping_profiles')
+      .select('*')
+      .eq('store_id', storeId)
+      .eq('is_default', true)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null, error: null })
+      ),
   ]);
 
   // Helpfulness votes for the returned reviews (migration 2006). Skipped when
@@ -690,5 +703,17 @@ marketplaceRoutes.get('/products/:idOrSlug', async (c) => {
       answeredAt: item.answered_at ?? null,
     })),
     crossSellProducts: (crossRes.data ?? []).map((r) => mapProductRow(r)),
+    // RFC 006 (additive): honest shipping expectation from the store's default
+    // profile. Null when the store has none — the client renders nothing extra.
+    shippingEstimate: (() => {
+      const sp = shippingProfileRes.data as Record<string, unknown> | null;
+      if (!sp) return null;
+      return {
+        estimatedDays: String(sp.estimated_days ?? '3-5 business days'),
+        freeShippingThresholdCents:
+          sp.free_shipping_threshold_cents != null ? Number(sp.free_shipping_threshold_cents) : null,
+        flatRateCents: sp.flat_rate_cents != null ? Number(sp.flat_rate_cents) : null,
+      };
+    })(),
   });
 });
