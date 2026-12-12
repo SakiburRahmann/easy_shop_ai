@@ -1,4 +1,4 @@
-import type { PdpQnaDTO, ProductDTO } from '@easyshop/shared';
+import type { PdpQnaDTO, PdpShippingEstimateDTO, ProductDTO } from '@easyshop/shared';
 
 // Presentational view-model for the PDP Q&A section. The wire contract lives
 // in @easyshop/shared (PdpQnaDTO) since Gate 0 F3 (GLM_2); this local type is
@@ -54,4 +54,51 @@ export function parseTargetPriceCents(rawDollars: string): number | undefined {
   const num = Number(trimmed);
   if (!Number.isFinite(num) || num <= 0) return undefined;
   return Math.round(num * 100);
+}
+
+export interface PdpShippingEstimateLines {
+  /** Lead-time line, e.g. "Ships in 3-5 business days". Always present. */
+  shipsIn: string;
+  /** Optional free-shipping line, e.g. "Free shipping over $75". */
+  freeShippingOver?: string;
+  /** Optional flat-rate line, e.g. "Shipping from $4.99". */
+  shippingFrom?: string;
+}
+
+/**
+ * Builds the PDP shipping-estimate lines from the store's default shipping
+ * profile (RFC 006). Guards against hostile/profile-authored garbage: negative
+ * cents collapse to "free", non-finite values are dropped, and the lead-time
+ * text is capped so a stray oversized profile field cannot wreck the buy box.
+ * Only meaningful for physical products — callers must not invoke it otherwise.
+ */
+export function buildPdpShippingEstimateLines(
+  estimate: Pick<PdpShippingEstimateDTO, 'estimatedDays' | 'freeShippingThresholdCents' | 'flatRateCents'>,
+  formatMoney: (cents: number, currency?: string | null) => string,
+  currency?: string | null,
+): PdpShippingEstimateLines {
+  const days = (estimate.estimatedDays ?? '').trim().slice(0, 60);
+  const lines: PdpShippingEstimateLines = {
+    shipsIn: days ? `Ships in ${days}` : 'Ships soon',
+  };
+
+  const threshold = estimate.freeShippingThresholdCents;
+  if (typeof threshold === 'number' && Number.isFinite(threshold)) {
+    if (threshold <= 0) {
+      lines.freeShippingOver = 'Free shipping';
+    } else {
+      lines.freeShippingOver = `Free shipping over ${formatMoney(Math.round(threshold), currency)}`;
+    }
+  }
+
+  const flat = estimate.flatRateCents;
+  if (typeof flat === 'number' && Number.isFinite(flat) && flat > 0) {
+    // Flat rate only matters while the threshold is not met; when free shipping
+    // exists, the threshold line already implies the cheaper outcome.
+    if (!(typeof threshold === 'number' && Number.isFinite(threshold) && threshold > 0)) {
+      lines.shippingFrom = `Shipping from ${formatMoney(Math.round(flat), currency)}`;
+    }
+  }
+
+  return lines;
 }

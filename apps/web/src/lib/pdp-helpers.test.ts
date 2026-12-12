@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildPdpShippingEstimateLines,
   isProductPurchasable,
   mapApiQnaToPdp,
   parseTargetPriceCents,
@@ -57,4 +58,46 @@ test('parseTargetPriceCents converts positive dollar strings to integer cents', 
   assert.equal(parseTargetPriceCents(''), undefined);
   assert.equal(parseTargetPriceCents('-5'), undefined);
   assert.equal(parseTargetPriceCents('19.99'), 1999);
+});
+
+test('buildPdpShippingEstimateLines builds the honest Amazon-style line set', () => {
+  const fmt = (cents: number) => '$' + (cents / 100).toFixed(2);
+  const lines = buildPdpShippingEstimateLines(
+    { estimatedDays: '3-5 business days', freeShippingThresholdCents: 7500, flatRateCents: 499 },
+    fmt,
+  );
+  assert.equal(lines.shipsIn, 'Ships in 3-5 business days');
+  assert.equal(lines.freeShippingOver, 'Free shipping over $75.00');
+  assert.equal(lines.shippingFrom, undefined); // threshold implies the cheaper outcome
+});
+
+test('buildPdpShippingEstimateLines shows flat rate when no threshold exists', () => {
+  const fmt = (cents: number) => '$' + (cents / 100).toFixed(2);
+  const lines = buildPdpShippingEstimateLines(
+    { estimatedDays: '2 business days', freeShippingThresholdCents: null, flatRateCents: 499 },
+    fmt,
+  );
+  assert.equal(lines.shipsIn, 'Ships in 2 business days');
+  assert.equal(lines.freeShippingOver, undefined);
+  assert.equal(lines.shippingFrom, 'Shipping from $4.99');
+});
+
+test('buildPdpShippingEstimateLines degrades garbage profile fields safely', () => {
+  const fmt = (cents: number) => '$' + (cents / 100).toFixed(2);
+  const lines = buildPdpShippingEstimateLines(
+    { estimatedDays: '', freeShippingThresholdCents: -1, flatRateCents: -499 },
+    fmt,
+  );
+  assert.equal(lines.shipsIn, 'Ships soon'); // blank lead time falls back
+  assert.equal(lines.freeShippingOver, 'Free shipping'); // negative threshold collapses to free
+  assert.equal(lines.shippingFrom, undefined); // negative flat rate is dropped
+});
+
+test('buildPdpShippingEstimateLines caps oversized lead-time text', () => {
+  const lines = buildPdpShippingEstimateLines(
+    { estimatedDays: 'x'.repeat(500), freeShippingThresholdCents: null, flatRateCents: null },
+    (cents) => '$' + cents,
+  );
+  assert.ok(lines.shipsIn.length <= 'Ships in '.length + 60);
+  assert.equal(lines.shipsIn, 'Ships in ' + 'x'.repeat(60));
 });

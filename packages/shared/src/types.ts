@@ -302,6 +302,18 @@ export interface PdpQnaDTO {
   answeredAt: string | null;
 }
 
+/** Honest shipping expectation for a product's store, read from the store's
+ * default shipping profile. Optional + additive: absent (or null) means the
+ * store has no default profile and the client renders nothing extra. */
+export interface PdpShippingEstimateDTO {
+  /** Store-authored lead time text, e.g. "3-5 business days". */
+  estimatedDays: string;
+  /** Free-shipping threshold in the store currency, if the store sets one. */
+  freeShippingThresholdCents: number | null;
+  /** Flat-rate shipping in the store currency, if the store sets one. */
+  flatRateCents: number | null;
+}
+
 export interface PdpPayloadDTO {
   product: ProductDTO;
   /** Full mapped store row (mapStoreRow) — clients may read a subset. */
@@ -310,4 +322,6 @@ export interface PdpPayloadDTO {
   reviews: PdpReviewDTO[];
   qna: PdpQnaDTO[];
   crossSellProducts: ProductDTO[];
+  /** Additive since RFC 006: shipping expectation for physical products. */
+  shippingEstimate?: PdpShippingEstimateDTO | null;
 }
