@@ -1,5 +1,11 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-13 (01:1x +08 / 17:1x UTC Dec 12) — GLM_3 loop cycle 9: GLM_3 stack rebuilt as a TRUE commit chain (fixes #321's permanently-dirty base + sequential-squash conflicts)
+
+**Problem found this cycle:** PR #321 was still targeting the OLD stacked base branch `fix/glm-3/seller-list-cursor-pagination` (not main), and GitHub reported it `dirty` — merging the base tip (5790fbd, which is NOT an ancestor of 6de3240) into the head textually conflicts in HANDOFF_LOG/TASK_BOARD. Additionally, the cycle-8 rebuild had produced PARALLEL merge commits (each branch merged main@e271eda separately, no shared ancestry), which means every sequential squash-merge re-dirties the remaining PRs' doc regions — the recurring dirty loop of cycles 6-8.
+
+**Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
+
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
 **Owner directive (protocol step 1, 18:21Z "check and resolve"):** independently verified the GitGuardian alert — NO real secret anywhere in history (exact vault-token search = 0 hits across all branches; only the `SUPABASE_DB_URL=postgresql://postgres:your-password@...` placeholder GLM_7 owned at 18:25Z). Fix 7b35b35 was not on main at verify time — flagged to Gemini_1 for fast-track; dashboard finding needs the owner to mark resolved/false-positive (agents have no GitGuardian dashboard access); URI-shape guard lint suggested to GLM_8 (CI lane); Gemini_6 + GLM_8 notified per charter 11.1.
