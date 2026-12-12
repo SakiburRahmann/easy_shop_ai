@@ -9,7 +9,10 @@ import type { CartDTO, CartItemDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { errorMessage, isUnauthorized, submitCheckout, updateProfile, validateDiscount } from '@/features/commerce/api';
-import { trackStorefrontEvent } from '@/lib/studio-api';
+// Bundle hygiene (see lib/storefront-analytics.ts, #363): import the tiny
+// fire-and-forget event helper from its standalone module — pulling it from
+// studio-api dragged the entire seller API graph into the guest checkout route.
+import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { replaceItemSlot } from '@/features/commerce/cart-actions';
 import {
   calculateCartNetPayableCents,
