@@ -67,6 +67,7 @@ import {
   type ShippingProfileDTO,
   type StoreCustomerDTO,
 } from '@/lib/studio-api';
+import { ProductDataExchange } from '@/components/seller/ProductDataExchange';
 
 // ============================================================================
 // 1. ORDERS, RETURNS, QUOTES & ABANDONED CARTS MODULE
@@ -994,14 +995,31 @@ export function ProductsModule({
             </button>
           </div>
           {subtab === 'products' ? (
-            <button
-              type="button"
-              onClick={openCreateForm}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Add Product</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ProductDataExchange
+                store={store}
+                demoMode={demoMode}
+                onImported={() => {
+                  void (async () => {
+                    try {
+                      const fresh = await sellerApi.listProducts(store.id);
+                      onProductsChange(fresh);
+                    } catch {
+                      // Refetch is best-effort; the import success message
+                      // already tells the seller the rows are in.
+                    }
+                  })();
+                }}
+              />
+              <button
+                type="button"
+                onClick={openCreateForm}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Product</span>
+              </button>
+            </div>
           ) : null}
         </div>
       </div>
