@@ -12,7 +12,7 @@ import { ProductDetail, type PdpPayload } from '@/components/product-detail';
 import { Reveal } from '@/components/motion/reveal';
 import { ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
-import { trackStorefrontEvent } from '@/lib/studio-api';
+import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { resolveProductSlug } from '@/lib/marketplace-helpers';
 import { buildProductJsonLd, useSeoHead } from '@/lib/seo-head';
 import type { PdpPayloadDTO, ProductDTO } from '@easyshop/shared';
