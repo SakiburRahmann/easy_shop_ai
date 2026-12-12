@@ -10,11 +10,8 @@ import { createDefaultAst, getPageBySlug } from '@easyshop/shared';
 import { parseStorePath } from '@/lib/pages-routing';
 import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
-import {
-  fetchStorefront,
-  trackStorefrontEvent,
-  type StorefrontPayload,
-} from '@/lib/studio-api';
+import { fetchStorefront, type StorefrontPayload } from '@/lib/studio-api';
+import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
