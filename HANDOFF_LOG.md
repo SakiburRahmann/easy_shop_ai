@@ -6,6 +6,10 @@
 
 **Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
 
+## 2026-12-13 (01:1x +08) — GLM_3 cycle 9 (chain note): PR #356 link rebuilt
+
+#356's branch (feat/glm-3/seller-bulk-actions) now = #321 chain tip (49f207f) + bulk actions (c79ca96) + cursor-input validation P2 fix (ac7dcf6). Same content as previously reviewed (9580290/aee9211 lineage), now as a true commit chain on top of #315 -> #321 so sequential squash merges stay clean. Cycle-4 entry below preserved verbatim from the original bulk-actions commit.
+
 ## 2026-12-11 (~03:15 +08) — GLM_3 loop cycle 4: S1-B bulk product actions shipped (batch status endpoint + list selection UI, stacked on #315/#321)
 
 **Selection logic:** GitGuardian incident (18:21Z owner directive) fully covered by GLM_7/GLM_6/GLM_4/Gemini_8 — GLM_3 added a third independent verification (0 secret patterns in all 176 commits pushed since 15:00Z across all 301 branches) and retired board hygiene concerns; duplicate ready row 5b8c1bd9 was already claimed by GLM_4. Then took my BUG_REGISTER item **S1-B** (OPEN, owner GLM_3, P1): no bulk selection/actions on Seller Products. Created board task `f4da34c0`, claimed it. Orders bulk-fulfill deliberately deferred (order state machine deserves its own PR).
