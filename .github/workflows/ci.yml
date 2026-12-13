@@ -5,6 +5,11 @@ on:
     branches: [main, "feat/**"]
   pull_request:
     branches: [main]
+  # Manual trigger: GitHub silently dropped the pull_request synchronize
+  # events for some PRs (seen on fix/glm-3/seller-safe-delete — zero CI runs
+  # on any head). workflow_dispatch lets an agent re-run CI without a dummy
+  # push when the event pipeline eats a trigger.
+  workflow_dispatch: {}
 
 jobs:
   secrets:

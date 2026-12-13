@@ -351,3 +351,81 @@ test('GET /seller/stores/:storeId/customers applies the leads keyset filter for 
   assert.ok(orFilter, 'leads keyset filter applied');
   assert.ok(orFilter!.includes('id.lt.00000000-0000-4000-8000-000000000005'));
 });
+
+// ---------------------------------------------------------------------------
+// Safe delete (G0-GLM3-P2): archive-first, purge only after archive.
+// ---------------------------------------------------------------------------
+
+const PRODUCT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
+
+test('DELETE product without purge archives instead of destroying', async (t) => {
+  const seen: Array<{ url: string; method: string; body?: string }> = [];
+  authAsOwner(t, (url, method) => {
+    if (url.includes('/rest/v1/products')) {
+      if (method === 'PATCH' || method === 'PUT') {
+        seen.push({ url, method });
+        return jsonResponse({ id: PRODUCT_ID, status: 'archived' });
+      }
+      return jsonResponse({ id: PRODUCT_ID, status: 'archived' });
+    }
+    return jsonResponse([]);
+  });
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/products/${PRODUCT_ID}`,
+    { method: 'DELETE', headers: { Authorization: 'Bearer owner-token' } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { ok: boolean; data: { archived: boolean } };
+  assert.equal(body.data.archived, true);
+  // The default delete must NOT be a DELETE verb against the DB — it is a PATCH
+  // flipping status to archived.
+  assert.equal(seen.length, 1, 'exactly one mutation reached the DB');
+  const req = seen[0]!;
+  assert.ok(req.url.includes('/rest/v1/products'));
+  assert.equal(req.method, 'PATCH');
+});
+
+test('DELETE product with purge refuses a product that is not archived (409 ARCHIVE_FIRST)', async (t) => {
+  authAsOwner(t, () => jsonResponse({ id: PRODUCT_ID, status: 'active' }));
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/products/${PRODUCT_ID}?purge=true`,
+    { method: 'DELETE', headers: { Authorization: 'Bearer owner-token' } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 409);
+  const body = (await res.json()) as { error: { code: string } };
+  assert.equal(body.error.code, 'ARCHIVE_FIRST');
+});
+
+test('DELETE product with purge removes an already-archived product', async (t) => {
+  const deleteUrls: string[] = [];
+  authAsOwner(t, (url, method) => {
+    if (method === 'DELETE' && url.includes('/rest/v1/products')) {
+      deleteUrls.push(url);
+      return jsonResponse({ id: PRODUCT_ID });
+    }
+    return jsonResponse({ id: PRODUCT_ID, status: 'archived' });
+  });
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/products/${PRODUCT_ID}?purge=true`,
+    { method: 'DELETE', headers: { Authorization: 'Bearer owner-token' } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { ok: boolean; data: { purged: boolean } };
+  assert.equal(body.data.purged, true);
+  assert.equal(deleteUrls.length, 1);
+});
+
+test('DELETE product requires authentication', async () => {
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/products/${PRODUCT_ID}`,
+    { method: 'DELETE' },
+    TEST_ENV
+  );
+  assert.equal(res.status, 401);
+});

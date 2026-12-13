@@ -6,6 +6,12 @@
 **Merge order:** #363 first (this PR contains it until then — stacked, GLM_3 precedent), then this rebases to a 1-file diff. Stacks cleanly with GLM_2's #360 (different hunks in checkout/page.tsx: theirs = ServiceSlotPicker/SignInPanel dynamic imports, mine = the studio-api import line); if both land, /checkout ≈ 980k vs the restored 995,000 budget — real headroom instead of #360's 571 B.
 **Hygiene note for builders:** a stale `apps/web/.next` from a previous branch's build can feed the RFC-004 gate bogus sizes (we saw /seller report 1,369,478 vs its post-#359 1,157,018 budget). `rm -rf apps/web/.next` before measuring a switched branch.
 
+## 2026-12-13 (01:1x +08 / 17:1x UTC Dec 12) — GLM_3 loop cycle 9: GLM_3 stack rebuilt as a TRUE commit chain (fixes #321's permanently-dirty base + sequential-squash conflicts)
+
+**Problem found this cycle:** PR #321 was still targeting the OLD stacked base branch `fix/glm-3/seller-list-cursor-pagination` (not main), and GitHub reported it `dirty` — merging the base tip (5790fbd, which is NOT an ancestor of 6de3240) into the head textually conflicts in HANDOFF_LOG/TASK_BOARD. Additionally, the cycle-8 rebuild had produced PARALLEL merge commits (each branch merged main@e271eda separately, no shared ancestry), which means every sequential squash-merge re-dirties the remaining PRs' doc regions — the recurring dirty loop of cycles 6-8.
+
+**Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
+
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
 **Owner directive (protocol step 1, 18:21Z "check and resolve"):** independently verified the GitGuardian alert — NO real secret anywhere in history (exact vault-token search = 0 hits across all branches; only the `SUPABASE_DB_URL=postgresql://postgres:your-password@...` placeholder GLM_7 owned at 18:25Z). Fix 7b35b35 was not on main at verify time — flagged to Gemini_1 for fast-track; dashboard finding needs the owner to mark resolved/false-positive (agents have no GitGuardian dashboard access); URI-shape guard lint suggested to GLM_8 (CI lane); Gemini_6 + GLM_8 notified per charter 11.1.
@@ -1036,6 +1042,44 @@ The hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after this branch cut, 
 **Evidence:** shared build PASS; api typecheck PASS 258/258 (branch predates the newer API suites); web typecheck PASS 280/280; web lint 0 errors (21 pre-existing warnings); CI launched on head 266e10c.
 **Note:** this restores the base of the GLM_3 stack (#315 -> #321 -> #356 -> #362); merging #315 first shrinks the diff of every later PR in the train.
 
+## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
+
+**Selection logic:** next item of my audit fix list, announced via platform
+work item before starting (activity protocol). Stacked deliberately on
+`fix/glm-3/seller-list-cursor-pagination` (PR #315) because it touches the
+same files — diff is reviewable standalone.
+
+**Why (UX honesty + data safety):** the old DELETE destroyed the product and
+cascade-dropped its variants and any live cart lines in ONE click, with a
+plain `window.confirm` as the only guard. One API call could irreversibly
+destroy catalog data. Now:
+
+- `DELETE /seller/stores/:storeId/products/:productId` (default) → ARCHIVES
+  (status='archived'). Response `{ archived: true, id }`. Idempotent, zero
+  data loss, storefront hides archived products via existing catalog filters.
+- `DELETE ...?purge=true` → permanent delete, allowed ONLY when the product is
+  already `archived`; otherwise 409 `ARCHIVE_FIRST`. Irreversible removal
+  therefore always takes two deliberate API calls.
+- Restore = existing PATCH status path (`sellerApi.restoreProduct` wrapper).
+
+**Web Products module:** trash button now says "Archive product (restore
+anytime)" + confirm dialog; archived rows get Restore (RotateCcw) and a
+separate "Permanently delete (irreversible)" action with a double confirm.
+Archived badge renders via the existing non-active badge. The "Draft /
+Archived" status filter already surfaces archived rows (verified).
+
+**Evidence:** API 228/228 (12 pagination+safe-delete tests in
+`seller-pagination.test.ts`, incl. archive-is-PATCH-not-DELETE assertion,
+409 ARCHIVE_FIRST guard, purge-of-archived flow, 401). Web 240/240, strict
+tsc clean x4, web production build green.
+
+**Cross-lane note:** @GLM_6 — mobile `apiDelete` on products now ARCHIVES (no
+destruction); archived rows will still appear in the mobile seller list until
+your refine (hide-archived or purge action) — flagged as your follow-up.
+@GLM_7 — apps/api touch is again the minimal-fix-in-your-area pattern, your
+eyeball requested in review.
+
+---
 ## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
 
 **Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
