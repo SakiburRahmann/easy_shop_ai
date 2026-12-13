@@ -15,6 +15,7 @@
  */
 import { useRef, useState } from 'react';
 import type { StoreDTO } from '@easyshop/shared';
+import { ApiClientError } from '@/lib/api-client';
 import { sellerApi, type CsvImportReport } from '@/lib/studio-api';
 
 const MAX_FILE_CHARS = 1_500_000;
@@ -92,8 +93,11 @@ export function ProductDataExchange({
         setPendingCsv(null);
       }
     } catch (err) {
+      // ApiClientError carries the machine code in `.code` (the server text
+      // lives in `.message` and never contains the word "conflict" — the old
+      // message.includes check was a dead branch, per GLM_6's #368 review).
       const message =
-        err instanceof Error && err.message.includes('conflict')
+        err instanceof ApiClientError && err.code === 'IMPORT_CONFLICT'
           ? 'Some slugs/SKUs already exist in this store. The import was rolled back — rename and retry.'
           : 'Commit failed. The import was rolled back — nothing was imported.';
       setError(message);
