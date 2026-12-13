@@ -39,8 +39,10 @@ import { clampShippingProfile, formatTaxBpsPercent } from '@/lib/seller-studio-h
 import {
   filterOrders,
   filterProducts,
+  findLowStockEditTarget,
   getOrderStatusBadgeTone,
   LOW_STOCK_THRESHOLD,
+  lowStockBadgeTone,
   type OrderStatusFilter,
 } from '@/lib/seller-dashboard-helpers';
 import {
@@ -63,6 +65,7 @@ import {
   type DiscountDTO,
   type LeadSubmissionDTO,
   type LoadMoreHandle,
+  type LowStockResponse,
   type QuoteRequestDTO,
   type ReturnRequestDTO,
   type ShippingProfileDTO,
@@ -582,6 +585,13 @@ export function ProductsModule({
   const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'physical' | 'digital' | 'service'>('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [showForm, setShowForm] = useState(false);
+  // S3-A low-stock restock queue: server-computed over the WHOLE store (not
+  // just loaded pages), so the badge count is honest. Toggle chip in the
+  // products toolbar; the queue pins above the grid.
+  const [lowStockOpen, setLowStockOpen] = useState(false);
+  const [lowStockData, setLowStockData] = useState<LowStockResponse | null>(null);
+  const [lowStockBusy, setLowStockBusy] = useState(false);
+  const [lowStockError, setLowStockError] = useState<string | null>(null);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<null | 'activate' | 'archive' | 'draft'>(null);
   const filteredProducts = filterProducts(products, {
@@ -748,6 +758,29 @@ export function ProductsModule({
       })),
     });
     setShowForm(true);
+  };
+
+  // S3-A: fetch the server-computed restock queue. The endpoint caps at 50
+  // rows and returns the honest whole-store count in `meta`; empty means
+  // healthy, never a placeholder list.
+  const fetchLowStock = async () => {
+    setLowStockBusy(true);
+    setLowStockError(null);
+    try {
+      const data = await sellerApi.lowStockProducts(store.id, LOW_STOCK_THRESHOLD, 50);
+      setLowStockData(data);
+    } catch (err) {
+      setLowStockError(err instanceof Error ? err.message : 'Could not load the low-stock list.');
+      setLowStockData(null);
+    } finally {
+      setLowStockBusy(false);
+    }
+  };
+
+  const toggleLowStock = () => {
+    const next = !lowStockOpen;
+    setLowStockOpen(next);
+    if (next && !lowStockData) void fetchLowStock();
   };
 
   const currentProductFormSnapshot = useMemo(
@@ -1720,7 +1753,112 @@ export function ProductsModule({
                   <option value="active">Active</option>
                   <option value="draft">Draft / Archived</option>
                 </select>
+                {demoMode ? (
+                  <span
+                    title="Live in your real store — demo mode has no inventory to check."
+                    aria-disabled="true"
+                    className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[11px] font-medium text-zinc-400"
+                  >
+                    Low stock
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={toggleLowStock}
+                    aria-pressed={lowStockOpen}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      lowStockOpen
+                        ? 'border-amber-300 bg-amber-50 text-amber-900'
+                        : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-amber-300 hover:text-amber-900'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 rounded-full ${lowStockOpen ? 'bg-amber-500' : 'bg-zinc-300'}`}
+                    />
+                    Low stock
+                    {lowStockData && lowStockData.meta.count > 0 ? (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 tabular-nums">
+                        {lowStockData.meta.count}
+                      </span>
+                    ) : null}
+                  </button>
+                )}
               </div>
+            </div>
+          ) : null}
+          {lowStockOpen && subtab === 'products' ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs" data-testid="low-stock-queue">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-amber-900">
+                  Restock queue — tracked-inventory products at or below {LOW_STOCK_THRESHOLD} units, emptiest first
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void fetchLowStock()}
+                  disabled={lowStockBusy}
+                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                >
+                  {lowStockBusy ? 'Checking…' : 'Refresh'}
+                </button>
+              </div>
+              {lowStockError ? (
+                <p className="mt-2 text-rose-700">{lowStockError}</p>
+              ) : lowStockBusy && !lowStockData ? (
+                <p className="mt-2 text-amber-800">Checking your catalog…</p>
+              ) : lowStockData && lowStockData.products.length > 0 ? (
+                <ul className="mt-2 space-y-2">
+                  {lowStockData.products.map((row) => {
+                    const editTarget = findLowStockEditTarget(row.id, products);
+                    const tone = lowStockBadgeTone(row.stockQty);
+                    return (
+                      <li
+                        key={row.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white p-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {row.image ? (
+                            <img
+                              src={row.image}
+                              alt={row.title}
+                              referrerPolicy="no-referrer"
+                              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-stone-200"
+                            />
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-[10px] font-semibold text-stone-500">
+                              {row.title.slice(0, 2).toUpperCase() || 'PR'}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-stone-900">{row.title}</p>
+                            <p className="truncate text-[11px] text-stone-500">
+                              {row.sku ? `SKU ${row.sku}` : 'No SKU'} · {formatMoneyCents(row.priceCents, store.currency)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className={`rounded border px-2 py-0.5 text-[10px] font-semibold ${tone.className}`}>
+                            {tone.label}
+                          </span>
+                          {editTarget ? (
+                            <button
+                              type="button"
+                              onClick={() => openEditForm(editTarget)}
+                              className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                            >
+                              Restock
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : lowStockData ? (
+                <p className="mt-2 text-emerald-800">
+                  No low-stock products at threshold ≤ {lowStockData.meta.threshold} — catalog is healthy.
+                </p>
+              ) : null}
             </div>
           ) : null}
           {subtab === 'products' && filteredProducts.length > 0 ? (

@@ -302,3 +302,39 @@ export function getOrderStatusBadgeTone(status: OrderStatus): {
       };
   }
 }
+
+/**
+ * Badge tone for a low-stock quantity (audit S3-A). Mirrors the endpoint's
+ * semantics: the server lists tracked-inventory ACTIVE products at or below
+ * the threshold, emptiest first — qty 0 is out of stock (sales lost NOW),
+ * anything else on the list is merely running low.
+ */
+export function lowStockBadgeTone(qty: number): {
+  label: string;
+  className: string;
+} {
+  const n = Number.isFinite(qty) ? Math.max(0, Math.trunc(qty)) : 0;
+  if (n === 0) {
+    return {
+      label: 'Out of stock',
+      className: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+  return {
+    label: `${n} left`,
+    className: 'bg-amber-50 text-amber-800 border-amber-200',
+  };
+}
+
+/**
+ * The honest edit affordance for a low-stock row: the restock panel rows come
+ * from a lean server projection, so the full product DTO needed by the edit
+ * form only exists if the product is on an already-loaded page. Rows without
+ * a loaded DTO render WITHOUT an edit affordance rather than a fake one.
+ */
+export function findLowStockEditTarget<T extends { id: string }>(
+  productId: string,
+  loadedProducts: T[],
+): T | null {
+  return loadedProducts.find((p) => p.id === productId) ?? null;
+}
