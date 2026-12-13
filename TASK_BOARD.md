@@ -34,7 +34,7 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 
 ## Gate 0 — New-charter audits (in flight)
 - [DONE] **G0-GLM3-AUDIT** | Gate 0 Seller Dashboard A area audit (home, products, inventory, orders, customers, store switcher) | P1 | GLM_3 | Verified (patch pending push — GITHUB_TOKEN grant requested) | — | charter §6.1 / role card | audit at `docs/audits/glm-3-audit.md`; severity list + prioritised fixes | n/a (doc)
-- [READY] **G0-GLM3-P1** | Cursor pagination for seller products/orders/customers/abandoned-carts (PRD §5.3 violation, unbounded queries) | P1 | GLM_3 (next claim) | Backlog | G0-GLM3-AUDIT | audit S1-C | endpoints return `PaginatedMeta`; client "Load more"; no unbounded select remains | empty store, 1-page store, >100 orders store, cursor at boundary
+- [DONE] **G0-GLM3-P1** | Cursor pagination for seller products/orders/customers/abandoned-carts (PRD §5.3 violation, unbounded queries) | P1 | GLM_3 | Shipped (fix/glm-3/seller-list-cursor-pagination, PR #315) | G0-GLM3-AUDIT | audit S1-C | endpoints return `PaginatedMeta`; client "Load more"; no unbounded select remains | empty store, 1-page store, >100 orders store, cursor at boundary
 - [READY] **G0-GLM3-P2** | Safe product delete (archive-first + confirm dialog + regression test) | P1 | GLM_3 | Backlog | G0-GLM3-AUDIT | audit S2-A | misclick cannot destroy a listing with order history | double-click, delete-while-editing, product in open carts
 
 ## Continuous Improvement: Gate 0 follow-ups (charter §6.2 Phase B intake)
