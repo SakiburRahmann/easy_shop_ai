@@ -186,6 +186,18 @@ export const UpdateProductSchema = CreateProductObjectSchema.partial().refine(
   VALID_CATEGORY_PAIR_MESSAGE
 );
 
+// Bulk product status changes (audit S1-B). `archive` mirrors the single-product
+// archive-first delete (archived rows are restorable); batch purge is
+// deliberately NOT offered — irreversible bulk deletes are a data-loss hazard.
+export const BatchProductStatusSchema = z.object({
+  productIds: z
+    .array(z.string().uuid())
+    .min(1, 'Select at least one product')
+    .max(100, 'Bulk actions are capped at 100 products per call'),
+  action: z.enum(['activate', 'archive', 'draft']),
+});
+export type BatchProductStatusPayload = z.infer<typeof BatchProductStatusSchema>;
+
 export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
   q: z.string().max(200).optional(),
   categoryId: z.string().optional(),

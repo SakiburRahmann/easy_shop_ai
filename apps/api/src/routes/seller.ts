@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   AnswerQnaSchema,
+  BatchProductStatusSchema,
   CreateCollectionSchema,
   CreateDiscountSchema,
   CreateProductSchema,
@@ -86,12 +87,38 @@ export function decodeSellerKeysetCursor(raw: string | undefined): SellerKeysetC
     if (typeof parsed.createdAt !== 'string' || typeof parsed.id !== 'string' || !parsed.createdAt || !parsed.id) {
       return null;
     }
+    // Defense-in-depth (GLM_4 review P2 on PR #356): the cursor is unsigned
+    // client-controlled input that sellerKeysetFilter() interpolates into a
+    // PostgREST or= string. Only an ISO-8601 timestamp and a UUID can ever
+    // legitimately appear there (both are emitted by encodeSellerKeysetCursor
+    // straight from DB rows); anything else — including forged values carrying
+    // commas, parens or operator syntax — is treated as malformed and degrades
+    // to page 1, exactly like other unparseable cursors, so the filter shape
+    // can never be re-written by the client.
+    if (!isIso8601Timestamp(parsed.createdAt) || !isUuid(parsed.id)) {
+      return null;
+    }
     return { createdAt: parsed.createdAt, id: parsed.id };
   } catch {
     // Malformed/tampered cursor: degrade to serving the first page rather than
     // erroring the whole dashboard.
     return null;
   }
+}
+
+/** Strict ISO-8601 timestamp shape (T separator, optional fraction, Z or offset). */
+function isIso8601Timestamp(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:?\d{2})$/.test(value)) {
+    return false;
+  }
+  // Shape-valid but calendar-invalid strings (2026-99-99T99:99:99Z) must also
+  // fall back; Date.parse rejects those in every JS engine we target.
+  return !Number.isNaN(Date.parse(value));
+}
+
+/** Canonical UUID (any case) — row ids are always UUIDs in this schema. */
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 function parseSellerListQuery(c: { req: { query: (name: string) => string | undefined } }, defaultLimit: number) {
@@ -584,6 +611,37 @@ sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   if (!archived) throw new ApiError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
   return jsonOk(c, { archived: true, id: productId });
+});
+
+// Bulk status changes (audit S1-B). One store-scoped UPDATE + per-item report:
+// ids that belong to another store (or do not exist) simply do not match the
+// WHERE clause and are reported as notFound — cross-tenant ids can never be
+// touched. Rows already in the target status are re-set to the same value and
+// reported ok (idempotent). Batch purge is intentionally not supported.
+sellerRoutes.post('/seller/stores/:storeId/products/batch-status', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, BatchProductStatusSchema);
+  const targetStatus = body.action === 'activate' ? 'active' : body.action === 'archive' ? 'archived' : 'draft';
+
+  const admin = createAdminClient(c.env);
+  const { data: updated, error } = await admin
+    .from('products')
+    .update({ status: targetStatus })
+    .eq('store_id', storeId)
+    .in('id', body.productIds)
+    .select('id');
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const updatedIds = new Set((updated ?? []).map((row) => String(row.id)));
+  const results = body.productIds.map((id) =>
+    updatedIds.has(id) ? { productId: id, ok: true } : { productId: id, ok: false, reason: 'NOT_FOUND_OR_NOT_OWNED' }
+  );
+  return jsonOk(c, {
+    results,
+    updated: updatedIds.size,
+    notFound: body.productIds.length - updatedIds.size,
+  });
 });
 
 // Collections

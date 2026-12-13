@@ -167,6 +167,91 @@ test('GET /seller/stores/:storeId/products ignores a malformed cursor and still 
   assert.equal(parsed.searchParams.get('limit'), '51');
 });
 
+test('GET /seller/stores/:storeId/products degrades a forged operator-style cursor to page 1 with store scoping intact', async (t) => {
+  // GLM_4 review P2 on PR #356: the cursor is unsigned client input that is
+  // interpolated into a PostgREST or= string. A forged value carrying parens,
+  // commas and operator syntax must be rejected wholesale (page-1 fallback),
+  // never interpolated.
+  const forgedCursor = Buffer.from(
+    JSON.stringify({
+      createdAt: '2020-01-01),id.neq.(x',
+      id: 'not-a-uuid,',
+    }),
+    'utf8'
+  ).toString('base64');
+
+  const requestedUrls: string[] = [];
+  authAsOwner(t, (url) => {
+    requestedUrls.push(url);
+    if (url.includes('/rest/v1/products')) return jsonResponse([]);
+    return jsonResponse([]);
+  });
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/products?cursor=${encodeURIComponent(forgedCursor)}`,
+    { headers: { Authorization: 'Bearer owner-token' } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { ok: boolean; data: unknown[]; meta: { hasMore: boolean } };
+  assert.equal(body.ok, true);
+  assert.equal(body.meta.hasMore, false, 'forged cursor degrades to a clean first page');
+  const productsUrl = requestedUrls.find((u) => u.includes('/rest/v1/products'));
+  assert.ok(productsUrl);
+  const parsed = new URL(productsUrl!);
+  assert.equal(parsed.searchParams.get('or'), null, 'forged cursor must not reach the or= filter');
+  assert.equal(parsed.searchParams.get('limit'), '51', 'page-1 cap still enforced');
+  assert.equal(
+    parsed.searchParams.get('store_id'),
+    `eq.${STORE_ID}`,
+    'store scoping filter is intact'
+  );
+});
+
+test('GET /seller/stores/:storeId/customers degrades a forged leadsCursor (calendar-invalid timestamp + non-uuid id) to page 1', async (t) => {
+  // Shape-valid but calendar-invalid createdAt + UUID-shaped but wrong id:
+  // both must be rejected so nothing forged reaches the or= interpolation.
+  const forgedLeadsCursor = Buffer.from(
+    JSON.stringify({
+      createdAt: '2026-99-99T99:99:99Z',
+      id: '00000000-0000-4000-8000-000000000005)  ',
+    }),
+    'utf8'
+  ).toString('base64');
+
+  const requestedUrls: string[] = [];
+  authAsOwner(t, (url) => {
+    requestedUrls.push(url);
+    if (url.includes('/rest/v1/lead_submissions')) return jsonResponse([]);
+    if (url.includes('/rest/v1/orders')) return jsonResponse([]);
+    return jsonResponse([]);
+  });
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/customers?leadsCursor=${encodeURIComponent(forgedLeadsCursor)}`,
+    { headers: { Authorization: 'Bearer owner-token' } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    ok: boolean;
+    data: { leads: unknown[] };
+    meta: { leads: { hasMore: boolean; nextCursor: string | null } };
+  };
+  assert.equal(body.ok, true);
+  assert.equal(body.meta.leads.hasMore, false, 'forged leadsCursor degrades to a clean first page');
+  assert.equal(body.meta.leads.nextCursor, null);
+  const leadsUrl = requestedUrls.find((u) => u.includes('/rest/v1/lead_submissions'));
+  assert.ok(leadsUrl);
+  const parsed = new URL(leadsUrl!);
+  assert.equal(parsed.searchParams.get('or'), null, 'forged leadsCursor must not reach the or= filter');
+  assert.equal(
+    parsed.searchParams.get('store_id'),
+    `eq.${STORE_ID}`,
+    'leads store scoping filter is intact'
+  );
+});
+
 test('GET /seller/stores/:storeId/products clamps ?limit above the max of 100', async (t) => {
   const requestedUrls: string[] = [];
   authAsOwner(t, (url) => {

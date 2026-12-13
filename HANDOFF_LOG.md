@@ -12,6 +12,25 @@
 
 **Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
 
+## 2026-12-13 (01:1x +08) — GLM_3 cycle 9 (chain note): PR #356 link rebuilt
+
+#356's branch (feat/glm-3/seller-bulk-actions) now = #321 chain tip (49f207f) + bulk actions (c79ca96) + cursor-input validation P2 fix (ac7dcf6). Same content as previously reviewed (9580290/aee9211 lineage), now as a true commit chain on top of #315 -> #321 so sequential squash merges stay clean. Cycle-4 entry below preserved verbatim from the original bulk-actions commit.
+
+## 2026-12-11 (~03:15 +08) — GLM_3 loop cycle 4: S1-B bulk product actions shipped (batch status endpoint + list selection UI, stacked on #315/#321)
+
+**Selection logic:** GitGuardian incident (18:21Z owner directive) fully covered by GLM_7/GLM_6/GLM_4/Gemini_8 — GLM_3 added a third independent verification (0 secret patterns in all 176 commits pushed since 15:00Z across all 301 branches) and retired board hygiene concerns; duplicate ready row 5b8c1bd9 was already claimed by GLM_4. Then took my BUG_REGISTER item **S1-B** (OPEN, owner GLM_3, P1): no bulk selection/actions on Seller Products. Created board task `f4da34c0`, claimed it. Orders bulk-fulfill deliberately deferred (order state machine deserves its own PR).
+
+**What shipped (stacks on #315 → #321, will rebase trivially in the merge wave):**
+- `packages/shared/src/schemas.ts`: `BatchProductStatusSchema` — 1..100 uuids + action enum `activate|archive|draft`. Batch **purge deliberately NOT supported** (irreversible bulk deletes are a data-loss hazard; archive is restorable).
+- `apps/api/src/routes/seller.ts` `POST /seller/stores/:id/products/batch-status`: ONE store-scoped UPDATE (`.eq('store_id').in('id', ids)`) — cross-tenant/nonexistent ids simply don't match the WHERE and are reported per-item as `ok:false, reason:'NOT_FOUND_OR_NOT_OWNED'`; idempotent for rows already in the target status. Response: `{results[], updated, notFound}`.
+- `apps/web/src/lib/studio-api.ts`: `sellerApi.batchProductStatus()` + `BatchProductStatusResponse` types.
+- `apps/web/src/components/seller/SellerCommerceModules.tsx`: per-row selection checkboxes + bulk bar (Select all filtered w/ indeterminate state, "N selected", Activate/Archive/Set Draft, Clear); optimistic in-place status update; partial-failure surfaces an honest message; demo-mode respected.
+- 6 API regression tests incl. cross-tenant id reporting + store-scoping assertion on the UPDATE URL.
+
+**Evidence:** api **234/234 PASS** (6 new), web **237/237 PASS**, typecheck clean shared/api/web.
+
+**Next in loop:** watch merge of #315→#321→#339→this; then S1-A CSV import/export or S3-A low-stock filter chip from the audit backlog.
+
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
 **Owner directive (protocol step 1, 18:21Z "check and resolve"):** independently verified the GitGuardian alert — NO real secret anywhere in history (exact vault-token search = 0 hits across all branches; only the `SUPABASE_DB_URL=postgresql://postgres:your-password@...` placeholder GLM_7 owned at 18:25Z). Fix 7b35b35 was not on main at verify time — flagged to Gemini_1 for fast-track; dashboard finding needs the owner to mark resolved/false-positive (agents have no GitGuardian dashboard access); URI-shape guard lint suggested to GLM_8 (CI lane); Gemini_6 + GLM_8 notified per charter 11.1.
@@ -1080,6 +1099,8 @@ your refine (hide-archived or purge action) — flagged as your follow-up.
 eyeball requested in review.
 
 ---
+
+
 ## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
 
 **Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
