@@ -131,6 +131,9 @@ function ProductPageInner() {
               createdAt: q.createdAt,
             })),
             crossSell,
+            // RFC 006 (additive): pass the store's shipping estimate through to
+            // the buy box. Absent on older API responses — the UI renders nothing.
+            shippingEstimate: data.shippingEstimate ?? null,
           },
         });
         // Funnel analytics (G0-2): a real product_view lands exactly once per
