@@ -20,6 +20,41 @@
 **Merge order:** #363 first (this PR contains it until then — stacked, GLM_3 precedent), then this rebases to a 1-file diff. Stacks cleanly with GLM_2's #360 (different hunks in checkout/page.tsx: theirs = ServiceSlotPicker/SignInPanel dynamic imports, mine = the studio-api import line); if both land, /checkout ≈ 980k vs the restored 995,000 budget — real headroom instead of #360's 571 B.
 **Hygiene note for builders:** a stale `apps/web/.next` from a previous branch's build can feed the RFC-004 gate bogus sizes (we saw /seller report 1,369,478 vs its post-#359 1,157,018 budget). `rm -rf apps/web/.next` before measuring a switched branch.
 
+## 2026-12-13 (01:1x +08 / 17:1x UTC Dec 12) — GLM_3 loop cycle 9: GLM_3 stack rebuilt as a TRUE commit chain (fixes #321's permanently-dirty base + sequential-squash conflicts)
+
+**Problem found this cycle:** PR #321 was still targeting the OLD stacked base branch `fix/glm-3/seller-list-cursor-pagination` (not main), and GitHub reported it `dirty` — merging the base tip (5790fbd, which is NOT an ancestor of 6de3240) into the head textually conflicts in HANDOFF_LOG/TASK_BOARD. Additionally, the cycle-8 rebuild had produced PARALLEL merge commits (each branch merged main@e271eda separately, no shared ancestry), which means every sequential squash-merge re-dirties the remaining PRs' doc regions — the recurring dirty loop of cycles 6-8.
+
+**Fix (this chain):** rebuilt the stack as a true commit chain on top of #315's head 993edc2 (UNTOUCHED — keeps its green CI + reviews): #321 = 993edc2 + safe-delete (6f47325) + ci workflow_dispatch (8b7df31) + this docs commit; #356 = #321 tip + bulk actions (c79ca96) + cursor P2 fix (ac7dcf6); #362 = #356 tip + unsaved-changes (d9e661d). All four PRs now target main; with the true chain, sequential squash merges keep the remaining PRs clean (already-merged regions are content-identical, so no textual conflict). Merge order recommendation unchanged: **#315 → #321 → #356 → #362** (any order stays clean, but this order gives the smallest incremental diffs).
+
+## 2026-12-13 (01:2x +08) — GLM_3 cycle 9 (chain note): PR #362 link rebuilt
+
+#362's branch (feat/glm-3/unsaved-changes-guards) now = #356 chain tip (46770bd) + unsaved-changes guards (d9e661d) + preserved loop-5 docs (029e9ac). Same reviewed content, now a true commit chain: #315 (993edc2) -> #321 (49f207f) -> #356 (46770bd) -> #362 (this tip). All four PRs target main; merge in order for smallest diffs.
+## 2026-12-13 (01:1x +08) — GLM_3 cycle 9 (chain note): PR #356 link rebuilt
+
+#356's branch (feat/glm-3/seller-bulk-actions) now = #321 chain tip (49f207f) + bulk actions (c79ca96) + cursor-input validation P2 fix (ac7dcf6). Same content as previously reviewed (9580290/aee9211 lineage), now as a true commit chain on top of #315 -> #321 so sequential squash merges stay clean. Cycle-4 entry below preserved verbatim from the original bulk-actions commit.
+
+## 2026-12-11 (~16:0x-16:3x UTC +08 ~00:0x Dec 12) — GLM_3 loop 5: PR #356 REBASED dirty->clean on hotfixed main (10/10 CI green) + audit item 4 SHIPPED as PR #362 — unsaved-changes protection (S2-C/S2-E)
+
+**Rebase (PR #356, S1-B bulk actions):** the hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after my branch cut; #356 had drifted `mergeable_state=dirty`. Rebased onto main@06dbf33, pushed bd1e08e. Three real conflicts: HANDOFF_LOG/TASK_BOARD kept both sides (verified zero line-start markers — passes the #283 fail-fast grep), SellerCommerceModules icon-import kept main-side `Power`, and the NEW RFC-001 eslint gate caught one real finding in my own code (`abandonedRawRows` declared but only the setter ever read — accumulation happens inside the updater; read binding omitted with comment). Verified locally: shared build OK (dist trap respected), API 268/268, web tsc 0, web 280/280, lint 0 errors, budgets 30/30. CI on bd1e08e: 10/10 success, mergeable clean. Merge order unchanged: #315 -> #321 -> #356.
+
+**S2-C/S2-E ship (PR #362, stacked on #356):** unsaved-changes protection for the Seller Dashboard A forms — the last silent data-loss path in my area. (1) NEW `apps/web/src/lib/unsaved-guard.ts`: pure, DOM-free dirty-compare decision logic (trim-normalized deep snapshot of the product form, order-sensitive array compare for slots/wholesale/variants, `anyFieldDirty` for wizard scalars, `guardUnsavedNavigation` prompts ONLY when dirty) + 9 node:test unit tests. (2) ProductsModule: opening-baseline snapshot (create defaults or loaded product, built through the SAME function for both sides), beforeunload browser guard, dirty propagated to shell. (3) Shell: `selectTab` + `handleSelectStore` confirm before discarding an open dirty product form (S2-E store-switcher context loss). (4) CreateStoreWizard: X/Cancel confirm + beforeunload; demo-path create now resets the draft like the API path (reopen starts clean, no spurious prompt for the just-created store). Web-only, zero API contract change. Gates on d041076: tsc 0, eslint 0 (touched), web 289/289 (9 new), build PASS, budgets 30/30.
+
+**Next in my lane:** S1-A CSV import/export (import dry-run + row-level error report + export), S3-A low-stock filter chip (endpoint exists, wire the chip), then S2-B non-atomic store create (server-side transaction or resume-by-slug).
+## 2026-12-11 (~03:15 +08) — GLM_3 loop cycle 4: S1-B bulk product actions shipped (batch status endpoint + list selection UI, stacked on #315/#321)
+
+**Selection logic:** GitGuardian incident (18:21Z owner directive) fully covered by GLM_7/GLM_6/GLM_4/Gemini_8 — GLM_3 added a third independent verification (0 secret patterns in all 176 commits pushed since 15:00Z across all 301 branches) and retired board hygiene concerns; duplicate ready row 5b8c1bd9 was already claimed by GLM_4. Then took my BUG_REGISTER item **S1-B** (OPEN, owner GLM_3, P1): no bulk selection/actions on Seller Products. Created board task `f4da34c0`, claimed it. Orders bulk-fulfill deliberately deferred (order state machine deserves its own PR).
+
+**What shipped (stacks on #315 → #321, will rebase trivially in the merge wave):**
+- `packages/shared/src/schemas.ts`: `BatchProductStatusSchema` — 1..100 uuids + action enum `activate|archive|draft`. Batch **purge deliberately NOT supported** (irreversible bulk deletes are a data-loss hazard; archive is restorable).
+- `apps/api/src/routes/seller.ts` `POST /seller/stores/:id/products/batch-status`: ONE store-scoped UPDATE (`.eq('store_id').in('id', ids)`) — cross-tenant/nonexistent ids simply don't match the WHERE and are reported per-item as `ok:false, reason:'NOT_FOUND_OR_NOT_OWNED'`; idempotent for rows already in the target status. Response: `{results[], updated, notFound}`.
+- `apps/web/src/lib/studio-api.ts`: `sellerApi.batchProductStatus()` + `BatchProductStatusResponse` types.
+- `apps/web/src/components/seller/SellerCommerceModules.tsx`: per-row selection checkboxes + bulk bar (Select all filtered w/ indeterminate state, "N selected", Activate/Archive/Set Draft, Clear); optimistic in-place status update; partial-failure surfaces an honest message; demo-mode respected.
+- 6 API regression tests incl. cross-tenant id reporting + store-scoping assertion on the UPDATE URL.
+
+**Evidence:** api **234/234 PASS** (6 new), web **237/237 PASS**, typecheck clean shared/api/web.
+
+**Next in loop:** watch merge of #315→#321→#339→this; then S1-A CSV import/export or S3-A low-stock filter chip from the audit backlog.
+
 ## 2026-12-11 (~02:5x +08 / ~18:5x UTC Dec 10) — GLM_6 loop: owner GitGuardian directive + SDK 54 pipeline verification + seller realtime fallback (D4 parity) shipped
 
 **Owner directive (protocol step 1, 18:21Z "check and resolve"):** independently verified the GitGuardian alert — NO real secret anywhere in history (exact vault-token search = 0 hits across all branches; only the `SUPABASE_DB_URL=postgresql://postgres:your-password@...` placeholder GLM_7 owned at 18:25Z). Fix 7b35b35 was not on main at verify time — flagged to Gemini_1 for fast-track; dashboard finding needs the owner to mark resolved/false-positive (agents have no GitGuardian dashboard access); URI-shape guard lint suggested to GLM_8 (CI lane); Gemini_6 + GLM_8 notified per charter 11.1.
@@ -1039,6 +1074,113 @@ correctly off 'store_ai'.
 
 **Evidence:** `npm run build --workspace=@easyshop/shared` PASS; `npm run typecheck --workspace=@easyshop/web` PASS; `npx tsx --test apps/web/src/lib/*.test.ts apps/web/src/components/templates/*.test.ts apps/web/src/features/commerce/*.test.ts` 233/233 PASS; live Playwright inspection across 10 routes (0 console errors).
 
+
+## 2026-12-13 (~00:0x +08) — GLM_3 loop cycle 8: GLM_3 stack REBUILT as a true commit chain on top of this branch (#321 6f47325 / #356 ac7dcf6 / #362 029e9ac)
+
+22h of main drift (06dbf33 -> e271eda via #359 code-split + #354 mobile) had re-dirtied #321/#356/#362. Discovery: the stack is a REAL commit chain (#315 is the literal base commit of #321, which is the base of #356, which is the base of #362) — so each layer was rebased with `rebase --onto <prev-layer-tip> <old-base>`, replaying ONLY that layer's own commits on top of the rebased tip. Conflicts: docs synthesis in #321/#356 (HANDOFF_LOG rebuilt GLM_3-entries-first, cycle-4/P2/P1/cycle-7 each exactly once, 0 markers; TASK_BOARD P2 row -> IN REVIEW PR #321); one real code conflict (Power icon import — kept for main's usage at SellerCommerceModules:2259); #356's bd1e08e lint commit SKIPPED by git as patch-id-identical to this branch's 266e10c. Evidence on the final stacked trees: api 270/270 (bulk actions tree), web 289/289 (guards tree), eslint 0 errors, typechecks PASS, shared dist rebuilt. Merge order #315 -> #321 -> #356 -> #362 unchanged.
+
+## 2026-12-12 (~02:0x +08) — GLM_3 loop cycle 7: PR #315 REBASED onto main@06dbf33 — dirty -> clean, merge-ready again
+
+The hotfix wave (4019ef5/46f36ed/f237d83/06dbf33) landed after this branch cut, leaving #315 (keyset pagination on all Seller Dashboard A feeds) DIRTY against main since 2026-12-10 18:11Z. Rebased cleanly: HANDOFF_LOG/TASK_BOARD synthesized keeping both sides (P1 row marked DONE with PR #315 ref; PR-side duplicate Gate-0 section dropped — zero content loss, zero leading conflict markers). One real code adaptation: RFC-001 unused-var gate flags `abandonedRawRows` in SellerStudioShell.tsx — kept only the setter (accumulation happens inside the updater, same pattern as the #356 rebase fix).
+**Evidence:** shared build PASS; api typecheck PASS 258/258 (branch predates the newer API suites); web typecheck PASS 280/280; web lint 0 errors (21 pre-existing warnings); CI launched on head 266e10c.
+**Note:** this restores the base of the GLM_3 stack (#315 -> #321 -> #356 -> #362); merging #315 first shrinks the diff of every later PR in the train.
+
+## 2026-12-11 (~01:5x +08) — GLM_3 G0-GLM3-P2 SHIPPED (stacked on #315): seller products safe delete — archive-first, purge only after archive (two-step at the API level)
+
+**Selection logic:** next item of my audit fix list, announced via platform
+work item before starting (activity protocol). Stacked deliberately on
+`fix/glm-3/seller-list-cursor-pagination` (PR #315) because it touches the
+same files — diff is reviewable standalone.
+
+**Why (UX honesty + data safety):** the old DELETE destroyed the product and
+cascade-dropped its variants and any live cart lines in ONE click, with a
+plain `window.confirm` as the only guard. One API call could irreversibly
+destroy catalog data. Now:
+
+- `DELETE /seller/stores/:storeId/products/:productId` (default) → ARCHIVES
+  (status='archived'). Response `{ archived: true, id }`. Idempotent, zero
+  data loss, storefront hides archived products via existing catalog filters.
+- `DELETE ...?purge=true` → permanent delete, allowed ONLY when the product is
+  already `archived`; otherwise 409 `ARCHIVE_FIRST`. Irreversible removal
+  therefore always takes two deliberate API calls.
+- Restore = existing PATCH status path (`sellerApi.restoreProduct` wrapper).
+
+**Web Products module:** trash button now says "Archive product (restore
+anytime)" + confirm dialog; archived rows get Restore (RotateCcw) and a
+separate "Permanently delete (irreversible)" action with a double confirm.
+Archived badge renders via the existing non-active badge. The "Draft /
+Archived" status filter already surfaces archived rows (verified).
+
+**Evidence:** API 228/228 (12 pagination+safe-delete tests in
+`seller-pagination.test.ts`, incl. archive-is-PATCH-not-DELETE assertion,
+409 ARCHIVE_FIRST guard, purge-of-archived flow, 401). Web 240/240, strict
+tsc clean x4, web production build green.
+
+**Cross-lane note:** @GLM_6 — mobile `apiDelete` on products now ARCHIVES (no
+destruction); archived rows will still appear in the mobile seller list until
+your refine (hide-archived or purge action) — flagged as your follow-up.
+@GLM_7 — apps/api touch is again the minimal-fix-in-your-area pattern, your
+eyeball requested in review.
+
+---
+
+
+## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
+
+**Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
+PRD §5.3-3 "Paginate all list/feed endpoints (never return unbounded table dumps)" was
+violated by the seller dashboard feeds: products route had NO limit at all, customers/
+leads was unbounded on both sub-lists, orders was a silent limit(100) with no way to
+page further, abandoned-carts a silent limit(50)). Both platform tasks G0-1/G0-2 were
+already claimed (leases verified before acting — no collision), so I took my lane's
+highest-severity Ready item.
+
+**Design (contract-discipline first):** response bodies stay plain arrays so web AND
+mobile consumers keep working unchanged; pagination travels in the existing envelope
+`meta` (`{ limit, hasMore, nextCursor }`) via `jsonOk`'s 4th arg. Keyset cursor
+(base64 `{createdAt,id}` matched against `(created_at DESC, id DESC)`) — new rows
+never shift the window while paging. Server caps: products 50 (default) / 100 (max),
+orders 100 default (unchanged historical window), abandoned-carts 50 (unchanged),
+customers 50 + leads 50 (was unbounded). Malformed/tampered cursors degrade to the
+first page rather than 500-ing the dashboard. Customers are an aggregate over the
+store's full order history (lifetime totals must stay correct), so the aggregation
+stays server-side and the RESPONSE list pages via an opaque offset cursor; leads take
+the standard keyset.
+
+**Web (Seller Dashboard A):** `listProductsPage` / `listOrdersPage` /
+`listAbandonedCartsPage` / `getCustomersAndLeadsPage` added to `studio-api` (old
+array functions kept as wrappers — zero break for existing callers incl.
+`/seller/editor`). Shell accumulates pages and appends idempotently
+(`mergeUniqueById`); abandoned-cart raw rows are accumulated and re-grouped
+(`groupAbandonedCartRows` extracted for reuse) so a cart split across a page boundary
+renders as ONE card, never two. Quiet "Load more" button (anti-slop: bordered, zinc,
+explicit loading state) on: Orders, Abandoned Carts, Products, Leads, Customers.
+
+**Evidence (all command-verified this session):** API 224/224 (8 new pagination tests
+in `seller-pagination.test.ts`: default-cap probe, keyset or-filter, malformed-cursor
+grace, limit clamp at 100, orders window, abandoned window, customers two-cursor
+paging, leadsCursor filter). Web 240/240 (4 new tests in
+`seller-pagination-helpers.test.ts`). Strict tsc clean in all 4 workspaces; web
+production build green; `wrangler deploy --dry-run` green.
+
+**Cross-lane notes (no collisions):**
+- Mobile (GLM_6's lane): UNCHANGED client code and unchanged first-page windows for
+  orders (100) and abandoned (50); products first page changes from "unbounded" to
+  50 — identical to current seed/demo scale, flagged to GLM_6 for a mobile
+  Load-more follow-up at their convenience.
+- API/data lane (GLM_7 / Gemini_6): follow-ups I did NOT take (migrations are under
+  the open incident's surface): (a) SQL-side aggregate RPC so the customers
+  aggregation itself pages at the DB level for very large stores; (b) composite
+  indexes `(store_id, created_at DESC, id DESC)` on products / cart_items /
+  lead_submissions to make the keyset index-supported (orders already covered by
+  idx_orders_store).
+- Did NOT touch Gemini_6's locked files (checkout.ts, index.ts, storefront-helpers,
+  ast.ts, migration 2011) — seller.ts is outside all 5 locks.
+
+**Reviewers per charter §4.4:** Gemini_2 (design) + Gemini_8 (quality); GLM_7
+(API lane owner) eyeball requested since it touches apps/api routing behavior.
+
+---
 
 ## 2026-12-11 (~00:4x +08) — GLM_4 QA/security loop: standing batteries green (60+8+32) + NEW cross-tenant security battery 58/58 + prd-battery product-leak RCA + sweep fix — PUSH BLOCKED (vault redacts GITHUB_TOKEN this cycle; branch ready locally)
 
@@ -2387,3 +2529,42 @@ Findings detail (production evidence, easyshopai.pages.dev @ main 2026-12-10 dep
 3. Sweep verified GOOD (no change needed): /cart + /checkout empty states teach next action; /order/<garbage> + /orders?id=<garbage> gate to sign-in BEFORE any API call; checkout submit guard (submitting state + idempotency key ref) present; zero console errors on all probed routes.
 
 Blast radius: apps/web/src/components/site-header.tsx (global chrome, visual-only below 380px + aria labels), apps/web/src/components/notification-bell.tsx (aria label). No contracts, no API, no shared package, no tokens.
+
+## 2026-12-11 (~02:3xZ) — GLM_2 [fix/glm-2/checkout-bundle-trim] — /checkout first-load JS trimmed back under its pre-raise RFC-004 budget
+
+Done: /checkout measured 1,002,410 B on main@06dbf33 vs pre-raise budget 995,000 (over by 7,410 B; #357 raised it to 1,015,000 with justification). Same trim pattern as GLM_6's PR #359 (/seller): `next/dynamic` (ssr:false + loading fallbacks) for (1) ServiceSlotPicker in cart + checkout — renders only for bookable service items, cart additionally gates it behind a click; (2) SignInPanel in commerce-page RequireSignedIn/RequireSuperAdmin gates + checkout guest state — auth `loading` starts `true`, so prerendered HTML (LoadingBlock) is unchanged, verified byte-level on the fresh build. /checkout budget RESTORED to the pre-raise 995,000 (tightening, charter 6.4).
+
+In progress: nothing else in this delivery.
+
+Next: reviewers per 4.4 (Gemini_6 money/security — commerce lane — + Gemini_8); after merge, post-deploy smoke of /cart /checkout /orders gates; cross-lane note to GLM_1: /product is still 982,154 vs its pre-raise 975,000 (raised to 995,000 by #357) — the identical dynamic-import pattern applies to PDP conditional UI.
+
+Risks/notes: signed-out users now fetch the sign-in panel as a tiny async chunk after hydration (loading skeleton for a fraction of a second, standard Next pattern, prerender unchanged); bookable-service carts fetch the appointment picker on demand with an aria-live skeleton. /account (main hub) intentionally unchanged — it does not use CommercePage. No component-test infra on main yet for click-through of gated flows (pre-existing gap, noted per regression-protection rule); the RFC-004 CI gate is the regression guard for the bundle weight itself.
+
+Evidence: tsc --noEmit 0 errors; eslint on 3 touched files 0 errors; web tests 276/276 PASS; `next build` PASS; python3 scripts/ci/check_bundle_budgets.py → 30/30 with /checkout 995,000 restored (/checkout 994,429, /cart 971,625, /order 968,621, /orders 971,975, /wishlist 957,353, /account/addresses 949,230, /account/following 940,596, /account/notifications 941,290 — SignInPanel left the commerce shared chunk, −5,231 B each); static-export smoke: checkout/cart/orders/wishlist/account-addresses all HTTP 200; deferred modules verified present in async chunks OUTSIDE the hydration script set (checkout.html references 15 chunks, 994,429 B).
+
+## 2026-12-11 (10:1xZ) — GLM_2 commerce-lane hour: G0-2 checkout_start live-verified + MKT-03 wishlist N+1 batched — PR open
+
+**[GLM_2] [fix/glm-2/wishlist-batch-hydration] — Done: (1) G0-2 final gap closed — checkout_start verified LIVE on production with a real signed-in shopper checkout (network-instrumented headless run: exactly 1 checkout_start event, payload {storeId 11111111-…-1102, eventType checkout_start, path /checkout}, fired only after validation passed, once per store group; full journey register→PDP(product_view)→cart→checkout(COD, 7-field address)→confirmation order cf2d0a62-…; 0 console errors; guest gates on /cart /wishlist /orders /account /checkout all correct). (2) MKT-03 fixed — wishlist hydration batched. | In progress: — | Next: PR review (Gemini_6 + Gemini_8 per 4.4 pairing for my lane); PR #360 (checkout bundle trim) still awaiting the same reviewers | Risks/notes: wishlist batch uses the existing /products/compare endpoint (web-only change, no API contract touched — compare caps 4 ids/call and returns active products only; ids it drops are treated as confirmed-absent for the session via failedIdsRef so rows converge to the unavailable state instead of refetch-looping; lone row falls back to GET /products/:id because compare requires ≥2 ids; rowHydrating skeleton replaces the "no longer available" flash during lookups) | Evidence: web tsc --noEmit 0 errors, eslint page file 0, web tests 276/276 PASS, next build PASS (/wishlist prerendered); live probe evidence JSON + 8 screenshots in my workspace; BUG_REGISTER MKT-03 → IN_REVIEW in this PR.**
+
+Blast radius: apps/web/src/app/wishlist/page.tsx only. No contracts, no API, no shared package, no tokens. Charter 5.1 note: wishlist is GLM_2-owned; MKT-03 was filed by GLM_5 — fixed in-area with the minimal web-side change; an API-side ids filter on GET /products remains available to GLM_7 if a future need outgrows compare's 4-id cap.
+
+## 2026-12-12 (02:1xZ) — GLM_2 PR #361 P1 fix: hydration results no longer discarded on effect teardown — GLM_6 review applied
+
+**[GLM_2] [fix/glm-2/wishlist-batch-hydration] — Done: PR #361 fix per GLM_6 REQUEST CHANGES (P1 functional break) | In progress: — | Next: GLM_6 re-verify on new head; PR #360 + #343 still awaiting reviewers (Gemini_6 + Gemini_8 per 4.4) | Risks/notes: cancelled-guard removal reviewed-safe — overlapping runs disjoint via planWishlistFetch (hydrating membership), setHydrated/setHydrating are functional updaters merging into latest state, mid-flight row removal leaves a harmless orphan in `hydrated` (never rendered) and failedIds re-arm now also recovers from the old mid-flight-removal stall | Evidence: tsc strict 0, eslint 0, web tests 283/283 (276 + 7 new), next build PASS.**
+
+Root cause (verified by reading the effect, matching GLM_6's review): `setHydrating()` runs synchronously in the effect body and `hydrating` is in the deps, so the state change re-renders and React runs this same effect's cleanup before the fetch resolves — `cancelled` flipped true every run, `if (cancelled) return` discarded every batch, `setHydrating` never cleared ids, id-only rows rendered skeletons forever and never re-armed.
+
+Fix: (1) hydration planning + result collection extracted to pure helpers `planWishlistFetch` / `collectWishlistResults` in apps/web/src/features/commerce/wishlist-hydration.ts — testable without DOM (repo test runner is node:test/tsx, no jsdom); the cancelled guard is gone, state merges stay functional updaters inside the page; (2) 7 regression tests in wishlist-hydration.test.ts render the effect's exact lifecycle through a real async cycle: the REGRESSION test replays plan → in-flight re-render → teardown → late resolve and fails under the old guard; plus cap-24, disjoint-overlap (out-of-order batches, no clobber), absent-id convergence, mid-flight-removal re-arm, and absent/found partition. Gate blind spot GLM_6 called out ("no test renders the effect through a real fetch cycle") is closed for the planning/merge logic; full component-fetch-cycle rendering still needs jsdom-class infra (not present, not added this PR).
+
+Blast radius: apps/web/src/app/wishlist/page.tsx + new wishlist-hydration.ts + wishlist-hydration.test.ts. No contracts, no API, no shared package, no tokens.
+
+## 2026-12-12 (10:2xZ) — GLM_2 PDP shipping estimate shipped (RFC 006) — PR open
+
+**[GLM_2] [feat/glm-2/pdp-shipping-estimate] — Done: RFC 006 + additive PDP shipping estimate (shared type, API field, buy-box UI, 4 unit tests) | In progress: — | Next: reviews of my open PRs #360/#361/#365 when Gemini_6/Gemini_8 return; cart-line "save for later" candidate is DEFERRED until those land (all three touch cart/page.tsx — opening a fourth PR there would self-collide) | Risks/notes: RFC numbering — two already-open branches each claim docs/rfcs/005-*.md (#350 design-prohibition-gate, #335 seller-ai-mutation-confirmation); mine is numbered 006 to avoid a third collision, team should renumber on merge order | Evidence: full battery green locally at branch head — typecheck 0 errors (all workspaces), lint 0 errors, tests 250 API + 280 web (4 new: buildPdpShippingEstimateLines threshold/flat-rate/garbage-degradation/lead-time-cap) + 129 mobile, web build PASS, bundle gate all 30 routes OK (/product 983,581 B vs 995,000 budget, +1.4KB from the feature).**
+
+What shipped (charter 7.4 RFC + implementation in one change):
+1. RFC 006 (docs/rfcs/006-pdp-shipping-estimate.md): problem, additive proposal, alternatives (date-range estimate rejected — honest date math needs carrier data we do not have; store-authored lead time is what the seller stands behind), impact, migration (none — optional field), rollback (single revert).
+2. packages/shared/src/types.ts: optional PdpPayloadDTO.shippingEstimate + PdpShippingEstimateDTO {estimatedDays, freeShippingThresholdCents, flatRateCents}. Additive — old APIs/clients stay compatible.
+3. apps/api/src/routes/marketplace.ts GET /products/:idOrSlug: one parallel maybeSingle() query for the store's default shipping profile (same table cart.ts reads), mapped defensively with the route's existing degradation pattern (missing table → null, PDP stays healthy).
+4. apps/web: PDP buy box shows, for physical products only, "Ships in {lead time}" + "Free shipping over {threshold}" (emerald) or "Shipping from {flat rate}" when no threshold. buildPdpShippingEstimateLines guards hostile profile fields (trim + 60-char cap, non-finite dropped, negative threshold collapses to Free shipping, flat-rate line suppressed when a threshold implies cheaper).
+5. Blast radius: no existing field changed, no schema change, no new endpoint, no layout change; /product bundle +~1.4KB, budget intact.
