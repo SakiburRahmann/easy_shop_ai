@@ -176,6 +176,14 @@ export const CreateProductSchema = CreateProductObjectSchema.refine(
   VALID_CATEGORY_PAIR_MESSAGE
 );
 
+/** S1-A CSV import request: raw CSV text + mode. dry-run validates only. */
+export const ImportProductsSchema = z.object({
+  csv: z.string().min(1).max(1_500_000),
+  mode: z.enum(['dry-run', 'commit']).default('dry-run'),
+});
+
+export type ImportProductsInput = z.infer<typeof ImportProductsSchema>;
+
 export const UpdateProductSchema = CreateProductObjectSchema.partial().refine(
   // Partial-safe: the pair is only validated when both fields are provided,
   // so single-field patches keep working.

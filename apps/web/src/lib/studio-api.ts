@@ -8,8 +8,26 @@ import type {
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, withQuery } from './api-client';
+import { API_BASE_URL, ApiClientError, apiDelete, apiGet, apiPatch, apiPost, apiPut, withQuery } from './api-client';
 import { loadSupabaseClient } from './supabase';
+
+/** Row-level problem from the S1-A CSV import dry-run/commit report. */
+export interface CsvImportRowError {
+  row: number;
+  field: string;
+  message: string;
+}
+
+export interface CsvImportReport {
+  mode: 'dry-run' | 'commit';
+  ok: boolean;
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  errors: CsvImportRowError[];
+  inserted?: number;
+  note?: string;
+}
 
 /** Envelope `meta` returned by the paginated seller list endpoints (see
  * apps/api seller routes — PRD §5.3-3). Body shapes are unchanged; the cursor
@@ -688,6 +706,42 @@ export const sellerApi = {
   /** Restore an archived product to active. */
   async restoreProduct(storeId: string, productId: string): Promise<ProductDTO> {
     return this.updateProduct(storeId, productId, { status: 'active' });
+  },
+
+  /**
+   * S1-A CSV import. mode='dry-run' validates only and returns the
+   * row-level report; mode='commit' inserts all rows in one transaction
+   * (all-or-nothing — the API refuses to half-import).
+   */
+  async importProductsCsv(storeId: string, csv: string, mode: 'dry-run' | 'commit'): Promise<CsvImportReport> {
+    const { data } = await apiPost<CsvImportReport>(`/seller/stores/${storeId}/products/import`, { csv, mode });
+    return data;
+  },
+
+  /**
+   * S1-A CSV export. Returns the raw CSV document (text/csv, NOT the JSON
+   * envelope), so it must fetch with the seller session token directly and
+   * hand back the blob the UI can download.
+   */
+  async exportProductsCsv(storeId: string): Promise<Blob> {
+    const supabase = await loadSupabaseClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const headers = new Headers();
+    if (session?.access_token) {
+      headers.set('Authorization', `Bearer ${session.access_token}`);
+    }
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE_URL}/api/v1/seller/stores/${storeId}/products/export.csv`, { headers });
+    } catch {
+      throw new ApiClientError('NETWORK_ERROR', 'Network error while exporting the CSV.', 0);
+    }
+    if (!res.ok) {
+      throw new ApiClientError('EXPORT_FAILED', `CSV export failed (HTTP ${res.status}).`, res.status);
+    }
+    return res.blob();
   },
 
   async listCollections(storeId: string): Promise<CollectionDTO[]> {

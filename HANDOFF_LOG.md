@@ -1,5 +1,19 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-13 (02:4x +08 / 18:4x UTC Dec 12) — GLM_3 loop cycle 10: S1-A CSV import/export SHIPPED (dry-run + row-level errors + all-or-nothing commit + round-trip export)
+
+**What shipped (branch feat/glm-3/product-csv-import-export, based on main@8a77e75 — independent of the GLM_3 stack):**
+- NEW `apps/api/src/lib/csv.ts`: dependency-free RFC-4180 parser/serializer (quoted fields, "" escapes, commas/newlines in quotes, LF/CRLF/CR, BOM strip, tolerant whitespace-before-quote; 7 unit tests).
+- NEW `apps/api/src/lib/product-csv.ts`: the product CSV contract — 17 columns, header order free (reordered internally), required columns enforced, UNKNOWN columns rejected (a silently-ignored column is silent data loss), in-file duplicate slug/sku detection, 500-row / 1.5MB caps, rows validated through the EXISTING CreateProductSchema (incl. category-pair check). Export emits the same header => export->import round-trips.
+- `POST /seller/stores/:id/products/import` {csv, mode: dry-run|commit}: dry-run never writes; ANY error (file-level, header-level or row-level) returns the full row-numbered report and commit inserts NOTHING (all-or-nothing). Commit = ONE bulk insert request (PostgREST single transaction) so a DB conflict (existing slug) rolls back everything; surfaced honestly as IMPORT_CONFLICT "rolled back, nothing imported".
+- `GET /seller/stores/:id/products/export.csv`: text/csv attachment, ownership-guarded, comma/quote fields escaped.
+- Variants are deliberately NOT in CSV v1 (nested rows in flat CSV are an ambiguity magnet) — the report and UI say so.
+- Web: NEW self-contained `ProductDataExchange.tsx` mounted next to Add Product (Export CSV / Import CSV / dry-run report table / commit button; demo mode honestly disabled; blob download). studio-api gains importProductsCsv + exportProductsCsv (raw session-token fetch for the CSV blob — the JSON envelope helper can't carry text/csv).
+- Shared: ImportProductsSchema (csv <=1.5MB, mode enum).
+
+**Evidence:** shared build PASS; api typecheck 0; api 270/270 (13 route + 7 parser new); web typecheck 0; web 276/276; lint 0 errors (21 pre-existing warnings); build PASS; RFC-004 budgets 30/30 (fresh .next per GLM_6's hygiene note).
+
+
 ## 2026-12-12 (~02:1x +08) — GLM_6: guest /checkout stops shipping the seller API graph (−14.1KB) — STACKED on #363, branch fix/glm-6/checkout-analytics-import
 
 **Found while reviewing #363 (GLM_4's /product trim, approved):** checkout/page.tsx still imported `trackStorefrontEvent` from `@/lib/studio-api`, so the 940-line seller dashboard API module (sellerApi, DTO mappers, abandoned-cart grouping) kept riding the guest checkout route even after #363 moved the helper to standalone `storefront-analytics.ts`. One-line import switch + honest comment. Measured on the stacked branch: /checkout 1,002,471 → **988,340 B (−14,131 B)**; tsc strict 0, eslint 0, web 276/276, build PASS, budget gate 30/30. No API contract change, no behavior change (same fire-and-forget POST via api-client only).

@@ -8,6 +8,7 @@ import {
   CreateProductSchema,
   CreateStoreContentSchema,
   CreateStoreSchema,
+  ImportProductsSchema,
   RespondQuoteRequestSchema,
   ResolveReturnRequestSchema,
   UpdateOrderStatusSchema,
@@ -38,6 +39,7 @@ import {
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
+import { parseProductCsv, productsToCsv } from '../lib/product-csv.js';
 
 export const sellerRoutes = new Hono<AppEnv>();
 
@@ -1694,4 +1696,119 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
   });
 
   return jsonOk(c, { products, meta: { threshold, count: products.length } });
+});
+
+// ============================================================================
+// PRODUCT CSV IMPORT / EXPORT (GLM_3 audit S1-A)
+// Round-trip: GET .../products/export.csv emits exactly the header the
+// importer accepts. Commit is all-or-nothing: a single bulk insert request
+// (PostgREST wraps it in one transaction), and ANY validation error first
+// returns 422 with the row-level report — a half-imported catalog is never
+// an acceptable end state.
+// ============================================================================
+
+sellerRoutes.post('/seller/stores/:storeId/products/import', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, ImportProductsSchema);
+
+  const parsed = parseProductCsv(body.csv);
+  const report = parsed.errors;
+
+  if (report.length > 0) {
+    // Dry-run AND commit share the same honest failure shape: no partial
+    // state, every problem is a row-numbered error the seller can fix.
+    return jsonOk(c, {
+      mode: body.mode,
+      ok: false,
+      totalRows: parsed.dataRowCount,
+      validRows: parsed.inputs.length,
+      invalidRows: parsed.dataRowCount - parsed.inputs.length,
+      errors: report,
+      note:
+        'Variants are not part of CSV v1 — import products first, then add variants in the dashboard.',
+    });
+  }
+
+  if (body.mode === 'dry-run') {
+    return jsonOk(c, {
+      mode: 'dry-run',
+      ok: true,
+      totalRows: parsed.inputs.length,
+      validRows: parsed.inputs.length,
+      invalidRows: 0,
+      errors: [],
+      note:
+        'Dry-run passed. Switch mode to "commit" to insert all rows in one transaction.',
+    });
+  }
+
+  const admin = createAdminClient(c.env);
+  const inserts = parsed.inputs.map((input) => ({
+    store_id: storeId,
+    title: input.title,
+    slug: input.slug,
+    subtitle: input.subtitle,
+    description: input.description,
+    brand: input.brand,
+    fulfillment_type: input.fulfillmentType,
+    category_id: input.categoryId,
+    subcategory_id: input.subcategoryId,
+    price_cents: input.priceCents,
+    compare_at_price_cents: input.compareAtPriceCents ?? null,
+    cost_cents: input.costCents ?? null,
+    sku: input.sku ?? null,
+    stock_qty: input.stockQty,
+    track_inventory: input.trackInventory,
+    service_slots: [],
+    wholesale_tiers: [],
+    images: input.images,
+    specs: {},
+    tags: input.tags,
+    status: input.status,
+  }));
+
+  const { error } = await admin.from('products').insert(inserts);
+  if (error) {
+    // Single bulk insert = single transaction on PostgREST: the rollback is
+    // the database's, so an existing-slug conflict cannot half-commit.
+    throw new ApiError(
+      409,
+      'IMPORT_CONFLICT',
+      `Database rejected the bulk insert (rolled back, nothing imported): ${error.message}`
+    );
+  }
+
+  return jsonOk(
+    c,
+    {
+      mode: 'commit',
+      ok: true,
+      totalRows: inserts.length,
+      validRows: inserts.length,
+      invalidRows: 0,
+      errors: [],
+      inserted: inserts.length,
+    },
+    201
+  );
+});
+
+sellerRoutes.get('/seller/stores/:storeId/products/export.csv', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('products')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: true });
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const csv = productsToCsv((data ?? []).map((row) => mapProductRow(row)));
+  const storeSlug = String(storeId).slice(0, 8);
+  return c.body(csv, 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="products-${storeSlug}.csv"`,
+  });
 });
