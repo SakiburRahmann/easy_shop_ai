@@ -70,6 +70,23 @@ function withGoogleServices(config) {
       const src = path.join(config.modRequest.projectRoot, 'google-services.json');
       const dest = path.join(config.modRequest.platformProjectRoot, 'app', 'google-services.json');
       fs.mkdirSync(path.dirname(dest), { recursive: true });
+      // The file is NOT committed (GitGuardian flags the Android API key it
+      // carries in a public repo). It is restored from the repo secret
+      // GOOGLE_SERVICES_JSON_B64 by .github/workflows/mobile-apk.yml before
+      // prebuild, or placed by hand locally (see google-services.example.json).
+      // Fail loudly here — a silent skip would ship an APK without Firebase
+      // resources and the release integrity gate would fail anyway, with a
+      // much less actionable error.
+      if (!fs.existsSync(src)) {
+        throw new Error(
+          'with-google-services: google-services.json is missing from apps/mobile/. ' +
+          'It is intentionally not committed (public repo, scanner-flagged API key). ' +
+          'Restore it locally: `cp apps/mobile/google-services.example.json apps/mobile/google-services.json` ' +
+          'then fill in the real values from the Firebase console — ' +
+          'or in CI: add the repo secret GOOGLE_SERVICES_JSON_B64 (base64 of google-services.json); ' +
+          'mobile-apk.yml restores it automatically before prebuild.',
+        );
+      }
       fs.copyFileSync(src, dest);
       return config;
     },

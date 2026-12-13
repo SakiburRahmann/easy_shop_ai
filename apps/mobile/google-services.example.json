@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "147380993895",
-    "project_id": "easyshopai",
-    "storage_bucket": "easyshopai.firebasestorage.app"
+    "project_number": "000000000000",
+    "project_id": "your-firebase-project-id",
+    "storage_bucket": "your-firebase-project-id.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:147380993895:android:72fc46e8038c0fd23df9c2",
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
         "android_client_info": {
           "package_name": "easyshop.ai"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyA2IqsBDFouu7RMxvoXmi44ibOfamziZmQ"
+          "current_key": "YOUR_ANDROID_API_KEY"
         }
       ],
       "services": {
