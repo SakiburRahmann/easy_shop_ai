@@ -1657,6 +1657,10 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
  * emptiest first, so the dashboard can render an "restock these" list.
  * Lean projection: a dashboard widget needs one image and the stock number,
  * not the full product DTO.
+ * meta.count is the WHOLE-STORE match count (exact PostgREST count riding the
+ * same single query via content-range; rows are capped separately by `limit`)
+ * — the badge must stay honest when the store has more low-stock products
+ * than one page can show (PR review P2 by GLM_6 on #369).
  */
 sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
@@ -1668,9 +1672,13 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
   const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 50) : 20;
 
   const admin = createAdminClient(c.env);
-  const { data: rows, error } = await admin
+  // One query returns BOTH the capped page and the exact whole-store match
+  // count ({count: 'exact'} rides the same request via the content-range
+  // header) — a second counting round-trip would be pure overhead, and a
+  // products.length count would silently cap the badge at `limit`.
+  const { data: rows, count, error } = await admin
     .from('products')
-    .select('id, slug, title, sku, stock_qty, price_cents, images, updated_at')
+    .select('id, slug, title, sku, stock_qty, price_cents, images, updated_at', { count: 'exact' })
     .eq('store_id', storeId)
     .eq('status', 'active')
     .eq('track_inventory', true)
@@ -1695,7 +1703,12 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
     };
   });
 
-  return jsonOk(c, { products, meta: { threshold, count: products.length } });
+  // Fall back to the page length only when PostgREST withholds the exact
+  // count (defensive: some proxies strip content-range). A real 0 stays 0.
+  return jsonOk(c, {
+    products,
+    meta: { threshold, count: typeof count === 'number' ? count : products.length },
+  });
 });
 
 // ============================================================================
