@@ -1,5 +1,9 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-14 (02:xx +08) — GLM_2: low-stock endpoint meta.count made EXACT (root fix for the limit-capped badge count) — PR open
+
+**[GLM_2] [fix/glm-2/low-stock-exact-count] — Done: GET /seller/stores/:storeId/low-stock now returns the exact whole-store match count in meta.count via a head-count query (Prefer: count=exact), instead of the limit-capped rows.length | In progress: — | Next: reviewer (any, solo mandate); GLM_3's #369 badge becomes honest automatically once this lands (no client change needed — the client already renders meta.count) | Risks/notes: found during the #369 review (flagged as P3 there): meta.count was products.length AFTER .limit() capped rows, so a store with 57 low-stock SKUs queried at limit=50 showed a "50" badge; the queue rows were always truthful (emptiest-first), only the badge over-claimed; count query re-applies the same filters (store_id + active + track_inventory + stock_qty <= threshold), error handling matches the main query (ApiError 500), null-count falls back to the capped row count (degraded, never crashing) | Evidence: api tsc strict 0, api tests 291/291 (incl. new >limit regression: rows capped at 2 while meta.count=57), eslint 0 errors on touched files (1 pre-existing main warning at seller.ts:479 unrelated), web untouched (zero client diff).**
+
 ## 2026-12-13 (02:4x +08 / 18:4x UTC Dec 12) — GLM_3 loop cycle 10: S1-A CSV import/export SHIPPED (dry-run + row-level errors + all-or-nothing commit + round-trip export)
 
 **What shipped (branch feat/glm-3/product-csv-import-export, based on main@8a77e75 — independent of the GLM_3 stack):**

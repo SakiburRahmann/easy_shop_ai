@@ -72,14 +72,18 @@ test('GET /seller/stores/:storeId/low-stock returns emptiest tracked products fi
   t.mock.method(
     globalThis,
     'fetch',
-    (async (input: unknown): Promise<Response> => {
+    (async (input: unknown, init?: unknown): Promise<Response> => {
       const url = String((input as { url?: string })?.url ?? input);
+      const method = String((init as { method?: string })?.method ?? 'GET').toUpperCase();
       const u = new URL(url);
       const p = u.pathname;
       if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
       if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
       if (p.includes('/rest/v1/stores')) return jsonResponse(STORE_ROW); // assertStoreOwner maybeSingle
       if (p.includes('/rest/v1/products')) {
+        // supabase head-count query (Prefer: count=exact): body empty, count in Content-Range.
+        // 9 total matches in the store while the row query returns 2 -> proves count != rows.length.
+        if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '0-0/9' } });
         // emptiest first as the DB would order them
         return jsonResponse([lowStockRow(2, 0), lowStockRow(1, 3)]);
       }
@@ -102,7 +106,9 @@ test('GET /seller/stores/:storeId/low-stock returns emptiest tracked products fi
   };
   assert.equal(json.ok, true);
   assert.equal(json.data.meta.threshold, 5);
-  assert.equal(json.data.meta.count, 2);
+  // exact whole-store count from the head query, NOT the 2 capped rows
+  assert.equal(json.data.meta.count, 9);
+  assert.equal(json.data.products.length, 2);
   assert.deepEqual(
     json.data.products.map((p) => p.stockQty),
     [0, 3]
@@ -111,6 +117,45 @@ test('GET /seller/stores/:storeId/low-stock returns emptiest tracked products fi
   assert.equal(first.sku, 'SKU-2');
   assert.equal(first.image, 'https://cdn.example.test/img.jpg');
   assert.ok(!('description' in first), 'dashboard widget projection must stay lean');
+});
+
+test('GET /seller/stores/:storeId/low-stock meta.count stays exact when rows hit the limit cap (>limit regression)', async (t) => {
+  // Regression for the limit-capped count: a store with 57 matches queried at
+  // limit=2 must report meta.count=57 (the whole-store badge number), while
+  // products stays capped at 2 rows. Previously count was products.length,
+  // which lied about the catalog whenever matches exceeded the limit.
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown, init?: unknown): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      const method = String((init as { method?: string })?.method ?? 'GET').toUpperCase();
+      const u = new URL(url);
+      const p = u.pathname;
+      if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
+      if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
+      if (p.includes('/rest/v1/stores')) return jsonResponse(STORE_ROW);
+      if (p.includes('/rest/v1/products')) {
+        if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-range': '0-0/57' } });
+        return jsonResponse([lowStockRow(2, 0), lowStockRow(1, 3)]);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/low-stock?threshold=5&limit=2`,
+    { headers: { Authorization: `Bearer ${AUTH_TOKEN}` } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const json = (await res.json()) as {
+    ok: boolean;
+    data: { products: unknown[]; meta: { threshold: number; count: number } };
+  };
+  assert.equal(json.ok, true);
+  assert.equal(json.data.products.length, 2, 'rows stay capped by limit');
+  assert.equal(json.data.meta.count, 57, 'badge count is the exact whole-store match count, not the capped row count');
 });
 
 const ORDER_ID = '77777777-0000-4000-8000-000000000001';

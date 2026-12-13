@@ -1657,6 +1657,11 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
  * emptiest first, so the dashboard can render an "restock these" list.
  * Lean projection: a dashboard widget needs one image and the stock number,
  * not the full product DTO.
+ *
+ * `meta.count` is the EXACT whole-store match count (head-count query with
+ * Prefer: count=exact, no limit applied) — deliberately NOT rows.length,
+ * which is capped by `limit`. A badge that says "50" while the store has 57
+ * would repeat the lie the lean projection was built to avoid.
  */
 sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
@@ -1681,6 +1686,19 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
 
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
 
+  // Exact whole-store count with the same filters, no limit (head query,
+  // PostgREST Prefer: count=exact). Fallback to the limit-capped row count
+  // only if the count query somehow returns null — degraded, never wrong-by-crash.
+  const { count, error: countError } = await admin
+    .from('products')
+    .select('id', { count: 'exact', head: true })
+    .eq('store_id', storeId)
+    .eq('status', 'active')
+    .eq('track_inventory', true)
+    .lte('stock_qty', threshold);
+
+  if (countError) throw new ApiError(500, 'DB_ERROR', countError.message);
+
   const products = (rows ?? []).map((row) => {
     const images = Array.isArray(row.images) ? row.images : [];
     return {
@@ -1695,7 +1713,7 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
     };
   });
 
-  return jsonOk(c, { products, meta: { threshold, count: products.length } });
+  return jsonOk(c, { products, meta: { threshold, count: count ?? products.length } });
 });
 
 // ============================================================================
