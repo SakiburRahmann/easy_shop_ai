@@ -13,7 +13,7 @@
   "/admin/users": 955000,
   "/app": 955000,
   "/cart": 990000,
-  "/checkout": 1015000,
+  "/checkout": 995000,
   "/checkout/confirmation": 965000,
   "/compare": 950000,
   "/login": 945000,

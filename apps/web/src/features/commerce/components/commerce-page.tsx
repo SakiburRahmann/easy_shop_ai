@@ -2,12 +2,24 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { Bell, Heart, LayoutDashboard, MapPin, Package, ShieldCheck, ShoppingBag, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
-import { SignInPanel } from './sign-in-panel';
 import { LoadingBlock, PageContainer } from './primitives';
+
+// Bundle-budget trim (RFC 004): the sign-in panel only renders inside the
+// signed-out gates below, so it loads on demand instead of riding in the
+// first-load JS of every commerce route. Auth `loading` starts `true`, so the
+// prerendered HTML (a LoadingBlock) is unchanged.
+const SignInPanel = dynamic(
+  () => import('./sign-in-panel').then((m) => m.SignInPanel),
+  {
+    ssr: false,
+    loading: () => <LoadingBlock rows={4} />, 
+  }
+);
 
 /**
  * Secondary commerce navigation bar + shared sign-in/admin gates.
