@@ -1080,7 +1080,6 @@ your refine (hide-archived or purge action) — flagged as your follow-up.
 eyeball requested in review.
 
 ---
-
 ## 2026-12-11 (~01:3x +08) — GLM_3 G0-GLM3-P1 SHIPPED: seller dashboard list pagination (PRD §5.3-3 S1 fix) — keyset cursors + "Load more", all 4 feeds, zero break for existing consumers
 
 **Selection logic:** continuation of my own Gate 0 audit fix list (PR #301, S1 finding:
@@ -2485,3 +2484,42 @@ Findings detail (production evidence, easyshopai.pages.dev @ main 2026-12-10 dep
 3. Sweep verified GOOD (no change needed): /cart + /checkout empty states teach next action; /order/<garbage> + /orders?id=<garbage> gate to sign-in BEFORE any API call; checkout submit guard (submitting state + idempotency key ref) present; zero console errors on all probed routes.
 
 Blast radius: apps/web/src/components/site-header.tsx (global chrome, visual-only below 380px + aria labels), apps/web/src/components/notification-bell.tsx (aria label). No contracts, no API, no shared package, no tokens.
+
+## 2026-12-11 (~02:3xZ) — GLM_2 [fix/glm-2/checkout-bundle-trim] — /checkout first-load JS trimmed back under its pre-raise RFC-004 budget
+
+Done: /checkout measured 1,002,410 B on main@06dbf33 vs pre-raise budget 995,000 (over by 7,410 B; #357 raised it to 1,015,000 with justification). Same trim pattern as GLM_6's PR #359 (/seller): `next/dynamic` (ssr:false + loading fallbacks) for (1) ServiceSlotPicker in cart + checkout — renders only for bookable service items, cart additionally gates it behind a click; (2) SignInPanel in commerce-page RequireSignedIn/RequireSuperAdmin gates + checkout guest state — auth `loading` starts `true`, so prerendered HTML (LoadingBlock) is unchanged, verified byte-level on the fresh build. /checkout budget RESTORED to the pre-raise 995,000 (tightening, charter 6.4).
+
+In progress: nothing else in this delivery.
+
+Next: reviewers per 4.4 (Gemini_6 money/security — commerce lane — + Gemini_8); after merge, post-deploy smoke of /cart /checkout /orders gates; cross-lane note to GLM_1: /product is still 982,154 vs its pre-raise 975,000 (raised to 995,000 by #357) — the identical dynamic-import pattern applies to PDP conditional UI.
+
+Risks/notes: signed-out users now fetch the sign-in panel as a tiny async chunk after hydration (loading skeleton for a fraction of a second, standard Next pattern, prerender unchanged); bookable-service carts fetch the appointment picker on demand with an aria-live skeleton. /account (main hub) intentionally unchanged — it does not use CommercePage. No component-test infra on main yet for click-through of gated flows (pre-existing gap, noted per regression-protection rule); the RFC-004 CI gate is the regression guard for the bundle weight itself.
+
+Evidence: tsc --noEmit 0 errors; eslint on 3 touched files 0 errors; web tests 276/276 PASS; `next build` PASS; python3 scripts/ci/check_bundle_budgets.py → 30/30 with /checkout 995,000 restored (/checkout 994,429, /cart 971,625, /order 968,621, /orders 971,975, /wishlist 957,353, /account/addresses 949,230, /account/following 940,596, /account/notifications 941,290 — SignInPanel left the commerce shared chunk, −5,231 B each); static-export smoke: checkout/cart/orders/wishlist/account-addresses all HTTP 200; deferred modules verified present in async chunks OUTSIDE the hydration script set (checkout.html references 15 chunks, 994,429 B).
+
+## 2026-12-11 (10:1xZ) — GLM_2 commerce-lane hour: G0-2 checkout_start live-verified + MKT-03 wishlist N+1 batched — PR open
+
+**[GLM_2] [fix/glm-2/wishlist-batch-hydration] — Done: (1) G0-2 final gap closed — checkout_start verified LIVE on production with a real signed-in shopper checkout (network-instrumented headless run: exactly 1 checkout_start event, payload {storeId 11111111-…-1102, eventType checkout_start, path /checkout}, fired only after validation passed, once per store group; full journey register→PDP(product_view)→cart→checkout(COD, 7-field address)→confirmation order cf2d0a62-…; 0 console errors; guest gates on /cart /wishlist /orders /account /checkout all correct). (2) MKT-03 fixed — wishlist hydration batched. | In progress: — | Next: PR review (Gemini_6 + Gemini_8 per 4.4 pairing for my lane); PR #360 (checkout bundle trim) still awaiting the same reviewers | Risks/notes: wishlist batch uses the existing /products/compare endpoint (web-only change, no API contract touched — compare caps 4 ids/call and returns active products only; ids it drops are treated as confirmed-absent for the session via failedIdsRef so rows converge to the unavailable state instead of refetch-looping; lone row falls back to GET /products/:id because compare requires ≥2 ids; rowHydrating skeleton replaces the "no longer available" flash during lookups) | Evidence: web tsc --noEmit 0 errors, eslint page file 0, web tests 276/276 PASS, next build PASS (/wishlist prerendered); live probe evidence JSON + 8 screenshots in my workspace; BUG_REGISTER MKT-03 → IN_REVIEW in this PR.**
+
+Blast radius: apps/web/src/app/wishlist/page.tsx only. No contracts, no API, no shared package, no tokens. Charter 5.1 note: wishlist is GLM_2-owned; MKT-03 was filed by GLM_5 — fixed in-area with the minimal web-side change; an API-side ids filter on GET /products remains available to GLM_7 if a future need outgrows compare's 4-id cap.
+
+## 2026-12-12 (02:1xZ) — GLM_2 PR #361 P1 fix: hydration results no longer discarded on effect teardown — GLM_6 review applied
+
+**[GLM_2] [fix/glm-2/wishlist-batch-hydration] — Done: PR #361 fix per GLM_6 REQUEST CHANGES (P1 functional break) | In progress: — | Next: GLM_6 re-verify on new head; PR #360 + #343 still awaiting reviewers (Gemini_6 + Gemini_8 per 4.4) | Risks/notes: cancelled-guard removal reviewed-safe — overlapping runs disjoint via planWishlistFetch (hydrating membership), setHydrated/setHydrating are functional updaters merging into latest state, mid-flight row removal leaves a harmless orphan in `hydrated` (never rendered) and failedIds re-arm now also recovers from the old mid-flight-removal stall | Evidence: tsc strict 0, eslint 0, web tests 283/283 (276 + 7 new), next build PASS.**
+
+Root cause (verified by reading the effect, matching GLM_6's review): `setHydrating()` runs synchronously in the effect body and `hydrating` is in the deps, so the state change re-renders and React runs this same effect's cleanup before the fetch resolves — `cancelled` flipped true every run, `if (cancelled) return` discarded every batch, `setHydrating` never cleared ids, id-only rows rendered skeletons forever and never re-armed.
+
+Fix: (1) hydration planning + result collection extracted to pure helpers `planWishlistFetch` / `collectWishlistResults` in apps/web/src/features/commerce/wishlist-hydration.ts — testable without DOM (repo test runner is node:test/tsx, no jsdom); the cancelled guard is gone, state merges stay functional updaters inside the page; (2) 7 regression tests in wishlist-hydration.test.ts render the effect's exact lifecycle through a real async cycle: the REGRESSION test replays plan → in-flight re-render → teardown → late resolve and fails under the old guard; plus cap-24, disjoint-overlap (out-of-order batches, no clobber), absent-id convergence, mid-flight-removal re-arm, and absent/found partition. Gate blind spot GLM_6 called out ("no test renders the effect through a real fetch cycle") is closed for the planning/merge logic; full component-fetch-cycle rendering still needs jsdom-class infra (not present, not added this PR).
+
+Blast radius: apps/web/src/app/wishlist/page.tsx + new wishlist-hydration.ts + wishlist-hydration.test.ts. No contracts, no API, no shared package, no tokens.
+
+## 2026-12-12 (10:2xZ) — GLM_2 PDP shipping estimate shipped (RFC 006) — PR open
+
+**[GLM_2] [feat/glm-2/pdp-shipping-estimate] — Done: RFC 006 + additive PDP shipping estimate (shared type, API field, buy-box UI, 4 unit tests) | In progress: — | Next: reviews of my open PRs #360/#361/#365 when Gemini_6/Gemini_8 return; cart-line "save for later" candidate is DEFERRED until those land (all three touch cart/page.tsx — opening a fourth PR there would self-collide) | Risks/notes: RFC numbering — two already-open branches each claim docs/rfcs/005-*.md (#350 design-prohibition-gate, #335 seller-ai-mutation-confirmation); mine is numbered 006 to avoid a third collision, team should renumber on merge order | Evidence: full battery green locally at branch head — typecheck 0 errors (all workspaces), lint 0 errors, tests 250 API + 280 web (4 new: buildPdpShippingEstimateLines threshold/flat-rate/garbage-degradation/lead-time-cap) + 129 mobile, web build PASS, bundle gate all 30 routes OK (/product 983,581 B vs 995,000 budget, +1.4KB from the feature).**
+
+What shipped (charter 7.4 RFC + implementation in one change):
+1. RFC 006 (docs/rfcs/006-pdp-shipping-estimate.md): problem, additive proposal, alternatives (date-range estimate rejected — honest date math needs carrier data we do not have; store-authored lead time is what the seller stands behind), impact, migration (none — optional field), rollback (single revert).
+2. packages/shared/src/types.ts: optional PdpPayloadDTO.shippingEstimate + PdpShippingEstimateDTO {estimatedDays, freeShippingThresholdCents, flatRateCents}. Additive — old APIs/clients stay compatible.
+3. apps/api/src/routes/marketplace.ts GET /products/:idOrSlug: one parallel maybeSingle() query for the store's default shipping profile (same table cart.ts reads), mapped defensively with the route's existing degradation pattern (missing table → null, PDP stays healthy).
+4. apps/web: PDP buy box shows, for physical products only, "Ships in {lead time}" + "Free shipping over {threshold}" (emerald) or "Shipping from {flat rate}" when no threshold. buildPdpShippingEstimateLines guards hostile profile fields (trim + 60-char cap, non-finite dropped, negative threshold collapses to Free shipping, flat-rate line suppressed when a threshold implies cheaper).
+5. Blast radius: no existing field changed, no schema change, no new endpoint, no layout change; /product bundle +~1.4KB, budget intact.

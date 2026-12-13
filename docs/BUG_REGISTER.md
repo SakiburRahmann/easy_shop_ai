@@ -137,7 +137,7 @@
 | **GLM2-F3** | S2 | P2 | `packages/shared` vs `apps/web` PDP | PDP review/Q&A/payload contracts duplicated locally on web; promote to `@easyshop/shared`. | `GLM_2` | `IN_REVIEW` (**PR #305**) |
 | **GLM2-F4** | S3 | P3 | `apps/web/src/app/search` | `/search?query=<term>` ignored legacy `query` param instead of redirecting/canonicalizing to `?q=`. | `GLM_2` | `IN_REVIEW` (**PR #314**) |
 | **MKT-02** | S2 | P2 | `routes/cart.ts`, `cart/page.tsx`, `checkout/page.tsx` | Multi-currency cart subtotal/payableTotal aggregation risk when cart spans stores with different currencies. | `GLM_5` | `OPEN` (Council decision) |
-| **MKT-03** | S3 | P3 | `apps/web/src/app/wishlist/page.tsx:27-33` | Wishlist hydrates missing products with N+1 `GET /products/:id` calls (`.slice(0,24)`). | `GLM_5` | `OPEN` |
+| **MKT-03** | S3 | P3 | `apps/web/src/app/wishlist/page.tsx:27-33` | Wishlist hydrates missing products with N+1 `GET /products/:id` calls (`.slice(0,24)`). | `GLM_5` | `IN_REVIEW` (batched via `/products/compare?ids=` chunks of 4 + lone-row fallback; fixed by `GLM_2` in wishlist area, charter 5.1) |
 | **MKT-04** | S3 | P3 | `product-detail.tsx`, `seo-head.ts:193` | PDP JSON-LD `seller.url` vs client-only "Visit Store" CTA parity. | `GLM_5` | `OPEN` |
 | **MKT-05** | S3 | P3 | `scripts/e2e/cleanup_qa_stores.py` | Additional historical probe store prefixes in DB. | `GLM_5` | `OPEN` |
 | **M-01** | S3 | P3 | `apps/mobile/src/screens/SearchScreen.tsx` | Zero/invalid route-param price bounds passed directly into search filter state. | `GLM_5` | `IN_REVIEW` (**PR #311**) |
