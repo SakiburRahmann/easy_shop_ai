@@ -87,6 +87,24 @@ export interface CustomersLeadsPage {
   leads: SellerPage<LeadSubmissionDTO>;
 }
 
+/** Lean low-stock row from GET /seller/stores/:id/low-stock (audit S3-A):
+ * one image and the stock number, not the full product DTO. */
+export interface LowStockProduct {
+  id: string;
+  slug: string;
+  title: string;
+  sku: string | null;
+  stockQty: number;
+  priceCents: number;
+  image: string | null;
+  updatedAt: string;
+}
+
+export interface LowStockResponse {
+  products: LowStockProduct[];
+  meta: { threshold: number; count: number };
+}
+
 export function formatMoneyCents(cents: number, currency = 'USD'): string {
   const value = Number.isFinite(cents) ? cents / 100 : 0;
   try {
@@ -742,6 +760,19 @@ export const sellerApi = {
       throw new ApiClientError('EXPORT_FAILED', `CSV export failed (HTTP ${res.status}).`, res.status);
     }
     return res.blob();
+  },
+
+  /**
+   * S3-A low-stock restock list: tracked-inventory ACTIVE products at or
+   * below `threshold` (default 5, capped 50), emptiest first. The count in
+   * `meta` is the honest badge number — computed by the server over the
+   * whole store, not just the loaded pages.
+   */
+  async lowStockProducts(storeId: string, threshold = 5, limit = 20): Promise<LowStockResponse> {
+    const { data } = await apiGet<LowStockResponse>(
+      withQuery(`/seller/stores/${storeId}/low-stock`, { threshold, limit })
+    );
+    return data;
   },
 
   async listCollections(storeId: string): Promise<CollectionDTO[]> {

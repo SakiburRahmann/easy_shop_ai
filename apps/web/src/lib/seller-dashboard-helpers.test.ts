@@ -8,7 +8,9 @@ import {
   computeRevenueTrend,
   filterOrders,
   filterProducts,
+  findLowStockEditTarget,
   getOrderStatusBadgeTone,
+  lowStockBadgeTone,
 } from './seller-dashboard-helpers';
 
 function makeOrder(overrides: Partial<OrderDTO> = {}): OrderDTO {
@@ -214,4 +216,25 @@ test('getOrderStatusBadgeTone returns non-purple semantic classes for all status
     assert.ok(tone.label.length > 0);
     assert.ok(!tone.className.includes('purple') && !tone.className.includes('indigo'));
   }
+});
+
+test('lowStockBadgeTone: zero is out-of-stock, positive shows the count', () => {
+  const out = lowStockBadgeTone(0);
+  assert.equal(out.label, 'Out of stock');
+  assert.ok(out.className.includes('rose'));
+
+  const low = lowStockBadgeTone(3);
+  assert.equal(low.label, '3 left');
+  assert.ok(low.className.includes('amber'));
+
+  // Hostile inputs clamp to zero, never go negative.
+  assert.equal(lowStockBadgeTone(-5).label, 'Out of stock');
+  assert.equal(lowStockBadgeTone(Number.NaN).label, 'Out of stock');
+  assert.equal(lowStockBadgeTone(1.9).label, '1 left');
+});
+
+test('findLowStockEditTarget: loaded product opens the editor, lean row does not fake it', () => {
+  const loaded = [{ id: 'p1' }, { id: 'p2' }];
+  assert.equal(findLowStockEditTarget('p2', loaded), loaded[1]);
+  assert.equal(findLowStockEditTarget('missing', loaded), null);
 });

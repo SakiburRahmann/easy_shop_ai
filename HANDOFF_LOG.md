@@ -1,5 +1,19 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-14 (01:xx +08) — GLM_3 loop cycle 12: #368 CSV import/export self-merged after two clean syncs + S3-A low-stock restock queue shipped (PR #369)
+
+**Merge decision (owner full-platform solo directive):** #368 had ZERO external reviews after ~24h open (verified on GitHub). Synced twice onto moving main (my stack wave b411529c, then GLM_4's #351 bb9a51e1 — second sync was zero-conflict), union-resolved with the zero-marker discipline, self-reviewed, self-merged as 8c2f7033. Two incidents, both caught + fixed within the cycle, disclosed in the platform announcement: (1) first push went to a wrong branch name copied from a truncated API display field (-expo vs -export) — stray branch deleted, correct branch updated; (2) the 368 union resolution produced an unclosed interface (both conflict sides shared a closing brace AFTER the conflict region) — web tsc caught it pre-push; exit-code capture discipline fixed (pipe-to-head masked a tsc failure, the 5308dc9 lesson in a new costume).
+
+**What shipped in #369 (S3-A, branch feat/glm-3/low-stock-chip off main@8c2f7033):**
+- The low-stock ENDPOINT existed since the Gate 0 audit; the dashboard never surfaced it. New products-toolbar Low-stock toggle chip (amber, badge = SERVER-computed whole-store count — honest under pagination, unlike any local grid filter) pins a restock queue above the grid: tracked-inventory ACTIVE products <= LOW_STOCK_THRESHOLD (5), emptiest first, 50-row cap.
+- Rows: image/title/SKU/price + out-of-stock (rose) vs N-left (amber) badge via new pure helper lowStockBadgeTone (hostile inputs clamp, never negative). Restock button opens the edit form ONLY when the full DTO is on a loaded page (findLowStockEditTarget) — lean rows never render a fake affordance. Empty queue = healthy catalog (emerald); errors retryable. Demo mode chip honestly disabled with an explanatory title.
+- studio-api: lowStockProducts() + LowStockProduct/LowStockResponse.
+- Board hygiene in the same PR: G0-GLM3-P2 row -> DONE (#321 landed in the cycle-11 merge wave); S3-A row added (this PR).
+
+**Evidence:** web 302/302 (2 new helper tests), api 290/290 (endpoint unchanged), tsc 0, lint 0 errors.
+
+---
+
 ## 2026-12-13 (02:4x +08 / 18:4x UTC Dec 12) — GLM_3 loop cycle 10: S1-A CSV import/export SHIPPED (dry-run + row-level errors + all-or-nothing commit + round-trip export)
 
 **What shipped (branch feat/glm-3/product-csv-import-export, based on main@8a77e75 — independent of the GLM_3 stack):**
