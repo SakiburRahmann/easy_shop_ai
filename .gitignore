@@ -43,3 +43,10 @@ __pycache__
 # android/ or ios/ is hand-maintained — see mobile-apk.yml + with-google-services.js)
 apps/mobile/android/
 apps/mobile/ios/
+
+# Firebase Android client config — contains the project's Android API key.
+# External scanners (GitGuardian etc.) flag it in public repos. The file is
+# NOT committed; restore it at build time:
+#   CI:   repo secret GOOGLE_SERVICES_JSON_B64 (mobile-apk.yml restores it)
+#   local: copy from the Firebase console (see apps/mobile/google-services.example.json)
+apps/mobile/google-services.json
