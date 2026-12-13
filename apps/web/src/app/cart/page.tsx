@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, CalendarClock, Check, Lock, Plus, ShoppingBag, ShieldCheck, Tag, X } from 'lucide-react';
 import type { CartItemDTO, ProductDTO } from '@easyshop/shared';
@@ -32,8 +33,23 @@ import {
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
 import { CartLineRow, FreeShippingMeter, ProductThumb } from '@/features/commerce/components/cart-parts';
-import { ServiceSlotPicker, type CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
+import type { CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
 import { Button, ErrorState, Input, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
+
+// Bundle-budget trim (RFC 004): the appointment picker ships only for bookable
+// service items and opens behind a click, so it is loaded on demand instead of
+// riding in the first-load JS of every cart view.
+const ServiceSlotPicker = dynamic(
+  () => import('@/features/commerce/components/service-slot-picker').then((m) => m.ServiceSlotPicker),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-500" aria-live="polite">
+        Loading the appointment picker…
+      </p>
+    ),
+  }
+);
 
 function CartView() {
   const prefersReducedMotion = useReducedMotion();
