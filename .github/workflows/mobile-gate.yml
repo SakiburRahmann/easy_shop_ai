@@ -45,6 +45,26 @@ jobs:
       - name: Native matrix coherence check
         run: python3 scripts/ci/check_native_matrix.py
 
+      # google-services.json is NOT committed (PR #351: public repo, scanners
+      # flag the Android API key it carries). Restore it here exactly like
+      # mobile-apk.yml does: from the GOOGLE_SERVICES_JSON_B64 repo secret
+      # when present, else fall back to google-services.example.json. The
+      # gate only validates prebuild MECHANICS (config-plugin + autolinking),
+      # so the example file keeps it green on PRs without failing on the
+      # missing secret; the release APK keeps the strict fail-fast contract.
+      - name: Restore google-services.json (secret, else example fallback)
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > apps/mobile/google-services.json
+            python3 -c "import json; json.load(open('apps/mobile/google-services.json'))" || { echo '::error::GOOGLE_SERVICES_JSON_B64 is not valid base64 JSON'; exit 1; }
+            echo "google-services.json restored from secret"
+          else
+            cp apps/mobile/google-services.example.json apps/mobile/google-services.json
+            echo "GOOGLE_SERVICES_JSON_B64 not set — using google-services.example.json for prebuild sanity (mechanics only, not a real Firebase project)"
+          fi
+
       - name: Expo prebuild sanity (android)
         run: EXPO_NO_TELEMETRY=1 npx expo prebuild --platform android --clean
         working-directory: apps/mobile
