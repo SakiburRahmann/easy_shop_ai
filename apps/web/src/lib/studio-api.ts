@@ -27,7 +27,7 @@ export interface CsvImportReport {
   errors: CsvImportRowError[];
   inserted?: number;
   note?: string;
-import { loadSupabaseClient } from './supabase';
+}
 
 /** Envelope `meta` returned by the paginated seller list endpoints (see
  * apps/api seller routes — PRD §5.3-3). Body shapes are unchanged; the cursor
