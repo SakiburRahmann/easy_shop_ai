@@ -621,7 +621,7 @@ export function SellerStudioShell({
           </div>
 
           <div className="space-y-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
               Built for independent brands
             </p>
             <h1 className="font-display text-4xl font-semibold tracking-tight leading-[1.12] [text-wrap:balance]">
@@ -637,7 +637,7 @@ export function SellerStudioShell({
                 'Store AI concierge with instant human handoff and B2B quote workflows',
               ].map((bullet) => (
                 <li key={bullet} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" aria-hidden />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
                   <span>{bullet}</span>
                 </li>
               ))}
@@ -649,7 +649,7 @@ export function SellerStudioShell({
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
               <span>Back to Marketplace</span>
             </a>
-            <a href="/seller?demo=1" className="font-semibold text-teal-400 hover:text-teal-300">
+            <a href="/seller?demo=1" className="font-semibold text-accent hover:text-accent-border">
               Explore Live Demo →
             </a>
           </div>
@@ -857,14 +857,14 @@ export function SellerStudioShell({
                     <span className="absolute inset-0 rounded-lg bg-zinc-800/95 ring-1 ring-white/10" />
                   ) : null}
                   <span className="relative z-10 flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-teal-400' : ''}`} aria-hidden />
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : ''}`} aria-hidden />
                     <span>{item.label}</span>
                   </span>
                   {badgeCount > 0 ? (
                     <span
                       className={`relative z-10 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                         active
-                          ? 'bg-teal-500 text-zinc-950'
+                          ? 'bg-accent text-zinc-950'
                           : item.id === 'notifications'
                             ? 'bg-rose-600 text-white'
                             : 'bg-zinc-800 text-zinc-200'

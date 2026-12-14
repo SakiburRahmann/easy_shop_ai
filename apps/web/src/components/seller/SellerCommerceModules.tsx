@@ -221,12 +221,12 @@ export function OrdersModule({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-stone-900">Orders & Fulfillment</h2>
-          <p className="text-xs text-stone-500">
+          <h2 className="text-xl font-semibold text-zinc-900">Orders & Fulfillment</h2>
+          <p className="text-xs text-zinc-500">
             Manage shipments, return approvals, custom B2B quotes, and abandoned cart nudges.
           </p>
         </div>
-        <div className="flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-medium">
+        <div className="flex rounded-xl border border-zinc-200 bg-white p-1 text-xs font-medium">
           {(
             [
               ['orders', `Orders (${orders.length})`],
@@ -240,7 +240,7 @@ export function OrdersModule({
               type="button"
               onClick={() => setSubtab(id)}
               className={`rounded-lg px-3 py-1.5 cursor-pointer ${
-                subtab === id ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'
+                subtab === id ? 'bg-ink text-white' : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
               {label}
@@ -330,11 +330,11 @@ export function OrdersModule({
                       <span className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}>
                         {badge.label}
                       </span>
-                      <span className="text-xs text-stone-500 uppercase">
+                      <span className="text-xs text-zinc-500 uppercase">
                         {order.paymentMethod} • {order.paymentStatus}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1 text-xs text-zinc-500">
                       {new Date(order.createdAt).toLocaleString()} • {order.items.length} line item(s)
                       {order.trackingNumber ? ` • Tracking: ${order.trackingNumber}` : ''}
                     </p>
@@ -349,7 +349,7 @@ export function OrdersModule({
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-stone-50 p-3 text-xs space-y-1">
+                <div className="rounded-xl bg-zinc-50 p-3 text-xs space-y-1">
                   {order.items.map((item) => (
                     <div key={item.id} className="flex justify-between">
                       <span>
@@ -370,7 +370,7 @@ export function OrdersModule({
                       setTrackingInputs((prev) => ({ ...prev, [order.id]: e.target.value }))
                     }
                     placeholder="Tracking # (e.g. UPS-1Z...)"
-                    className="rounded-lg border border-stone-200 px-3 py-1.5 text-xs outline-none"
+                    className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs outline-none"
                   />
                   {(['processing', 'shipped', 'delivered', 'cancelled'] as const).map((st) => {
                     const isTerminalOrder =
@@ -383,8 +383,8 @@ export function OrdersModule({
                         onClick={() => void handleOrderStatus(order.id, st)}
                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium capitalize disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                           order.status === st
-                            ? 'border-stone-900 bg-stone-900 text-white'
-                            : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                            ? 'border-ink bg-ink text-white'
+                            : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                         }`}
                       >
                         Mark {st}
@@ -406,16 +406,16 @@ export function OrdersModule({
             <EmptyBox text="No return or refund requests." />
           ) : (
             returns.map((ret) => (
-              <div key={ret.id} className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-wrap items-center justify-between gap-4">
+              <div key={ret.id} className="rounded-lg border border-zinc-200 bg-white p-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-sm font-semibold">
                     <span>Order {ret.orderNumber ?? ret.orderId.slice(0, 8)}</span>
-                    <span className="rounded bg-stone-100 px-2 py-0.5 text-xs capitalize">
+                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs capitalize">
                       {ret.status}
                     </span>
                   </div>
-                  <p className="text-xs text-stone-600">{ret.reason}</p>
-                  <p className="text-xs font-medium tabular-nums text-stone-800">
+                  <p className="text-xs text-zinc-600">{ret.reason}</p>
+                  <p className="text-xs font-medium tabular-nums text-zinc-800">
                     Refund requested: {formatMoneyCents(ret.refundCents, store.currency)}
                   </p>
                 </div>
@@ -431,7 +431,7 @@ export function OrdersModule({
                             busyId === ret.id || isFinalReturn || ret.status === 'approved'
                           }
                           onClick={() => void handleResolveReturn(ret.id, 'approved')}
-                          className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                           Approve
                         </button>
@@ -439,7 +439,7 @@ export function OrdersModule({
                           type="button"
                           disabled={busyId === ret.id || isFinalReturn}
                           onClick={() => void handleResolveReturn(ret.id, 'refunded')}
-                          className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                          className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-strong disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                           Issue Refund
                         </button>
@@ -467,22 +467,22 @@ export function OrdersModule({
             <EmptyBox text="No custom B2B quote requests yet." />
           ) : (
             quotes.map((q) => (
-              <div key={q.id} className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3">
+              <div key={q.id} className="rounded-lg border border-zinc-200 bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold">
                       {q.customerName} — {q.quantity} units ({q.productTitle ?? 'Catalog Item'})
                     </div>
-                    <div className="text-xs text-stone-500">
+                    <div className="text-xs text-zinc-500">
                       {q.customerEmail} • Target:{' '}
                       {q.targetPriceCents ? formatMoneyCents(q.targetPriceCents, store.currency) : 'Open'}
                     </div>
                   </div>
-                  <span className="rounded bg-stone-100 px-2 py-0.5 text-xs font-medium capitalize">
+                  <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium capitalize">
                     {q.status}
                   </span>
                 </div>
-                <p className="text-xs text-stone-700">{q.notes}</p>
+                <p className="text-xs text-zinc-700">{q.notes}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="number"
@@ -490,19 +490,19 @@ export function OrdersModule({
                     placeholder="Quoted unit $ (e.g. 175.00)"
                     value={quoteRates[q.id] ?? ''}
                     onChange={(e) => setQuoteRates((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                    className="w-44 rounded-lg border border-stone-200 px-3 py-1.5 text-xs"
+                    className="w-44 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs"
                   />
                   <input
                     placeholder="Seller response message..."
                     value={quoteNotes[q.id] ?? ''}
                     onChange={(e) => setQuoteNotes((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                    className="flex-1 min-w-[200px] rounded-lg border border-stone-200 px-3 py-1.5 text-xs"
+                    className="flex-1 min-w-[200px] rounded-lg border border-zinc-200 px-3 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={busyId === q.id}
                     onClick={() => void handleRespondQuote(q.id, 'quoted')}
-                    className="rounded-lg bg-stone-900 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    className="rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     Send Quote
                   </button>
@@ -510,7 +510,7 @@ export function OrdersModule({
                     type="button"
                     disabled={busyId === q.id}
                     onClick={() => void handleRespondQuote(q.id, 'declined')}
-                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                    className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium cursor-pointer"
                   >
                     Decline
                   </button>
@@ -527,14 +527,14 @@ export function OrdersModule({
             <EmptyBox text="No abandoned carts needing recovery." />
           ) : (
             abandonedCarts.map((ac) => (
-              <div key={ac.id} className="rounded-2xl border border-stone-200 bg-white p-5 flex items-center justify-between gap-4">
+              <div key={ac.id} className="rounded-lg border border-zinc-200 bg-white p-5 flex items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-semibold">
                     {ac.customerName || ac.customerEmail || 'Guest Shopper'}
                   </div>
-                  <div className="text-xs text-stone-500">
+                  <div className="text-xs text-zinc-500">
                     {ac.itemCount} items • Value{' '}
-                    <span className="font-semibold tabular-nums text-stone-800">
+                    <span className="font-semibold tabular-nums text-zinc-800">
                       {formatMoneyCents(ac.subtotalCents, store.currency)}
                     </span>
                   </div>
@@ -543,7 +543,7 @@ export function OrdersModule({
                   type="button"
                   disabled={busyId === ac.id || Boolean(ac.nudgedAt)}
                   onClick={() => void handleNudge(ac.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>{ac.nudgedAt ? 'Nudge Sent' : 'Send Recovery Nudge'}</span>
@@ -1240,18 +1240,18 @@ export function ProductsModule({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-stone-900">Products & Collections</h2>
-          <p className="text-xs text-stone-500">
+          <h2 className="text-xl font-semibold text-zinc-900">Products & Collections</h2>
+          <p className="text-xs text-zinc-500">
             Manage physical goods, digital downloads, bookable services, variants, wholesale tiers &amp; collections.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-medium">
+          <div className="flex rounded-xl border border-zinc-200 bg-white p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => setSubtab('products')}
               className={`rounded-lg px-3 py-1.5 cursor-pointer ${
-                subtab === 'products' ? 'bg-stone-900 text-white' : 'text-stone-600'
+                subtab === 'products' ? 'bg-ink text-white' : 'text-zinc-600'
               }`}
             >
               Products ({products.length})
@@ -1260,7 +1260,7 @@ export function ProductsModule({
               type="button"
               onClick={() => setSubtab('collections')}
               className={`rounded-lg px-3 py-1.5 cursor-pointer ${
-                subtab === 'collections' ? 'bg-stone-900 text-white' : 'text-stone-600'
+                subtab === 'collections' ? 'bg-ink text-white' : 'text-zinc-600'
               }`}
             >
               Collections ({collections.length})
@@ -1286,7 +1286,7 @@ export function ProductsModule({
               <button
                 type="button"
                 onClick={openCreateForm}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Product</span>
@@ -1316,10 +1316,10 @@ export function ProductsModule({
       {subtab === 'products' && showForm ? (
         <form
           onSubmit={handleSaveProduct}
-          className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2"
+          className="grid gap-4 rounded-lg border border-zinc-200 bg-white p-5 sm:grid-cols-2"
         >
-          <div className="sm:col-span-2 flex items-center justify-between border-b border-stone-100 pb-2">
-            <h3 className="text-sm font-semibold text-stone-900">
+          <div className="sm:col-span-2 flex items-center justify-between border-b border-zinc-100 pb-2">
+            <h3 className="text-sm font-semibold text-zinc-900">
               {editingProductId ? 'Edit Product' : 'Add New Product'}
             </h3>
             <button
@@ -1328,7 +1328,7 @@ export function ProductsModule({
                 resetProductForm();
                 setShowForm(false);
               }}
-              className="text-xs text-stone-500 hover:text-stone-900 cursor-pointer"
+              className="text-xs text-zinc-500 hover:text-zinc-900 cursor-pointer"
             >
               Close
             </button>
@@ -1341,7 +1341,7 @@ export function ProductsModule({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Merino Studio Knit"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
 
@@ -1351,7 +1351,7 @@ export function ProductsModule({
               <select
                 value={fulfillmentType}
                 onChange={(e) => setFulfillmentType(e.target.value as FulfillmentType)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               >
                 <option value="physical">Physical Shipped Item</option>
                 <option value="digital">Digital Download Unlock</option>
@@ -1363,7 +1363,7 @@ export function ProductsModule({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'active' | 'draft' | 'archived')}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               >
                 <option value="active">Active (Live)</option>
                 <option value="draft">Draft (Hidden)</option>
@@ -1382,7 +1382,7 @@ export function ProductsModule({
                 min={0}
                 value={priceDollars}
                 onChange={(e) => setPriceDollars(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
               />
             </label>
             <label className="space-y-1 text-xs font-medium">
@@ -1394,7 +1394,7 @@ export function ProductsModule({
                 value={compareAtDollars}
                 onChange={(e) => setCompareAtDollars(e.target.value)}
                 placeholder="Optional"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
               />
             </label>
           </div>
@@ -1406,7 +1406,7 @@ export function ProductsModule({
               min={0}
               value={stockQty}
               onChange={(e) => setStockQty(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
 
@@ -1417,15 +1417,15 @@ export function ProductsModule({
                 value={digitalUrl}
                 onChange={(e) => setDigitalUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               />
             </label>
           ) : null}
 
           {fulfillmentType === 'service' ? (
-            <div className="sm:col-span-2 space-y-3 rounded-xl border border-stone-200 bg-stone-50 p-4">
+            <div className="sm:col-span-2 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-stone-800">Bookable Service Schedule</div>
+                <div className="text-xs font-semibold text-zinc-800">Bookable Service Schedule</div>
                 <label className="flex items-center gap-2 text-xs font-medium">
                   <span>Duration (mins)</span>
                   <input
@@ -1433,7 +1433,7 @@ export function ProductsModule({
                     min={15}
                     value={serviceMins}
                     onChange={(e) => setServiceMins(e.target.value)}
-                    className="w-20 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs tabular-nums"
+                    className="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs tabular-nums"
                   />
                 </label>
               </div>
@@ -1448,7 +1448,7 @@ export function ProductsModule({
                           prev.map((s, i) => (i === idx ? { ...s, date: e.target.value } : s))
                         )
                       }
-                      className="col-span-4 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                      className="col-span-4 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
                     />
                     <input
                       type="time"
@@ -1458,7 +1458,7 @@ export function ProductsModule({
                           prev.map((s, i) => (i === idx ? { ...s, startTime: e.target.value } : s))
                         )
                       }
-                      className="col-span-3 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                      className="col-span-3 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
                     />
                     <input
                       type="time"
@@ -1468,14 +1468,14 @@ export function ProductsModule({
                           prev.map((s, i) => (i === idx ? { ...s, endTime: e.target.value } : s))
                         )
                       }
-                      className="col-span-3 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs"
+                      className="col-span-3 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         setServiceSlotsDraft((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                      className="col-span-2 inline-flex justify-center rounded-lg border border-zinc-200 bg-white py-1.5 text-zinc-500 hover:text-rose-600 cursor-pointer"
                       aria-label="Remove slot"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1490,7 +1490,7 @@ export function ProductsModule({
                       { date: upcomingDateIso(7), startTime: '14:00', endTime: '15:00', available: true },
                     ])
                   }
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
                 >
                   <Plus className="h-3 w-3" /> Add Time Slot
                 </button>
@@ -1504,7 +1504,7 @@ export function ProductsModule({
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               placeholder="Short selling highlight"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
 
@@ -1514,9 +1514,9 @@ export function ProductsModule({
               <input
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               />
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-xs font-medium hover:bg-stone-50">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-2 text-xs font-medium hover:bg-zinc-50">
                 <Upload className="h-3.5 w-3.5" />
                 <span>Upload</span>
                 <input
@@ -1535,15 +1535,15 @@ export function ProductsModule({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
 
-          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-stone-200 bg-stone-50 p-4">
+          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold text-stone-800">Wholesale &amp; Bulk Tiers (Optional)</div>
-                <div className="text-[11px] text-stone-500">
+                <div className="text-xs font-semibold text-zinc-800">Wholesale &amp; Bulk Tiers (Optional)</div>
+                <div className="text-[11px] text-zinc-500">
                   Buyers automatically unlock lower unit pricing when ordering at or above each quantity.
                 </div>
               </div>
@@ -1552,7 +1552,7 @@ export function ProductsModule({
                 onClick={() =>
                   setWholesaleDraft((prev) => [...prev, { minQty: '10', unitPriceDollars: '' }])
                 }
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
               >
                 <Plus className="h-3 w-3" /> Add Tier
               </button>
@@ -1569,7 +1569,7 @@ export function ProductsModule({
                       prev.map((row, i) => (i === idx ? { ...row, minQty: e.target.value } : row))
                     )
                   }
-                  className="col-span-5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                  className="col-span-5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -1584,12 +1584,12 @@ export function ProductsModule({
                       )
                     )
                   }
-                  className="col-span-5 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                  className="col-span-5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
                 />
                 <button
                   type="button"
                   onClick={() => setWholesaleDraft((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                  className="col-span-2 inline-flex justify-center rounded-lg border border-zinc-200 bg-white py-1.5 text-zinc-500 hover:text-rose-600 cursor-pointer"
                   aria-label="Remove tier"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1598,11 +1598,11 @@ export function ProductsModule({
             ))}
           </div>
 
-          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-stone-200 bg-stone-50 p-4">
+          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold text-stone-800">Variants (Sizes, Colors, Editions)</div>
-                <div className="text-[11px] text-stone-500">
+                <div className="text-xs font-semibold text-zinc-800">Variants (Sizes, Colors, Editions)</div>
+                <div className="text-[11px] text-zinc-500">
                   Leave empty for single-SKU products or add options with individual prices &amp; stock.
                 </div>
               </div>
@@ -1620,7 +1620,7 @@ export function ProductsModule({
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
               >
                 <Plus className="h-3 w-3" /> Add Variant
               </button>
@@ -1635,7 +1635,7 @@ export function ProductsModule({
                       prev.map((row, i) => (i === idx ? { ...row, title: e.target.value } : row))
                     )
                   }
-                  className="col-span-4 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="col-span-4 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
                 />
                 <input
                   placeholder="SKU"
@@ -1645,7 +1645,7 @@ export function ProductsModule({
                       prev.map((row, i) => (i === idx ? { ...row, sku: e.target.value } : row))
                     )
                   }
-                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="col-span-2 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
                 />
                 <input
                   type="number"
@@ -1659,7 +1659,7 @@ export function ProductsModule({
                       )
                     )
                   }
-                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs tabular-nums"
+                  className="col-span-2 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -1671,12 +1671,12 @@ export function ProductsModule({
                       prev.map((row, i) => (i === idx ? { ...row, stockQty: e.target.value } : row))
                     )
                   }
-                  className="col-span-2 rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-xs tabular-nums"
+                  className="col-span-2 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs tabular-nums"
                 />
                 <button
                   type="button"
                   onClick={() => setVariantsDraft((prev) => prev.filter((_, i) => i !== idx))}
-                  className="col-span-2 inline-flex justify-center rounded-lg border border-stone-200 bg-white py-1.5 text-stone-500 hover:text-rose-600 cursor-pointer"
+                  className="col-span-2 inline-flex justify-center rounded-lg border border-zinc-200 bg-white py-1.5 text-zinc-500 hover:text-rose-600 cursor-pointer"
                   aria-label="Remove variant"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1698,14 +1698,14 @@ export function ProductsModule({
                 resetProductForm();
                 setShowForm(false);
               }}
-              className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-medium cursor-pointer"
+              className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-stone-900 px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Saving...' : editingProductId ? 'Update Product' : 'Save Product'}
             </button>
@@ -1822,16 +1822,16 @@ export function ProductsModule({
                               src={row.image}
                               alt={row.title}
                               referrerPolicy="no-referrer"
-                              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-stone-200"
+                              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-zinc-200"
                             />
                           ) : (
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-stone-100 text-[10px] font-semibold text-stone-500">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-[10px] font-semibold text-zinc-500">
                               {row.title.slice(0, 2).toUpperCase() || 'PR'}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-stone-900">{row.title}</p>
-                            <p className="truncate text-[11px] text-stone-500">
+                            <p className="truncate font-medium text-zinc-900">{row.title}</p>
+                            <p className="truncate text-[11px] text-zinc-500">
                               {row.sku ? `SKU ${row.sku}` : 'No SKU'} · {formatMoneyCents(row.priceCents, store.currency)}
                             </p>
                           </div>
@@ -1872,13 +1872,13 @@ export function ProductsModule({
                   }}
                   onChange={toggleSelectAllVisible}
                   aria-label="Select all filtered products"
-                  className="h-3.5 w-3.5 cursor-pointer accent-stone-900"
+                  className="h-3.5 w-3.5 cursor-pointer accent-zinc-900"
                 />
                 Select all
               </label>
               {selectedProductIds.size > 0 ? (
                 <>
-                  <span className="font-semibold text-stone-900" data-testid="bulk-selection-count">
+                  <span className="font-semibold text-zinc-900" data-testid="bulk-selection-count">
                     {selectedProductIds.size} selected
                   </span>
                   <button
@@ -1934,26 +1934,26 @@ export function ProductsModule({
                     checked={selectedProductIds.has(prod.id)}
                     onChange={() => toggleProductSelected(prod.id)}
                     aria-label={`Select ${prod.title}`}
-                    className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-stone-900"
+                    className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-zinc-900"
                   />
                   {prod.images[0] || store.coverUrl ? (
                     <img
                       src={prod.images[0] || store.coverUrl || ''}
                       alt={prod.title}
                       referrerPolicy="no-referrer"
-                      className="h-14 w-14 rounded-xl object-cover border border-stone-200 shrink-0"
+                      className="h-14 w-14 rounded-xl object-cover border border-zinc-200 shrink-0"
                     />
                   ) : (
-                    <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-stone-200 bg-stone-100 text-[11px] font-semibold text-stone-500 shrink-0">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-[11px] font-semibold text-zinc-500 shrink-0">
                       {prod.title.slice(0, 2).toUpperCase() || 'PR'}
                     </div>
                   )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-semibold text-sm text-stone-900">
+                      <span className="truncate font-semibold text-sm text-zinc-900">
                         {prod.title}
                       </span>
-                      <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-medium uppercase text-stone-600">
+                      <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium uppercase text-zinc-600">
                         {prod.fulfillmentType}
                       </span>
                       {prod.status !== 'active' ? (
@@ -1981,9 +1981,9 @@ export function ProductsModule({
                         </span>
                       ) : null}
                     </div>
-                    <p className="truncate text-xs text-stone-500">{prod.subtitle}</p>
-                    <div className="mt-1 flex items-center gap-3 text-xs text-stone-600 tabular-nums">
-                      <span className="font-semibold text-stone-900">
+                    <p className="truncate text-xs text-zinc-500">{prod.subtitle}</p>
+                    <div className="mt-1 flex items-center gap-3 text-xs text-zinc-600 tabular-nums">
+                      <span className="font-semibold text-zinc-900">
                         {formatMoneyCents(prod.priceCents, store.currency)}
                       </span>
                       <span>Stock: {prod.stockQty}</span>
@@ -1995,7 +1995,7 @@ export function ProductsModule({
                   <button
                     type="button"
                     onClick={() => openEditForm(prod)}
-                    className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                    className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                     title="Edit product"
                     aria-label={`Edit ${prod.title}`}
                   >
@@ -2004,7 +2004,7 @@ export function ProductsModule({
                   <button
                     type="button"
                     onClick={() => void handleDeleteProduct(prod.id)}
-                    className="rounded-lg p-2 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    className="rounded-lg p-2 text-zinc-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                     title={prod.status === 'archived' ? 'Product is archived' : 'Archive product (restore anytime)'}
                     aria-label={`Archive ${prod.title}`}
                     disabled={prod.status === 'archived'}
@@ -2016,7 +2016,7 @@ export function ProductsModule({
                       <button
                         type="button"
                         onClick={() => void handleRestoreProduct(prod.id)}
-                        className="rounded-lg p-2 text-stone-500 hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
+                        className="rounded-lg p-2 text-zinc-500 hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
                         title="Restore to active"
                         aria-label={`Restore ${prod.title}`}
                       >
@@ -2044,24 +2044,24 @@ export function ProductsModule({
         <div className="space-y-4">
           <form
             onSubmit={handleCreateCollection}
-            className="flex flex-wrap gap-2 rounded-2xl border border-stone-200 bg-white p-4"
+            className="flex flex-wrap gap-2 rounded-lg border border-zinc-200 bg-white p-4"
           >
             <input
               required
               value={colTitle}
               onChange={(e) => setColTitle(e.target.value)}
               placeholder="Collection title (e.g. Winter Capsule)"
-              className="flex-1 min-w-[180px] rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 px-3 py-2 text-xs"
             />
             <input
               value={colDesc}
               onChange={(e) => setColDesc(e.target.value)}
               placeholder="Short collection description"
-              className="flex-1 min-w-[220px] rounded-lg border border-stone-300 px-3 py-2 text-xs"
+              className="flex-1 min-w-[220px] rounded-lg border border-zinc-300 px-3 py-2 text-xs"
             />
             <button
               type="submit"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Create Collection
             </button>
@@ -2077,7 +2077,7 @@ export function ProductsModule({
                 return (
                   <div
                     key={c.id}
-                    className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3"
+                    className="rounded-lg border border-zinc-200 bg-white p-4 space-y-3"
                   >
                     {isEditing ? (
                       <form onSubmit={(e) => void handleSaveCollection(e, c.id)} className="space-y-3">
@@ -2085,13 +2085,13 @@ export function ProductsModule({
                           required
                           value={editColTitle}
                           onChange={(e) => setEditColTitle(e.target.value)}
-                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium"
+                          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium"
                         />
                         <input
                           value={editColDesc}
                           onChange={(e) => setEditColDesc(e.target.value)}
                           placeholder="Description"
-                          className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-zinc-300 px-3 py-1.5 text-xs"
                         />
                         <label className="flex items-center gap-2 text-xs font-medium">
                           <input
@@ -2101,17 +2101,17 @@ export function ProductsModule({
                           />
                           <span>Published on Storefront</span>
                         </label>
-                        <div className="space-y-1.5 rounded-xl border border-stone-100 bg-stone-50 p-2.5 max-h-40 overflow-y-auto">
-                          <div className="text-[11px] font-semibold text-stone-600">
+                        <div className="space-y-1.5 rounded-xl border border-zinc-100 bg-zinc-50 p-2.5 max-h-40 overflow-y-auto">
+                          <div className="text-[11px] font-semibold text-zinc-600">
                             Assign Products ({editColProductIds.length})
                           </div>
                           {products.length === 0 ? (
-                            <p className="text-[11px] text-stone-500">Add products first to assign them.</p>
+                            <p className="text-[11px] text-zinc-500">Add products first to assign them.</p>
                           ) : (
                             products.map((prod) => {
                               const checked = editColProductIds.includes(prod.id);
                               return (
-                                <label key={prod.id} className="flex items-center gap-2 text-xs text-stone-700">
+                                <label key={prod.id} className="flex items-center gap-2 text-xs text-zinc-700">
                                   <input
                                     type="checkbox"
                                     checked={checked}
@@ -2133,14 +2133,14 @@ export function ProductsModule({
                           <button
                             type="button"
                             onClick={() => setEditingColId(null)}
-                            className="rounded-lg border border-stone-200 px-3 py-1 text-xs"
+                            className="rounded-lg border border-zinc-200 px-3 py-1 text-xs"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
                             disabled={savingCol}
-                            className="rounded-lg bg-stone-900 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                            className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
                           >
                             {savingCol ? 'Saving...' : 'Save'}
                           </button>
@@ -2150,8 +2150,8 @@ export function ProductsModule({
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-sm text-stone-900">{c.title}</span>
-                            <span className="rounded bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600">
+                            <span className="font-semibold text-sm text-zinc-900">{c.title}</span>
+                            <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                               {assignedCount} {assignedCount === 1 ? 'product' : 'products'}
                             </span>
                             {c.isPublished === false ? (
@@ -2160,13 +2160,13 @@ export function ProductsModule({
                               </span>
                             ) : null}
                           </div>
-                          <div className="text-xs text-stone-500 mt-0.5">{c.description}</div>
+                          <div className="text-xs text-zinc-500 mt-0.5">{c.description}</div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => openEditCollection(c)}
-                            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
                             aria-label={`Edit collection ${c.title}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -2174,7 +2174,7 @@ export function ProductsModule({
                           <button
                             type="button"
                             onClick={() => void handleDeleteCollection(c.id)}
-                            className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            className="rounded-lg p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                             aria-label={`Delete collection ${c.title}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -2236,17 +2236,17 @@ export function CustomersLeadsModule({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-stone-900">Customers & Inbound Leads</h2>
-          <p className="text-xs text-stone-500">
+          <h2 className="text-xl font-semibold text-zinc-900">Customers & Inbound Leads</h2>
+          <p className="text-xs text-zinc-500">
             Track returning buyers and respond to Contact / Lead submissions captured on your storefront.
           </p>
         </div>
-        <div className="flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-medium">
+        <div className="flex rounded-xl border border-zinc-200 bg-white p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => setTab('leads')}
             className={`rounded-lg px-3 py-1.5 cursor-pointer ${
-              tab === 'leads' ? 'bg-stone-900 text-white' : 'text-stone-600'
+              tab === 'leads' ? 'bg-ink text-white' : 'text-zinc-600'
             }`}
           >
             Lead Inquiries ({leads.length})
@@ -2255,7 +2255,7 @@ export function CustomersLeadsModule({
             type="button"
             onClick={() => setTab('customers')}
             className={`rounded-lg px-3 py-1.5 cursor-pointer ${
-              tab === 'customers' ? 'bg-stone-900 text-white' : 'text-stone-600'
+              tab === 'customers' ? 'bg-ink text-white' : 'text-zinc-600'
             }`}
           >
             Customers ({customers.length})
@@ -2286,11 +2286,11 @@ export function CustomersLeadsModule({
             <EmptyBox text="No contact form inquiries received yet." />
           ) : (
             leads.map((lead) => (
-              <div key={lead.id} className="rounded-2xl border border-stone-200 bg-white p-5 space-y-2.5">
+              <div key={lead.id} className="rounded-lg border border-zinc-200 bg-white p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-semibold text-sm text-stone-900">{lead.subject}</div>
-                    <div className="text-xs text-stone-500">
+                    <div className="font-semibold text-sm text-zinc-900">{lead.subject}</div>
+                    <div className="text-xs text-zinc-500">
                       {lead.name} • {lead.email} {lead.phone ? `• ${lead.phone}` : ''} • Source: {lead.sourcePage}
                     </div>
                   </div>
@@ -2303,8 +2303,8 @@ export function CustomersLeadsModule({
                         onClick={() => void updateLead(lead.id, st)}
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium capitalize disabled:opacity-50 cursor-pointer ${
                           lead.status === st
-                            ? 'border-stone-900 bg-stone-900 text-white'
-                            : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                            ? 'border-ink bg-ink text-white'
+                            : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50'
                         }`}
                       >
                         {st}
@@ -2312,16 +2312,16 @@ export function CustomersLeadsModule({
                     ))}
                   </div>
                 </div>
-                <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-700">{lead.message}</p>
+                <p className="rounded-xl bg-zinc-50 p-3 text-xs text-zinc-700">{lead.message}</p>
               </div>
             ))
           )}
           {leadsLoadMore ? <LoadMoreButton handle={leadsLoadMore} label="leads" /> : null}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
           <table className="w-full min-w-[540px] text-left text-xs">
-            <thead className="border-b border-stone-200 bg-stone-50 text-stone-500">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-zinc-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Customer</th>
                 <th className="px-4 py-3 font-medium">Orders</th>
@@ -2329,18 +2329,18 @@ export function CustomersLeadsModule({
                 <th className="px-4 py-3 font-medium">Last Order</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody className="divide-y divide-zinc-100">
               {customers.map((c) => (
                 <tr key={c.id}>
                   <td className="px-4 py-3">
-                    <div className="font-semibold text-stone-900">{c.fullName}</div>
-                    <div className="text-stone-500">{c.email}</div>
+                    <div className="font-semibold text-zinc-900">{c.fullName}</div>
+                    <div className="text-zinc-500">{c.email}</div>
                   </td>
                   <td className="px-4 py-3 tabular-nums">{c.ordersCount}</td>
                   <td className="px-4 py-3 font-semibold tabular-nums">
                     {formatMoneyCents(c.lifetimeSpendCents, store.currency)}
                   </td>
-                  <td className="px-4 py-3 text-stone-500">
+                  <td className="px-4 py-3 text-zinc-500">
                     {c.lastOrderAt ? new Date(c.lastOrderAt).toLocaleDateString() : '—'}
                   </td>
                 </tr>
@@ -2499,8 +2499,8 @@ export function DiscountsModule({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-stone-900">Discounts &amp; Promo Codes</h2>
-        <p className="text-xs text-stone-500">
+        <h2 className="text-xl font-semibold text-zinc-900">Discounts &amp; Promo Codes</h2>
+        <p className="text-xs text-zinc-500">
           Verified codes apply server-side at checkout per store. Add a usage limit or expiry so
           promos retire themselves.
         </p>
@@ -2513,7 +2513,7 @@ export function DiscountsModule({
 
       <form
         onSubmit={handleCreate}
-        className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5"
+        className="space-y-3 rounded-lg border border-zinc-200 bg-white p-5"
       >
         <div className="grid gap-3 sm:grid-cols-5">
           <input
@@ -2522,13 +2522,13 @@ export function DiscountsModule({
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="CODE (e.g. SAVE20)"
             aria-label="Discount code"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs font-mono uppercase"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs font-mono uppercase"
           />
           <select
             value={type}
             onChange={(e) => setType(e.target.value as 'percentage' | 'fixed')}
             aria-label="Discount type"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
           >
             <option value="percentage">Percentage (%)</option>
             <option value="fixed">Fixed Amount ({store.currency})</option>
@@ -2542,7 +2542,7 @@ export function DiscountsModule({
             onChange={(e) => setValue(e.target.value)}
             placeholder={type === 'percentage' ? '15 (max 100)' : '10.00'}
             aria-label="Discount value"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs tabular-nums"
           />
           <input
             type="number"
@@ -2550,7 +2550,7 @@ export function DiscountsModule({
             onChange={(e) => setMinOrderDollars(e.target.value)}
             placeholder={`Min order (${store.currency})`}
             aria-label="Minimum order amount"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs tabular-nums"
           />
           <input
             type="number"
@@ -2559,7 +2559,7 @@ export function DiscountsModule({
             placeholder="Usage limit (optional)"
             aria-label="Usage limit"
             title="Leave empty for unlimited redemptions"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs tabular-nums"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs tabular-nums"
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -2569,21 +2569,21 @@ export function DiscountsModule({
             onChange={(e) => setExpiresAt(e.target.value)}
             aria-label="Expiry date and time (optional)"
             title="Leave empty for no expiry"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs text-stone-700"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs text-zinc-700"
           />
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Internal note (e.g. Weekend flash promo)"
             aria-label="Discount description"
-            className="rounded-lg border border-stone-300 px-3 py-2 text-xs"
+            className="rounded-lg border border-zinc-300 px-3 py-2 text-xs"
           />
         </div>
         <div className="flex items-center justify-end">
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
             <Tag className="h-3.5 w-3.5" />
             <span>{busy ? 'Creating...' : 'Create Code'}</span>
@@ -2601,14 +2601,14 @@ export function DiscountsModule({
             return (
               <div
                 key={d.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-4"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 bg-white p-4"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-stone-900 px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
+                    <span className="rounded bg-ink px-2.5 py-0.5 font-mono text-xs font-semibold text-white">
                       {d.code}
                     </span>
-                    <span className="text-xs font-medium text-stone-700">
+                    <span className="text-xs font-medium text-zinc-700">
                       {d.type === 'percentage'
                         ? `${d.value}% OFF`
                         : `${formatMoneyCents(d.value, store.currency)} OFF`}
@@ -2617,11 +2617,11 @@ export function DiscountsModule({
                       {status.label}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Min order {formatMoneyCents(d.minOrderCents, store.currency)} · Used {d.usedCount}
                     {d.maxUses !== null ? ` of ${d.maxUses}` : '×'} · Expires {formatExpiry(d.expiresAt)}
                   </p>
-                  {d.description ? <p className="mt-0.5 text-xs text-stone-400">{d.description}</p> : null}
+                  {d.description ? <p className="mt-0.5 text-xs text-zinc-400">{d.description}</p> : null}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -2677,7 +2677,7 @@ export function DiscountsModule({
                         setBusyId(null);
                       }
                     }}
-                    className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
+                    className="rounded-lg p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -2742,8 +2742,8 @@ export function MarketsShippingModule({
   return (
     <div className="space-y-5 max-w-2xl">
       <div>
-        <h2 className="text-xl font-semibold text-stone-900">Markets, Shipping & Tax</h2>
-        <p className="text-xs text-stone-500">
+        <h2 className="text-xl font-semibold text-zinc-900">Markets, Shipping & Tax</h2>
+        <p className="text-xs text-zinc-500">
           Authoritative shipping thresholds and tax basis points calculated during multi-store checkout.
         </p>
       </div>
@@ -2753,14 +2753,14 @@ export function MarketsShippingModule({
         </div>
       ) : null}
 
-      <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+      <form onSubmit={handleSave} className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-1 text-xs font-medium">
             <span>Profile Name</span>
             <input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
@@ -2768,13 +2768,13 @@ export function MarketsShippingModule({
             <input
               value={form.region}
               onChange={(e) => setForm({ ...form, region: e.target.value })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
             <span className="flex items-center justify-between">
               <span>Flat Shipping Rate (cents)</span>
-              <span className="font-mono text-[11px] text-stone-500">
+              <span className="font-mono text-[11px] text-zinc-500">
                 = {formatMoneyCents(form.flatRateCents, store.currency)}
               </span>
             </span>
@@ -2783,13 +2783,13 @@ export function MarketsShippingModule({
               min={0}
               value={form.flatRateCents}
               onChange={(e) => setForm({ ...form, flatRateCents: Math.max(0, Number(e.target.value) || 0) })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
             <span className="flex items-center justify-between">
               <span>Free Shipping Threshold (cents)</span>
-              <span className="font-mono text-[11px] text-stone-500">
+              <span className="font-mono text-[11px] text-zinc-500">
                 {form.freeShippingThresholdCents ? `= ${formatMoneyCents(form.freeShippingThresholdCents, store.currency)}` : 'Disabled'}
               </span>
             </span>
@@ -2804,7 +2804,7 @@ export function MarketsShippingModule({
                   freeShippingThresholdCents: val > 0 ? val : null,
                 });
               }}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
@@ -2812,13 +2812,13 @@ export function MarketsShippingModule({
             <input
               value={form.estimatedDays}
               onChange={(e) => setForm({ ...form, estimatedDays: e.target.value })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
             />
           </label>
           <label className="space-y-1 text-xs font-medium">
             <span className="flex items-center justify-between">
               <span>Tax Rate (bps, 100 = 1%)</span>
-              <span className="font-mono text-[11px] text-stone-500">
+              <span className="font-mono text-[11px] text-zinc-500">
                 = {formatTaxBpsPercent(form.taxRateBps)}
               </span>
             </span>
@@ -2828,7 +2828,7 @@ export function MarketsShippingModule({
               max={5000}
               value={form.taxRateBps}
               onChange={(e) => setForm({ ...form, taxRateBps: Math.max(0, Math.min(5000, Number(e.target.value) || 0)) })}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm tabular-nums"
             />
           </label>
         </div>
@@ -2870,7 +2870,7 @@ export function MarketsShippingModule({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
           >
             <Truck className="h-3.5 w-3.5" />
             <span>{saving ? 'Saving...' : 'Save Shipping Settings'}</span>
@@ -2883,7 +2883,7 @@ export function MarketsShippingModule({
 
 function EmptyBox({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center text-xs text-stone-500">
+    <div className="rounded-lg border border-dashed border-zinc-300 bg-white p-10 text-center text-xs text-zinc-500">
       {text}
     </div>
   );

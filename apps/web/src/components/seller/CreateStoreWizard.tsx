@@ -204,13 +204,13 @@ export function CreateStoreWizard({
         aria-modal="true"
         aria-labelledby="create-store-wizard-title"
       >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               Step {step} of 3
             </p>
-            <h2 id="create-store-wizard-title" className="text-lg font-semibold text-stone-900">
+            <h2 id="create-store-wizard-title" className="text-lg font-semibold text-zinc-900">
               {step === 1
                 ? 'Launch New Storefront'
                 : step === 2
@@ -222,7 +222,7 @@ export function CreateStoreWizard({
             type="button"
             onClick={requestClose}
             aria-label="Close store wizard"
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 cursor-pointer"
+            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -232,7 +232,7 @@ export function CreateStoreWizard({
           {step === 1 ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-1 text-xs font-medium">
-                <span className="text-stone-700">Store Name *</span>
+                <span className="text-zinc-700">Store Name *</span>
                 <input
                   required
                   value={name}
@@ -241,14 +241,14 @@ export function CreateStoreWizard({
                     if (!slugTouched) setSlug(slugifyText(e.target.value));
                   }}
                   placeholder="e.g. Kyoto Ceramic Atelier"
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-ink"
                 />
               </label>
 
               <label className="space-y-1 text-xs font-medium">
-                <span className="text-stone-700">Storefront URL Slug *</span>
-                <div className="flex items-center rounded-xl border border-stone-300 px-3 py-2.5 text-sm">
-                  <span className="text-stone-500 mr-1">/store/</span>
+                <span className="text-zinc-700">Storefront URL Slug *</span>
+                <div className="flex items-center rounded-lg border border-zinc-300 px-3 py-2.5 text-sm">
+                  <span className="text-zinc-500 mr-1">/store/</span>
                   <input
                     required
                     value={slug}
@@ -263,21 +263,21 @@ export function CreateStoreWizard({
               </label>
 
               <label className="space-y-1 text-xs font-medium">
-                <span className="text-stone-700">Brand Tagline</span>
+                <span className="text-zinc-700">Brand Tagline</span>
                 <input
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
                   placeholder="Wheel-thrown stoneware & calm table objects"
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-ink"
                 />
               </label>
 
               <label className="space-y-1 text-xs font-medium">
-                <span className="text-stone-700">Primary Currency</span>
+                <span className="text-zinc-700">Primary Currency</span>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none"
                 >
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
@@ -286,13 +286,13 @@ export function CreateStoreWizard({
               </label>
 
               <label className="space-y-1 text-xs font-medium sm:col-span-2">
-                <span className="text-stone-700">Store Description</span>
+                <span className="text-zinc-700">Store Description</span>
                 <textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Tell buyers what makes your products, digital assets, or services unique..."
-                  className="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm outline-none focus:border-stone-900"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-ink"
                 />
               </label>
             </div>
@@ -308,16 +308,16 @@ export function CreateStoreWizard({
                       key={cat.id}
                       type="button"
                       onClick={() => handleCategoryChange(cat.id)}
-                      className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                      className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-stone-900 bg-stone-900 text-white'
-                          : 'border-stone-200 hover:border-stone-400'
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-zinc-200 hover:border-zinc-400'
                       }`}
                     >
                       <div className="text-xs font-semibold">{cat.name}</div>
                       <div
                         className={`mt-1 text-[11px] line-clamp-2 ${
-                          selected ? 'text-white/75' : 'text-stone-500'
+                          selected ? 'text-white/75' : 'text-zinc-500'
                         }`}
                       >
                         {cat.description}
@@ -327,8 +327,8 @@ export function CreateStoreWizard({
                 })}
               </div>
 
-              <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2">
-                <div className="text-xs font-semibold text-stone-700">
+              <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 space-y-2">
+                <div className="text-xs font-semibold text-zinc-700">
                   Subcategory inside {selectedCategory.name}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -343,8 +343,8 @@ export function CreateStoreWizard({
                       }}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                         subcategoryId === sub.id
-                          ? 'border-stone-900 bg-stone-900 text-white'
-                          : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-100'
+                          ? 'border-ink bg-ink text-white'
+                          : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
                       }`}
                     >
                       {sub.name}
@@ -371,11 +371,11 @@ export function CreateStoreWizard({
                         setTemplateId(tpl.id);
                       }
                     }}
-                    className={`group overflow-hidden rounded-2xl border text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
-                      active ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200 hover:border-stone-400'
+                    className={`group overflow-hidden rounded-lg border text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-xl cursor-pointer ${
+                      active ? 'border-ink ring-2 ring-ink' : 'border-zinc-200 hover:border-zinc-400'
                     }`}
                   >
-                    <div className="relative aspect-[16/9] overflow-hidden bg-stone-100">
+                    <div className="relative aspect-[16/9] overflow-hidden bg-zinc-100">
                       <TemplatePreviewCard
                         template={tpl}
                         className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]"
@@ -386,7 +386,7 @@ export function CreateStoreWizard({
                           e.stopPropagation();
                           setPreviewedTpl(tpl);
                         }}
-                        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-900 shadow-sm backdrop-blur transition-all duration-200 hover:bg-white group-hover:shadow-md cursor-pointer"
+                        className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-zinc-900 shadow-sm backdrop-blur transition-all duration-200 hover:bg-white group-hover:shadow-md cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         Preview
@@ -394,10 +394,10 @@ export function CreateStoreWizard({
                     </div>
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm text-stone-900">{tpl.name}</span>
-                        <span className="text-[11px] font-medium text-stone-500">{tpl.badge}</span>
+                        <span className="font-semibold text-sm text-zinc-900">{tpl.name}</span>
+                        <span className="text-[11px] font-medium text-zinc-500">{tpl.badge}</span>
                       </div>
-                      <p className="text-xs text-stone-600 line-clamp-2">{tpl.description}</p>
+                      <p className="text-xs text-zinc-600 line-clamp-2">{tpl.description}</p>
                       <div className="flex items-center gap-1.5 pt-1">
                         <span
                           className="h-4 w-4 rounded border border-black/10"
@@ -411,7 +411,7 @@ export function CreateStoreWizard({
                           className="h-4 w-4 rounded border border-black/10"
                           style={{ backgroundColor: tpl.theme.palette.background }}
                         />
-                        <span className="ml-auto text-[11px] text-stone-500">
+                        <span className="ml-auto text-[11px] text-zinc-500">
                           {tpl.theme.typography.displayFont}
                         </span>
                       </div>
@@ -425,11 +425,11 @@ export function CreateStoreWizard({
           {error ? <p className="mt-4 text-xs font-medium text-rose-600">{error}</p> : null}
         </div>
 
-        <div className="flex items-center justify-between border-t border-stone-200 bg-stone-50 px-6 py-4">
+        <div className="flex items-center justify-between border-t border-zinc-200 bg-zinc-50 px-6 py-4">
           <button
             type="button"
             onClick={() => (step > 1 ? setStep((s) => (s - 1) as 1 | 2 | 3) : requestClose())}
-            className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
+            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
           >
             {step > 1 ? 'Back' : 'Cancel'}
           </button>
@@ -449,7 +449,7 @@ export function CreateStoreWizard({
                 setError(null);
                 setStep((s) => (s + 1) as 1 | 2 | 3);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-ink-strong cursor-pointer"
             >
               <span>Continue</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -459,7 +459,7 @@ export function CreateStoreWizard({
               type="button"
               disabled={submitting}
               onClick={() => void handleFinish()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-stone-950 px-5 py-2 text-xs font-semibold text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               <span>{submitting ? 'Creating Storefront...' : 'Create Store & Publish'}</span>

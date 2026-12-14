@@ -74,16 +74,16 @@ function EditorPageInner() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-stone-50 p-6 text-center space-y-4">
-        <h1 className="text-xl font-semibold text-stone-900">Visual Website Editor</h1>
-        <p className="max-w-md text-sm text-stone-600">{error}</p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 text-center space-y-4">
+        <h1 className="text-xl font-semibold text-zinc-900">Visual Website Editor</h1>
+        <p className="max-w-md text-sm text-zinc-600">{error}</p>
         <div className="flex gap-3">
-          <a href="/seller" className="rounded-xl bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white">
+          <a href="/seller" className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white">
             Open Seller Studio
           </a>
           <a
             href="/seller/editor?demo=1"
-            className="rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-semibold text-stone-800"
+            className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-xs font-semibold text-zinc-800"
           >
             Preview Demo Editor
           </a>
@@ -94,7 +94,7 @@ function EditorPageInner() {
 
   if (!store || !ast) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-100 text-xs text-stone-500">
+      <div className="flex min-h-screen items-center justify-center bg-zinc-100 text-xs text-zinc-500">
         Loading EasyShop Storefront Studio...
       </div>
     );
@@ -117,7 +117,7 @@ export default function VisualEditorPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-stone-100 text-xs text-stone-500">
+        <div className="flex min-h-screen items-center justify-center bg-zinc-100 text-xs text-zinc-500">
           Initializing Visual Editor...
         </div>
       }
