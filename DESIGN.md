@@ -57,9 +57,9 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 - Section headings: commerce-standard left title + hairline + right "view all" link. NO section
   index numerals (01/02/…) — editorial-magazine pattern, removed 12-15.
 - Footer: dark ink band with announcement strip + 4 link columns (reference template).
-- Buttons (components/ui.tsx): primary = ink; secondary = teal; outline/ghost = neutral; focus
-  ring = teal 2px offset. No gradients, no glow.
-- Inputs/selects: `rounded-lg border-zinc-300`, focus `border-ink` + soft ink ring; teal ring on
+- Buttons (components/ui.tsx): primary = ink; secondary = accent; outline/ghost = neutral; focus
+  ring = accent 2px offset. No gradients, no glow.
+- Inputs/selects: `rounded-lg border-zinc-300`, focus `border-ink` + soft ink ring; accent ring on
   header search.
 - Dark bands (e.g. stores directory header): flat `bg-ink` + serif heading, no gradient.
 - Badges: neutral slate/amber/emerald/red only.
@@ -67,7 +67,7 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 ### 2.4 Motion & states
 
 - 150–300ms ease transitions only; entrance animations ≤ 0.5s, 10–24px travel.
-- Every interactive element: hover, focus-visible (teal outline), disabled, loading states.
+- Every interactive element: hover, focus-visible (accent outline), disabled, loading states.
 - Empty states get a concrete illustration (see `EmptyStateIllustration`) or concrete next-step
   copy — never "No data".
 
@@ -79,7 +79,7 @@ Builds on motion v2 (`<Reveal>`, `.btn-motion`, storefront `sb-*`) — do not du
 | --- | --- | --- |
 | `.pop-in` | 0.3s scale pop when a value changes | Cart badge (`key={count}` re-trigger) |
 | Header scroll shadow | `shadow-[0_6px_20px_-12px]` + border after 8px scroll | `site-header.tsx` |
-| Category tile hover cue | Icon `group-hover:scale-110` + teal underline draws from center | Category grids |
+| Category tile hover cue | Icon `group-hover:scale-110` + accent underline draws from center | Category grids |
 | CTA arrow slide | `group-hover:translate-x-1` ArrowRight on primary links | Hero + seller band |
 | `AuthSplitLayout` | Editorial ink panel (serif headline, value bullets, trust chips, seller quote) beside the form column; staggered bullets via `<Reveal index>`; no gradients, no glass | `/register`, `/login` |
 

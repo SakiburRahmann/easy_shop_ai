@@ -157,7 +157,7 @@ function DirectoryInner() {
           className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-accent/25 blur-3xl"
         />
         <div className="relative max-w-2xl">
-          <p className="text-xs font-medium text-teal-300">
+          <p className="text-xs font-medium text-accent-border">
             Independent storefronts · Curated marketplace directory
           </p>
           <h1 className="mt-2 font-display text-[30px] leading-tight font-semibold tracking-tight text-balance sm:text-4xl">

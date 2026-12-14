@@ -1752,7 +1752,7 @@ export function AgenticAiModule({
                 type="checkbox"
                 checked={config.enabled}
                 onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
-                className="accent-teal-700"
+                className="accent-accent"
               />
               <span>Enabled</span>
             </label>
@@ -1808,7 +1808,7 @@ export function AgenticAiModule({
                         capabilities: { ...config.capabilities, [cap]: e.target.checked },
                       })
                     }
-                    className="accent-teal-700"
+                    className="accent-accent"
                   />
                   <span>{label}</span>
                 </label>
