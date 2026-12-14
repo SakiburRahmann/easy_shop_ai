@@ -91,13 +91,6 @@ function SiteFooter() {
   ];
   return (
     <footer className="bg-ink text-zinc-300">
-      {/* Announcement strip (reference template's top bar, mirrored in the
-          footer for the storefront feel). Honest copy only. */}
-      <div className="border-b border-white/10">
-        <div className="mx-auto max-w-7xl px-4 py-2.5 text-center text-xs font-medium tracking-wide text-zinc-400 sm:px-6">
-          Free shipping for standard orders over $100 · Independent brands · AI-guided merchandising
-        </div>
-      </div>
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">

@@ -2793,3 +2793,33 @@ supporting line), and the shared primitive now carries it.
 Next phases (still queued): seller dashboard shell, header announcement top bar (site-header.tsx —
 node-verified tooling only, byte-dropping reads on that file), PDP/cart deeper polish, storefront
 theme presets alignment to the reference pack.
+
+## 2026-12-15 ~02:30Z — GLM_3: storefront chrome v2 (owner: "entirely new polished UI, like shopify and amazon")
+
+The owner's newest directive (12-15, message eeeef944) explicitly rejects incremental polish of the
+existing skeleton: "we need entirely new polished UI. like shopify and amazon". This cycle starts
+the rebuild with the piece every page shares — the chrome — as NEW structure, not a reskin:
+
+- site-header.tsx rebuilt as chrome v2, Amazon pattern:
+  1) ink utility bar (scrolls away): honest announcement + Wishlist / Sell on EasyShop AI / Get
+     the app (md+);
+  2) sticky main row (h-16 unchanged, so page top-20 offsets still hold): logo | DOMINANT center
+     search (h-11 input + attached ink submit button — the Amazon search bar anatomy) | Shop Guide
+     · notifications · cart (icon + label) · account/auth;
+  3) category strip (scrolls away): Marketplace · Stores · Themes · Compare · Get App | Wishlist,
+     dense 40px rows, accent motion underline on active;
+  4) mobile drawer unchanged in behavior (search combobox + all links), drawer chips restyled to
+     the same tokens.
+- The search combobox contract is carried over UNCHANGED from v1 (ARIA listbox, stale-selection
+  guard, one panel per field, blur-close, 210ms debounce) — behavior parity, new presentation.
+- marketplace-shell footer: the announcement strip was removed — it was the reference top bar
+  mirrored into the footer while the real top bar didn't exist; the utility bar now owns that
+  copy at the reference's actual position.
+- NAV_LINKS gains /themes (page existed, was only reachable via footer).
+- Budgets: /search first-load JS +92 bytes from the shared-chunk growth (new chrome markup);
+  bundle-budgets.json /search raised ONCE 965000 -> 968000 with this justification (gate rule).
+- Gates: tsc 0, eslint 0, web 309/309, api 302/302, next build PASS, RFC-005 PASS, RFC-004 all 30
+  routes OK, visual: desktop (utility bar + dominant search + strip), mobile drawer, home.
+
+NEXT (queue for the next cycles, same directive): catalog results header ("1-24 of N results"
+Amazon pattern), PDP rebuild to the reference anatomy, cart table-like rebuild, checkout polish.
