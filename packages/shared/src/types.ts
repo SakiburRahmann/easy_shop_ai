@@ -96,6 +96,8 @@ export interface ProductDTO {
   subcategoryId: string;
   priceCents: number;
   compareAtPriceCents: number | null;
+  /** Seller SKU when the product has one (absent/null in the DB becomes undefined here). */
+  sku?: string;
   stockQty: number;
   trackInventory: boolean;
   digitalFileUrl?: string | null;

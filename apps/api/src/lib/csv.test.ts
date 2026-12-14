@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, serializeCsv, serializeCsvField, stripBom } from './csv.js';
+import { parseCsv, serializeCsv, serializeCsvField, stripCsvFormulaGuard, stripBom } from './csv.js';
 
 test('parseCsv: quoted fields keep commas, escaped quotes and newlines', () => {
   const csv = 'a,"b,c","say ""hi""","line\nbreak"';
@@ -52,4 +52,39 @@ test('serializeCsv -> parseCsv round-trips arbitrary rows', () => {
   ];
   const round = parseCsv(serializeCsv(rows));
   assert.deepEqual(round, rows);
+});
+
+test('serializeCsvField: neutralizes spreadsheet formula injection (CWE-1236)', () => {
+  // Every OWASP dangerous lead character gets the spreadsheet text marker.
+  assert.equal(serializeCsvField('=1+1'), "'=1+1");
+  assert.equal(serializeCsvField('+1'), "'+1");
+  assert.equal(serializeCsvField('-50% off'), "'-50% off");
+  assert.equal(serializeCsvField('@SUM(A1)'), "'@SUM(A1)");
+  assert.equal(serializeCsvField('=cmd|\'/c calc\'!A0'), "'=cmd|'/c calc'!A0");
+  assert.equal(serializeCsvField('\t=2+2'), "'\t=2+2");
+  // Quoting still applies on top of the guard for special chars.
+  assert.equal(serializeCsvField('=a,b'), '"\'=a,b"');
+  // Safe values are untouched.
+  assert.equal(serializeCsvField('plain'), 'plain');
+  assert.equal(serializeCsvField('50% off'), '50% off');
+  assert.equal(serializeCsvField(''), '');
+  assert.equal(serializeCsvField("'"), "'");
+});
+
+test('stripCsvFormulaGuard: removes exactly one guard prefix, keeps literal data', () => {
+  assert.equal(stripCsvFormulaGuard("'=1+1"), '=1+1');
+  assert.equal(stripCsvFormulaGuard("'-50% off"), '-50% off');
+  // Quote NOT followed by a dangerous char is literal data, kept verbatim.
+  assert.equal(stripCsvFormulaGuard("'plain"), "'plain");
+  assert.equal(stripCsvFormulaGuard("'quoted text"), "'quoted text");
+  // Edge cases: bare quote, quote in the middle, empty string.
+  assert.equal(stripCsvFormulaGuard("'"), "'");
+  assert.equal(stripCsvFormulaGuard("x'y"), "x'y");
+  assert.equal(stripCsvFormulaGuard(''), '');
+});
+
+test('guard + strip round-trip: formula-lookalike values survive write and read', () => {
+  const rows = [['=cmd', '+1', '-50% off', '@SUM(A1)', 'plain', '', "'literal"]];
+  const guarded = parseCsv(serializeCsv(rows)).map((r) => r.map(stripCsvFormulaGuard));
+  assert.deepEqual(guarded, rows);
 });

@@ -77,6 +77,7 @@ export function mapProductRow(
     subcategoryId: String(row.subcategory_id),
     priceCents: Number(row.price_cents ?? 0),
     compareAtPriceCents: row.compare_at_price_cents != null ? Number(row.compare_at_price_cents) : null,
+    sku: row.sku != null && String(row.sku).trim() !== '' ? String(row.sku) : undefined,
     stockQty: Number(row.stock_qty ?? 0),
     trackInventory: Boolean(row.track_inventory ?? true),
     digitalFileUrl: row.digital_file_url ?? null,
