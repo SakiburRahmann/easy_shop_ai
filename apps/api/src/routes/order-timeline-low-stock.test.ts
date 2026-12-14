@@ -10,10 +10,10 @@ const TEST_ENV = {
 
 type FetchLike = (input: unknown, init?: unknown) => Promise<Response>;
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...extraHeaders },
   });
 }
 
@@ -111,6 +111,48 @@ test('GET /seller/stores/:storeId/low-stock returns emptiest tracked products fi
   assert.equal(first.sku, 'SKU-2');
   assert.equal(first.image, 'https://cdn.example.test/img.jpg');
   assert.ok(!('description' in first), 'dashboard widget projection must stay lean');
+});
+
+test('GET /seller/stores/:storeId/low-stock meta.count is the whole-store count when rows are capped', async (t) => {
+  // PR-review P2 on #369: the store has 63 low-stock products but the page
+  // cap is 2. The badge must show 63 (exact PostgREST count from the
+  // content-range header), not 2 (the capped page length) — a capped badge
+  // silently understates the restock backlog exactly when it is largest.
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      const u = new URL(url);
+      const p = u.pathname;
+      if (p.includes('/auth/v1/user')) return jsonResponse(AUTH_USER);
+      if (p.includes('/rest/v1/profiles')) return jsonResponse(PROFILE_ROW);
+      if (p.includes('/rest/v1/stores')) return jsonResponse(STORE_ROW); // assertStoreOwner maybeSingle
+      if (p.includes('/rest/v1/products')) {
+        // PostgREST answers a {count: 'exact'} page with the total in content-range
+        return jsonResponse(
+          [lowStockRow(2, 0), lowStockRow(1, 3)],
+          200,
+          { 'content-range': '0-1/63' }
+        );
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  const res = await app.request(
+    `/api/v1/seller/stores/${STORE_ID}/low-stock?threshold=5&limit=2`,
+    { headers: { Authorization: `Bearer ${AUTH_TOKEN}` } },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const json = (await res.json()) as {
+    ok: boolean;
+    data: { products: unknown[]; meta: { threshold: number; count: number } };
+  };
+  assert.equal(json.ok, true);
+  assert.equal(json.data.products.length, 2, 'page stays capped at limit');
+  assert.equal(json.data.meta.count, 63, 'badge count reflects the whole store, not the page');
 });
 
 const ORDER_ID = '77777777-0000-4000-8000-000000000001';
