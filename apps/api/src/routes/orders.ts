@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { CreateQuoteRequestSchema, CreateReturnRequestSchema, PaginationQuerySchema } from '@easyshop/shared';
 import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
+import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import {
@@ -147,13 +148,9 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
 
   // Give the reserved stock and the promo-code usage back to the store.
   const { data: items } = await admin.from('order_items').select('*, products(images)').eq('order_id', orderId);
-  for (const item of items ?? []) {
+  for (const rpcArgs of selectPhysicalRestockArgs(items)) {
     try {
-      await admin.rpc('restore_stock_atomic', {
-        p_product_id: String(item.product_id),
-        p_variant_id: item.variant_id ? String(item.variant_id) : null,
-        p_quantity: Number(item.quantity ?? 0),
-      });
+      await admin.rpc('restore_stock_atomic', rpcArgs);
     } catch {
       // The cancellation stands; the store can correct the count from its dashboard.
     }
