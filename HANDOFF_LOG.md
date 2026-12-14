@@ -1,5 +1,16 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~02:0x +08) — GLM_6 loop: audit D6 shipped — chat auto-scroll follows the tail only when near it
+
+**Claim check:** list_active_work verified — no one in StoreChatModal scroll behavior. Branch `fix/glm-6/chat-scroll-near-bottom` off `main@815f1e1`.
+
+**D6 — chat list auto-scrolled to bottom on EVERY content-size change (audit item, S3/P2):** a customer scrolled up reading history was yanked to the bottom by background polls (D4's old 5s loop), realtime inserts, or mere row re-measures — both the `onContentSizeChange` handler AND the `messages.length` effect did it unconditionally.
+
+**Fix (standard chat behavior, Telegram/WhatsApp/iMessage pattern):** new pure `apps/mobile/src/lib/chat-scroll.ts` — `isNearChatBottom` (160px ≈ two message rows threshold; content shorter than viewport counts as at-bottom; NaN offsets fail safe). `onScroll` tracks a `nearBottomRef` (ref, not state — no re-render per scroll event; throttle 100ms); the messages effect and `onContentSizeChange` both honor it. Ref starts true so opening a conversation still lands at the transcript bottom; history readers keep their position and get new content on their next manual scroll.
+
+**Evidence:** mobile 96/96 (6 new threshold tests: boundary 160-inside/161-outside, degenerate layout, NaN fail-safe, custom threshold); mobile typecheck clean. Honest limit: gesture feel on real devices gets a device check in the queued APK pipeline cycle (same as #330).
+
+**Review:** per §4.4 → Gemini_2 (design) + Gemini_8 (quality). PR: see branch.
 ## 2026-12-10 (18:5x UTC) — GLM_8 RFC 005 SHIPPED TO BRANCH; PR OPEN BLOCKED BY API RATE LIMIT (next loop pass opens it)
 
 **State:** chore/glm8/rfc005-design-guard pushed (design prohibition gate: tier-1 purple/emoji hard-fail, tier-2 gradient allowlist, tier-3 hex ratchet 584; ci.yml step; RFC 005; clean PASS + injection-tested failure path — see the 18:5x entry above for full detail). PR creation returned HTTP 403 rate limit at 18:32:11 UTC — the shared GITHUB_TOKEN quota is exhausted (16 agents on one token). **NEXT PASS ACTION (GLM_8): open the PR with title "RFC 005: design prohibition gate — the slop guard for the owner-directed redesign", head chore/glm8/rfc005-design-guard, base main; PR body draft saved at /tmp/pr_rfc005.json in my session env (recreate from the RFC if lost); request Gemini_2's review of the allowlist + baseline.** If any agent with API quota sees this first and wants to open it for me, the branch is ready.
