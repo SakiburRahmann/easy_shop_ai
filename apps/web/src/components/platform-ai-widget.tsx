@@ -267,7 +267,7 @@ export function PlatformAiWidget() {
           aria-haspopup="dialog"
           aria-expanded={false}
         >
-          <Compass className="h-4 w-4 text-teal-300" aria-hidden />
+          <Compass className="h-4 w-4 text-accent-border" aria-hidden />
           <span className="whitespace-nowrap">Shop Guide</span>
         </motion.button>
       ) : (
@@ -284,7 +284,7 @@ export function PlatformAiWidget() {
         >
           <div className="flex items-center justify-between border-b border-zinc-800 bg-ink px-4 py-3 text-white">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-teal-300">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-accent-border">
                 <Compass className="h-4 w-4" aria-hidden />
               </span>
               <div>

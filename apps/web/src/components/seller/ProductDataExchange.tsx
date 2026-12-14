@@ -164,7 +164,7 @@ export function ProductDataExchange({
               type="button"
               onClick={handleCommit}
               disabled={busy !== null || !pendingCsv}
-              className="ml-2 rounded-md bg-stone-900 px-3 py-1 text-xs font-semibold text-white hover:bg-stone-700 disabled:opacity-50 cursor-pointer"
+              className="ml-2 rounded-md bg-ink px-3 py-1 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
               {busy === 'commit' ? 'Importing…' : `Commit import (${report.validRows} rows)`}
             </button>

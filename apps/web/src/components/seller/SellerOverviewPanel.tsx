@@ -244,7 +244,7 @@ export function SellerOverviewPanel({
               ? `${pipeline.awaitingFulfillment + pipeline.processing} awaiting fulfillment`
               : 'All orders up to date'
           }
-          highlight={pipeline.awaitingFulfillment + pipeline.processing > 0 ? 'teal' : 'neutral'}
+          highlight={pipeline.awaitingFulfillment + pipeline.processing > 0 ? 'accent' : 'neutral'}
           onClick={() => onNavigateTab('orders')}
           index={1}
           reducedMotion={Boolean(prefersReducedMotion)}
@@ -449,7 +449,7 @@ export function SellerOverviewPanel({
                 {
                   label: 'Processing',
                   count: pipeline.processing,
-                  tone: pipeline.processing > 0 ? 'border-teal-200 bg-accent-soft text-accent-strong' : 'border-zinc-200 bg-zinc-50 text-zinc-700',
+                  tone: pipeline.processing > 0 ? 'border-accent-border bg-accent-soft text-accent-strong' : 'border-zinc-200 bg-zinc-50 text-zinc-700',
                 },
                 {
                   label: 'Shipped',
@@ -676,13 +676,13 @@ function KpiMetricCard({
   value: string;
   sublabel: string;
   trendUp?: boolean;
-  highlight?: 'neutral' | 'teal' | 'amber';
+  highlight?: 'neutral' | 'accent' | 'amber';
   onClick: () => void;
   index: number;
   reducedMotion: boolean;
 }) {
   const pillStyle =
-    highlight === 'teal'
+    highlight === 'accent'
       ? 'text-accent'
       : highlight === 'amber'
         ? 'text-amber-700'
