@@ -99,6 +99,11 @@ jobs:
       # budget without a justified one-time bump in the same PR.
       - name: Per-route JS bundle budget gate (RFC 004)
         run: python3 scripts/ci/check_bundle_budgets.py
+      # RFC 005 / DESIGN_LANGUAGE.md §2 hard prohibitions: the slop gate for
+      # the redesign (purple-family classes, emoji-as-icons, unlisted
+      # gradients, raw-hex growth past the ratchet baseline).
+      - name: Design prohibition gate (RFC 005)
+        run: python3 scripts/ci/check_design_prohibitions.py
 
       - name: Dry-run Worker bundle (apps/api)
         working-directory: apps/api
