@@ -80,8 +80,8 @@ function OrdersList() {
         title="Your orders"
         description="Every order, grouped per store. Status updates arrive live while this page is open."
         actions={
-          <span className="inline-flex items-center gap-2 text-xs text-stone-500">
-            <span className={`h-2 w-2 rounded-full ${realtime ? 'bg-emerald-500' : 'bg-stone-300'}`} />
+          <span className="inline-flex items-center gap-2 text-xs text-zinc-500">
+            <span className={`h-2 w-2 rounded-full ${realtime ? 'bg-emerald-500' : 'bg-zinc-300'}`} />
             {realtime ? 'Live updates on' : 'Live updates reconnecting'}
           </span>
         }
@@ -95,7 +95,7 @@ function OrdersList() {
             aria-selected={filterKey === entry.key}
             onClick={() => setFilterKey(entry.key)}
             className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-              filterKey === entry.key ? 'bg-stone-950 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-400'
+              filterKey === entry.key ? 'bg-ink text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:ring-zinc-400'
             }`}
           >
             {entry.label}
@@ -111,7 +111,7 @@ function OrdersList() {
           title={filterKey === 'all' ? 'No orders yet' : `Nothing in “${filter.label}”`}
           description="When you place an order it appears here with live status, tracking and downloads."
           action={
-            <Link href="/" className="rounded-full bg-stone-950 px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/" className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">
               Start shopping
             </Link>
           }
@@ -128,7 +128,7 @@ function OrdersList() {
               <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
                 <ChevronLeft className="h-4 w-4" /> Previous
               </Button>
-              <span className="text-sm text-stone-600">
+              <span className="text-sm text-zinc-600">
                 Page {page} of {pageCount}
               </span>
               <Button

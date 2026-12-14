@@ -32,7 +32,7 @@ function FollowingView() {
     <>
       <PageHeader eyebrow="Account" title="Stores you follow" description="New products, announcements and updates from the stores you love." />
       {notice ? (
-        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status">
+        <p className="mb-4 rounded-xl bg-zinc-100 px-4 py-2 text-sm text-zinc-700" role="status">
           {notice}
         </p>
       ) : null}
@@ -59,22 +59,22 @@ function FollowingView() {
                 {store ? (
                   <div className="flex items-start gap-4">
                     {store.logoUrl ? (
-                      <img src={store.logoUrl} alt="" className="h-14 w-14 rounded-xl border border-stone-200 object-cover" referrerPolicy="no-referrer" />
+                      <img src={store.logoUrl} alt="" className="h-14 w-14 rounded-xl border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
                     ) : (
-                      <div className="grid h-14 w-14 place-items-center rounded-xl bg-stone-100 font-serif text-xl text-stone-500">
+                      <div className="grid h-14 w-14 place-items-center rounded-xl bg-zinc-100 font-serif text-xl text-zinc-500">
                         {store.name.slice(0, 1).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
                       {href ? (
-                        <Link href={href} className="font-serif text-lg text-stone-950 hover:underline">
+                        <Link href={href} className="font-serif text-lg text-zinc-950 hover:underline">
                           {store.name}
                         </Link>
                       ) : (
-                        <h3 className="font-serif text-lg text-stone-950">{store.name}</h3>
+                        <h3 className="font-serif text-lg text-zinc-950">{store.name}</h3>
                       )}
-                      {store.tagline ? <p className="mt-0.5 line-clamp-2 text-sm text-stone-600">{store.tagline}</p> : null}
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                      {store.tagline ? <p className="mt-0.5 line-clamp-2 text-sm text-zinc-600">{store.tagline}</p> : null}
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
                         {store.ratingCount > 0 ? (
                           <span className="inline-flex items-center gap-1">
                             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
@@ -87,7 +87,7 @@ function FollowingView() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm text-stone-600">This store is no longer available.</p>
+                  <p className="text-sm text-zinc-600">This store is no longer available.</p>
                 )}
                 <div className="mt-4 flex flex-wrap gap-2">
                   {href ? (
