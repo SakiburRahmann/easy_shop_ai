@@ -2,16 +2,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * EasyShop AI design tokens ("Ink & Teal" system).
+ * EasyShop AI design tokens ("Storefront Classic" system).
  *
- * Context: owner 2026-12-06 directive — remove the generic "AI slop" look
- * (purple gradients, glassy panels, uniform card grids, default indigo
- * everywhere) and replace it with a disciplined, human-made design language.
- *
- * Principles (see DESIGN.md at repo root):
- *  - Near-black ink for primary commerce actions, ONE teal accent for links,
- *    active states and highlights. No gradients on UI chrome.
- *  - Public Sans (UI/body) + Source Serif 4 (display headings) via next/font.
+ * Context: owner 2026-12-09 directive — the platform still reads as AI slop;
+ * replace the look with the design language of the uploaded reference pack
+ * (Shopify storefront + Theme Store screenshots and the
+ * Clothing_Store_website.zip template):
+ *  - Poppins for UI/body + Playfair Display for editorial display headings.
+ *  - White surfaces, near-black ink for primary commerce actions, ONE accent
+ *    (the reference template's soft indigo #717fe0) for links, hover states
+ *    and highlights. No gradients on UI chrome.
  *  - Flat surfaces, 1px neutral borders, restrained shadows, 8px radius.
  */
 
@@ -21,16 +21,20 @@
 }
 
 @theme {
-  /* Primary commerce action: near-black ink (ASOS/Amazon-style restraint). */
+  /* Primary commerce action: near-black ink (Shopify/ASOS-style restraint).
+   * Flat, never a gradient — matches the reference template's black buttons. */
   --color-ink: #18181b;
   --color-ink-strong: #2e2e33;
   --color-ink-soft: #3f3f46;
 
-  /* Single brand accent: deep teal for links, active states, highlights. */
-  --color-accent: #0f766e;
-  --color-accent-strong: #115e59;
-  --color-accent-soft: #f0fdfa;
-  --color-accent-border: #99f6e4;
+  /* Single brand accent: the uploaded reference template's soft indigo
+   * (#717fe0), used the same way it uses it — links, hover states, small
+   * highlights; primary actions stay ink. Not Tailwind's default indigo:
+   * deliberately chosen from the owner's reference pack (12-09 directive). */
+  --color-accent: #717fe0;
+  --color-accent-strong: #5a6ace;
+  --color-accent-soft: #eef0fd;
+  --color-accent-border: #c3cafa;
 }
 
 :root {
@@ -50,10 +54,10 @@
   --es-surface-muted: #27272a;
   --es-border: #27272a;
   --es-text-muted: #a1a1aa;
-  --color-accent: #2dd4bf;
-  --color-accent-strong: #14b8a6;
-  --color-accent-soft: rgb(45 212 191 / 0.12);
-  --color-accent-border: rgb(45 212 191 / 0.35);
+  --color-accent: #9aa5ff;
+  --color-accent-strong: #b3baff;
+  --color-accent-soft: rgb(113 127 224 / 0.16);
+  --color-accent-border: rgb(113 127 224 / 0.4);
 }
 
 body {
@@ -62,8 +66,8 @@ body {
 }
 
 ::selection {
-  background: #ccfbf1;
-  color: #134e4a;
+  background: #dcdffb;
+  color: #2b3480;
 }
 
 /* Consistent keyboard focus ring (a11y + professional feel). */
@@ -82,7 +86,7 @@ body {
 .card-lift:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 24px -14px rgb(24 24 27 / 0.16);
-  border-color: #d4d4d8;
+  border-color: var(--color-accent-border);
 }
 
 /* Entrance animation for page sections. */

@@ -90,19 +90,26 @@ function SiteFooter() {
     },
   ];
   return (
-    <footer className="border-t border-zinc-200 bg-white">
+    <footer className="bg-ink text-zinc-300">
+      {/* Announcement strip (reference template's top bar, mirrored in the
+          footer for the storefront feel). Honest copy only. */}
+      <div className="border-b border-white/10">
+        <div className="mx-auto max-w-7xl px-4 py-2.5 text-center text-xs font-medium tracking-wide text-zinc-400 sm:px-6">
+          Free shipping for standard orders over $100 · Independent brands · AI-guided merchandising
+        </div>
+      </div>
       <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           <div className="col-span-2 sm:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-sm font-black text-white">
+            <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-black text-white">
                 ES
               </span>
               <span>
                 EasyShop<span className="text-accent">AI</span>
               </span>
             </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-500">
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-400">
               A multi-store marketplace for independent brands — physical goods, digital downloads
               and bookable services, with AI-guided merchandising.
             </p>
@@ -118,7 +125,7 @@ function SiteFooter() {
               {/* h2 not h3: on h1-only routes (search/stores/compare/auth) an
               h3 here skipped a heading level (h1→h3, axe heading-order).
               Same classes → zero visual change. */}
-              <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-900 uppercase">
+              <h2 className="text-xs font-semibold tracking-[0.12em] text-white uppercase">
                 {col.heading}
               </h2>
               <ul className="mt-3 space-y-2.5">
@@ -126,7 +133,7 @@ function SiteFooter() {
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="link-underline inline-block text-sm text-zinc-500 hover:text-accent"
+                      className="link-underline inline-block text-sm text-zinc-400 transition hover:text-accent"
                     >
                       {link.label}
                     </Link>
@@ -136,7 +143,7 @@ function SiteFooter() {
             </nav>
           ))}
         </div>
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-zinc-200 pt-6 pb-24 sm:flex-row sm:items-center sm:pb-6 sm:pr-44">
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 pb-24 sm:flex-row sm:items-center sm:pb-6 sm:pr-44">
           <p className="text-xs text-zinc-500">
             © {year} EasyShop AI — marketplace, storefronts &amp; agentic AI.
           </p>
