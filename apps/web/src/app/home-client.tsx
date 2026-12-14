@@ -2,25 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Baby,
-  Briefcase,
-  CalendarCheck,
-  Car,
-  Coffee,
-  Cpu,
-  HeartPulse,
-  Home,
-  LayoutGrid,
-  Palette,
-  PawPrint,
-  Shirt,
-  ShoppingBag,
-  Gem,
-  Store,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { ProductCard } from '@/components/product-card';
 import { StoreCard, type StoreWithPreviews } from '@/components/store-card';
 import { Reveal } from '@/components/motion/reveal';
@@ -70,22 +52,6 @@ const HOME_JSON_LD = {
       },
     },
   ],
-};
-
-const CATEGORY_META: Record<string, { icon: LucideIcon; tone: string }> = {
-  'fashion-apparel': { icon: Shirt, tone: 'bg-zinc-100 text-zinc-700' },
-  'beauty-personal-care': { icon: Gem, tone: 'bg-zinc-100 text-zinc-700' },
-  'home-living': { icon: Home, tone: 'bg-zinc-100 text-zinc-700' },
-  'food-drink': { icon: Coffee, tone: 'bg-zinc-100 text-zinc-700' },
-  'electronics-tech': { icon: Cpu, tone: 'bg-zinc-100 text-zinc-700' },
-  'health-fitness': { icon: HeartPulse, tone: 'bg-zinc-100 text-zinc-700' },
-  'baby-kids-toys': { icon: Baby, tone: 'bg-zinc-100 text-zinc-700' },
-  pets: { icon: PawPrint, tone: 'bg-zinc-100 text-zinc-700' },
-  'art-crafts-media': { icon: Palette, tone: 'bg-zinc-100 text-zinc-700' },
-  'automotive-transport': { icon: Car, tone: 'bg-zinc-100 text-zinc-700' },
-  'services-bookings-events': { icon: CalendarCheck, tone: 'bg-zinc-100 text-zinc-700' },
-  'digital-products-b2b': { icon: Briefcase, tone: 'bg-zinc-100 text-zinc-700' },
-  'other-general': { icon: Store, tone: 'bg-zinc-100 text-zinc-700' },
 };
 
 export default function HomeClient() {
@@ -154,43 +120,47 @@ export default function HomeClient() {
           __html: JSON.stringify(HOME_JSON_LD).replace(/</g, '\\u003c'),
         }}
       />
-      {/* Hero: the ink band and the LCP image paint from first byte; only the
-          TEXT elements play the staggered entrance (data-hero), so Largest
-          Contentful Paint is never delayed by motion (DESIGN.md §2.4). The
-          old rise-in on the whole section delayed the LCP sample — removed. */}
-      <section className="overflow-hidden rounded-2xl bg-ink text-white shadow-sm">
-        <div className="grid grid-cols-1 items-center gap-5 px-5 py-6 sm:gap-7 sm:px-9 sm:py-8 lg:grid-cols-12 lg:gap-10 lg:px-11 lg:py-9">
-          <div className="lg:col-span-7">
+      {/* Hero: bright, editorial storefront hero (owner reference pack:
+          Shopify home + Clothing_Store template) — white canvas, oversized
+          Playfair headline, ink CTA, image led. The ink text and the LCP
+          image paint from first byte; only the TEXT elements play the
+          staggered entrance (data-hero), so Largest Contentful Paint is
+          never delayed by motion (DESIGN.md §2.4). */}
+      <section className="pt-2">
+        <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-6">
             <p
               data-hero
               style={{ '--motion-delay': '0ms' } as React.CSSProperties}
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300"
+              className="text-xs font-semibold uppercase tracking-[0.16em] text-accent"
             >
               Multi-store marketplace &amp; storefront studio
             </p>
             <h1
               data-hero
               style={{ '--motion-delay': '70ms' } as React.CSSProperties}
-              className="mt-3 max-w-2xl font-display text-3xl font-semibold tracking-tight sm:mt-4 sm:text-5xl sm:leading-[1.1]"
+              className="mt-3 font-display text-4xl leading-[1.08] font-semibold tracking-tight text-zinc-950 sm:mt-4 sm:text-6xl"
             >
-              Shop everything. Launch your own store in minutes.
+              Shop everything.
+              <br />
+              Launch your own store.
             </h1>
             <p
               data-hero
               style={{ '--motion-delay': '140ms' } as React.CSSProperties}
-              className="mt-3 max-w-xl text-sm text-zinc-300 sm:mt-4 sm:text-lg"
+              className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-600 sm:text-base"
             >
-              Discover independent brands, book services, buy wholesale, or build your own storefront
-              with AI-guided merchandising and visual editing.
+              Discover independent brands, book services, buy wholesale, or build your own
+              storefront with AI-guided merchandising and visual editing.
             </p>
             <div
               data-hero
               style={{ '--motion-delay': '210ms' } as React.CSSProperties}
-              className="mt-5 flex flex-wrap items-center gap-3 sm:mt-6"
+              className="mt-6 flex flex-wrap items-center gap-3"
             >
               <Link
                 href="/search"
-                className="btn-motion group inline-flex items-center gap-2 rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent-strong"
+                className="btn-motion group inline-flex items-center gap-2 rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
               >
                 Start shopping
                 <ArrowRight
@@ -200,21 +170,34 @@ export default function HomeClient() {
               </Link>
               <Link
                 href="/stores"
-                className="btn-motion rounded-lg border border-white/35 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="btn-motion rounded-lg border border-zinc-300 bg-white px-5 py-3 text-sm font-semibold text-zinc-900 transition hover:border-ink"
               >
                 Browse stores
               </Link>
               <Link
                 href="/sell"
-                className="link-underline inline-flex items-center gap-1 px-2 py-2 text-sm font-medium text-zinc-200 hover:text-white"
+                className="link-underline inline-flex items-center gap-1 px-2 py-2 text-sm font-medium text-zinc-700 hover:text-accent-strong"
               >
                 Launch your store
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
             </div>
+            <p
+              data-hero
+              style={{ '--motion-delay': '280ms' } as React.CSSProperties}
+              className="mt-5 text-xs text-zinc-500 tabular-nums"
+            >
+              Physical · Digital · Bookable Services — {heroCaption}
+            </p>
           </div>
-          <div className="lg:col-span-5">
-            <div className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-950/40 shadow-2xl">
+          <div className="lg:col-span-6">
+            <div className="relative">
+              {/* Offset accent frame behind the image — the reference
+                  template's editorial framing device. Decorative only. */}
+              <div
+                aria-hidden
+                className="absolute -bottom-3 -right-3 hidden h-full w-full rounded-xl border-2 border-accent-border sm:block"
+              />
               {/* LCP element: prioritize it over the below-fold rail images and
                   pin the intrinsic size so the hero paints without layout shift.
                   Deliberately NOT wrapped in any entrance motion. */}
@@ -226,14 +209,8 @@ export default function HomeClient() {
                 height={768}
                 fetchPriority="high"
                 decoding="async"
-                className="aspect-[16/10] w-full object-cover lg:aspect-[4/3]"
+                className="relative aspect-[16/10] w-full rounded-xl border border-zinc-200 object-cover shadow-[0_18px_40px_-24px_rgb(24_24_27/0.35)] lg:aspect-[4/3]"
               />
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-black/65 px-4 py-2.5 text-xs text-zinc-200 backdrop-blur-sm">
-                <span>Physical · Digital · Bookable Services</span>
-                <span className="shrink-0 whitespace-nowrap font-semibold text-white tabular-nums">
-                  {heroCaption}
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -241,60 +218,32 @@ export default function HomeClient() {
 
       <section aria-labelledby="categories-heading">
         <SectionHeading
-          index="01"
           eyebrow="Browse"
           title="Shop by category"
           id="categories-heading"
           actionHref="/search"
           actionLabel="All categories →"
         />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-          {BUSINESS_TAXONOMY.map((cat, catIndex) => {
-            const meta = CATEGORY_META[cat.id];
-            const Icon = meta?.icon ?? ShoppingBag;
-            const tone = meta?.tone ?? 'bg-zinc-100 text-zinc-700';
+        {/* Dense text chips (reference template's category bar): scan-friendly,
+            honest live counts, no icon-tile filler. */}
+        <div className="flex flex-wrap gap-2">
+          {BUSINESS_TAXONOMY.map((cat) => {
             const count = home?.categoryCounts?.[cat.id] ?? 0;
             return (
-              <Reveal key={cat.id} index={catIndex} className="h-full">
-                <Link
-                  href={`/search?categoryId=${cat.id}`}
-                  className="card-lift cat-tile group flex h-full flex-col items-center rounded-xl border border-zinc-200 bg-white px-3 py-4 text-center"
-                >
-                <span className={`cat-icon flex h-10 w-10 items-center justify-center rounded-lg group-hover:bg-accent-soft group-hover:text-accent ${tone}`}>
-                  <Icon className="h-5 w-5" aria-hidden />
-                </span>
-                <span className="mt-2.5 text-xs font-medium text-zinc-800 group-hover:text-accent">
-                  {cat.name}
-                </span>
+              <Link
+                key={cat.id}
+                href={`/search?categoryId=${cat.id}`}
+                className="group inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:border-accent hover:bg-accent-soft hover:text-accent-strong"
+              >
+                <span>{cat.name}</span>
                 {count > 0 && (
-                  <span className="mt-1 text-[11px] text-zinc-500 tabular-nums">
+                  <span className="rounded-full bg-zinc-100 px-1.5 py-0.5 text-[11px] font-semibold text-zinc-500 tabular-nums group-hover:bg-white group-hover:text-accent-strong">
                     {formatCountLabel(count, 'item')}
                   </span>
                 )}
-                {/* Hover cue: teal underline draws in from the center. */}
-                <span
-                  aria-hidden
-                  className="absolute bottom-3 left-1/2 h-px w-0 -translate-x-1/2 bg-accent transition-all duration-300 ease-out group-hover:w-8"
-                />
-                </Link>
-              </Reveal>
+              </Link>
             );
           })}
-          {/* 14th balance tile fills the 2x7 desktop grid cleanly with zero orphan hole (DES-08). */}
-          <Reveal index={BUSINESS_TAXONOMY.length} className="h-full">
-            <Link
-              href="/search"
-              className="card-lift cat-tile group flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-4 text-center hover:border-accent hover:bg-accent-soft/40"
-            >
-              <span className="cat-icon flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-200/70 text-zinc-700 group-hover:bg-accent-soft group-hover:text-accent">
-                <LayoutGrid className="h-5 w-5" aria-hidden />
-              </span>
-              <span className="mt-2.5 text-xs font-semibold text-zinc-800 group-hover:text-accent">
-                Explore all categories
-              </span>
-              <span className="mt-1 text-[11px] text-zinc-500">Full catalog</span>
-            </Link>
-          </Reveal>
         </div>
       </section>
 
@@ -303,13 +252,12 @@ export default function HomeClient() {
 
       {home && (
         <>
-          <ProductRail id="trending" index="02" eyebrow="Most shopped" title="Trending now" products={home.trendingProducts} emptyHint="No trending products yet — check back soon." />
-          <ProductRail id="best" index="03" eyebrow="Proven favorites" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
-          <ProductRail id="new" index="04" eyebrow="Just landed" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
+          <ProductRail id="trending" eyebrow="Most shopped" title="Trending now" products={home.trendingProducts} emptyHint="No trending products yet — check back soon." />
+          <ProductRail id="best" eyebrow="Proven favorites" title="Best sellers" products={home.bestSellingProducts} emptyHint="No best sellers yet — be the first store to sell here." />
+          <ProductRail id="new" eyebrow="Just landed" title="New arrivals" products={home.newArrivals} emptyHint="Fresh products land here every day." />
           {recentlyViewed.length > 0 && (
             <ProductRail
               id="recent"
-              index="05"
               eyebrow="Pick up where you left off"
               title="Recently viewed"
               products={recentlyViewed}
@@ -321,7 +269,6 @@ export default function HomeClient() {
 
           <section aria-labelledby="stores-heading">
             <SectionHeading
-              index="06"
               eyebrow="Meet the makers"
               title="Featured stores"
               id="stores-heading"
@@ -436,7 +383,6 @@ export default function HomeClient() {
 
 function ProductRail({
   id,
-  index,
   eyebrow,
   title,
   products,
@@ -445,7 +391,6 @@ function ProductRail({
   seeAllLabel,
 }: {
   id: string;
-  index: string;
   eyebrow: string;
   title: string;
   products: ProductDTO[];
@@ -456,7 +401,6 @@ function ProductRail({
   return (
     <section aria-labelledby={`${id}-heading`}>
       <SectionHeading
-        index={index}
         eyebrow={eyebrow}
         title={title}
         id={`${id}-heading`}
