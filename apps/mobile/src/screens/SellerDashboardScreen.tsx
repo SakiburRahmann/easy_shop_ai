@@ -1997,6 +1997,21 @@ export function SellerDashboardScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.bg },
+  // Notifications center feed rows (restored: the #335 merge resolution
+  // carried the subItem usage but dropped this definition from the styles
+  // object — caught by mobile tsc on the #345 rebase).
+  subItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADII.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
   // Markets, Shipping & Tax (web MarketsShippingModule parity)
   shipFieldLabel: {
     fontSize: 12,
