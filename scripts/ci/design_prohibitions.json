@@ -1,14 +1,6 @@
 {
   "hex_baseline_outside_token_homes": 585,
   "gradient_allowlist": {
-    "apps/web/src/app/compare/client.tsx:341": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/app/compare/client.tsx:502": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
     "apps/web/src/app/stores/client.tsx:246": {
       "reason": "scroll-fade edge mask (from-[#fafafa] matches the page background)",
       "review": "one-time reconcile 2026-12-15: landed on main between the Dec-10 baseline push and this gate landing (wave merges #360/#365/#371); counted against the bumped baseline; pending Gemini_2 review like the rest"
