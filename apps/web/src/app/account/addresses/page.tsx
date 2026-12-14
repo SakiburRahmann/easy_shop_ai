@@ -76,7 +76,7 @@ function AddressesView() {
       />
 
       {addresses.length >= MAX_ADDRESSES ? (
-        <p className="mb-4 text-sm text-stone-600">You can save up to {MAX_ADDRESSES} addresses. Remove one to add another.</p>
+        <p className="mb-4 text-sm text-zinc-600">You can save up to {MAX_ADDRESSES} addresses. Remove one to add another.</p>
       ) : null}
 
       <AnimatePresence initial={false}>
@@ -87,9 +87,9 @@ function AddressesView() {
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="mb-6 rounded-lg border border-stone-200 bg-white p-6"
+            className="mb-6 rounded-lg border border-zinc-200 bg-white p-6"
           >
-            <h2 className="mb-4 font-serif text-lg text-stone-950">New address</h2>
+            <h2 className="mb-4 font-serif text-lg text-zinc-950">New address</h2>
             <AddressForm onSubmit={(address) => upsert(address)} onCancel={() => setAdding(false)} />
           </motion.section>
         ) : null}
@@ -115,15 +115,15 @@ function AddressesView() {
               initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.04 * Math.min(idx, 6), ease: [0.16, 1, 0.3, 1] }}
-              className="card-lift rounded-lg border border-stone-200 bg-white p-5"
+              className="card-lift rounded-lg border border-zinc-200 bg-white p-5"
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="font-medium text-stone-950">{address.label}</h3>
+                <h3 className="font-medium text-zinc-950">{address.label}</h3>
                 {address.isDefault ? <Badge tone="success">Default</Badge> : null}
               </div>
-              <p className="mt-2 text-sm leading-6 text-stone-600">{formatAddressLines(address).join(', ')}</p>
+              <p className="mt-2 text-sm leading-6 text-zinc-600">{formatAddressLines(address).join(', ')}</p>
               {editingId === address.id ? (
-                <div className="mt-4 border-t border-stone-100 pt-4">
+                <div className="mt-4 border-t border-zinc-100 pt-4">
                   <AddressForm initial={address} onSubmit={(next) => upsert(next)} onCancel={() => setEditingId(null)} />
                 </div>
               ) : (
