@@ -147,7 +147,7 @@ export type SeoProduct = Pick<
   | 'storeSlug'
   | 'fulfillmentType'
 > & {
-  /** Seller SKU when the caller has one (not on ProductDTO; falls back to id). */
+  /** Seller SKU when the caller has one (JSON-LD falls back to id). */
   sku?: string;
 };
 

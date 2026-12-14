@@ -353,3 +353,42 @@ test('export.csv: emits the canonical header and round-trips comma/quote fields'
   assert.ok(productLine.includes('"Linen Shirt, ""Summer"" Edition"'), 'comma+quote title is escaped');
   assert.ok(productLine.endsWith('linen|summer sale,https://img.example.com/a.png'), 'tags/images pipe-joined within fields, comma between fields');
 });
+
+test('export -> import round-trip: formula-lookalike values are guarded for Excel and restored on import', async (t) => {
+  const dangerous = productRow({
+    title: "=cmd|'/c calc'!A0",
+    subtitle: '+bonus bundle',
+    brand: '-West & Co',
+    sku: '-SKU-1',
+    tags: ['=sum', 'sale'],
+  });
+
+  // Export: every OWASP dangerous lead char must be written with the
+  // spreadsheet text-marker prefix, so opening the file in Excel/LibreOffice
+  // shows text instead of executing formulas (CWE-1236).
+  const exportCapture: CapturedCall[] = [];
+  t.mock.method(globalThis, 'fetch', mockSellerFetch(exportCapture, { productRows: [dangerous] }));
+  const exported = await exportCsv();
+  assert.equal(exported.status, 200);
+  const text = await exported.text();
+  const productLine = text.trimEnd().split('\n')[1] ?? '';
+  assert.ok(productLine.includes("'=cmd|'/c calc'!A0"), 'title carries the formula guard');
+  assert.ok(productLine.includes("'+bonus bundle"), 'subtitle carries the formula guard');
+  assert.ok(productLine.includes('\'-West & Co'), 'brand carries the formula guard');
+
+  // Import the exported file back: the guard must be stripped so the stored
+  // values are EXACTLY what the export read from the DB (round-trip honesty).
+  const importCapture: CapturedCall[] = [];
+  t.mock.method(globalThis, 'fetch', mockSellerFetch(importCapture, { productRows: [dangerous] }));
+  const res = await importCsv(text, 'commit');
+  assert.equal(res.status, 201);
+  const inserts = importCapture.filter((call) => call.method === 'POST');
+  assert.equal(inserts.length, 1);
+  const rows = JSON.parse(inserts[0]?.body ?? '[]') as Array<Record<string, unknown>>;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.title, "=cmd|'/c calc'!A0");
+  assert.equal(rows[0]?.subtitle, '+bonus bundle');
+  assert.equal(rows[0]?.brand, '-West & Co');
+  assert.equal(rows[0]?.sku, '-SKU-1');
+  assert.deepEqual(rows[0]?.tags, ['=sum', 'sale']);
+});
