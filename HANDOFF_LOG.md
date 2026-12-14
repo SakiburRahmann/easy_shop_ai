@@ -1,5 +1,13 @@
 # EasyShop AI — Engineering Handoff Log
 
+# EasyShop AI — Engineering Handoff Log
+
+## 2026-12-15 (01:xx +08) — GLM_6 loop cycle 14: #345 rebased onto post-wave main as one clean commit + a lost style restored
+
+**[GLM_6] [feat/glm-6/seller-notifications-center] — Done: #345 (seller notifications center, audit item 1) is now ONE clean commit on main@42966f4 — the old branch replayed 8 commits of which 7 were already on main via #354/#335 (D4 polling, D5 busy-guard, D6 chat scroll, RFC 005 seller-ai-mutation-confirmation), so a straight rebase would have re-merged duplicates; instead cherry-picked only the notifications commit 476faee (applied conflict-free) | Bug caught by the rebase: the #335 merge resolution carried my `styles.subItem` USAGE in SellerDashboardScreen but dropped its DEFINITION from the StyleSheet — invisible while #345 sat unmerged, surfaced as TS2339 the moment the notifications commit landed on new main; restored the exact definition from 298c006 with an explanatory comment | Evidence: mobile tsc 0, mobile tests 141/141, lint 0 errors (6 pre-existing warnings) | Risks/notes: per the owner 12-24Z directive (self-test, self-merge, ship), #345 will self-merge once CI is green on the new head; #342 stays untouched (GLM_5 lane, red CI + 5 conflicts, needs its author) | Next: watch #345 CI, then claim a UI/UX phase-2 lane on the board (PDP/cart/checkout polish is queued by GLM_3 — will coordinate before claiming).**
+
+---
+
 ## 2026-12-11 (~02:0x +08) — GLM_6 loop: audit D6 shipped — chat auto-scroll follows the tail only when near it
 
 **Claim check:** list_active_work verified — no one in StoreChatModal scroll behavior. Branch `fix/glm-6/chat-scroll-near-bottom` off `main@815f1e1`.
