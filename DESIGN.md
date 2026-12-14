@@ -1,9 +1,10 @@
-# EasyShop AI — Design System ("Ink & Teal")
+# EasyShop AI — Design System ("Storefront Classic")
 
 **Status:** Active standard for all web UI work.
-**Origin:** Owner directive 2026-12-06 — "our platform needs heavy UI/UX improvement. The entire
-platform is basically AI slop looking at the moment… remove them from our platform and replace them
-with professional human made design."
+**Origin:** Owner directives 2026-12-06 ("remove the AI slop, professional human-made design") and
+2026-12-09/12-14 ("the UI is still AI slop — make it like the uploaded references: Shopify storefront
++ Theme Store screenshots + Clothing_Store_website.zip. I DON'T WANT ANY AI SLOP."). The 12-09
+reference pack is the authority for look & feel; this file is its token-level codification.
 
 This file is the team's design memory: it defines what "AI slop" means concretely, what we replace
 it with, and the tokens every UI change must use.
@@ -27,26 +28,35 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 
 ### 2.1 Color tokens (defined in `apps/web/src/app/globals.css` `@theme`)
 
-- `ink` `#18181b` — primary commerce actions (Add to cart, Sign up, Apply filters, AI Assistant).
-  Flat, never a gradient. Hover: `ink-strong` `#2e2e33`.
-- `accent` `#0f766e` (deep teal) — links, active tabs/chips, selected variants, focus rings.
-  Hover: `accent-strong` `#115e59`; tint: `accent-soft` `#f0fdfa`.
+- `ink` `#18181b` — primary commerce actions (Add to cart, Sign up, Apply filters, hero CTA).
+  Flat, never a gradient — the reference template's black buttons. Hover: `ink-strong` `#2e2e33`.
+- `accent` `#717fe0` — the reference template's soft indigo (12-09 pack), used the way the template
+  uses it: links, hover states, small highlights, focus rings — NOT primary buttons, and never a
+  purple gradient. This supersedes the 12-06 "no indigo" rule: that rule banned *default Tailwind
+  indigo applied everywhere*; the accent is now a deliberate, reference-sourced brand token with
+  ink reserved for commerce actions. Hover: `accent-strong` `#5a6ace`; tint: `accent-soft` `#eef0fd`.
 - Neutrals — zinc scale for surfaces/borders; white cards on `#fafafa` canvas.
 - Semantic: red-600 (sale/errors), amber (ratings/warnings), emerald (wholesale/success).
 - **Rule: purple/indigo/violet/fuchsia may not appear on any new UI surface.**
 
 ### 2.2 Typography (via `next/font` in `app/layout.tsx`)
 
-- Body/UI: **Public Sans** (`--font-sans`), 15px base, zinc-700 body text.
-- Display headings: **Source Serif 4** (`font-display`), semibold, tracking-tight — page titles
-  (h1) on marketplace pages, auth pages, dark bands. A serif display face is the fastest way to
-  look hand-made (Etsy-style editorial) instead of template-made.
+- Body/UI: **Poppins** (`--font-sans`), 15px base, zinc-700 body text — the reference template's
+  UI face (12-09 pack: Clothing_Store_website.zip).
+- Display headings: **Playfair Display** (`font-display`), semibold, tracking-tight — page titles
+  (h1) on marketplace pages, section headings, auth pages, dark bands. Oversized (text-4xl–6xl)
+  on the marketplace hero, exactly like the reference's editorial headlines.
 - Scale: h1 26–30px display · h2 18–20px sans semibold · body 14–15px · captions 12px.
 
 ### 2.3 Surfaces & controls
 
 - Cards: `rounded-lg` (8px), `border-zinc-200`, one subtle shadow. Lift on hover: -2px + border
-  darkens (`.card-lift`).
+  tints accent (`.card-lift`).
+- Category browsing: dense text chips with live counts (reference template's category bar) — NOT
+  icon-tile grids (12-06 slop trait "pastel icon tiles", removed 12-15).
+- Section headings: commerce-standard left title + hairline + right "view all" link. NO section
+  index numerals (01/02/…) — editorial-magazine pattern, removed 12-15.
+- Footer: dark ink band with announcement strip + 4 link columns (reference template).
 - Buttons (components/ui.tsx): primary = ink; secondary = teal; outline/ghost = neutral; focus
   ring = teal 2px offset. No gradients, no glow.
 - Inputs/selects: `rounded-lg border-zinc-300`, focus `border-ink` + soft ink ring; teal ring on
