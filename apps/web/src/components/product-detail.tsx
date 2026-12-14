@@ -413,7 +413,7 @@ export function ProductDetail({
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <div>
-          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
             {gallery[activeImage] && !failedImages.has(activeImage) ? (
               <img
                 key={activeImage}

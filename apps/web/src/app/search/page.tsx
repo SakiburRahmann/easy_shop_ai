@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/features/commerce/components/primitives';
 import SearchClient from './client';
 
 export const metadata: Metadata = {
@@ -18,16 +19,21 @@ export const metadata: Metadata = {
  * the H1 in the static shell paints it with the first byte (~1.4s under the
  * same throttle); SearchClient swaps its text for `Results for “q”` after
  * mount when the visitor arrived with a query (see client.tsx effect).
+ *
+ * Header shape mirrors the shared PageHeader primitive (eyebrow + display
+ * serif h1 + supporting line) so the catalog opens like every other commerce
+ * page — the reference-pack editorial pattern (12-09 pack, phase 2 of the
+ * owner-directed redesign).
  */
 export default function SearchPage() {
   return (
     <div className="py-6">
-      <h1
+      <PageHeader
         id="search-heading"
-        className="font-display text-[26px] font-semibold leading-tight text-zinc-900"
-      >
-        Search the marketplace
-      </h1>
+        eyebrow="Marketplace catalog"
+        title="Search the marketplace"
+        description="Every filter runs server-side against live inventory — combine category, price, rating, and fulfillment to narrow the catalog."
+      />
       <SearchClient />
     </div>
   );

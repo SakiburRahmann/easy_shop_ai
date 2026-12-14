@@ -35,6 +35,7 @@ import type { ProductDTO } from '@easyshop/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Reveal } from '@/components/motion/reveal';
+import { PageHeader } from '@/features/commerce/components/primitives';
 
 export default function ComparePage() {
   const { addItem } = useCart();
@@ -144,7 +145,7 @@ export default function ComparePage() {
   if (loading) {
     return (
       <div className="py-6">
-        <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
+        <PageHeader eyebrow="Compare" title="Compare products" />
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-64 w-full" />
@@ -157,7 +158,7 @@ export default function ComparePage() {
   if (error) {
     return (
       <div className="py-6">
-        <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
+        <PageHeader eyebrow="Compare" title="Compare products" />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <span>{error}</span>
           <div className="flex items-center gap-3">
@@ -187,12 +188,15 @@ export default function ComparePage() {
   if (products.length < 2) {
     return (
       <div className="py-6">
-        <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          {products.length === 1
-            ? `1 product selected (${products[0]!.title}). Pick at least 1 more product to compare side-by-side.`
-            : 'Compare 2–4 products side by side by specs, price, and ratings.'}
-        </p>
+        <PageHeader
+          eyebrow="Compare"
+          title="Compare products"
+          description={
+            products.length === 1
+              ? `1 product selected (${products[0]!.title}). Pick at least 1 more product to compare side-by-side.`
+              : 'Compare 2–4 products side by side by specs, price, and ratings.'
+          }
+        />
         {notice ? (
           <div
             className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800"
@@ -248,24 +252,25 @@ export default function ComparePage() {
 
   return (
     <div className="py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900">Compare products</h1>
-          <p className="mt-1 text-sm text-zinc-500">Comparing {products.length} of up to 4 products</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link href="/search" className="text-sm font-medium text-accent hover:text-accent-strong">
-            + Add another
-          </Link>
-          <button
-            type="button"
-            onClick={clearAll}
-            className="text-sm text-zinc-500 hover:text-zinc-800"
-          >
-            Clear all
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Compare"
+        title="Compare products"
+        description={`Comparing ${products.length} of up to 4 products`}
+        actions={
+          <>
+            <Link href="/search" className="text-sm font-medium text-accent hover:text-accent-strong">
+              + Add another
+            </Link>
+            <button
+              type="button"
+              onClick={clearAll}
+              className="text-sm text-zinc-500 hover:text-zinc-800"
+            >
+              Clear all
+            </button>
+          </>
+        }
+      />
 
       {notice ? (
         <div
