@@ -20,10 +20,7 @@
     "typescript-eslint": "^8.75.0"
   },
   "overrides": {
-    "expo": "~53.0.27",
-    "expo-constants": "~17.1.8",
-    "expo-linking": "~7.1.7",
-    "expo-notifications": "~0.31.5",
+    "expo": "~54.0.38",
     "postcss": "^8.5.23",
     "uuid": "^11.1.1",
     "@expo/cli": {
@@ -50,6 +47,7 @@
       "glob": "^14.0.6",
       "minimatch": "^11.0.8"
     },
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "@types/react": "~19.1.10"
   }
 }
