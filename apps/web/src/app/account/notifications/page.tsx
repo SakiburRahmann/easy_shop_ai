@@ -76,7 +76,7 @@ function NotificationsView() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-medium tabular-nums text-stone-500">{formatUnreadCountLabel(unread)}</span>
+            <span className="text-xs font-medium tabular-nums text-zinc-500">{formatUnreadCountLabel(unread)}</span>
             <Button variant="secondary" loading={markingAll} onClick={() => void markAll()} disabled={unread === 0}>
               Mark all as read
             </Button>
@@ -96,7 +96,7 @@ function NotificationsView() {
       {!loading && notifications.length === 0 ? (
         <EmptyState icon={<Bell className="h-5 w-5" />} title="No notifications yet" description="Order updates and store replies will show up here." />
       ) : (
-        <ul className="divide-y divide-stone-200 rounded-lg border border-zinc-200 bg-white">
+        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
           {notifications.map((entry, idx) => (
             <motion.li
               key={entry.id}
@@ -107,16 +107,16 @@ function NotificationsView() {
               <button
                 type="button"
                 onClick={() => void open(entry)}
-                className={`flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-stone-50 ${entry.isRead ? '' : 'bg-stone-50/70'}`}
+                className={`flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-zinc-50 ${entry.isRead ? '' : 'bg-zinc-50/70'}`}
               >
                 {!entry.isRead ? <span className="mt-0.5 shrink-0 text-xs font-semibold text-accent">Unread</span> : null}
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-sm font-medium text-stone-950">{entry.title}</span>
-                    {entry.createdAt ? <span className="text-xs tabular-nums text-stone-500">{formatDateTime(entry.createdAt)}</span> : null}
+                    <span className="text-sm font-medium text-zinc-950">{entry.title}</span>
+                    {entry.createdAt ? <span className="text-xs tabular-nums text-zinc-500">{formatDateTime(entry.createdAt)}</span> : null}
                   </span>
-                  {entry.body ? <span className="mt-0.5 block text-sm text-stone-600">{entry.body}</span> : null}
-                  {entry.link ? <span className="link-underline mt-1 inline-block text-xs text-stone-600">Open related page →</span> : null}
+                  {entry.body ? <span className="mt-0.5 block text-sm text-zinc-600">{entry.body}</span> : null}
+                  {entry.link ? <span className="link-underline mt-1 inline-block text-xs text-zinc-600">Open related page →</span> : null}
                 </span>
               </button>
             </motion.li>
