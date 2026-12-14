@@ -10,7 +10,7 @@
  * an ambiguity magnet); the report says so honestly on import and export.
  */
 import { CreateProductSchema } from '@easyshop/shared';
-import { parseCsv, serializeCsv, type CsvRow } from './csv.js';
+import { parseCsv, serializeCsv, stripCsvFormulaGuard, type CsvRow } from './csv.js';
 
 export const MAX_IMPORT_ROWS = 500;
 export const MAX_IMPORT_CHARS = 1_500_000;
@@ -81,9 +81,13 @@ function toOptionalInt(raw: string): number | null | 'invalid' {
 
 /** Map one data row (already aligned to the known-column order) to a payload. */
 function rowToPayload(cells: string[]): Record<string, unknown> {
+  // stripCsvFormulaGuard undoes the export-side CWE-1236 guard so a file
+  // produced by GET .../products/export.csv re-imports to the exact values
+  // that are stored (the leading apostrophe is the spreadsheet text marker,
+  // not data). Hand-authored files without the prefix are untouched.
   const get = (col: (typeof KNOWN_COLUMNS)[number]): string => {
     const idx = KNOWN_COLUMNS.indexOf(col);
-    return cells[idx] ?? '';
+    return stripCsvFormulaGuard(cells[idx] ?? '');
   };
   const compareAt = toOptionalInt(get('compare_at_price_cents'));
   const cost = toOptionalInt(get('cost_cents'));

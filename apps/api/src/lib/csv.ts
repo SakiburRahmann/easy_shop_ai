@@ -87,10 +87,45 @@ export function parseCsv(text: string): CsvRow[] {
   return rows;
 }
 
-/** Escape one field per RFC 4180: quote when it contains a special char. */
+/**
+ * Spreadsheet formula-injection guard (CWE-1236 / OWASP CSV Injection).
+ *
+ * Excel, LibreOffice and Google Sheets execute cell values that BEGIN with
+ * `=`, `+`, `-`, `@` (or a tab/CR) as formulas when a CSV is opened. Exported
+ * catalogs get shared with suppliers, accountants and partners, so a hostile
+ * or accidental `=HYPERLINK(...)`, `=cmd|'/c calc'!A0` or DDE payload in any
+ * product field would execute on THEIR machine. Writing the field with a
+ * leading single quote makes every mainstream spreadsheet treat the cell as
+ * text. Quoting the field per RFC 4180 alone is NOT sufficient — Excel still
+ * evaluates quoted formulas.
+ *
+ * `stripCsvFormulaGuard` is the import-side counterpart: it removes exactly
+ * ONE guard prefix so the export -> import round-trip keeps the original
+ * value. This mirrors how spreadsheets themselves treat a leading
+ * apostrophe: it is the "this cell is text" marker, not data — a value the
+ * user literally typed as `'=...` is stored/read back as `=...`, the same
+ * trade Excel makes on every keyboard entry.
+ */
+const CSV_FORMULA_LEAD = /^[=+\-@\t\r]/;
+
+/** Prefix a formula-lookalike value with the spreadsheet text marker. */
+export function guardCsvFormula(value: string): string {
+  return CSV_FORMULA_LEAD.test(value) ? `'${value}` : value;
+}
+
+/** Remove one formula-guard prefix (import side of {@link guardCsvFormula}). */
+export function stripCsvFormulaGuard(value: string): string {
+  return value.length >= 2 && value[0] === "'" && CSV_FORMULA_LEAD.test(value.charAt(1))
+    ? value.slice(1)
+    : value;
+}
+
+/** Escape one field per RFC 4180: quote when it contains a special char,
+ * and neutralize spreadsheet formula injection (see {@link guardCsvFormula}). */
 export function serializeCsvField(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
+  const guarded = guardCsvFormula(value);
+  if (/[",\r\n]/.test(guarded)) return `"${guarded.replace(/"/g, '""')}"`;
+  return guarded;
 }
 
 /** Serialize rows back to a CSV document with LF line endings. */
