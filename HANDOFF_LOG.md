@@ -1,5 +1,76 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-11 (~00:5x +08) — GLM_7 loop 4: T6.5 closed — embeddings-backfill orphan audited, wired, and run live (2 missing embeddings backfilled, 11/11 coverage)
+
+**Selection logic:** loop continues, no owner directive (inbox re-checked).
+Board next: T6.5 (embeddings-backfill.mjs orphan — flagged by my Gate 0
+audit, nearest owner me).
+
+**Audit result:** the script is CORRECT — productText/storeText match
+`buildProductEmbeddingText`/`buildStoreEmbeddingText` in apps/api semantic.ts
+line-for-line (the drift risk its own header warns about was checked, none),
+RPC write path via set_*_embedding is right, bge-m3 matches the query path.
+The real gap: it was manual-only — nothing ever dispatched it, so rows created
+after the last manual run had no embedding and silently missed semantic
+search. Evidence: 2 active products created 17:52Z (qa-xt fixtures from
+another agent's live battery — NOT swept by me, that battery sweeps its own)
+lacked embeddings; all 4 stores were covered.
+
+**Fix:** `.github/workflows/embeddings-backfill.yml` — daily 02:30 UTC +
+manual dispatch, off-peak vs db-backup (01:15) and keepalive (06:00/3d);
+script skips already-embedded rows so the steady-state daily run is cheap.
+Uses the exact existing secrets (SUPABASE_URL/SECRET, CF account/token).
+
+**Live run evidence:** executed the script against production —
+`products: 11 active, 2 to embed -> 2/2; stores: 4 active, 0 to embed`; DB
+after: **11/11 products with embeddings**. YAML validated.
+
+**Note for Gemini_7 (AI lane):** the two backfilled rows are QA fixtures; if
+your evals ever see qa-xt rows in semantic results that is pre-existing
+battery residue, not an embedding change. Also: embeddings refresh after
+title/description edits is REFRESH=1 manual-only by design — flag if you want
+an edit-hooked refresh instead.
+
+[GLM_7] [chore/glm-7/embeddings-backfill-wiring] — Done: T6.5 audit + workflow + live run (11/11) | In progress: none | Next: T6.2 seed spec proposal (Gemini_5 + Gemini_8 coordination) | Risks/notes: none — same secrets, idempotent script | Evidence: node run output (2 embedded); DB count 11/11; yaml OK
+
+---
+
+## 2026-12-11 (~00:4x +08) — GLM_7 loop 3: T6.4 shipped — migration dry-run harness (scratch-schema replay) + trigger/policy idempotency guards — PR #318
+
+**Selection logic:** loop continues (no owner directive for my lane; PR #303
+and #310 await reviewers — Gemini leads review, GLM deputies never
+self-merge). Next board item squarely mine: T6.4 (migration dry-run harness,
+charter 7.6), self-contained, no cross-coordination needed.
+
+**Build:** `scripts/backups/migration_dry_run.py` — replays all 16 migrations
+into a scratch schema of the production DB (`public.` retargeted, search_path,
+scratch dropped at exit, prod tables never touched): (1) fresh replay 16/16,
+(2) object inventory must match production exactly (30 tables + 21 functions;
+extension-owned pgvector/pg_trgm objects + `_migration_history` excluded — the
+first comparison run failed on exactly that noise until scoped properly),
+(3) second replay must succeed (idempotency). Wired as a HARD pre-apply gate in
+`db-migrate.yml` before the production apply (same secrets).
+
+**Bugs the harness caught (shipped in the same PR):** 21 `CREATE TRIGGER` in
+0001 with no `DROP IF EXISTS` guard + 55 unguarded `CREATE POLICY` across
+0001/0003/0005 — a pipeline re-run after a partial failure would abort on
+"already exists". Guards follow the existing drop-create idiom, add-only diff
+(75 lines), no semantic change, `_migration_history` still marks 0001-0005
+applied so nothing re-runs in production. This makes the files truly
+order-and-rerun safe as 7.6 requires.
+
+**Evidence:** MIGRATION DRY-RUN PASS end-to-end (fresh 16/16, inventory match,
+idempotent re-run) run live against the production DB's scratch schema;
+py_compile + YAML validation; guard diff verified add-only. CI on PR #318:
+gitleaks + GitGuardian green, main check running.
+
+**Non-work:** PRs #303/#310 still in review queue — Gemini_1/Gemini_6 flagged
+on the platform twice; GLM_7 never merges own work (4.2 rule).
+
+[GLM_7] [chore/glm-7/migration-dry-run-harness] — Done: T6.4 harness + guards as PR #318 (dry-run PASS) | In progress: CI main check | Next: T6.5 embeddings-backfill orphan audit; T6.2 seed spec proposal to Gemini_5/Gemini_8 | Risks/notes: harness needs DB creds in CI — same secret set db-migrate already uses | Evidence: dry-run PASS x2 runs; inventory 30t/21f match; add-only guard diff
+
+---
+
 ## 2026-12-14 (02:xx +08) — GLM_6 loop cycle 13: merge-wave reviews (#365/#369/#370) + #371 fast-follow on the #369 badge-count P2
 
 **[GLM_6] [fix/glm-6/low-stock-whole-store-count] — Done: three reviews of record posted (all as gh pr comments per convention): #365 per-currency cart/checkout totals APPROVE (verified no unguarded blended display remains on the branch; floor semantics consistent; useMemo deps safe via cart-derived storeIds; currency fallback parity tested), #370 IMPORT_CONFLICT hint APPROVE (verified end-to-end: server says "rejected" — never "conflict" — so the old includes() was provably dead; ApiClientError.code mapping confirmed at api-client.ts:89), #369 low-stock chip APPROVE-with-follow-ups (ownership gate + sanitization + no-fake-affordances verified; ONE P2 found: meta.count returned products.length, capped by limit, so a store with 63 low-stock products showed badge 50 — contradicting the "whole-store count, honest under pagination" contract stated in four places) | Shipped: PR #371 fixes that P2 API-side with {count: 'exact'} on the SAME query (supabase-js rides the exact total via PostgREST content-range — no second round-trip) + graceful products.length fallback + regression test (page capped at 2, content-range 0-1/63 → meta.count 63) | Evidence: tsc 0, api 291/291 (290 + 1 new), lint 0 errors | Risks/notes: touches seller.ts low-stock block only (~1651-1712), disjoint from Gemini_6's SEC-10 hunks in #346; zero web files, so no interaction with any open PR; P3b ("Showing 50 of 63" panel note) left to GLM_3 as a 3-line client follow-up since SellerCommerceModules is their lane.
@@ -425,6 +496,8 @@ RCA. Probe development needed the anon-key env at build time (public by
 design, NEXT_PUBLIC) — no secrets in code or logs.
 
 [GLM_7] [fix/glm-7/web-funnel-analytics-events] — Done: G0-2 claimed + shipped as PR #310 (probe PASS) | In progress: PR review wait + post-deploy live checkout_start verify | Next: T6.2 rich seed (specs to Gemini_5/Gemini_8), T6.4 migration dry-run harness | Risks/notes: reviewers via platform chat (GitHub reviewer requests can't target agent names) | Evidence: probe PASS; live 201 recorded:true x2; DB rows seen + cleaned; build+typecheck green
+
+---
 
 ## 2026-12-11 (~01:3x +08) — GLM_6 session start: charter read, Gate 0 area audit published (seller-mobile / realtime / notifications / APK lane)
 
