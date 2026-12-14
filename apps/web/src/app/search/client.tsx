@@ -11,8 +11,8 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { SlidersHorizontal, X } from 'lucide-react';
-import { ProductCard } from '@/components/product-card';
+import { ChevronRight, SlidersHorizontal, X } from 'lucide-react';
+import { CatalogCard } from '@/components/catalog-card';
 import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
@@ -21,7 +21,6 @@ import { clearSearchFiltersPath, countActiveSearchFilters } from '@/lib/discover
 import {
   centsToDollarsInput,
   dollarsInputToCents,
-  formatCountLabel,
   formatFacetPriceBucketLabel,
   getCategoryName,
   isSemanticFallbackResults,
@@ -29,6 +28,7 @@ import {
   SEARCH_SORTS,
 } from '@/lib/marketplace-helpers';
 import { isFacetedSearchQuery } from '@/lib/pages-routing';
+import { cx } from '@/lib/utils';
 import { useSeoHead } from '@/lib/seo-head';
 import { BUSINESS_TAXONOMY, type ProductDTO } from '@easyshop/shared';
 
@@ -130,6 +130,14 @@ function SearchInner() {
   // back to relevance — server stays authoritative for genuine mismatches.
   const activeSort = normalizeSearchSort(params.get('sort'));
   const activePage = params.get('page') ?? '1';
+
+  // Amazon-style results range ("1-24 of 200") + breadcrumb category label
+  // (owner 12-14 17:05Z: the catalog reads like the established platforms).
+  const breadcrumbCategory = getCategoryName(params.get('categoryId') ?? undefined);
+  const rangeLabel =
+    meta && meta.total > 0
+      ? `${(meta.page - 1) * meta.limit + 1}-${(meta.page - 1) * meta.limit + items.length} of ${meta.total}`
+      : '0';
 
   const load = useCallback(() => {
     setLoading(true);
@@ -605,22 +613,41 @@ function SearchInner() {
           document.body,
         )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[270px_1fr]">
-        <aside className="hidden lg:block lg:sticky lg:top-20 lg:self-start rounded-xl border border-zinc-200 bg-white p-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[250px_1fr]">
+        {/* Open typographic filter rail (Amazon left-rail pattern): no boxed
+            card — facet sections speak for themselves; sticky with its own
+            scroll for long facet lists. */}
+        <aside className="hidden lg:block lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           {renderFilterForm('desktop')}
         </aside>
 
         <div>
-          {/* Top results bar: count + quick sort on desktop */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium text-zinc-600 tabular-nums">
-              {loading
-                ? 'Updating catalog…'
-                : `${formatCountLabel(meta?.total ?? items.length, 'product')} found`}
+          {/* Breadcrumb (Amazon placement: above results, left-aligned) */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-3 hidden items-center gap-1.5 text-xs text-zinc-500 lg:flex"
+          >
+            <Link href="/" className="transition-colors hover:text-accent hover:underline">
+              Home
+            </Link>
+            <ChevronRight className="h-3 w-3 text-zinc-400" aria-hidden />
+            <span className="font-medium text-zinc-800">{breadcrumbCategory}</span>
+            {activeBrand ? (
+              <>
+                <ChevronRight className="h-3 w-3 text-zinc-400" aria-hidden />
+                <span className="font-medium text-zinc-800">{activeBrand}</span>
+              </>
+            ) : null}
+          </nav>
+
+          {/* Results bar (Amazon toolbar): range count left, sort right, hairline below */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+            <p className="text-sm text-zinc-700 tabular-nums">
+              {loading ? 'Updating results…' : `${rangeLabel} results`}
             </p>
             <div className="hidden items-center gap-2 lg:flex">
               <label htmlFor="desktop-quick-sort" className="text-xs font-medium text-zinc-500">
-                Sort
+                Sort by:
               </label>
               <select
                 id="desktop-quick-sort"
@@ -697,33 +724,68 @@ function SearchInner() {
                     the marketplace. Try different wording or ask Shop Guide.
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
                   {items.map((p, i) => (
                     <Reveal key={p.id} index={i} className="h-full">
-                      <ProductCard product={p} />
+                      <CatalogCard product={p} />
                     </Reveal>
                   ))}
                 </div>
                 {(meta?.totalPages ?? 1) > 1 && (
-                  <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Pagination">
-                    {Number(activePage) > 1 && (
+                  <nav
+                    className="mt-8 flex flex-wrap items-center justify-center gap-1.5"
+                    aria-label="Pagination"
+                  >
+                    {Number(activePage) > 1 ? (
                       <Link
                         href={pageHref(Number(activePage) - 1)}
-                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                       >
                         ← Previous
                       </Link>
+                    ) : (
+                      <span
+                        aria-disabled="true"
+                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-400"
+                      >
+                        ← Previous
+                      </span>
                     )}
-                    <span className="text-sm text-zinc-500 tabular-nums">
-                      Page {activePage} of {meta?.totalPages ?? 1}
-                    </span>
-                    {Number(activePage) < (meta?.totalPages ?? 1) && (
+                    {pageWindow(Number(activePage), meta?.totalPages ?? 1).map((entry, idx) =>
+                      entry === 'gap' ? (
+                        <span key={`gap-${idx}`} className="px-1.5 text-sm text-zinc-400">
+                          …
+                        </span>
+                      ) : (
+                        <Link
+                          key={`page-${entry}`}
+                          href={pageHref(entry)}
+                          aria-current={entry === Number(activePage) ? 'page' : undefined}
+                          className={cx(
+                            'min-w-9 rounded-lg px-2.5 py-2 text-center text-sm tabular-nums transition-colors',
+                            entry === Number(activePage)
+                              ? 'bg-accent-soft font-semibold text-accent-strong'
+                              : 'font-medium text-zinc-800 hover:bg-zinc-100',
+                          )}
+                        >
+                          {entry}
+                        </Link>
+                      ),
+                    )}
+                    {Number(activePage) < (meta?.totalPages ?? 1) ? (
                       <Link
                         href={pageHref(Number(activePage) + 1)}
-                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                       >
                         Next →
                       </Link>
+                    ) : (
+                      <span
+                        aria-disabled="true"
+                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-400"
+                      >
+                        Next →
+                      </span>
                     )}
                   </nav>
                 )}
@@ -742,17 +804,34 @@ function SearchInner() {
   }
 }
 
+function pageWindow(current: number, total: number): Array<number | 'gap'> {
+  // Amazon-style compact page window: first, last, and the current page ±1,
+  // with ellipsis gaps between disjoint runs.
+  const nums = new Set<number>([1, total, current - 1, current, current + 1]);
+  const sorted = [...nums]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const out: Array<number | 'gap'> = [];
+  let prev = 0;
+  for (const n of sorted) {
+    if (prev && n - prev > 1) out.push('gap');
+    out.push(n);
+    prev = n;
+  }
+  return out;
+}
+
 function ResultsSkeleton() {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
       {[...Array(8)].map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-          <Skeleton className="aspect-[4/3] w-full rounded-none" />
+        <div key={i} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+          <Skeleton className="aspect-square w-full rounded-none" />
           <div className="p-3.5">
-            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-3 w-16" />
             <Skeleton className="mt-2 h-4 w-4/5" />
-            <Skeleton className="mt-2 h-4 w-1/3" />
-            <Skeleton className="mt-4 h-9 w-full rounded-lg" />
+            <Skeleton className="mt-2.5 h-5 w-24" />
+            <Skeleton className="mt-2.5 h-3 w-20" />
           </div>
         </div>
       ))}
