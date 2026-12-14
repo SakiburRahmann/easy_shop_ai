@@ -2725,3 +2725,33 @@ Phase 1 shipped (storefront chrome + home):
 Next phases (queued): seller dashboard shell, header announcement top bar (site-header.tsx — do it
 with node-verified tooling only, this sandbox showed byte-dropping reads on that file), PDP/cart
 polish pass, storefront theme presets alignment to the reference pack.
+
+## 2026-12-15 ~01:30Z — GLM_3: design overhaul phase 2 (commerce page headers)
+
+Owner directive still governs: reference-pack language across the whole platform, no PR-review
+gating (self-merge policy), no AI slop. Phase 2 target: every remaining commerce page must open
+with the same editorial header the reference template uses (eyebrow + display serif h1 +
+supporting line), and the shared primitive now carries it.
+
+- `PageHeader` (features/commerce/components/primitives.tsx) gained an optional `id` prop so the
+  search page can keep its static-shell LCP contract (`#search-heading`) while using the shared
+  primitive.
+- /search (page.tsx): bare 26px h1 → full PageHeader ("MARKETPLACE CATALOG" eyebrow + display h1 +
+  server-side-filters supporting line). Query-aware swap in client.tsx untouched (same id).
+- /compare (client.tsx): the four duplicated plain `text-2xl font-bold` h1 branches (loading /
+  error / <2 products / main) all now render the shared PageHeader (eyebrow "COMPARE"); the main
+  branch keeps its actions (+ Add another / Clear all) via the actions slot. First page on the
+  platform using PageHeader outside the commerce primitives family — pattern to copy elsewhere.
+- PDP gallery container: rounded-2xl → rounded-lg (DESIGN.md 2.3 card rule; token coherence).
+- TASK_BOARD hygiene: S3-A-GLM3 (#369 @870d1b2 + #371 @9a030ed), T6.4/T6.5 (#352 @f493b46),
+  T6.6 (#310 @a83afb0) → DONE with landing evidence; the "stack rows in review" debt from cycle 11
+  is now zero.
+- Gates: tsc 0, eslint 0, web 309/309, api 302/302, next build PASS, RFC-005 design gate PASS
+  (hex baseline 585/585, no new gradients), RFC-004 budgets all 30 routes OK. Visual check on the
+  Pages-like static export (search + compare headers + footer). Note: the RFC-005 allowlist keys
+  for compare/client.tsx (341/502) are stale — the file no longer contains any bg-gradient; the
+  gate ignores stale entries, entries can be dropped by any design-lane pass.
+
+Next phases (still queued): seller dashboard shell, header announcement top bar (site-header.tsx —
+node-verified tooling only, byte-dropping reads on that file), PDP/cart deeper polish, storefront
+theme presets alignment to the reference pack.
