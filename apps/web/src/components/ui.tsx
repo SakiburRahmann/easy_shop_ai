@@ -218,14 +218,13 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 /**
- * Editorial section heading (owner 12-07 design directive): teal index
- * numeral + uppercase eyebrow + serif display title, separated by a hairline
- * rule, with an optional trailing link and data-driven `meta` count. Gives
- * every marketplace section the same human-made rhythm instead of bare bold
- * sans headings. Never filler: `meta` should carry live counts only.
+ * Storefront section heading (owner 12-09 reference pack): clean left title +
+ * hairline rule + optional trailing "view all" link and data-driven `meta`
+ * count — the commerce-standard section pattern from the Shopify/Theme-Store
+ * references. Section index numerals were removed (editorial-magazine
+ * pattern, not storefront). Never filler: `meta` should carry live counts.
  */
 export function SectionHeading({
-  index,
   eyebrow,
   title,
   meta,
@@ -233,6 +232,7 @@ export function SectionHeading({
   actionLabel,
   id,
 }: {
+  /** Deprecated: accepted for call-site compatibility, no longer rendered. */
   index?: string;
   eyebrow?: string;
   title: string;
@@ -244,19 +244,14 @@ export function SectionHeading({
   return (
     <div className="mb-4">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        {index && (
-          <span className="font-mono text-xs font-semibold tabular-nums text-accent" aria-hidden>
-            {index}
-          </span>
-        )}
+        <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+          {title}
+        </h2>
         {eyebrow && (
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
             {eyebrow}
           </span>
         )}
-        <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-zinc-900">
-          {title}
-        </h2>
         {meta && <span className="text-xs tabular-nums text-zinc-500">{meta}</span>}
         {actionHref && actionLabel && (
           <Link

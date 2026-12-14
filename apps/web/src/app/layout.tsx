@@ -1,21 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Public_Sans, Source_Serif_4 } from 'next/font/google';
+import { Poppins, Playfair_Display } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
 import { API_ORIGIN, SITE_ORIGIN, SUPABASE_ORIGIN } from '@/lib/site-config';
 import './globals.css';
 
-// "Ink & Teal" type system (DESIGN.md): Public Sans for UI/body, Source Serif 4
-// for display headings — a deliberate human pairing instead of the default
-// Tailwind look.
-const publicSans = Public_Sans({
+// Storefront type system (owner 12-09 reference pack: Shopify storefront +
+// Theme Store screenshots + the uploaded Clothing_Store_website.zip, which
+// sets Poppins for UI/body and a serif display face for editorial headings).
+// CSS variable names are kept from the previous Ink & Teal pass so the token
+// layer in globals.css keeps working without a coordinated rename.
+const poppins = Poppins({
   subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
   variable: '--font-public-sans',
   display: 'swap',
 });
-const sourceSerif = Source_Serif_4({
+const playfair = Playfair_Display({
   subsets: ['latin'],
+  weight: ['500', '600', '700'],
   variable: '--font-source-serif-4',
   display: 'swap',
 });
@@ -69,7 +73,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
+    <html lang="en" className={`${poppins.variable} ${playfair.variable}`}>
       <head>
         {/* Warm up the cross-origin connections the app makes on first paint. */}
         <link rel="preconnect" href={SUPABASE_ORIGIN} crossOrigin="anonymous" />

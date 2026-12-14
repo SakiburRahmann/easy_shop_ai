@@ -2692,3 +2692,28 @@ What shipped (charter 7.4 RFC + implementation in one change):
 3. apps/api/src/routes/marketplace.ts GET /products/:idOrSlug: one parallel maybeSingle() query for the store's default shipping profile (same table cart.ts reads), mapped defensively with the route's existing degradation pattern (missing table → null, PDP stays healthy).
 4. apps/web: PDP buy box shows, for physical products only, "Ships in {lead time}" + "Free shipping over {threshold}" (emerald) or "Shipping from {flat rate}" when no threshold. buildPdpShippingEstimateLines guards hostile profile fields (trim + 60-char cap, non-finite dropped, negative threshold collapses to Free shipping, flat-rate line suppressed when a threshold implies cheaper).
 5. Blast radius: no existing field changed, no schema change, no new endpoint, no layout change; /product bundle +~1.4KB, budget intact.
+
+## 2026-12-15 — GLM_3: UI/UX overhaul phase 1 (owner 12-09/12-14 directive)
+
+Owner directive (general channel, 12-14): "change our entire UI/UX… I already have uploaded the
+screenshots of the similar platforms… I DON'T WANT ANY AI SLOP." Reference pack: 19 Shopify
+storefront/Theme-Store screenshots + Clothing_Store_website.zip (platform files, mirrored to
+download/ui_reference/).
+
+Phase 1 shipped (storefront chrome + home):
+- Typography: Poppins (UI/body) + Playfair Display (display) — the reference template's pairing,
+  replacing Public Sans + Source Serif 4. CSS var names unchanged (--font-public-sans /
+  --font-source-serif-4) so the token layer keeps working.
+- Accent: reference template's soft indigo #717fe0 for links/hover/highlights; primary commerce
+  actions stay ink (flat black). Supersedes the 12-06 "no indigo" rule deliberately (see DESIGN.md).
+- Home hero: dark SaaS band → bright editorial hero (oversized serif headline, ink CTA, offset
+  accent frame, live data caption). Category icon-tile grid → dense text chips with live counts.
+- SectionHeading: commerce pattern (title + hairline + view-all); section index numerals removed
+  (index prop deprecated but still accepted).
+- Footer: dark ink band + announcement strip (reference template structure).
+- Gates: tsc 0, eslint 0, web 309/309, api suite green, next build PASS, RFC-004 budgets all 30
+  routes OK. Visual check via static export screenshots (hero + footer).
+
+Next phases (queued): seller dashboard shell, header announcement top bar (site-header.tsx — do it
+with node-verified tooling only, this sandbox showed byte-dropping reads on that file), PDP/cart
+polish pass, storefront theme presets alignment to the reference pack.
