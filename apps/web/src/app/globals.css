@@ -156,10 +156,11 @@ body {
 }
 
 /* A11y: consistent keyboard focus indicator for all interactive elements.
-   Keeps a visible 2px teal ring (accent #0f766e per DESIGN.md) on
-   :focus-visible only, so mouse clicks don't trigger outlines. */
+   Keeps a visible 2px accent ring (var(--color-accent) per DESIGN.md) on
+   :focus-visible only, so mouse clicks don't trigger outlines. The token
+   resolves to the lighter #9aa5ff under .dark automatically. */
 :focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: inherit;
 }

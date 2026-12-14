@@ -287,7 +287,7 @@ export function AppShowcase() {
         <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 py-1 text-xs font-medium tracking-wide text-zinc-200">
-              <Smartphone className="h-3.5 w-3.5 text-teal-400" aria-hidden />
+              <Smartphone className="h-3.5 w-3.5 text-accent" aria-hidden />
               Official Android App · Signed CI Release
             </p>
 
@@ -339,15 +339,15 @@ export function AppShowcase() {
 
             <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
               <span className="inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-teal-400" aria-hidden />
+                <CheckCircle2 className="h-3.5 w-3.5 text-accent" aria-hidden />
                 Android 8.0+
               </span>
               <span className="inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-teal-400" aria-hidden />
+                <CheckCircle2 className="h-3.5 w-3.5 text-accent" aria-hidden />
                 GitHub Actions signed build
               </span>
               <span className="inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-teal-400" aria-hidden />
+                <CheckCircle2 className="h-3.5 w-3.5 text-accent" aria-hidden />
                 Zero app-store delay
               </span>
             </p>
@@ -436,7 +436,7 @@ export function AppShowcase() {
             </div>
 
             <div className="mt-3 max-w-[320px] text-center">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-teal-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-accent">
                 {currentTabMeta.eyebrow}
               </div>
               <div className="mt-0.5 text-sm font-semibold text-white">

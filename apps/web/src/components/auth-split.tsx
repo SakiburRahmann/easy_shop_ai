@@ -10,7 +10,7 @@
  * matching the mobile-first marketplace.
  *
  * Pure presentation: all auth logic stays in the page clients. No gradients,
- * no glass — flat ink + teal per DESIGN.md.
+ * no glass — flat ink + accent per DESIGN.md.
  */
 
 import type { ReactNode } from 'react';

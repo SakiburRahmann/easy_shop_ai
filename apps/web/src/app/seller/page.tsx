@@ -17,7 +17,7 @@ export default function SellerDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm text-stone-500">
+        <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-500">
           Loading Seller Studio...
         </div>
       }
