@@ -157,7 +157,7 @@ export function ImagePickerModal({
             type="button"
             onClick={onClose}
             aria-label="Close media library"
-            className="p-1.5 rounded-lg text-[#5C5B57] hover:text-[#141413] hover:bg-stone-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-[#5C5B57] hover:text-[#141413] hover:bg-zinc-100 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

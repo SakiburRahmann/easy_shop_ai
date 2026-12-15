@@ -446,7 +446,7 @@ export function SectionInspector({
         <div className="space-y-2 border-t border-[#E5E4DF] pt-4">
           <span className="text-[11px] font-medium text-[#5C5B57] block">Cover Image</span>
           {typeof props.imageUrl === 'string' && props.imageUrl ? (
-            <div className="aspect-[16/9] overflow-hidden rounded-lg border border-[#E5E4DF] bg-stone-100">
+            <div className="aspect-[16/9] overflow-hidden rounded-lg border border-[#E5E4DF] bg-zinc-100">
               <img
                 src={props.imageUrl}
                 alt="Section preview"
