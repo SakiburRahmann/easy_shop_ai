@@ -89,7 +89,7 @@ function AddressesView() {
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="mb-6 rounded-lg border border-zinc-200 bg-white p-6"
           >
-            <h2 className="mb-4 font-serif text-lg text-zinc-950">New address</h2>
+            <h2 className="mb-4 font-display text-lg text-zinc-950">New address</h2>
             <AddressForm onSubmit={(address) => upsert(address)} onCancel={() => setAdding(false)} />
           </motion.section>
         ) : null}

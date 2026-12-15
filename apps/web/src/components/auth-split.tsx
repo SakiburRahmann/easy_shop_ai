@@ -43,7 +43,7 @@ export function AuthSplitLayout({
       {/* Editorial panel (lg+ only) */}
       <Reveal
         as="aside"
-        className="mr-0 hidden rounded-2xl bg-ink px-10 py-10 text-white lg:mr-6 lg:block lg:rounded-r-none xl:px-12"
+        className="mr-0 hidden rounded-lg bg-ink px-10 py-10 text-white lg:mr-6 lg:block lg:rounded-r-none xl:px-12"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft">
           {eyebrow}
@@ -85,7 +85,7 @@ export function AuthSplitLayout({
       <div className="rise-in mx-auto w-full max-w-md lg:mx-0">
         <div
           className={cx(
-            'rounded-2xl border border-zinc-200 bg-white p-8 shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
+            'rounded-lg border border-zinc-200 bg-white p-8 shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
             'lg:rounded-l-none lg:rounded-r-2xl',
           )}
         >
