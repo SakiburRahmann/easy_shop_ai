@@ -817,7 +817,7 @@ export function VisualWebsiteEditor({
                                   className={`w-full flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[11px] text-left cursor-pointer ${
                                     activeEl
                                       ? 'bg-[#141413] text-white'
-                                      : 'text-[#5C5B57] hover:bg-stone-100 hover:text-[#141413]'
+                                      : 'text-[#5C5B57] hover:bg-zinc-100 hover:text-[#141413]'
                                   }`}
                                 >
                                   <span className="truncate">
@@ -1404,7 +1404,7 @@ export function VisualWebsiteEditor({
                               className="h-10 w-10 rounded object-cover border border-[#E5E4DF] shrink-0"
                             />
                           ) : (
-                            <div className="h-10 w-10 rounded bg-stone-200 shrink-0" />
+                            <div className="h-10 w-10 rounded bg-zinc-200 shrink-0" />
                           )}
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-semibold text-[#141413]">{p.title}</div>

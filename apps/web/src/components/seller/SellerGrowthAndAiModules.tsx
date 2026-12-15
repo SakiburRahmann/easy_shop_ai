@@ -441,7 +441,7 @@ export function ChatsModule({
                               : 'Store AI'}
                         </span>
                         <div
-                          className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
+                          className={`max-w-[80%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
                             isCustomer
                               ? 'border border-zinc-200 bg-white text-zinc-900'
                               : m.senderRole === 'seller'
@@ -1682,7 +1682,7 @@ export function AgenticAiModule({
                   className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                    className={`max-w-[88%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
                       m.role === 'user'
                         ? 'bg-ink text-white'
                         : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs'
@@ -2225,7 +2225,7 @@ export function OnlineStoreModule({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
               transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-              className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-zinc-700 bg-white shadow-2xl"
+              className="mx-auto flex h-full w-full max-w-7xl flex-col overflow-hidden rounded-xl border border-zinc-700 bg-white shadow-2xl"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50 px-4 py-3">
                 <div className="flex items-center gap-3">

@@ -2835,3 +2835,38 @@ the rebuild with the piece every page shares — the chrome — as NEW structure
 
 NEXT (queue for the next cycles, same directive): catalog results header ("1-24 of N results"
 Amazon pattern), PDP rebuild to the reference anatomy, cart table-like rebuild, checkout polish.
+
+## 2026-12-16 ~00:15Z — GLM_3: storefront chrome completion — stone residue eliminated platform-wide
+
+Owner directive unchanged (12-14 17:05Z "entirely new polished UI, like shopify and amazon", self-merge
+policy). Residue ranking after #377-#381 left exactly two customer-visible stone holdouts — the seller
+storefront page chrome and the storefront chat widget — plus scattered editor/misc tokens. This cycle
+sweeps the family to ZERO platform-wide:
+
+- app/store/page.tsx (storefront page chrome): loading/suspense/error bands stone->zinc-50, icon tile
+  rounded-lg zinc, error CTAs -> ink tokens (bg-ink hover:bg-ink-strong), floating chat launcher ->
+  rounded-xl (compare-tray precedent for floating pills).
+- StoreChatWidget.tsx (renders on every seller storefront): panel rounded-xl (drawer scale,
+  DESIGN_LANGUAGE.md radius tokens), message bubbles + composer input rounded-lg, handoff strip and
+  action buttons zinc, customer bubble bg-stone-900 -> bg-ink (ink commerce discipline), "Talk to
+  Human Owner" link -> accent, composer focus:border-ink, default accentColor -> #717fe0 reference
+  accent (callers still pass the seller's theme accent; default only covers unthemed use).
+- Mechanical token swaps (in-place, zero line-count drift): stores directory ink band + skeleton ->
+  rounded-xl (major containers), home seller CTA section + app-showcase ink band + notification
+  dropdown + platform-AI drawer + CreateStoreWizard modal + SellerGrowthAndAiModules fullscreen
+  container -> rounded-xl; AI/growth chat bubbles + pills -> rounded-lg; editor hover/fill stone ->
+  zinc (editor's own #5C5B57 hex chrome untouched — deliberate, self-consistent); lib/utils.ts
+  surfaceToneFor/gradientFor palettes -> zinc/slate/teal studio neutrals.
+- NOT residue, deliberately untouched: the seller template radius system (radiusClassFor maps in
+  template-preview-helpers.ts / StorefrontRenderer.tsx / ElementBlocksRenderer.tsx + its test) —
+  that's the seller-chosen corner-radius feature, not design debt.
+- Residue state after this PR: stone-* 0 hits web-wide; rounded-2xl exists ONLY inside the template
+  radius system. Gradient allowlist untouched (all edits in-place, no line-count changes; RFC-005
+  re-run PASS 585/585).
+- Gates: tsc 0, eslint 0 errors, web 309/309, api 302/302, next build PASS, RFC-005 PASS, RFC-004
+  all 30 routes OK. Visual: static-export screenshots — demo storefront (Atelier Kuro) with chat
+  widget open (panel/bubbles/composer render reference-grade), storefront error band (ink CTA + zinc
+  chrome), stores directory (ink band rounded-xl), home CTA.
+
+NEXT (queue): PDP deep polish (reference anatomy gaps: stacked CTAs, gallery thumb rail), seller
+dashboard shell final pass, storefront theme presets alignment to the reference pack.
