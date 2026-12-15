@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react';
 import { CalendarClock, Download, Truck } from 'lucide-react';
 import type { FulfillmentType, OrderDTO } from '@easyshop/shared';
-import { formatMoney, formatSignedMoney } from '../format';
-import { ORDER_STATUS_META, orderTimeline } from '../order-status';
+import { formatMoney, formatSignedMoney, formatDateTime } from '../format';
+import { ORDER_STATUS_META, buildTrackedTimeline, type OrderStatusEvent } from '../order-status';
 import { formatServiceSlot, type ServiceSlotLike } from '../checkout-rules';
 import { Badge } from './primitives';
 
@@ -37,9 +37,15 @@ export function OrderStatusBadge({ status }: { status: string }) {
 }
 
 /** Vertical stepper for the order page; empty when the order left the timeline. */
-export function OrderTimeline({ order }: { order: OrderDTO }) {
+export function OrderTimeline({
+  order,
+  history,
+}: {
+  order: OrderDTO;
+  history?: OrderStatusEvent[];
+}) {
   const hasPhysicalItems = order.items.some((item) => item.fulfillmentType === 'physical');
-  const entries = orderTimeline(order.status, hasPhysicalItems);
+  const entries = buildTrackedTimeline(order.status, order.createdAt, history, hasPhysicalItems);
   if (entries.length === 0) {
     return (
       <p className="rounded-lg border border-zinc-200 bg-white p-5 text-sm text-zinc-600">
@@ -54,12 +60,17 @@ export function OrderTimeline({ order }: { order: OrderDTO }) {
         const state =
           entry.state === 'done' ? 'bg-ink text-white' : entry.state === 'current' ? 'bg-white text-zinc-900 ring-2 ring-ink' : 'bg-white text-zinc-500 ring-1 ring-zinc-300';
         return (
-          <li key={entry.key} className="relative flex gap-4 pb-6 last:pb-0">
+          <li key={`${entry.key}-${index}`} className="relative flex gap-4 pb-6 last:pb-0">
             {!isLast ? <span className="absolute left-3 top-7 h-full w-px bg-zinc-200" aria-hidden /> : null}
             <span className={`relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${state}`}>{index + 1}</span>
             <div className="pt-0.5">
               <p className={`text-sm font-medium ${entry.state === 'todo' ? 'text-zinc-500' : 'text-zinc-900'}`}>{entry.label}</p>
-              {entry.state === 'current' ? <p className="text-xs text-zinc-500">Current status</p> : null}
+              {entry.at ? (
+                <p className="text-xs text-zinc-500">{formatDateTime(entry.at)}</p>
+              ) : entry.state === 'current' ? (
+                <p className="text-xs text-zinc-500">Current status</p>
+              ) : null}
+              {entry.note ? <p className="mt-0.5 text-xs text-zinc-600">{entry.note}</p> : null}
             </div>
           </li>
         );
