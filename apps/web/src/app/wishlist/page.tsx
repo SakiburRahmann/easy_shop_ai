@@ -132,7 +132,7 @@ function WishlistView() {
     <>
       <PageHeader eyebrow="Account" title="Wishlist" description="Save items from any store and come back to them later." />
       {notice ? (
-        <p className="mb-4 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-700" role="status" aria-live="polite">
+        <p className="mb-4 rounded-xl bg-zinc-100 px-4 py-2 text-sm text-zinc-700" role="status" aria-live="polite">
           {notice}
         </p>
       ) : null}
@@ -167,19 +167,19 @@ function WishlistView() {
                       <ProductThumb images={product.images} title={product.title} className="h-20 w-20" />
                     </Link>
                     <div className="min-w-0">
-                      <Link href={productHref} className="block font-medium leading-snug text-stone-950 hover:underline">
+                      <Link href={productHref} className="block font-medium leading-snug text-zinc-950 hover:underline">
                         {product.title}
                       </Link>
                       {storeHref ? (
-                        <Link href={storeHref} className="mt-1 block text-xs text-stone-500 hover:text-stone-900 hover:underline">
+                        <Link href={storeHref} className="mt-1 block text-xs text-zinc-500 hover:text-zinc-900 hover:underline">
                           {product.storeName ?? 'View store'}
                         </Link>
                       ) : null}
                       <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                        <span className="font-semibold text-stone-950 tabular-nums">{formatMoney(product.priceCents, product.storeCurrency)}</span>
+                        <span className="font-semibold text-zinc-950 tabular-nums">{formatMoney(product.priceCents, product.storeCurrency)}</span>
                         {product.compareAtPriceCents ? (
                           <>
-                            <span className="text-xs text-stone-500 line-through tabular-nums">{formatMoney(product.compareAtPriceCents, product.storeCurrency)}</span>
+                            <span className="text-xs text-zinc-500 line-through tabular-nums">{formatMoney(product.compareAtPriceCents, product.storeCurrency)}</span>
                             {off > 0 ? <Badge tone="danger">{off}% off</Badge> : null}
                           </>
                         ) : null}
@@ -192,13 +192,13 @@ function WishlistView() {
                   // looked up, so claiming it is gone would flash a lie.
                   <Skeleton className="h-20 w-full" />
                 ) : (
-                  <p className="text-sm text-stone-600">This product is no longer available.</p>
+                  <p className="text-sm text-zinc-600">This product is no longer available.</p>
                 )}
                 <div className="mt-auto flex flex-wrap gap-2 pt-4">
                   {product?.fulfillmentType === 'service' ? (
                     <Link
                       href={productHref}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-stone-900 hover:border-zinc-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-500"
                     >
                       Choose time slot
                     </Link>

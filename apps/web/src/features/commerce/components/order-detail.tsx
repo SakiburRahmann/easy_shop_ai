@@ -32,11 +32,11 @@ export function OrderCard({ order, onOpen }: { order: OrderDTO; onOpen: (orderId
             {formatDate(order.createdAt)} · {order.orderNumber}
           </p>
           {href ? (
-            <Link href={href} className="mt-0.5 block font-serif text-lg text-zinc-950 hover:underline">
+            <Link href={href} className="mt-0.5 block font-display text-lg text-zinc-950 hover:underline">
               {order.storeName ?? order.storeId}
             </Link>
           ) : (
-            <h3 className="mt-0.5 font-serif text-lg text-zinc-950">{order.storeName ?? 'Store'}</h3>
+            <h3 className="mt-0.5 font-display text-lg text-zinc-950">{order.storeName ?? 'Store'}</h3>
           )}
         </div>
         <div className="text-right">
@@ -228,7 +228,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
         <div className="rounded-lg border border-zinc-200 bg-white p-5">
           {action === 'cancel' ? (
             <>
-              <h3 className="font-serif text-lg text-zinc-950">Cancel this order?</h3>
+              <h3 className="font-display text-lg text-zinc-950">Cancel this order?</h3>
               <p className="mt-1 text-sm text-zinc-600">
                 The store has not shipped this order yet. Cancelling stops preparation and returns the reserved items to the store.
                 {order.paymentStatus === 'paid' ? ' Because it was paid by card, the payment is refunded immediately.' : ''}
@@ -254,7 +254,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
               }}
               className="space-y-3"
             >
-              <h3 className="font-serif text-lg text-zinc-950">Request a return or refund</h3>
+              <h3 className="font-display text-lg text-zinc-950">Request a return or refund</h3>
               <p className="text-sm text-zinc-600">The store reviews your request and replies from its dashboard.</p>
               <Textarea value={reason} maxLength={1000} placeholder="What went wrong?" onChange={(e) => setReason(e.target.value)} />
               <div className="flex gap-2">
@@ -278,7 +278,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <section className="rounded-lg border border-zinc-200 bg-white p-5">
-            <h2 className="mb-4 font-serif text-lg text-zinc-950">Items</h2>
+            <h2 className="mb-4 font-display text-lg text-zinc-950">Items</h2>
             <ul className="divide-y divide-zinc-100">
               {order.items.map((item) => {
                 const downloadUrl = item.digitalDownloadUrl ? safeHref(item.digitalDownloadUrl) : null;
@@ -323,7 +323,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           </section>
 
           <section className="rounded-lg border border-zinc-200 bg-white p-5">
-            <h2 className="mb-4 font-serif text-lg text-zinc-950">Progress</h2>
+            <h2 className="mb-4 font-display text-lg text-zinc-950">Progress</h2>
             <OrderTimeline order={order} />
             {order.trackingNumber ? (
               <p className="mt-4 text-sm text-zinc-700">
@@ -335,7 +335,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
             <section className="rounded-lg border border-zinc-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="font-serif text-lg text-zinc-950">Rate {order.storeName ?? 'this store'}</h2>
+                  <h2 className="font-display text-lg text-zinc-950">Rate {order.storeName ?? 'this store'}</h2>
                   <p className="mt-0.5 text-xs text-zinc-500">
                     Share feedback on communication, packaging, and fulfillment with other shoppers.
                   </p>
@@ -424,7 +424,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
           ) : null}
           {returns.length > 0 ? (
             <section className="rounded-lg border border-zinc-200 bg-white p-5">
-              <h2 className="mb-4 font-serif text-lg text-zinc-950">Returns and refunds</h2>
+              <h2 className="mb-4 font-display text-lg text-zinc-950">Returns and refunds</h2>
               <ul className="space-y-4">
                 {returns.map((entry) => {
                   const meta = returnStatusMeta(entry.status);
@@ -452,12 +452,12 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
         <aside className="space-y-6">
           <section className="rounded-lg border border-zinc-200 bg-white p-5">
-            <h2 className="mb-4 font-serif text-lg text-zinc-950">Summary</h2>
+            <h2 className="mb-4 font-display text-lg text-zinc-950">Summary</h2>
             <OrderTotals order={order} />
             {order.notes ? <p className="mt-4 border-t border-zinc-100 pt-3 text-xs text-zinc-600">Note: {order.notes}</p> : null}
           </section>
           <section className="rounded-lg border border-zinc-200 bg-white p-5">
-            <h2 className="mb-3 font-serif text-lg text-zinc-950">{hasPhysicalItems ? 'Shipping to' : 'Customer'}</h2>
+            <h2 className="mb-3 font-display text-lg text-zinc-950">{hasPhysicalItems ? 'Shipping to' : 'Customer'}</h2>
             {address.length > 0 ? (
               address.map((line) => (
                 <p key={line} className="text-sm text-zinc-700">
