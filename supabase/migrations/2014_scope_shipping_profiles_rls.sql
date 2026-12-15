@@ -1,4 +1,4 @@
--- 2013_scope_shipping_profiles_rls.sql
+-- 2014_scope_shipping_profiles_rls.sql
 --
 -- Owner P0 directive 2026-12-16 follow-through ("no further mistakes like
 -- this"): least-privilege pass on the anon-readable surface identified in
@@ -41,6 +41,6 @@ BEGIN
       AND tablename = 'shipping_profiles'
       AND policyname = 'shipping_write_owner'
   ) THEN
-    RAISE EXCEPTION '2013: shipping_write_owner is missing — seller read path would be broken';
+    RAISE EXCEPTION '2014: shipping_write_owner is missing — seller read path would be broken';
   END IF;
 END $$;
