@@ -233,7 +233,11 @@ export const MOBILE_STORE_TEMPLATES: MobileStoreTemplate[] = [
     categoryId: 'other-general',
     badge: 'Universal Flagship',
     primaryColor: '#111827',
-    accentColor: '#0F766E',
+    // Universal flagship carries the platform brand accent (the reference-pack
+    // soft indigo — see apps/mobile theme.ts and web globals.css). The
+    // vertical-specific templates below keep their own expressive brand
+    // colors by design.
+    accentColor: '#717FE0',
     heroSubheadline: 'Curated essentials crafted with transparent pricing and instant Store AI help.',
   },
   {
