@@ -69,6 +69,14 @@ jobs:
           export PGHOST
           PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
           $PSQL -c "CREATE TABLE IF NOT EXISTS public._migration_history (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
+          # SECURITY (owner directive 2026-12-15): the bookkeeping table must
+          # never be anon-accessible again. Supabase flagged CRITICAL
+          # rls_disabled_in_public on it; a public table without RLS is
+          # readable AND writable by anyone holding the project URL. The
+          # workflow connects as the table OWNER and owners bypass RLS
+          # without FORCE, so bookkeeping is unaffected. Idempotent.
+          $PSQL -c "ALTER TABLE public._migration_history ENABLE ROW LEVEL SECURITY;"
+          $PSQL -c "REVOKE ALL ON public._migration_history FROM anon, authenticated;"
           # Lane 1 + Lane 3b applied these manually before this pipeline existed.
           $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('0001_initial_schema.sql'), ('0002_semantic_search_pgvector.sql'), ('0003_rls_hardening.sql'), ('0004_stock_restore.sql'), ('0005_privacy_grants.sql') ON CONFLICT (filename) DO NOTHING;"
           for file in supabase/migrations/*.sql; do
@@ -83,6 +91,35 @@ jobs:
             $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('$base');"
           done
           echo "Migration sweep complete."
+
+      - name: RLS guard — fail if any public table has RLS disabled
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_POOLER_HOST: ${{ secrets.SUPABASE_DB_POOLER_HOST }}
+          PGPORT: "5432"
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          # Owner directive 2026-12-15: "make no further mistakes like this."
+          # Every public table MUST have RLS enabled — a single RLS-off table
+          # is anon-readable/writable with just the project URL (the exact
+          # Supabase CRITICAL we just fixed). Runs after every apply so the
+          # hole can never silently return.
+          PGHOST="$( (getent ahostsv4 db.${SUPABASE_PROJECT_REF}.supabase.co || true) | awk '{print $1; exit}' )"
+          PGUSER=postgres
+          if [ -z "$PGHOST" ]; then
+            PGHOST="$( (getent ahostsv4 ${SUPABASE_DB_POOLER_HOST} || true) | awk '{print $1; exit}' )"
+            PGUSER="postgres.${SUPABASE_PROJECT_REF}"
+          fi
+          export PGHOST PGUSER PGPASSWORD="${SUPABASE_DB_PASSWORD}"
+          PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
+          UNPROTECTED="$($PSQL -tAc "SELECT string_agg(c.relname, ', ') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity;")"
+          if [ -n "$UNPROTECTED" ]; then
+            echo "::error::SECURITY: RLS disabled on public tables: ${UNPROTECTED}"
+            exit 1
+          fi
+          echo "RLS guard: every public table has RLS enabled."
 
       - name: Verify schema reachability
         env:
