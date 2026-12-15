@@ -63,7 +63,7 @@ function UsersView() {
         className="mb-6 flex flex-wrap items-center gap-3"
       >
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -94,7 +94,7 @@ function UsersView() {
       {notice ? (
         <p
           className={`mb-4 rounded-xl px-4 py-2 text-sm ${
-            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-zinc-100 text-zinc-700'
           }`}
           role={notice.tone === 'error' ? 'alert' : 'status'}
         >
@@ -109,7 +109,7 @@ function UsersView() {
         <EmptyState icon={<Users className="h-5 w-5" />} title="No users found" description="Try another search or role filter." />
       ) : (
         <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-zinc-100">
             {users.map((entry) => {
               const isSelf = currentUser?.id === entry.id;
               const busy = busyId === entry.id;
@@ -117,13 +117,13 @@ function UsersView() {
                 <li key={entry.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-stone-950">{entry.fullName || entry.email || 'Unnamed user'}</p>
+                      <p className="font-medium text-zinc-950">{entry.fullName || entry.email || 'Unnamed user'}</p>
                       <Badge tone={entry.role === 'super_admin' ? 'danger' : entry.role === 'seller' ? 'brand' : 'neutral'}>
                         {entry.role}
                       </Badge>
                       {isSelf ? <Badge tone="success">You</Badge> : null}
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-stone-500">
+                    <p className="mt-0.5 truncate text-xs text-zinc-500">
                       {entry.email || 'no email'} · {pluralize(entry.storeCount, 'store')} · {pluralize(entry.orderCount, 'order')}
                       {entry.createdAt ? ` · joined ${formatDate(entry.createdAt)}` : ''}
                     </p>
@@ -153,7 +153,7 @@ function UsersView() {
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
-          <span className="text-sm tabular-nums text-stone-600">
+          <span className="text-sm tabular-nums text-zinc-600">
             Page {page} of {meta.totalPages}
           </span>
           <Button variant="secondary" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>
