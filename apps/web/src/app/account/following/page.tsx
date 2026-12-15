@@ -61,17 +61,17 @@ function FollowingView() {
                     {store.logoUrl ? (
                       <img src={store.logoUrl} alt="" className="h-14 w-14 rounded-xl border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
                     ) : (
-                      <div className="grid h-14 w-14 place-items-center rounded-xl bg-zinc-100 font-serif text-xl text-zinc-500">
+                      <div className="grid h-14 w-14 place-items-center rounded-xl bg-zinc-100 font-display text-xl text-zinc-500">
                         {store.name.slice(0, 1).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
                       {href ? (
-                        <Link href={href} className="font-serif text-lg text-zinc-950 hover:underline">
+                        <Link href={href} className="font-display text-lg text-zinc-950 hover:underline">
                           {store.name}
                         </Link>
                       ) : (
-                        <h3 className="font-serif text-lg text-zinc-950">{store.name}</h3>
+                        <h3 className="font-display text-lg text-zinc-950">{store.name}</h3>
                       )}
                       {store.tagline ? <p className="mt-0.5 line-clamp-2 text-sm text-zinc-600">{store.tagline}</p> : null}
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-600">
