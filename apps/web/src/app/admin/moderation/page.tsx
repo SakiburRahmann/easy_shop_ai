@@ -119,7 +119,7 @@ function ModerationView() {
       {notice ? (
         <p
           className={`mb-4 rounded-xl px-4 py-2 text-sm ${
-            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-zinc-100 text-zinc-700'
           }`}
           role={notice.tone === 'error' ? 'alert' : 'status'}
         >
@@ -147,27 +147,27 @@ function ModerationView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       {item.rating !== null ? (
-                        <span className="inline-flex items-center gap-1 text-sm text-stone-900">
+                        <span className="inline-flex items-center gap-1 text-sm text-zinc-900">
                           <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                           {item.rating}
                         </span>
                       ) : null}
-                      <span className="text-sm font-medium text-stone-950">
+                      <span className="text-sm font-medium text-zinc-950">
                         {item.title || (item.kind === 'product-review' ? 'Product review' : item.kind === 'store-review' ? 'Store review' : 'Question')}
                       </span>
                       <Badge tone={item.status === 'flagged' ? 'warning' : item.status === 'hidden' ? 'neutral' : 'success'}>
                         {item.status === 'flagged' ? <Flag className="h-3 w-3" /> : null} {item.status}
                       </Badge>
                     </div>
-                    {item.body ? <p className="mt-1.5 text-sm text-stone-700">{item.body}</p> : null}
-                    <p className="mt-2 text-xs text-stone-500">
+                    {item.body ? <p className="mt-1.5 text-sm text-zinc-700">{item.body}</p> : null}
+                    <p className="mt-2 text-xs text-zinc-500">
                       {item.authorName ?? 'Anonymous'}
                       {item.productName ? ` · on ${item.productName}` : item.storeName ? ` · for ${item.storeName}` : ''}
                       {item.createdAt ? ` · ${formatDateTime(item.createdAt)}` : ''}
                       {targetHref ? (
                         <>
                           {' · '}
-                          <Link href={targetHref} className="underline hover:text-stone-900">
+                          <Link href={targetHref} className="underline hover:text-zinc-900">
                             View listing
                           </Link>
                         </>
