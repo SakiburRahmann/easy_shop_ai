@@ -151,7 +151,7 @@ function DirectoryInner() {
     <div className="py-4 pb-16">
       {/* Header band: the H1 is the LCP element on this text-only band, so it
           paints statically from first byte; subcopy and search form play the entrance. */}
-      <header className="relative overflow-hidden rounded-2xl bg-ink px-6 py-6 text-white sm:px-8 sm:py-7">
+      <header className="relative overflow-hidden rounded-xl bg-ink px-6 py-6 text-white sm:px-8 sm:py-7">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-accent/25 blur-3xl"
@@ -445,7 +445,7 @@ function StoresDirectoryGridSkeleton() {
 function StoresDirectorySkeleton() {
   return (
     <div className="py-4 pb-16">
-      <Skeleton className="h-52 w-full rounded-2xl" />
+      <Skeleton className="h-52 w-full rounded-xl" />
       <StoresDirectoryGridSkeleton />
     </div>
   );

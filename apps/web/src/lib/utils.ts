@@ -36,11 +36,11 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 export function surfaceToneFor(seed: string): string {
   const tones = [
     'bg-zinc-800',
-    'bg-stone-800',
     'bg-slate-800',
     'bg-teal-900',
     'bg-zinc-700',
-    'bg-stone-700',
+    'bg-slate-700',
+    'bg-teal-800',
   ];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
@@ -53,11 +53,11 @@ export function gradientFor(seed: string): string {
   // as AI slop. Still deterministic per seed so lists stay visually varied.
   const palettes = [
     'from-zinc-700 to-zinc-800',
-    'from-stone-600 to-stone-700',
     'from-slate-600 to-slate-700',
     'from-teal-800 to-teal-900',
     'from-zinc-600 to-zinc-700',
-    'from-stone-700 to-stone-800',
+    'from-slate-700 to-slate-800',
+    'from-teal-700 to-teal-800',
   ];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;

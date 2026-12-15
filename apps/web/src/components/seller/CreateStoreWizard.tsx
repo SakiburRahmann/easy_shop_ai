@@ -204,7 +204,7 @@ export function CreateStoreWizard({
         aria-modal="true"
         aria-labelledby="create-store-wizard-title"
       >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
