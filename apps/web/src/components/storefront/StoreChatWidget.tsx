@@ -42,7 +42,7 @@ export function StoreChatWidget({
   store,
   products,
   personaName = 'Store AI Concierge',
-  accentColor = '#C2410C',
+  accentColor = '#717fe0',
   isOpen,
   onClose,
   onAddToCart,
@@ -331,7 +331,7 @@ export function StoreChatWidget({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-900 shadow-2xl outline-none"
+          className="fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl outline-none"
           role="dialog"
           aria-modal="true"
           aria-label="Storefront Chat"
@@ -369,8 +369,8 @@ export function StoreChatWidget({
           </div>
 
               {/* Human Handoff Action Strip */}
-              <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-4 py-2 text-xs">
-                <span className="text-stone-600">
+              <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-50 px-4 py-2 text-xs">
+                <span className="text-zinc-600">
                   {conversation?.mode === 'human'
                     ? 'Connected directly with the store owner.'
                     : conversation?.mode === 'escalated'
@@ -389,7 +389,7 @@ export function StoreChatWidget({
                         requestHuman: true,
                       })
                     }
-                    className="font-semibold text-stone-900 underline underline-offset-4 hover:opacity-75 cursor-pointer"
+                    className="font-semibold text-accent underline underline-offset-4 hover:opacity-75 cursor-pointer"
                   >
                     Talk to Human Owner
                   </button>
@@ -397,9 +397,9 @@ export function StoreChatWidget({
               </div>
 
               {/* Message Feed */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-stone-50/50">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-zinc-50/50">
                 {loadingChat ? (
-                  <p className="text-xs text-stone-500 text-center py-6">Loading conversation...</p>
+                  <p className="text-xs text-zinc-500 text-center py-6">Loading conversation...</p>
                 ) : null}
                 {messages.map((msg) => {
                   const isCustomer = msg.senderRole === 'customer';
@@ -412,7 +412,7 @@ export function StoreChatWidget({
                       key={msg.id}
                       className={`flex flex-col ${isCustomer ? 'items-end' : 'items-start'}`}
                     >
-                      <span className="mb-1 text-[10px] font-medium uppercase tracking-wider text-stone-600">
+                      <span className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
                         {msg.senderRole === 'customer'
                           ? 'You'
                           : msg.senderRole === 'seller'
@@ -422,17 +422,17 @@ export function StoreChatWidget({
                               : personaName}
                       </span>
                       <div
-                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                        className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                           isCustomer
-                            ? 'bg-stone-900 text-white'
+                            ? 'bg-ink text-white'
                             : msg.senderRole === 'seller'
                               ? 'border border-emerald-200 bg-emerald-50 text-emerald-950'
-                              : 'border border-stone-200 bg-white text-stone-800 shadow-xs'
+                              : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs'
                         }`}
                       >
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                         {suggestedActions.length > 0 ? (
-                          <div className="mt-2.5 space-y-1.5 border-t border-stone-100 pt-2">
+                          <div className="mt-2.5 space-y-1.5 border-t border-zinc-100 pt-2">
                             {suggestedActions.map((act, idx) => {
                               const confirmed = confirmedActions[`${msg.id}-${idx}`];
                               return (
@@ -441,7 +441,7 @@ export function StoreChatWidget({
                                   type="button"
                                   disabled={confirmed || actionBusyKey === `${msg.id}-${idx}`}
                                   onClick={() => handleConfirmAction(msg.id, idx, act)}
-                                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-60 cursor-pointer"
+                                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 disabled:opacity-60 cursor-pointer"
                                 >
                                   <span className="flex items-center gap-1.5 truncate">
                                     {confirmed ? (
@@ -488,13 +488,13 @@ export function StoreChatWidget({
                   e.preventDefault();
                   void handleSend();
                 }}
-                className="flex items-center gap-2 border-t border-stone-200 bg-white p-3"
+                className="flex items-center gap-2 border-t border-zinc-200 bg-white p-3"
               >
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Ask about sizing, stock, or order details..."
-                  className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-stone-900"
+                  className="flex-1 rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-ink"
                 />
                 <button
                   type="submit"
