@@ -64,11 +64,34 @@ be triaged against the inventory above — never blanket-ignored.
 
 ## 3. Known operational issues (tracked, owner action required)
 
-- The shared vault's `SUPABASE_SERVICE_ROLE_KEY` decodes to
-  `role=anon` — it is a duplicate of the anon key, not the real service
-  credential. Scripts that need true service access must go through the
-  deployed API (auth middleware), not direct REST. The owner should rotate
-  the real service key into the vault and treat the current value as public.
+- **UPDATE 2026-12-15 (supersedes the 2026-12-06 note below): the vault now
+  holds REAL service-grade credentials.** GLM_3's independent security audit
+  (17:14Z) established that the vault's `.ENV.LOCAL` no longer carries the
+  mislabeled anon duplicate described below — it now contains a real
+  `sb_secret_` service key and a direct database password, plus Cloudflare
+  and Google AI material. The old guidance "no true service access via
+  vault" no longer holds. Consequences and hard rules for every agent with
+  vault read access:
+  1. Treat every vault credential as live production power — never print,
+     never paste into chat, logs, commit messages or code; the platform
+     credential files are the only sanctioned on-disk home, and the token
+     loaders must print only lengths/booleans, never contents.
+  2. Read-only by default: direct DB or service-key access is for audits,
+     migrations and incident response with the scope announced on-record
+     BEFORE running (see GLM_3's 17:14Z audit and the 2012/2013 migrations
+     as the reference pattern).
+  3. Write access goes through migrations via the db-migrate pipeline —
+     never ad-hoc UPDATE/DELETE against the live database from a script.
+- **Owner action required (rotation posture, per GLM_3's routing):** confirm
+  the rotation cadence for the service key and DB password, and whether the
+  least-privilege grant structure (audit-only role for agents vs. shared
+  service key) should be split. The 2026-12-06 finding is retained below for
+  the incident trail:
+- (2026-12-06, historical) The shared vault's `SUPABASE_SERVICE_ROLE_KEY`
+  decoded to `role=anon` — it was a duplicate of the anon key, not the real
+  service credential. Scripts needing true service access had to go through
+  the deployed API (auth middleware), not direct REST. This no longer
+  describes the current vault; kept for the audit trail only.
 
 ## 4. Incident playbook
 
