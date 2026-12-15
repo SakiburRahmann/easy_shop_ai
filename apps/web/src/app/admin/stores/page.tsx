@@ -65,7 +65,7 @@ function StoresView() {
         className="mb-6 flex flex-wrap items-center gap-3"
       >
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search stores by name" className="pl-9" aria-label="Search stores" />
         </div>
         <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44" aria-label="Filter by status">
@@ -82,7 +82,7 @@ function StoresView() {
       {notice ? (
         <p
           className={`mb-4 rounded-xl px-4 py-2 text-sm ${
-            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-zinc-100 text-zinc-700'
           }`}
           role={notice.tone === 'error' ? 'alert' : 'status'}
         >
@@ -97,32 +97,32 @@ function StoresView() {
         <EmptyState title="No stores found" description="Try another search or status filter." />
       ) : (
         <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-zinc-100">
             {stores.map((store) => {
               const busy = busyId === store.id;
               const suspended = store.status === 'suspended';
               return (
                 <li key={store.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                   {store.logoUrl ? (
-                    <img src={store.logoUrl} alt="" className="h-12 w-12 rounded-xl border border-stone-200 object-cover" referrerPolicy="no-referrer" />
+                    <img src={store.logoUrl} alt="" className="h-12 w-12 rounded-xl border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
                   ) : (
-                    <div className="grid h-12 w-12 place-items-center rounded-xl bg-stone-100 font-serif text-lg text-stone-500">
+                    <div className="grid h-12 w-12 place-items-center rounded-xl bg-zinc-100 font-display text-lg text-zinc-500">
                       {store.name.slice(0, 1).toUpperCase()}
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-stone-950">{store.name}</p>
+                      <p className="font-medium text-zinc-950">{store.name}</p>
                       <Badge tone={suspended ? 'danger' : store.status === 'active' ? 'success' : 'neutral'}>{store.status}</Badge>
                       {store.isFeatured ? <Badge tone="brand">Featured</Badge> : null}
                     </div>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-zinc-500">
                       /{store.slug} · {pluralize(store.productCount, 'product')} · {pluralize(store.salesCount, 'sale')} ·{' '}
                       {store.ratingCount > 0 ? `${store.ratingAvg.toFixed(1)} / 5 (${store.ratingCount})` : 'no ratings yet'}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link href={`/store/${store.slug}`} className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500">
+                    <Link href={`/store/${store.slug}`} className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-500">
                       Visit
                     </Link>
                     <Button
@@ -168,7 +168,7 @@ function Pager({ page, meta, onChange }: { page: number; meta: { totalPages: num
       <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         Previous
       </Button>
-      <span className="text-sm tabular-nums text-stone-600">
+      <span className="text-sm tabular-nums text-zinc-600">
         Page {page} of {meta.totalPages}
       </span>
       <Button variant="secondary" size="sm" disabled={page >= meta.totalPages} onClick={() => onChange(page + 1)}>

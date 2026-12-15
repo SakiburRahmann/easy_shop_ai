@@ -32,8 +32,8 @@ function OverviewView() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-lg border border-zinc-200 bg-white p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-500">{metric.label}</p>
-            <p className="mt-2 font-serif text-3xl text-stone-950 tabular-nums">{metric.value}</p>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{metric.label}</p>
+            <p className="mt-2 font-display text-3xl text-zinc-950 tabular-nums">{metric.value}</p>
           </div>
         ))}
       </div>
@@ -44,7 +44,7 @@ function OverviewView() {
             {data.flaggedReviewsCount + data.flaggedQnaCount} piece{data.flaggedReviewsCount + data.flaggedQnaCount === 1 ? '' : 's'} of customer content need
             a moderation decision.
           </p>
-          <Link href="/admin/moderation" className="rounded-lg bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-stone-800">
+          <Link href="/admin/moderation" className="rounded-lg bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-strong">
             Review queue
           </Link>
         </div>
@@ -52,34 +52,34 @@ function OverviewView() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <ShieldCheck className="h-5 w-5 text-stone-500" />
-          <h2 className="mt-3 font-serif text-lg text-stone-950">Curate the marketplace</h2>
-          <p className="mt-1 text-sm text-stone-600">Feature standout stores and products on the homepage, or suspend policy-violating listings.</p>
+          <ShieldCheck className="h-5 w-5 text-zinc-500" />
+          <h2 className="mt-3 font-display text-lg text-zinc-950">Curate the marketplace</h2>
+          <p className="mt-1 text-sm text-zinc-600">Feature standout stores and products on the homepage, or suspend policy-violating listings.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/admin/stores" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/stores" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-900 hover:border-zinc-500">
               Manage stores
             </Link>
-            <Link href="/admin/products" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/products" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-900 hover:border-zinc-500">
               Manage products
             </Link>
           </div>
         </div>
         <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <Store className="h-5 w-5 text-stone-500" />
-          <h2 className="mt-3 font-serif text-lg text-stone-950">Moderation</h2>
-          <p className="mt-1 text-sm text-stone-600">Review product reviews, store reviews, and Q&amp;A. Publish cleared content or hide violations.</p>
+          <Store className="h-5 w-5 text-zinc-500" />
+          <h2 className="mt-3 font-display text-lg text-zinc-950">Moderation</h2>
+          <p className="mt-1 text-sm text-zinc-600">Review product reviews, store reviews, and Q&amp;A. Publish cleared content or hide violations.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/admin/moderation" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/moderation" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-900 hover:border-zinc-500">
               Open moderation queue
             </Link>
           </div>
         </div>
         <div className="rounded-lg border border-zinc-200 bg-white p-5">
-          <Users className="h-5 w-5 text-stone-500" />
-          <h2 className="mt-3 font-serif text-lg text-stone-950">Users &amp; roles</h2>
-          <p className="mt-1 text-sm text-stone-600">Browse registered accounts, inspect store and order counts, and manage seller or admin roles.</p>
+          <Users className="h-5 w-5 text-zinc-500" />
+          <h2 className="mt-3 font-display text-lg text-zinc-950">Users &amp; roles</h2>
+          <p className="mt-1 text-sm text-zinc-600">Browse registered accounts, inspect store and order counts, and manage seller or admin roles.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/admin/users" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-stone-900 hover:border-stone-500">
+            <Link href="/admin/users" className="rounded-lg border border-zinc-300 px-4 py-2 text-xs font-medium text-zinc-900 hover:border-zinc-500">
               Manage users
             </Link>
           </div>
