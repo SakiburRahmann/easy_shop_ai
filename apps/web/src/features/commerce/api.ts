@@ -2,6 +2,7 @@ import type { AdminOverviewDTO, OrderDTO, PaginatedMeta, ProductDTO, StoreDTO } 
 import { apiDelete, apiGet, apiPatch, apiPost, ApiClientError } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/auth-context';
 import type { Address } from './checkout-rules';
+import type { OrderStatusEvent } from './order-status';
 import {
   asNumber,
   asNullableString,
@@ -122,6 +123,8 @@ export interface ReturnRequest {
 export interface OrderDetail {
   order: OrderDTO;
   returns: ReturnRequest[];
+  /** Real status transitions (migration 2005); empty for pre-2005 orders or API degrade. */
+  statusHistory: OrderStatusEvent[];
 }
 
 function normalizeReturnRequest(raw: unknown): ReturnRequest | null {
@@ -139,16 +142,33 @@ function normalizeReturnRequest(raw: unknown): ReturnRequest | null {
   };
 }
 
-/** `GET /orders/:id` answers `{ order, returns }`. */
+/** The status trail is presentation-only: malformed rows drop instead of failing the page. */
+function normalizeStatusHistory(raw: unknown): OrderStatusEvent[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(isRecord)
+    .map((row) => ({
+      id: asNullableString(row.id) ?? undefined,
+      fromStatus: asNullableString(row.fromStatus ?? row.from_status),
+      toStatus: asString(row.toStatus ?? row.to_status),
+      note: asString(row.note),
+      createdAt: asString(row.createdAt ?? row.created_at),
+    }))
+    .filter((row) => row.toStatus.length > 0);
+}
+
+/** `GET /orders/:id` answers `{ order, returns, statusHistory }`. */
 export async function getOrderDetail(orderId: string): Promise<OrderDetail> {
   const { data } = await apiGet<unknown>(`/orders/${encodeURIComponent(orderId)}`);
   const source = isRecord(data) && isRecord(data.order) ? data.order : data;
   const order = normalizeOrder(source);
   if (!order) throw new ApiClientError('INVALID_RESPONSE', 'The order could not be read.', 200);
   const returns = isRecord(data) && Array.isArray(data.returns) ? data.returns : [];
+  const statusHistory = isRecord(data) ? normalizeStatusHistory(data.statusHistory) : [];
   return {
     order,
     returns: returns.map(normalizeReturnRequest).filter((entry): entry is ReturnRequest => entry !== null),
+    statusHistory,
   };
 }
 
