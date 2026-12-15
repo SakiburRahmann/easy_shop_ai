@@ -308,7 +308,7 @@ export default function HomeClient() {
       <Reveal>
       <section
         aria-labelledby="seller-cta-heading"
-        className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-10"
+        className="rounded-xl border border-zinc-200 bg-white p-6 sm:p-10"
       >
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-6">

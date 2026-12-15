@@ -283,7 +283,7 @@ export function AppShowcase() {
   return (
     <div className="py-6 space-y-12">
       {/* Hero section — Ink & Teal editorial showcase with live Android interactive preview */}
-      <section className="overflow-hidden rounded-2xl bg-ink px-6 py-10 text-white sm:px-10 sm:py-12 lg:px-12">
+      <section className="overflow-hidden rounded-xl bg-ink px-6 py-10 text-white sm:px-10 sm:py-12 lg:px-12">
         <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 py-1 text-xs font-medium tracking-wide text-zinc-200">

@@ -277,7 +277,7 @@ export function PlatformAiWidget() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, y: 14, scale: 0.97 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="ai-fab-anchor fixed right-4 bottom-4 z-50 flex h-[min(560px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl outline-none sm:right-5 sm:bottom-5"
+          className="ai-fab-anchor fixed right-4 bottom-4 z-50 flex h-[min(560px,calc(100vh-2rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl outline-none sm:right-5 sm:bottom-5"
           role="dialog"
           aria-modal="true"
           aria-label="Platform AI assistant"
@@ -363,7 +363,7 @@ export function PlatformAiWidget() {
               >
                 <div
                   className={cx(
-                    'max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                    'max-w-[88%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed',
                     turn.role === 'user'
                       ? 'bg-ink text-white'
                       : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs',
@@ -442,7 +442,7 @@ export function PlatformAiWidget() {
 
             {busy && (
               <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-500 shadow-xs">
+                <div className="flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-500 shadow-xs">
                   <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
                   <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />
                   <span className="typing-dot inline-block h-1.5 w-1.5 rounded-full bg-zinc-400" aria-hidden />

@@ -162,7 +162,7 @@ function StorefrontViewInner() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm text-stone-500">
+      <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-500">
         Loading storefront...
       </div>
     );
@@ -170,24 +170,24 @@ function StorefrontViewInner() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-stone-50 p-6 text-center space-y-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-200 text-stone-700">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-zinc-50 p-6 text-center space-y-4">
+        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-zinc-200 text-zinc-700">
           <StoreIcon className="h-6 w-6" />
         </div>
-        <h1 className="text-xl font-semibold text-stone-900">Storefront Unavailable</h1>
-        <p className="max-w-md text-sm text-stone-600">
+        <h1 className="text-xl font-semibold text-zinc-900">Storefront Unavailable</h1>
+        <p className="max-w-md text-sm text-zinc-600">
           {error ?? 'This storefront does not exist or has not been published yet.'}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/stores"
-            className="rounded-lg bg-stone-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-stone-800"
+            className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong"
           >
             Browse Stores Directory
           </Link>
           <Link
             href="/search"
-            className="rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+            className="rounded-lg border border-zinc-300 bg-white px-5 py-2.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
           >
             Search Marketplace
           </Link>
@@ -283,7 +283,7 @@ function StorefrontViewInner() {
           onClick={() => setChatOpen(true)}
           className={`fixed bottom-5 right-5 z-40 ${
             resolvedAst.header.showChat ? 'hidden md:inline-flex' : 'inline-flex'
-          } items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer`}
+          } items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer`}
           style={{ backgroundColor: resolvedAst.theme.palette.accent }}
         >
           <MessageSquare className="h-4 w-4" />
@@ -311,7 +311,7 @@ export default function StorefrontPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-stone-50 text-sm text-stone-500">
+        <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-500">
           Loading storefront...
         </div>
       }
