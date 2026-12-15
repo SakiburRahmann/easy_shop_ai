@@ -66,7 +66,7 @@ function ProductsView() {
         className="mb-6 flex flex-wrap items-center gap-3"
       >
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products by title" className="pl-9" aria-label="Search products" />
         </div>
         <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44" aria-label="Filter by status">
@@ -84,7 +84,7 @@ function ProductsView() {
       {notice ? (
         <p
           className={`mb-4 rounded-xl px-4 py-2 text-sm ${
-            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-stone-100 text-stone-700'
+            notice.tone === 'error' ? 'bg-red-50 text-red-700' : 'bg-zinc-100 text-zinc-700'
           }`}
           role={notice.tone === 'error' ? 'alert' : 'status'}
         >
@@ -107,11 +107,11 @@ function ProductsView() {
                 <ProductThumb images={product.images} title={product.title} className="h-20 w-20" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="line-clamp-2 font-medium text-stone-950">{product.title}</p>
+                    <p className="line-clamp-2 font-medium text-zinc-950">{product.title}</p>
                     <Badge tone={suspended ? 'danger' : product.status === 'active' ? 'success' : 'neutral'}>{product.status}</Badge>
                     {product.isFeatured ? <Badge tone="brand">Featured</Badge> : null}
                   </div>
-                  <p className="mt-1 text-xs text-stone-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     {product.storeName ?? 'Store'} · {formatMoney(product.priceCents, product.storeCurrency)} · {product.fulfillmentType}
                     {product.trackInventory ? ` · ${product.stockQty} in stock` : ''}
                   </p>
@@ -119,7 +119,7 @@ function ProductsView() {
                     {product.slug ? (
                       <Link
                         href={`/product/${product.slug}`}
-                        className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-stone-900 hover:border-stone-500"
+                        className="inline-flex items-center rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-500"
                       >
                         View
                       </Link>
@@ -160,7 +160,7 @@ function ProductsView() {
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Previous
           </Button>
-          <span className="text-sm tabular-nums text-stone-600">
+          <span className="text-sm tabular-nums text-zinc-600">
             Page {page} of {meta.totalPages}
           </span>
           <Button variant="secondary" size="sm" disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>
