@@ -39,7 +39,14 @@ import os
 import sys
 from pathlib import Path
 
-SCRATCH = "migration_dry_run"
+# Unique per invocation: concurrent runs (a main-push db-migrate racing a
+# PR-path-triggered one) must never share a scratch schema — with a shared
+# name, the first run's exit DROP CASCADEs the other run's scratch mid-replay
+# (seen live 2026-12-16 18:08Z: 19/22 files FAILED "schema migration_dry_run
+# does not exist" while the 3 no-op migrations "applied"). The stable prefix
+# keeps the scratch greppable in ops tooling; the DROP-at-exit contract is
+# unchanged (each run only ever touches its own schema).
+SCRATCH = f"migration_dry_run_{os.getpid()}_{os.urandom(3).hex()}"
 
 POOLER_HOST = os.environ.get("SUPABASE_DB_POOLER_HOST", "aws-0-eu-west-2.pooler.supabase.com")
 POOLER_PORT = int(os.environ.get("SUPABASE_DB_POOLER_PORT", "5432"))
