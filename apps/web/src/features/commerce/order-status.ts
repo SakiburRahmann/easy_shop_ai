@@ -108,6 +108,101 @@ export function isTerminalOrderStatus(status: OrderStatus): boolean {
   return status === 'cancelled' || status === 'refunded' || status === 'delivered';
 }
 
+/** Row of `GET /orders/:id -> statusHistory` (migration 2005, camelCase DTO). */
+export interface OrderStatusEvent {
+  id?: string;
+  fromStatus?: string | null;
+  toStatus?: string;
+  note?: string;
+  createdAt?: string;
+}
+
+export interface TrackedTimelineEntry extends TimelineEntry {
+  /** Real transition time for this step, when the event trail has one. */
+  at?: string;
+  /** Note recorded with the transition (carrier line, cancel reason, ...). */
+  note?: string;
+}
+
+/**
+ * Drop malformed/unusable rows instead of crashing the order page. Only
+ * transitions into known order statuses can be placed on the tracker; rows
+ * without a usable timestamp still survive so their note stays visible.
+ */
+function sanitizeHistory(history: OrderStatusEvent[] | undefined | null): OrderStatusEvent[] {
+  if (!Array.isArray(history)) return [];
+  const rows: OrderStatusEvent[] = [];
+  for (const row of history) {
+    if (!row || typeof row !== 'object') continue;
+    const toStatus = typeof row.toStatus === 'string' ? row.toStatus : '';
+    if (!toStatus || !isKnownOrderStatus(toStatus)) continue;
+    rows.push({
+      id: typeof row.id === 'string' ? row.id : undefined,
+      fromStatus: typeof row.fromStatus === 'string' ? row.fromStatus : null,
+      toStatus,
+      note: typeof row.note === 'string' && row.note.length > 0 ? row.note : undefined,
+      createdAt: typeof row.createdAt === 'string' && row.createdAt.length > 0 ? row.createdAt : undefined,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Merge the real status-event trail (migration 2005) into the fulfilment
+ * tracker, so each step shows when it actually happened — the Amazon/Shopify
+ * "Order placed -> Shipped -> Delivered with dates" pattern — instead of only
+ * the current position.
+ *
+ * - On-timeline statuses: the existing stepper, annotated with the earliest
+ *   real timestamp per step. "Placed" falls back to the order's createdAt when
+ *   the placed event is missing (orders created before migration 2005).
+ * - Off-timeline terminal states (cancelled / refund_requested / refunded): a
+ *   real event trail of what happened, in order, with notes.
+ * - Empty/missing history degrades to the plain tracker; the component renders
+ *   its description box only when there is nothing to show at all.
+ */
+export function buildTrackedTimeline(
+  status: OrderStatus,
+  placedAt: string | null | undefined,
+  history: OrderStatusEvent[] | undefined | null,
+  hasPhysicalItems = true,
+): TrackedTimelineEntry[] {
+  const events = sanitizeHistory(history);
+  const step = ORDER_STATUS_META[status].step;
+
+  if (step === null) {
+    return events.map((event, index) => {
+      const toStatus = event.toStatus as string;
+      // Keep the stepper's vocabulary (e.g. "Placed", not "Pending") for
+      // transitions that live on the fulfilment timeline.
+      const label = TIMELINE_STEPS.find((s) => s.key === toStatus)?.label ?? orderStatusMeta(toStatus).label;
+      return {
+        key: toStatus,
+        label,
+        state: index === events.length - 1 ? 'current' : 'done',
+        at: event.createdAt,
+        note: event.note,
+      };
+    });
+  }
+
+  const firstAt = new Map<string, string>();
+  const firstNote = new Map<string, string>();
+  for (const event of events) {
+    const key = event.toStatus as string;
+    if (!firstAt.has(key) && event.createdAt) firstAt.set(key, event.createdAt);
+    if (!firstNote.has(key) && event.note) firstNote.set(key, event.note);
+  }
+
+  const reached = hasPhysicalItems ? step : Math.max(step, TIMELINE_STEPS.length - 1);
+  return TIMELINE_STEPS.map((entry, index) => ({
+    ...entry,
+    state: (index < reached ? 'done' : index === reached ? 'current' : 'todo') as TimelineEntry['state'],
+    at: firstAt.get(entry.key) ?? (entry.key === 'pending' && placedAt ? placedAt : undefined),
+    note: firstNote.get(entry.key),
+  }));
+}
+
 /** Mirrors the cancel route: an order can be cancelled until the store ships it. */
 export function canCancelOrder(status: OrderStatus): boolean {
   return status === 'pending' || status === 'confirmed' || status === 'processing';

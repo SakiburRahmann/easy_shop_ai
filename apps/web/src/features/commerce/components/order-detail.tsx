@@ -324,7 +324,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
 
           <section className="rounded-lg border border-zinc-200 bg-white p-5">
             <h2 className="mb-4 font-display text-lg text-zinc-950">Progress</h2>
-            <OrderTimeline order={order} />
+            <OrderTimeline order={order} history={detail?.statusHistory} />
             {order.trackingNumber ? (
               <p className="mt-4 text-sm text-zinc-700">
                 Tracking number: <span className="font-medium text-zinc-950">{order.trackingNumber}</span>
