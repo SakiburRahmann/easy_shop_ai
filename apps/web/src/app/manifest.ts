@@ -6,8 +6,8 @@ export const dynamic = 'force-static';
 /**
  * PWA web app manifest (served as /manifest.webmanifest at build time).
  * Icon paths are root-relative so the manifest works on any custom domain
- * without code changes. Colors follow the Ink & Teal design system
- * (DESIGN.md): ink #18181b shell, teal #0f766e accent.
+ * without code changes. Colors follow the Storefront Classic design system
+ * (DESIGN.md): ink #18181b shell, accent #717fe0.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {

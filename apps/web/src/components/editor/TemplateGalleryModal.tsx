@@ -60,7 +60,7 @@ export function TemplateGalleryModal({
             type="button"
             onClick={onClose}
             aria-label="Close template gallery"
-            className="p-1.5 rounded-lg text-[#5C5B57] hover:text-[#141413] hover:bg-stone-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-[#5C5B57] hover:text-[#141413] hover:bg-zinc-100 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -75,7 +75,7 @@ export function TemplateGalleryModal({
               className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 selectedCategory === cat
                   ? 'bg-[#141413] text-white'
-                  : 'text-[#5C5B57] hover:text-[#141413] hover:bg-stone-100'
+                  : 'text-[#5C5B57] hover:text-[#141413] hover:bg-zinc-100'
               }`}
             >
               {cat === 'all' ? 'All Blueprints' : cat.replace(/-/g, ' ')}
@@ -95,7 +95,7 @@ export function TemplateGalleryModal({
                   }`}
                 >
                   <div>
-                    <div className="relative aspect-[16/10] bg-stone-100 overflow-hidden">
+                    <div className="relative aspect-[16/10] bg-zinc-100 overflow-hidden">
                       <TemplatePreviewCard
                         template={tpl}
                         className="h-full w-full transition-transform duration-300 group-hover:scale-[1.04]"
