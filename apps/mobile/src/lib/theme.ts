@@ -1,8 +1,14 @@
 /**
- * Mobile design tokens aligned with docs/design/DESIGN_LANGUAGE.md (Ink & Teal,
- * DES-03). Preserves the `COLORS` / `RADII` / `SKELETON` / `formatMoney` surface
- * consumed by all Expo screens while unifying palette, dark-mode semantic values,
- * spacing, typography, and WCAG AA contrast helpers.
+ * Mobile design tokens aligned with the shipped Storefront Classic design
+ * language (docs/design/DESIGN_LANGUAGE.md as superseded 2026-12-16; web
+ * reality: apps/web globals.css, PRs #374/#375). Primary commerce actions are
+ * near-black ink fills (white text) in light mode, inverted cleanly in dark
+ * mode — the reference template's black-button restraint. ONE brand accent:
+ * the uploaded reference template's soft indigo #717fe0 (light) / #9aa5ff
+ * (dark, the web dark accent) for links, highlights and small emphasis —
+ * never a CTA fill. Preserves the `COLORS` / `RADII` / `SKELETON` /
+ * `formatMoney` surface consumed by all Expo screens while unifying palette,
+ * dark-mode semantic values, spacing, typography, and WCAG AA contrast helpers.
  */
 
 export interface ThemePalette {
@@ -32,10 +38,10 @@ export const LIGHT_COLORS: ThemePalette = {
   ink: '#18181B',
   inkMuted: '#52525B',
   inkSoft: '#3F3F46',
-  primary: '#0F766E',
-  primarySoft: '#F0FDFA',
+  primary: '#18181B',
+  primarySoft: '#F4F4F5',
   primaryTextOnBg: '#FFFFFF',
-  accent: '#18181B',
+  accent: '#717FE0',
   border: '#E4E4E7',
   success: '#15803D',
   successSoft: '#DCFCE7',
@@ -52,10 +58,10 @@ export const DARK_COLORS: ThemePalette = {
   ink: '#FAFAFA',
   inkMuted: '#A1A1AA',
   inkSoft: '#D4D4D8',
-  primary: '#2DD4BF',
-  primarySoft: '#134E4A',
+  primary: '#FAFAFA',
+  primarySoft: '#27272A',
   primaryTextOnBg: '#09090B',
-  accent: '#FAFAFA',
+  accent: '#9AA5FF',
   border: '#27272A',
   success: '#4ADE80',
   successSoft: '#052E16',
