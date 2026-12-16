@@ -38,6 +38,7 @@ import io
 import json
 import os
 import struct
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -77,7 +78,7 @@ def record(area, name, ok, detail=""):
     print(f"[{'PASS' if ok else 'FAIL'}] {area} :: {name}" + (f" — {detail[:170]}" if detail else ""))
 
 
-def req(url, method="GET", body=None, headers=None):
+def req_once(url, method="GET", body=None, headers=None):
     h = {"Content-Type": "application/json", "User-Agent": UA}
     if headers:
         h.update(headers)
@@ -92,6 +93,24 @@ def req(url, method="GET", body=None, headers=None):
             return e.code, json.loads(raw)
         except Exception:
             return e.code, {"raw": raw}
+    except Exception as e:
+        return 0, {"ok": False, "error": {"code": "network", "message": str(e)}}
+
+
+def req(url, method="GET", body=None, headers=None):
+    """req_once with ONE retry for transport-level failures (status=0).
+
+    Real API responses (any 2xx-5xx HTTPError) are final and never retried, so
+    genuine failures cannot be masked — this only absorbs transient network
+    blips. Same hardening as qa_cross_tenant_security.py (which returned
+    status=0 and red-ed main once on identical API code); without the generic
+    except-branch a single URLError here used to crash the whole battery.
+    """
+    st, d = req_once(url, method=method, body=body, headers=headers)
+    if st == 0:
+        time.sleep(2)
+        return req_once(url, method=method, body=body, headers=headers)
+    return st, d
 
 
 def data_of(d):

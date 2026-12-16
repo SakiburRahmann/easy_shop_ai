@@ -86,7 +86,7 @@ def record(area, name, ok, detail=""):
     print(f"[{'PASS' if ok else 'FAIL'}] {area} :: {name}" + (f" — {detail[:200]}" if detail else ""))
 
 
-def req(url, method="GET", body=None, token=None, guest=None):
+def req_once(url, method="GET", body=None, token=None, guest=None):
     h = {"Content-Type": "application/json", "User-Agent": UA}
     if token:
         h["Authorization"] = f"Bearer {token}"
@@ -104,6 +104,22 @@ def req(url, method="GET", body=None, token=None, guest=None):
             return e.code, {}
     except Exception as e:
         return 0, {"ok": False, "error": {"code": "network", "message": str(e)}}
+
+
+def req(url, method="GET", body=None, token=None, guest=None):
+    """req_once with ONE retry for transport-level failures (status=0).
+
+    A real API response (any 2xx-5xx HTTPError) is final and is never retried,
+    so genuine failures cannot be masked — this only absorbs the transient
+    network blips that red an otherwise-green main (proven by the 2026-12-16
+    17:12 run where the guest-conversation setup step failed with status=0 and
+    the fresh run on identical API code passed).
+    """
+    st, d = req_once(url, method=method, body=body, token=token, guest=guest)
+    if st == 0:
+        time.sleep(2)
+        return req_once(url, method=method, body=body, token=token, guest=guest)
+    return st, d
 
 
 def data_of(d):
