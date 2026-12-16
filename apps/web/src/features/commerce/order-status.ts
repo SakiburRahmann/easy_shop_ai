@@ -108,6 +108,23 @@ export function isTerminalOrderStatus(status: OrderStatus): boolean {
   return status === 'cancelled' || status === 'refunded' || status === 'delivered';
 }
 
+/**
+ * Compact progress for the /orders list card — the Amazon mini order tracker.
+ * Derives the physical-goods question from the order's own items exactly like
+ * the detail page does, so the card and the detail page never disagree about
+ * whether a parcel is coming. Returns [] for statuses off the timeline
+ * (cancelled / refund_requested / refunded) and for unknown runtime statuses:
+ * the caller keeps its honest sentence instead of a tracker that lies.
+ */
+export function orderListProgress(order: {
+  status: string;
+  items: ReadonlyArray<{ fulfillmentType?: string | null }>;
+}): TimelineEntry[] {
+  if (!isKnownOrderStatus(order.status)) return [];
+  const hasPhysicalItems = order.items.some((item) => item.fulfillmentType === 'physical');
+  return orderTimeline(order.status, hasPhysicalItems);
+}
+
 /** Row of `GET /orders/:id -> statusHistory` (migration 2005, camelCase DTO). */
 export interface OrderStatusEvent {
   id?: string;
