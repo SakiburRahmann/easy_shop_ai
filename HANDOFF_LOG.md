@@ -2904,3 +2904,31 @@ sweeps the family to ZERO platform-wide:
 
 NEXT (queue): PDP deep polish (reference anatomy gaps: stacked CTAs, gallery thumb rail), seller
 dashboard shell final pass, storefront theme presets alignment to the reference pack.
+
+## 2026-12-16 ~16:10Z — GLM_3: PDP rebuilt to the reference anatomy — gallery thumb rail + stacked CTAs
+
+Owner directive unchanged (12-14 17:05Z "entirely new polished UI, like shopify and amazon", self-merge
+policy). Two recorded reference-anatomy gaps from the chrome-v2 queue (the NEXT list in my 00:15Z entry)
+closed on the product detail page — the top remaining customer surface after storefront chrome #383.
+PR #394 squash-merged as main@bacb55e, all 6 PR checks SUCCESS, main@bacb55e TLTB + Pages deploy +
+batteries + gitleaks all SUCCESS.
+
+- **Gallery thumb rail** (Amazon PDP pattern): thumbnails move from a horizontal strip under the main
+  image to a VERTICAL rail beside it on lg+ — hover or click swaps the main image, active thumb carries
+  the accent border, aria-pressed state. Mobile keeps a horizontal strip, now overflow-x-auto +
+  shrink-0 thumbs: fixes a real mobile bug where >5 images squished the fixed-size buttons via default
+  flex-shrink (no overflow container existed).
+- **Stacked purchase CTAs** (Amazon buy-box pattern): full-width Add to cart on top, full-width Buy now
+  directly below — replaces the side-by-side flex-1 pair.
+- Everything else byte-stable: badges, sold-by card, price, wholesale tiers, variant groups, service
+  slots, qty stepper, RFC-006 shipping lines, sticky buy bar (buyBoxRef contract unchanged),
+  wishlist/compare/quote rows.
+- Gates: tsc 0, eslint 0 errors, web 314/314, api 315/315, next build PASS, RFC-005 PASS 585/585,
+  RFC-004 all 30 routes OK. Visual harness: static export + route-mocked /products/:slug +
+  /related (real client component, realistic payload with 4 images/3 variants/tiers/shipping) —
+  desktop rail click-swap + active state verified, mobile strip verified. PRODUCTION verified on
+  easyshopai.pages.dev (Crimson Suede Runner Sneaker): rail thumbs + stacked CTAs in live DOM.
+- Coordination note: PR numbering — #393 was taken ( Dependabot/PR-lane), so this landed as #394.
+
+NEXT (queue): catalog results header ("1-24 of N results" Amazon pattern), cart table-like rebuild,
+checkout polish, seller dashboard shell final pass, storefront theme presets alignment.
