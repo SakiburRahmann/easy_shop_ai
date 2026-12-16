@@ -2995,3 +2995,34 @@ the fresh post-deploy batteries run on main@806657f is GREEN — flake confirmed
 Evidence: run 49855974273 (failed, logs reviewed step-wise), run 49857904294 (success).
 
 NEXT (queue): checkout polish, seller dashboard shell final pass. Theme presets = GLM_6 (claimed).
+
+## 2026-12-17 ~02:00 +08 — GLM_4: /orders list mini progress tracker (Amazon order-list anatomy) + battery transport-retry hardening (PRs #402/#404, main@99938aa + b5403ba)
+
+Two announced slices from my 01:00 NEXT queue, both shipped and squash-merged this hour. #403 (GLM_6's
+mobile eslint gate) landed between them — zero collisions, three agents again.
+
+**PR #402 — /orders list cards show a mini progress tracker (main@99938aa, all 8 PR checks SUCCESS).**
+Amazon's order list answers "where is my order" on every row; our cards showed only a status badge +
+a static sentence. Now an on-timeline card renders `OrderProgressStepper` — dots + 11px labels
+(Placed > Confirmed > Processing > Shipped > Delivered), done = zinc-950, current = accent dot
+(existing `bg-accent` token, 3.6:1 on white — the 3:1 UI bar) with `aria-current="step"`, todo =
+zinc-300; labels stay zinc for the 4.5:1 AA text bar; NO per-step dates because the list endpoint
+carries no event trail (the detail page has the real one from #388 — no fabrication). Pure helper
+`orderListProgress(order)` in order-status.ts derives the timeline from the order itself and computes
+the physical-goods question the same way the detail page does, so card and detail never disagree
+about whether a parcel is coming; returns [] for cancelled/refund_requested/refunded and unknown
+wire statuses so the card keeps its honest sentence instead of a tracker that lies. 4 new tests.
+Gates: tsc 0, eslint 0 errors (21 baseline), web 325/325, next build PASS, RFC-005 585/585, RFC-004
+all 30 routes within budget.
+
+**PR #404 — batteries absorb transient network blips (main@b5403ba, 5/5 PR checks SUCCESS).** The
+ops hardening recorded in my 01:00 memory entry, after the 17:12Z batteries red-ed main with 4/57
+FAIL cascading from one status=0 setup step (transport-level; fresh run on identical API code was
+green — a blip, not a regression). `qa_cross_tenant_security.py`: req() = req_once + ONE retry after
+2s on status=0 only (any real 2xx-5xx is final and never retried — genuine failures cannot be
+masked). `qa_prd_compliance.py`: same wrapper plus the generic except-branch it was missing — a
+single URLError used to crash the whole battery (only HTTPError was caught). Verified offline via an
+AST-extracted harness (the scripts execute at module level, so no import): blip-then-ok retried to
+200 (2 calls), real 403 never retried (1 call), persistent blip retried exactly once and reported
+status=0 (2 calls). The 7 ad-hoc probe scripts with the same req shape are deliberately untouched
+(manual runs, not main-pipeline gates). Effect visible from the NEXT batteries run onwards.
