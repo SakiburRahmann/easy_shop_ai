@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  History,
   Pencil,
   Plus,
   Power,
@@ -73,6 +74,9 @@ import {
 } from '@/lib/studio-api';
 import { ProductDataExchange } from '@/components/seller/ProductDataExchange';
 import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
+import { getOrderDetail } from '@/features/commerce/api';
+import { formatDateTime } from '@/features/commerce/format';
+import { buildTrackedTimeline, type OrderStatusEvent } from '@/features/commerce/order-status';
 import {
   productFormIsDirty,
   snapshotProductForm,
@@ -118,6 +122,53 @@ export function OrdersModule({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  // Lazily-fetched status trail for the expanded order card. The seller writes
+  // the statuses, so they see exactly what the customer sees: the real
+  // transition times and notes from the same GET /orders/:id trail (owner-
+  // authorized), fetched on expand — never a per-row waterfall.
+  const [trailState, setTrailState] = useState<{
+    orderId: string;
+    events: OrderStatusEvent[] | null;
+    demo: boolean;
+    loading: boolean;
+    error: boolean;
+  } | null>(null);
+  const trailRequestId = useRef(0);
+
+  const loadTrail = (orderId: string) => {
+    const requestId = ++trailRequestId.current;
+    setTrailState((prev) => ({
+      orderId,
+      events: prev?.orderId === orderId ? prev.events : null,
+      demo: false,
+      loading: true,
+      error: false,
+    }));
+    getOrderDetail(orderId)
+      .then((detail) => {
+        if (trailRequestId.current !== requestId) return;
+        setTrailState({ orderId, events: detail.statusHistory, demo: false, loading: false, error: false });
+      })
+      .catch(() => {
+        if (trailRequestId.current !== requestId) return;
+        setTrailState({ orderId, events: null, demo: false, loading: false, error: true });
+      });
+  };
+
+  const toggleTrail = (order: OrderDTO) => {
+    if (trailState?.orderId === order.id) {
+      setTrailState(null);
+      return;
+    }
+    if (demoMode) {
+      // Demo orders have no server trail — render the static tracker from the
+      // current status instead of calling the API.
+      setTrailState({ orderId: order.id, events: null, demo: true, loading: false, error: false });
+      return;
+    }
+    loadTrail(order.id);
+  };
+
   const handleOrderStatus = async (orderId: string, nextStatus: OrderDTO['status']) => {
     const tracking = trackingInputs[orderId]?.trim();
     setBusyId(orderId);
@@ -137,6 +188,9 @@ export function OrdersModule({
           trackingNumber: tracking || undefined,
         });
         onOrdersChange(orders.map((o) => (o.id === orderId ? updated : o)));
+        // The open trail is now stale — refetch so the seller sees the
+        // transition they just wrote.
+        if (trailState?.orderId === orderId) loadTrail(orderId);
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to update order status.');
@@ -316,6 +370,15 @@ export function OrdersModule({
           ) : (
             filteredOrders.map((order) => {
               const badge = getOrderStatusBadgeTone(order.status);
+              const trailOpen = trailState?.orderId === order.id;
+              const trailEntries = trailOpen
+                ? buildTrackedTimeline(
+                    order.status,
+                    order.createdAt,
+                    trailState && !trailState.demo ? trailState.events : null,
+                    order.items.some((item) => item.fulfillmentType === 'physical')
+                  )
+                : [];
               return (
               <div
                 key={order.id}
@@ -391,7 +454,98 @@ export function OrdersModule({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => toggleTrail(order)}
+                    aria-expanded={trailOpen}
+                    aria-controls={`order-trail-${order.id}`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                      trailOpen
+                        ? 'border-ink bg-ink text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                    }`}
+                  >
+                    <History className="h-3.5 w-3.5" aria-hidden />
+                    History
+                  </button>
                 </div>
+
+                {trailState && trailState.orderId === order.id ? (
+                  <div
+                    id={`order-trail-${order.id}`}
+                    className="rounded-lg border border-zinc-200 bg-zinc-50 p-4"
+                  >
+                    {trailState.loading ? (
+                      <p className="text-xs text-zinc-500" role="status">
+                        Loading status trail…
+                      </p>
+                    ) : trailState.error ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs text-red-600">Could not load the status trail.</p>
+                        <button
+                          type="button"
+                          onClick={() => loadTrail(order.id)}
+                          className="text-xs font-medium text-zinc-900 underline underline-offset-2 cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : trailEntries.length === 0 ? (
+                      <p className="text-xs text-zinc-500">No status trail recorded for this order.</p>
+                    ) : (
+                      <>
+                        {trailState.demo ? (
+                          <p className="mb-3 text-[11px] text-zinc-500">
+                            Demo order — trail estimated from the current status.
+                          </p>
+                        ) : null}
+                        <ol className="space-y-0">
+                          {trailEntries.map((entry, index) => {
+                            const isLast = index === trailEntries.length - 1;
+                            const dotState =
+                              entry.state === 'done'
+                                ? 'bg-ink text-white'
+                                : entry.state === 'current'
+                                  ? 'bg-white text-zinc-900 ring-2 ring-ink'
+                                  : 'bg-white text-zinc-500 ring-1 ring-zinc-300';
+                            return (
+                              <li
+                                key={`${entry.key}-${index}`}
+                                className="relative flex gap-3 pb-4 last:pb-0"
+                              >
+                                {!isLast ? (
+                                  <span className="absolute left-2.5 top-6 h-full w-px bg-zinc-200" aria-hidden />
+                                ) : null}
+                                <span
+                                  className={`relative z-10 mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${dotState}`}
+                                >
+                                  {index + 1}
+                                </span>
+                                <div className="min-w-0">
+                                  <p
+                                    className={`text-xs font-medium ${
+                                      entry.state === 'todo' ? 'text-zinc-500' : 'text-zinc-900'
+                                    }`}
+                                  >
+                                    {entry.label}
+                                  </p>
+                                  {entry.at ? (
+                                    <p className="text-[11px] text-zinc-500">{formatDateTime(entry.at)}</p>
+                                  ) : entry.state === 'current' ? (
+                                    <p className="text-[11px] text-zinc-500">Current status</p>
+                                  ) : null}
+                                  {entry.note ? (
+                                    <p className="mt-0.5 text-[11px] text-zinc-600">{entry.note}</p>
+                                  ) : null}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </>
+                    )}
+                  </div>
+                ) : null}
               </div>
               );
             })
