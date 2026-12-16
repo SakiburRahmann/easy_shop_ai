@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
-import { PaginationQuerySchema, type AdminOverviewDTO } from '@easyshop/shared';
+import {
+  AdminOverviewRangeQuerySchema,
+  PaginationQuerySchema,
+  type AdminOverviewDTO,
+  type AdminTrendsDTO,
+} from '@easyshop/shared';
 import { resolveModerationStatusesFilter, sanitizeSearchFilterTerm } from '../lib/admin-policy.js';
+import { serializeCsv } from '../lib/csv.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
@@ -63,6 +69,60 @@ adminReadRoutes.get('/admin/overview', requireSuperAdmin, async (c) => {
   };
 
   return jsonOk(c, overview);
+});
+
+// ---------------------------------------------------------------------------
+// Date-range daily trends (migration 2015 admin_overview_daily). Same access
+// discipline as the lifetime overview: requireSuperAdmin + the admin
+// (service) client; the SQL function's EXECUTE is locked to service_role, so
+// the series can only be reached through this route.
+// ---------------------------------------------------------------------------
+adminReadRoutes.get('/admin/overview/trends', requireSuperAdmin, async (c) => {
+  const q = parseQuery(c, AdminOverviewRangeQuerySchema as never) as { days: number };
+  const admin = createAdminClient(c.env);
+  const rpcRes = await admin.rpc('admin_overview_daily', { p_days: q.days });
+  if (rpcRes.error) throw new ApiError(500, 'DB_ERROR', rpcRes.error.message);
+
+  // PostgREST may hand bigint columns back as numbers or numeric strings.
+  const rows = (Array.isArray(rpcRes.data) ? rpcRes.data : []) as Record<string, unknown>[];
+  const series = rows.map((r) => ({
+    day: String(r.day ?? ''),
+    orders: Number(r.orders ?? 0) || 0,
+    gmvCents: Number(r.gmv_cents ?? 0) || 0,
+    newUsers: Number(r.new_users ?? 0) || 0,
+    newStores: Number(r.new_stores ?? 0) || 0,
+  }));
+
+  const trends: AdminTrendsDTO = { days: q.days, series };
+  return jsonOk(c, trends);
+});
+
+// CSV download of the same daily series (spreadsheets are where admins take
+// these numbers). Serialized by the shared lib/csv.ts serializer, which
+// quotes per RFC 4180 and applies the CWE-1236 formula-injection guard; the
+// values here are dates and integers, so the guard is belt-and-braces.
+adminReadRoutes.get('/admin/overview/export.csv', requireSuperAdmin, async (c) => {
+  const q = parseQuery(c, AdminOverviewRangeQuerySchema as never) as { days: number };
+  const admin = createAdminClient(c.env);
+  const rpcRes = await admin.rpc('admin_overview_daily', { p_days: q.days });
+  if (rpcRes.error) throw new ApiError(500, 'DB_ERROR', rpcRes.error.message);
+
+  const rows = (Array.isArray(rpcRes.data) ? rpcRes.data : []) as Record<string, unknown>[];
+  const csv = serializeCsv([
+    ['day', 'orders', 'gmv_cents', 'new_users', 'new_stores'],
+    ...rows.map((r) => [
+      String(r.day ?? ''),
+      String(Number(r.orders ?? 0) || 0),
+      String(Number(r.gmv_cents ?? 0) || 0),
+      String(Number(r.new_users ?? 0) || 0),
+      String(Number(r.new_stores ?? 0) || 0),
+    ]),
+  ]);
+
+  return c.body(csv, 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="admin-overview-last-${q.days}-days.csv"`,
+  });
 });
 
 adminReadRoutes.get('/admin/stores', requireSuperAdmin, async (c) => {

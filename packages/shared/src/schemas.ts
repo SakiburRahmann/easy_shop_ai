@@ -219,6 +219,24 @@ export const AdminBatchStatusSchema = z.object({
 });
 export type AdminBatchStatusPayload = z.infer<typeof AdminBatchStatusSchema>;
 
+// Date-range presets for the admin overview trends + CSV export. Deliberately
+// a closed set (not free-form from/to): the range drives a locked SQL
+// aggregate (admin_overview_daily, migration 2015) and only honest presets
+// keep the numbers comparable day over day. `days` arrives as a query-string
+// string, so z.coerce parses it; absent means the 30-day default.
+export const ADMIN_OVERVIEW_RANGE_DAYS = [7, 30, 90] as const;
+export const AdminOverviewRangeQuerySchema = z.object({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((v): v is (typeof ADMIN_OVERVIEW_RANGE_DAYS)[number] =>
+      (ADMIN_OVERVIEW_RANGE_DAYS as readonly number[]).includes(v), {
+      message: 'days must be one of 7, 30, 90',
+    })
+    .default(30),
+});
+export type AdminOverviewRangeQuery = z.infer<typeof AdminOverviewRangeQuerySchema>;
+
 export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
   q: z.string().max(200).optional(),
   categoryId: z.string().optional(),

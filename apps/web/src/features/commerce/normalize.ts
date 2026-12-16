@@ -1,5 +1,6 @@
 import type {
   AdminOverviewDTO,
+  AdminTrendsDTO,
   CartDTO,
   CartItemDTO,
   CartStoreBreakdownDTO,
@@ -408,6 +409,24 @@ export function normalizeAdminOverview(data: unknown): AdminOverviewDTO {
     totalGmvCents: asNumber(raw.totalGmvCents ?? raw.total_gmv_cents),
     flaggedReviewsCount: asNumber(raw.flaggedReviewsCount ?? raw.flagged_reviews_count),
     flaggedQnaCount: asNumber(raw.flaggedQnaCount ?? raw.flagged_qna_count),
+  };
+}
+
+export function normalizeAdminTrends(data: unknown): AdminTrendsDTO {
+  const raw = isRecord(data) ? data : {};
+  const series = Array.isArray(raw.series) ? raw.series : [];
+  return {
+    days: asNumber(raw.days) || 30,
+    series: series.map((point) => {
+      const p = isRecord(point) ? point : {};
+      return {
+        day: asString(p.day),
+        orders: asNumber(p.orders),
+        gmvCents: asNumber(p.gmvCents ?? p.gmv_cents),
+        newUsers: asNumber(p.newUsers ?? p.new_users),
+        newStores: asNumber(p.newStores ?? p.new_stores),
+      };
+    }),
   };
 }
 
