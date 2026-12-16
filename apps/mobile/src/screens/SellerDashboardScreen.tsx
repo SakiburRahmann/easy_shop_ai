@@ -106,6 +106,14 @@ interface SellerQuoteRow {
   products?: { title?: string; slug?: string } | null;
 }
 
+/** Fields the discounts tab renders (GET /seller/stores/:id/discounts rows). */
+interface SellerDiscountRow {
+  id: string;
+  code: string;
+  type: string;
+  value: number;
+}
+
 export function SellerDashboardScreen() {
   const { ownedStores, refreshProfile } = useAuth();
   const { notifications, markNotificationRead } = useCart();
@@ -117,7 +125,7 @@ export function SellerDashboardScreen() {
   const [activeStoreId, setActiveStoreId] = useState<string | null>(ownedStores[0]?.id ?? null);
   const [tab, setTab] = useState<SellerTab>('home');
 
-  const [overview, setOverview] = useState<Record<string, any> | null>(null);
+  const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const overviewKpis = overview?.kpis as SellerOverviewKpis | undefined;
   const overviewChecklist = overview?.setupChecklist as SellerSetupChecklist | undefined;
   const [products, setProducts] = useState<ProductDTO[]>([]);
@@ -132,7 +140,7 @@ export function SellerDashboardScreen() {
   } | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
-  const [discounts, setDiscounts] = useState<any[]>([]);
+  const [discounts, setDiscounts] = useState<SellerDiscountRow[]>([]);
   const [customers, setCustomers] = useState<SellerCustomerRow[]>([]);
   const [contents, setContents] = useState<StoreContentRow[]>([]);
   const [contentForm, setContentForm] = useState<ContentFormInput>({
@@ -217,17 +225,17 @@ export function SellerDashboardScreen() {
     setLoading(true);
     try {
       const [ov, pr, or, ret, qu, ab, ch, di, cu, co, cfg, sh] = await Promise.allSettled([
-        apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/overview`),
+        apiGet<Record<string, unknown>>(`/seller/stores/${activeStoreId}/overview`),
         apiGet<ProductDTO[]>(`/seller/stores/${activeStoreId}/products`),
         apiGet<OrderDTO[]>(`/seller/stores/${activeStoreId}/orders`),
         apiGet<SellerReturnRow[]>(`/seller/stores/${activeStoreId}/returns`),
         apiGet<SellerQuoteRow[]>(`/seller/stores/${activeStoreId}/quotes`),
         apiGet<RawAbandonedCartItemRow[]>(`/seller/stores/${activeStoreId}/abandoned-carts`),
         apiGet<ChatConversationDTO[]>(`/seller/stores/${activeStoreId}/chats`),
-        apiGet<any[]>(`/seller/stores/${activeStoreId}/discounts`),
+        apiGet<SellerDiscountRow[]>(`/seller/stores/${activeStoreId}/discounts`),
         apiGet<CustomersLeadsPayload>(`/seller/stores/${activeStoreId}/customers`),
         apiGet<StoreContentRow[]>(`/seller/stores/${activeStoreId}/contents`),
-        apiGet<Record<string, any>>(`/seller/stores/${activeStoreId}/ai-config`),
+        apiGet<Record<string, unknown>>(`/seller/stores/${activeStoreId}/ai-config`),
         apiGet<unknown[]>(`/seller/stores/${activeStoreId}/shipping`),
       ]);
       if (ov.status === 'fulfilled') setOverview(ov.value.data);
@@ -911,8 +919,8 @@ export function SellerDashboardScreen() {
                 {groupedAbandoned.length}
               </Text>
               <Text style={styles.muted}>
-                GMV: {formatMoney(overview?.kpis?.totalRevenueCents ?? overview?.revenueCents ?? 0)} · Live Visitors:{' '}
-                {overview?.kpis?.liveVisitors ?? overview?.liveVisitors ?? 0}
+                GMV: {formatMoney(overviewKpis?.totalRevenueCents ?? Number(overview?.revenueCents ?? 0))} · Live
+                Visitors: {overviewKpis?.liveVisitors ?? Number(overview?.liveVisitors ?? 0)}
               </Text>
               <TouchableOpacity
                 style={styles.shareBtn}
