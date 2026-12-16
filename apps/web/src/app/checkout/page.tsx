@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -48,7 +49,7 @@ import {
   type FieldErrors,
 } from '@/features/commerce/checkout-rules';
 import { getCheckoutPaymentStepNumber, sortAddressesDefaultFirst } from '@/features/commerce/checkout-presentation';
-import { cartHasUnavailableItems, cartUnavailabilityNotice } from '@/features/commerce/cart-presentation';
+import { cartHasUnavailableItems, cartUnavailabilityNotice, isOutsideViewport } from '@/features/commerce/cart-presentation';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { AddressForm } from '@/features/commerce/components/address-form';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
@@ -116,6 +117,9 @@ function CheckoutView() {
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
   const checkoutStartRef = useRef(false);
+  const [portalReady, setPortalReady] = useState(false);
+  const [dockedPay, setDockedPay] = useState(false);
+  const payButtonRef = useRef<HTMLDivElement>(null);
 
   const needsShipping = needsShippingAddress(cart.items);
   const selectedSaved = savedAddresses.find((address) => address.id === selectedAddressId) ?? null;
@@ -152,6 +156,43 @@ function CheckoutView() {
   // here instead of a dead-end 409 after the buyer fills the whole form.
   const unavailableNotice = cartUnavailabilityNotice(cart.items);
   const hasUnavailable = cartHasUnavailableItems(cart.items);
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
+
+  // On phones the pay button lives in the summary column after every section,
+  // so it is off-screen for most of the form. Dock a total + Pay bar at the
+  // bottom while the inline button is out of view, and hide it again once the
+  // inline button is back on screen (rAF-throttled, same contract as the cart
+  // docked checkout bar). Globals shift the fixed AI FAB and compare tray up
+  // while a bar is docked.
+  useEffect(() => {
+    const node = payButtonRef.current;
+    if (!node) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const rect = node.getBoundingClientRect();
+      const mobile = window.matchMedia('(max-width: 1023px)').matches;
+      const next = mobile && isOutsideViewport(rect.top, rect.bottom, window.innerHeight);
+      setDockedPay((prev) => (prev === next ? prev : next));
+      if (next) document.body.setAttribute('data-sticky-buybar', 'on');
+      else document.body.removeAttribute('data-sticky-buybar');
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    update();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      document.body.removeAttribute('data-sticky-buybar');
+    };
+  }, [isEmpty]);
 
   async function applyCode(storeId: string, overrideCode?: string) {
     const group = cart.stores.find((candidate) => candidate.store.id === storeId);
@@ -221,6 +262,17 @@ function CheckoutView() {
   const payableLabel = mixedCurrency
     ? currencyGroups.map((bucket) => formatMoney(bucket.netTotalCents, bucket.currency)).join(' · ')
     : formatMoney(payableTotal);
+  // Shared by the inline summary button and the docked mobile bar so the two
+  // actions can never drift apart.
+  const payLabel = hasUnavailable
+    ? 'Remove unavailable items first'
+    : paymentMethod === 'simulated_card'
+      ? mixedCurrency
+        ? 'Pay'
+        : `Pay ${formatMoney(payableTotal)}`
+      : mixedCurrency
+        ? 'Place order'
+        : `Place order · ${formatMoney(payableTotal)}`;
 
   async function changeSlot(itemId: string, slot: CartServiceSlot) {
     const item = cart.items.find((candidate) => candidate.id === itemId);
@@ -737,23 +789,17 @@ function CheckoutView() {
                 currencyGroups={currencyGroups}
                 className="mt-4 border-t border-zinc-200 pt-4"
               />
-              <Button
-                size="lg"
-                className="mt-5 w-full"
-                onClick={() => void placeOrder()}
-                loading={submitting}
-                disabled={hasUnavailable}
-              >
-                {hasUnavailable
-                  ? 'Remove unavailable items first'
-                  : paymentMethod === 'simulated_card'
-                    ? mixedCurrency
-                      ? 'Pay'
-                      : `Pay ${formatMoney(payableTotal)}`
-                    : mixedCurrency
-                      ? 'Place order'
-                      : `Place order · ${formatMoney(payableTotal)}`}
-              </Button>
+              <div ref={payButtonRef}>
+                <Button
+                  size="lg"
+                  className="mt-5 w-full"
+                  onClick={() => void placeOrder()}
+                  loading={submitting}
+                  disabled={hasUnavailable}
+                >
+                  {payLabel}
+                </Button>
+              </div>
               <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-zinc-500">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 Prices, stock and totals are verified by the server when the order is placed. Submitting twice creates only one
@@ -768,6 +814,48 @@ function CheckoutView() {
           </aside>
         </div>
       )}
+
+      {/* Mobile pay bar (Shopify-Dawn pattern, same contract as the cart docked
+          checkout bar). Inert while hidden so it never takes a tab stop
+          off-screen; portaled to <body> because the page-fade wrapper's
+          transform would re-anchor this fixed element. */}
+      {portalReady && !isEmpty
+        ? createPortal(
+            <div
+              className="sticky-buybar border-t border-zinc-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(24_24_27/0.3)] backdrop-blur-sm lg:hidden"
+              data-visible={dockedPay ? 'true' : 'false'}
+              inert={!dockedPay}
+            >
+              <div className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-zinc-500">
+                    {pluralize(cart.totals.itemCount, 'item')} · {pluralize(cart.stores.length, 'store')}
+                  </p>
+                  <p className="text-base font-semibold text-zinc-900 tabular-nums">{payableLabel}</p>
+                </div>
+                {hasUnavailable ? (
+                  <span
+                    aria-disabled="true"
+                    title="Remove unavailable items to continue"
+                    className="inline-flex min-h-10 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-lg bg-zinc-300 px-4 py-2 text-sm font-medium text-zinc-500"
+                  >
+                    {paymentMethod === 'simulated_card' ? 'Pay' : 'Place order'}
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    className="shrink-0"
+                    onClick={() => void placeOrder()}
+                    loading={submitting}
+                  >
+                    {paymentMethod === 'simulated_card' ? 'Pay' : 'Place order'}
+                  </Button>
+                )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
