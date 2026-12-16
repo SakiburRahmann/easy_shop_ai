@@ -3,6 +3,7 @@
 import React, { type CSSProperties } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Copy, Play, Trash2 } from 'lucide-react';
 import type { ElementStyle, PageBuilderAST, SectionElement } from '@easyshop/shared';
+import { pickHeadingTone } from '@/lib/color-contrast';
 import { EditableImage } from './EditableImage';
 import { InlineEditableText } from './InlineEditableText';
 
@@ -87,6 +88,9 @@ export function ElementBlocksRenderer({
   if (!elements || elements.length === 0) return null;
 
   const palette = ast.theme.palette;
+  // Dark templates: brand primary can equal the background, so derive a
+  // readable heading tone (primary when AA-safe, else the palette text).
+  const headingTone = pickHeadingTone(palette.primary, palette.text, palette.background, palette.surface);
   const radiusClass =
     ast.theme.radius === 'none'
       ? 'rounded-none'
@@ -366,7 +370,7 @@ export function ElementBlocksRenderer({
                     onFocusSelect={() => onSelectElement?.(el.id)}
                     onCommit={(next) => onUpdateElement?.(el.id, { badgeText: next })}
                     className="text-2xl font-semibold tabular-nums"
-                    style={{ fontFamily: displayFont, color: palette.primary }}
+                    style={{ fontFamily: displayFont, color: headingTone }}
                   />
                   <InlineEditableText
                     as="h4"
