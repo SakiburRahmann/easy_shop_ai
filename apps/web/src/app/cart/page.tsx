@@ -38,7 +38,7 @@ import {
 } from '@/features/commerce/cart-upsells';
 import { formatMoney, formatSignedMoney, pluralize } from '@/features/commerce/format';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
-import { CartLineRow, FreeShippingMeter, ProductThumb } from '@/features/commerce/components/cart-parts';
+import { CART_LINE_GAP, CART_LINE_GRID, CartLineRow, FreeShippingMeter, ProductThumb } from '@/features/commerce/components/cart-parts';
 import type { CartServiceSlot } from '@/features/commerce/components/service-slot-picker';
 import { Button, ErrorState, Input, LoadingBlock, PageHeader } from '@/features/commerce/components/primitives';
 
@@ -356,6 +356,17 @@ function CartView() {
                     />
                   </header>
 
+                  {/* Desktop column labels — same grid template as CartLineRow
+                      (Amazon cart header: Price / Quantity / Subtotal). */}
+                  <div
+                    aria-hidden
+                    className={`hidden px-5 pt-4 lg:grid ${CART_LINE_GRID} ${CART_LINE_GAP}`}
+                  >
+                    <span className="sr-only">Item</span>
+                    <p className="text-right text-xs font-medium text-zinc-500">Price</p>
+                    <p className="text-left text-xs font-medium text-zinc-500">Quantity</p>
+                    <p className="text-right text-xs font-medium text-zinc-500">Subtotal</p>
+                  </div>
                   <ul className="divide-y divide-zinc-100 px-5">
                     {group.items.map((item) => {
                       const busy = busyId === item.id;
