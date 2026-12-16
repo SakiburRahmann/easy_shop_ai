@@ -14,10 +14,12 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Camera, Image as ImageIcon, Send, Sparkles, X } from 'lucide-react-native';
 import type { PlatformAINavigationAction, PlatformAIResponse } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { mapPlatformActionToMobileTarget } from '../lib/navigation-helper';
+import type { RootTabParamList } from '../navigation/types';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
 
@@ -51,7 +53,7 @@ const ACTION_LABELS: Record<string, string> = {
 const MAX_IMAGE_BASE64_CHARS = 5_500_000;
 
 export function PlatformAIScreen() {
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>();
   const { addItem } = useCart();
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
