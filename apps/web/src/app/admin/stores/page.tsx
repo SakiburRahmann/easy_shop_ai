@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { StoreDTO } from '@easyshop/shared';
-import { errorMessage, getAdminStores, updateAdminStore } from '@/features/commerce/api';
+import { errorMessage, batchAdminStores, getAdminStores, updateAdminStore } from '@/features/commerce/api';
 import { pluralize } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
 import { AdminShell } from '@/features/commerce/components/admin-shell';
@@ -25,6 +25,65 @@ function StoresView() {
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<null | 'activate' | 'suspend'>(null);
+
+  const stores = data?.items ?? [];
+  const selectedOnPage = stores.filter((store) => selectedIds.has(store.id));
+  const allOnPageSelected = stores.length > 0 && selectedOnPage.length === stores.length;
+  const someOnPageSelected = selectedOnPage.length > 0 && !allOnPageSelected;
+
+  function toggleStoreSelected(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAllOnPage() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allOnPageSelected) stores.forEach((store) => next.delete(store.id));
+      else stores.forEach((store) => next.add(store.id));
+      return next;
+    });
+  }
+
+  async function runBulkStatus(action: 'activate' | 'suspend') {
+    if (selectedOnPage.length === 0) return;
+    setBulkBusy(action);
+    setNotice(null);
+    const ids = selectedOnPage.map((store) => store.id);
+    try {
+      const report = await batchAdminStores(ids, action);
+      const okIds = new Set(report.results.filter((entry) => entry.ok).map((entry) => entry.id));
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.map((candidate) =>
+                okIds.has(candidate.id)
+                  ? { ...candidate, status: action === 'activate' ? 'active' : 'suspended' }
+                  : candidate,
+              ),
+            }
+          : current,
+      );
+      setSelectedIds(new Set());
+      const verb = action === 'activate' ? 'Restored' : 'Suspended';
+      setNotice(
+        report.notFound > 0
+          ? { text: `${verb} ${report.updated} of ${ids.length} stores; ${report.notFound} not found and left untouched.`, tone: 'info' }
+          : { text: `${verb} ${report.updated} ${report.updated === 1 ? 'store' : 'stores'}.`, tone: 'info' },
+      );
+    } catch (err) {
+      setNotice({ text: errorMessage(err, 'The bulk update could not be completed.'), tone: 'error' });
+    } finally {
+      setBulkBusy(null);
+    }
+  }
 
   async function act(store: StoreDTO, body: { status?: 'active' | 'suspended'; isFeatured?: boolean }, message: string) {
     setBusyId(store.id);
@@ -51,7 +110,6 @@ function StoresView() {
     }
   }
 
-  const stores = data?.items ?? [];
   const meta = data?.meta;
 
   return (
@@ -93,6 +151,55 @@ function StoresView() {
       {error ? <ErrorState message={error} onRetry={() => void reload()} /> : null}
       {loading && !data ? <LoadingBlock rows={3} /> : null}
 
+      {!loading && stores.length > 0 ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white p-3 text-xs">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-zinc-700">
+            <input
+              type="checkbox"
+              checked={allOnPageSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = someOnPageSelected;
+              }}
+              onChange={toggleSelectAllOnPage}
+              aria-label="Select all stores on this page"
+              className="h-3.5 w-3.5 cursor-pointer accent-zinc-900"
+            />
+            Select all on page
+          </label>
+          {selectedIds.size > 0 ? (
+            <>
+              <span className="font-semibold text-zinc-900" data-testid="bulk-selection-count">
+                {selectedIds.size} selected
+              </span>
+              <button
+                type="button"
+                disabled={bulkBusy !== null}
+                onClick={() => void runBulkStatus('activate')}
+                className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 cursor-pointer"
+              >
+                {bulkBusy === 'activate' ? 'Restoring…' : 'Restore'}
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy !== null}
+                onClick={() => void runBulkStatus('suspend')}
+                className="rounded-lg border border-red-200 bg-white px-2.5 py-1 font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+              >
+                {bulkBusy === 'suspend' ? 'Suspending…' : 'Suspend'}
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy !== null}
+                onClick={() => setSelectedIds(new Set())}
+                className="rounded-lg px-2 py-1 font-medium text-zinc-500 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+              >
+                Clear
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
       {!loading && stores.length === 0 ? (
         <EmptyState title="No stores found" description="Try another search or status filter." />
       ) : (
@@ -103,6 +210,13 @@ function StoresView() {
               const suspended = store.status === 'suspended';
               return (
                 <li key={store.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(store.id)}
+                    onChange={() => toggleStoreSelected(store.id)}
+                    aria-label={`Select ${store.name}`}
+                    className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-zinc-900"
+                  />
                   {store.logoUrl ? (
                     <img src={store.logoUrl} alt="" className="h-12 w-12 rounded-xl border border-zinc-200 object-cover" referrerPolicy="no-referrer" />
                   ) : (

@@ -329,6 +329,31 @@ export async function updateAdminProduct(productId: string, body: AdminModeratio
   await apiPatch(`/admin/products/${encodeURIComponent(productId)}`, body);
 }
 
+/** Per-item report of `POST /admin/{stores|products}/batch-status` (S1-C):
+ * ids that do not exist come back ok:false with NOT_FOUND and are never touched. */
+export interface AdminBatchStatusResponse {
+  results: { id: string; ok: boolean; reason?: string }[];
+  updated: number;
+  notFound: number;
+}
+
+async function adminBatchStatus(
+  kind: 'stores' | 'products',
+  ids: string[],
+  action: 'activate' | 'suspend',
+): Promise<AdminBatchStatusResponse> {
+  const { data } = await apiPost<AdminBatchStatusResponse>(`/admin/${kind}/batch-status`, { ids, action });
+  return data;
+}
+
+export async function batchAdminStores(ids: string[], action: 'activate' | 'suspend'): Promise<AdminBatchStatusResponse> {
+  return adminBatchStatus('stores', ids, action);
+}
+
+export async function batchAdminProducts(ids: string[], action: 'activate' | 'suspend'): Promise<AdminBatchStatusResponse> {
+  return adminBatchStatus('products', ids, action);
+}
+
 export async function getAdminModeration(status?: string): Promise<ModerationQueue> {
   const { data } = await apiGet<unknown>(`/admin/moderation${buildQuery({ status })}`);
   return normalizeModeration(data);
