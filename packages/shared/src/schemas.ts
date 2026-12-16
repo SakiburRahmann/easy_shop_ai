@@ -206,6 +206,19 @@ export const BatchProductStatusSchema = z.object({
 });
 export type BatchProductStatusPayload = z.infer<typeof BatchProductStatusSchema>;
 
+// Bulk status changes for the super-admin queues (audit S1-C). Same shape as
+// the seller S1-B schema, but admin is cross-tenant by design: plain `ids`
+// with no store scoping, and only the two moderation actions the admin queues
+// expose (suspend = hide from shoppers, activate = restore).
+export const AdminBatchStatusSchema = z.object({
+  ids: z
+    .array(z.string().uuid())
+    .min(1, 'Select at least one item')
+    .max(100, 'Bulk actions are capped at 100 items per call'),
+  action: z.enum(['activate', 'suspend']),
+});
+export type AdminBatchStatusPayload = z.infer<typeof AdminBatchStatusSchema>;
+
 export const MarketplaceSearchQuerySchema = PaginationQuerySchema.extend({
   q: z.string().max(200).optional(),
   categoryId: z.string().optional(),
