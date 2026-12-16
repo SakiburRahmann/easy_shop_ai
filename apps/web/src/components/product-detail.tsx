@@ -412,42 +412,23 @@ export function ProductDetail({
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div>
-          <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
-            {gallery[activeImage] && !failedImages.has(activeImage) ? (
-              <img
-                key={activeImage}
-                src={gallery[activeImage]}
-                alt={product.title}
-                referrerPolicy="no-referrer"
-                onError={() =>
-                  setFailedImages((prev) => new Set(prev).add(activeImage))
-                }
-                className="img-fade aspect-square w-full object-cover"
-              />
-            ) : (
-              <div
-                className={cx(
-                  'flex aspect-square w-full items-center justify-center px-6 text-center text-3xl font-bold text-white',
-                  surfaceToneFor(product.id),
-                )}
-              >
-                {product.title}
-              </div>
-            )}
-          </div>
+        {/* Reference anatomy (Amazon PDP): vertical thumbnail rail beside the
+            main image on desktop; the horizontal strip stays mobile-only. */}
+        <div className="flex gap-3">
           {gallery.length > 1 && (
-            <div className="mt-3 flex gap-2">
+            <div className="hidden shrink-0 flex-col gap-2 self-start lg:flex">
               {gallery.map((url, i) => (
                 <button
                   key={url}
                   type="button"
                   onClick={() => setActiveImage(i)}
+                  onMouseEnter={() => setActiveImage(i)}
                   className={cx(
-                    'h-16 w-16 overflow-hidden rounded-lg border-2 transition-all duration-200 hover:scale-105',
+                    'h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all duration-200',
                     i === activeImage ? 'border-accent' : 'border-transparent hover:border-zinc-300',
                   )}
                   aria-label={`View image ${i + 1}`}
+                  aria-pressed={i === activeImage}
                 >
                   {!failedImages.has(i) ? (
                     <img
@@ -471,6 +452,67 @@ export function ProductDetail({
               ))}
             </div>
           )}
+          <div className="min-w-0 flex-1">
+            <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
+              {gallery[activeImage] && !failedImages.has(activeImage) ? (
+                <img
+                  key={activeImage}
+                  src={gallery[activeImage]}
+                  alt={product.title}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedImages((prev) => new Set(prev).add(activeImage))
+                  }
+                  className="img-fade aspect-square w-full object-cover"
+                />
+              ) : (
+                <div
+                  className={cx(
+                    'flex aspect-square w-full items-center justify-center px-6 text-center text-3xl font-bold text-white',
+                    surfaceToneFor(product.id),
+                  )}
+                >
+                  {product.title}
+                </div>
+              )}
+            </div>
+            {gallery.length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+                {gallery.map((url, i) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => setActiveImage(i)}
+                    className={cx(
+                      'h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all duration-200',
+                      i === activeImage ? 'border-accent' : 'border-transparent hover:border-zinc-300',
+                    )}
+                    aria-label={`View image ${i + 1}`}
+                    aria-pressed={i === activeImage}
+                  >
+                    {!failedImages.has(i) ? (
+                      <img
+                        src={url}
+                        alt={`${product.title} ${i + 1}`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedImages((prev) => new Set(prev).add(i))}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className={cx(
+                          'flex h-full w-full items-center justify-center text-xs font-bold text-white',
+                          surfaceToneFor(product.id),
+                        )}
+                      >
+                        {i + 1}
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <div>
@@ -657,10 +699,12 @@ export function ProductDetail({
             </p>
           ) : null}
 
-          <div ref={buyBoxRef} className="mt-4 flex flex-wrap gap-3">
+          {/* Reference anatomy: stacked full-width purchase CTAs (Add to cart
+              on top, Buy now directly below — the Amazon buy-box pattern). */}
+          <div ref={buyBoxRef} className="mt-4 flex flex-col gap-2.5">
             <Button
               size="lg"
-              className={cx('flex-1', added && 'bg-emerald-600 hover:bg-emerald-700')}
+              className={cx('w-full', added && 'bg-emerald-600 hover:bg-emerald-700')}
               disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(false)}
             >
@@ -680,7 +724,7 @@ export function ProductDetail({
             <Button
               size="lg"
               variant="secondary"
-              className="flex-1"
+              className="w-full"
               disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(true)}
             >
