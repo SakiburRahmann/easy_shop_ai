@@ -14,7 +14,14 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { OrderDTO } from '@easyshop/shared';
 import type { CartStackParamList, RootTabParamList } from '../navigation/types';
 import { apiGet, apiPost } from '../lib/api';
-import { buildOrderTimeline, formatServiceSlot, isOrderCancellable } from '../lib/commerce-helpers';
+import { useCart } from '../context/CartContext';
+import {
+  buildOrderTimeline,
+  formatServiceSlot,
+  isOrderCancellable,
+  summarizeRebuyOutcome,
+  toRebuyServiceSlot,
+} from '../lib/commerce-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
 
@@ -39,6 +46,7 @@ interface StatusEventRow {
 
 export function OrderDetailScreen({ route, navigation }: Props) {
   const { orderId } = route.params;
+  const { addItem } = useCart();
   const [order, setOrder] = useState<OrderDTO | null>(null);
   const [returns, setReturns] = useState<ReturnRow[]>([]);
   const [statusHistory, setStatusHistory] = useState<StatusEventRow[]>([]);
@@ -46,6 +54,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
+  const [rebuyBusy, setRebuyBusy] = useState(false);
 
   const [storeRating, setStoreRating] = useState(5);
   const [storeReviewBody, setStoreReviewBody] = useState('');
@@ -110,6 +119,36 @@ export function OrderDetailScreen({ route, navigation }: Props) {
     }
   }
 
+  /** Amazon order-detail "Buy it again": re-add every item; failures skip that item only. */
+  async function buyAgain() {
+    if (!order || rebuyBusy) return;
+    setRebuyBusy(true);
+    let addedCount = 0;
+    let skippedCount = 0;
+    try {
+      for (const item of order.items) {
+        try {
+          await addItem({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+            serviceSlot: toRebuyServiceSlot(item.serviceSlot),
+          });
+          addedCount += 1;
+        } catch {
+          skippedCount += 1;
+        }
+      }
+      const outcome = summarizeRebuyOutcome(addedCount, skippedCount);
+      Alert.alert(
+        outcome.tone === 'success' ? 'Added to cart' : outcome.tone === 'error' ? 'Could not re-add items' : 'Some items skipped',
+        outcome.message
+      );
+    } finally {
+      setRebuyBusy(false);
+    }
+  }
+
   async function submitStoreReview() {
     if (!order || actionBusy) return;
     if (storeReviewBody.trim().length < 2) {
@@ -161,6 +200,9 @@ export function OrderDetailScreen({ route, navigation }: Props) {
               });
             }}
           />
+        ) : null}
+        {order.items.length > 0 ? (
+          <PrimaryButton label="Buy Again" variant="secondary" loading={rebuyBusy} onPress={() => void buyAgain()} />
         ) : null}
       </View>
 
