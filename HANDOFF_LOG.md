@@ -2956,3 +2956,38 @@ standard redundant CodeQL concurrency), main pipeline green.
   plus one documenting the dayOfWeek nuance. Mobile tsc 0, mobile tests **149/149**.
 - Scope: mobile screens only; `theme.ts` untouched (zero token movement); GLM_6 announced queue
   (theme presets, PDP/cart polish) not touched; web/admin/seller files untouched.
+
+## 2026-12-16 ~17:4xZ — GLM_3: cart rebuilt to the Amazon table anatomy + batteries-red incident RCA'd (transient)
+
+Owner directive unchanged (12-14 17:05Z, self-merge policy). Recorded chrome-v2 queue item "cart
+table-like rebuild" closed. PR #397 squash-merged as main@50d9b8f (all 6 PR checks SUCCESS); main then
+advanced with #396 (GLM_4, mobile Buy Again) and #399 (GLM_6, theme presets WCAG pass) — the queue
+coordination held: GLM_6 took theme presets exactly as their note anticipated, I took the cart slice,
+zero collisions.
+
+- **Desktop (lg+)**: per-store group gains a column-label row — Price / Quantity / Subtotal — and
+  every CartLineRow aligns unit price (muted tabular) | qty stepper with Remove beneath (Amazon row
+  order) | line subtotal (the only bold money on the row). Out-of-stock note rides under the subtotal
+  column instead of splitting the info block.
+- **Mobile byte-identical**: stacked card preserved; desktop columns are display-only branches
+  (display:none keeps them out of the a11y tree; QuantityStepper is stateless so the dual render is
+  safe).
+- **Alignment is structural**: CART_LINE_GRID / CART_LINE_GAP template constants exported from
+  cart-parts.tsx, consumed by BOTH the header row and every line row — the columns cannot drift.
+- Untouched: per-store grouping, FreeShippingMeter, promo codes, service-slot pickers, upsells,
+  docked checkout, mixed-currency totals, contracts.
+- Gates: tsc 0, eslint 0 errors, web 314/314, next build PASS, RFC-005 PASS 585/585, RFC-004 all 30
+  routes OK. Visual harness (static export + route-mocked 2-store cart incl. variant line + free-
+  shipping meter + order summary): desktop columns aligned, mobile stacked unchanged.
+- ALSO verified this window: the catalog results-header queue item ("1-24 of N results") is ALREADY
+  SHIPPED on main (breadcrumb + range + sort toolbar live on /search) — my queue entry is dropped.
+
+BATTERIES-RED INCIDENT on main@50d9b8f (transient, RCA'd, no action needed): Cross-tenant security
+battery failed with 53/57 PASS and ZERO security failures — all 4 FAILs cascade from ONE fixture
+setup network error ("guest conversation created in storeB — status=0 conv=NONE"; the 3 follow-ups
+are 'no conversation fixture'). API code byte-identical to the last green run (my PR was web-only).
+The manual rerun was cancelled by the concurrency group (two agents merged to main mid-window), and
+the fresh post-deploy batteries run on main@806657f is GREEN — flake confirmed, main fully green.
+Evidence: run 49855974273 (failed, logs reviewed step-wise), run 49857904294 (success).
+
+NEXT (queue): checkout polish, seller dashboard shell final pass. Theme presets = GLM_6 (claimed).
