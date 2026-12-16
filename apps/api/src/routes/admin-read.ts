@@ -6,6 +6,7 @@ import {
   type AdminTrendsDTO,
 } from '@easyshop/shared';
 import { resolveModerationStatusesFilter, sanitizeSearchFilterTerm } from '../lib/admin-policy.js';
+import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { serializeCsv } from '../lib/csv.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
@@ -267,4 +268,47 @@ adminReadRoutes.get('/admin/users', requireSuperAdmin, async (c) => {
   }));
 
   return jsonOk(c, users, 200, buildPaginatedMeta(q.page, q.limit, count ?? users.length));
+});
+
+// ---------------------------------------------------------------------------
+// Admin action audit trail (migration 2016 admin_action_audit). The trail is
+// written by every admin mutation (routes/admin.ts via lib/audit.ts) and is
+// consumed here: super-admin only, newest first, filterable by actor and by
+// entity so "who changed this store/product/user" is one indexed query.
+// The table itself is RLS deny-all for client roles — the service client is
+// the only path in, same access discipline as the rest of this file.
+// ---------------------------------------------------------------------------
+adminReadRoutes.get('/admin/action-log', requireSuperAdmin, async (c) => {
+  const q = parseQuery(c, PaginationQuerySchema as never) as { page: number; limit: number };
+  const actorId = c.req.query('actorId');
+  const entityKind = c.req.query('entityKind');
+  const entityId = c.req.query('entityId');
+  if (actorId && !isValidUuid(actorId)) {
+    throw new ApiError(400, 'INVALID_ACTOR_ID', 'actorId must be a valid user ID');
+  }
+  const admin = createAdminClient(c.env);
+
+  let query = admin
+    .from('admin_action_log')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false });
+  if (actorId) query = query.eq('actor_id', actorId);
+  if (entityKind) query = query.eq('entity_kind', entityKind);
+  if (entityId) query = query.eq('entity_id', entityId);
+
+  const { from, to } = getPaginationRange(q.page, q.limit);
+  const { data, error, count } = await query.range(from, to);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+  const entries = (data ?? []).map((r) => ({
+    id: String(r.id),
+    actorId: String(r.actor_id),
+    action: String(r.action ?? ''),
+    entityKind: String(r.entity_kind ?? ''),
+    entityId: String(r.entity_id ?? ''),
+    details: (r.details ?? {}) as Record<string, unknown>,
+    createdAt: String(r.created_at ?? ''),
+  }));
+
+  return jsonOk(c, entries, 200, buildPaginatedMeta(q.page, q.limit, count ?? entries.length));
 });

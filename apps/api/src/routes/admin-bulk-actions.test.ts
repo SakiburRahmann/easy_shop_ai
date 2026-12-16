@@ -72,6 +72,12 @@ function mockAdminFetch(
       const rows = idsFromUrl.filter((id) => knownIds.includes(id)).map((id) => ({ id }));
       return jsonResponse(rows);
     }
+    // Migration 2016: every successful admin mutation writes an audit row
+    // (routes/admin.ts -> lib/audit.ts). Accept the insert so the mutation
+    // succeeds; the trail itself is asserted in admin-audit.test.ts.
+    if (url.includes('/rest/v1/admin_action_log') && method === 'POST') {
+      return jsonResponse({}, 201);
+    }
     return jsonResponse([], 404);
   }) as FetchLike;
 }
