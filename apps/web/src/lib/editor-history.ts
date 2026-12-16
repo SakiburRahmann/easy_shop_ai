@@ -269,7 +269,7 @@ export const STUDIO_THEME_PRESETS: ThemePresetSpec[] = [
     palette: {
       primary: '#1B4332',
       secondary: '#2D6A4F',
-      accent: '#B07D4F',
+      accent: '#906741',
       background: '#F7F8F5',
       surface: '#FFFFFF',
       text: '#16241D',

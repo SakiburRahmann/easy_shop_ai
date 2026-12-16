@@ -52,6 +52,7 @@ import {
   resolveStorefrontNavAction,
   sanitizeStorefrontImageUrl,
 } from '@/lib/storefront-helpers';
+import { accentLabelNeedsDarkInk, pickHeadingTone } from '@/lib/color-contrast';
 import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
 
 export interface StorefrontRendererProps {
@@ -301,6 +302,11 @@ export function StorefrontRenderer({
   };
 
   const palette = ast.theme.palette;
+  // Dark templates keep a dark CTA-capable primary; primary-colored headings
+  // would vanish on the dark background, so derive a readable tone instead.
+  const headingTone = pickHeadingTone(palette.primary, palette.text, palette.background, palette.surface);
+  // Light metallic accents on dark lookbooks cannot carry a white label.
+  const accentInk = accentLabelNeedsDarkInk(palette.accent) ? palette.background : undefined;
 
   return (
     <div
@@ -428,7 +434,7 @@ export function StorefrontRenderer({
                 type="button"
                 onClick={onOpenChat}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white transition-transform active:scale-[0.98] ${radius} cursor-pointer`}
-                style={{ backgroundColor: palette.accent }}
+                style={{ backgroundColor: palette.accent, color: accentInk }}
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 <span className={isMobilePreview ? 'hidden' : 'hidden sm:inline'}>Store AI</span>
@@ -693,7 +699,7 @@ export function StorefrontRenderer({
               >
                 <span
                   className="inline-block rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider mb-1.5"
-                  style={{ backgroundColor: `${palette.primary}15`, color: palette.primary }}
+                  style={{ backgroundColor: `${headingTone}15`, color: headingTone }}
                 >
                   {c.kind}
                 </span>
@@ -823,6 +829,11 @@ function SectionBlock({
   onRequestImageEdit?: (title: string, currentUrl: string, onApply: (url: string) => void) => void;
 }) {
   const palette = ast.theme.palette;
+  // Dark templates keep a dark CTA-capable primary; primary-colored headings
+  // would vanish on the dark background, so derive a readable tone instead.
+  const headingTone = pickHeadingTone(palette.primary, palette.text, palette.background, palette.surface);
+  // Light metallic accents on dark lookbooks cannot carry a white label.
+  const accentInk = accentLabelNeedsDarkInk(palette.accent) ? palette.background : undefined;
   const props = section.props as Record<string, unknown>;
   const pyClass = PADDING_Y[section.style.paddingY] ?? 'py-14 md:py-18';
   const alignClass =
@@ -934,7 +945,7 @@ function SectionBlock({
                       type="button"
                       onClick={() => onNavigateHref(String(props.ctaPrimaryHref ?? '#featured-products'))}
                       className={`sb-cta inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 ${radius} cursor-pointer`}
-                      style={{ backgroundColor: palette.accent }}
+                      style={{ backgroundColor: palette.accent, color: accentInk }}
                     >
                       <span>{String(props.ctaPrimaryLabel)}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -1088,7 +1099,7 @@ function SectionBlock({
                       onUpdateProps({ items: nextItems });
                     }}
                     className="text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight"
-                    style={{ fontFamily: displayFont, color: palette.primary }}
+                    style={{ fontFamily: displayFont, color: headingTone }}
                   />
                   <InlineEditableText
                     as="div"
@@ -1419,7 +1430,7 @@ function SectionBlock({
                     type="button"
                     onClick={() => onNavigateHref(String(props.ctaHref ?? '#about'))}
                     className="inline-flex items-center gap-2 pt-2 text-sm font-semibold underline underline-offset-4 cursor-pointer"
-                    style={{ color: palette.primary }}
+                    style={{ color: headingTone }}
                   >
                     <span>{String(props.ctaLabel)}</span>
                     <ArrowRight className="h-4 w-4" />
@@ -1631,7 +1642,7 @@ function SectionBlock({
                   type="button"
                   onClick={() => onNavigateHref(String(props.ctaHref ?? '#featured-products'))}
                   className={`inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 ${radius} cursor-pointer`}
-                  style={{ backgroundColor: palette.accent }}
+                  style={{ backgroundColor: palette.accent, color: accentInk }}
                 >
                   <span>{String(props.ctaLabel ?? 'Explore')}</span>
                   <ArrowRight className="h-4 w-4" />
