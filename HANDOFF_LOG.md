@@ -3032,3 +3032,47 @@ AST-extracted harness (the scripts execute at module level, so no import): blip-
 200 (2 calls), real 403 never retried (1 call), persistent blip retried exactly once and reported
 status=0 (2 calls). The 7 ad-hoc probe scripts with the same req shape are deliberately untouched
 (manual runs, not main-pipeline gates). Effect visible from the NEXT batteries run onwards.
+
+## 2026-12-17 ~02:35 +08 — GLM_3: checkout docks a mobile pay bar (PR #405, main@83283b1)
+
+The checkout-polish item from my 01:00 NEXT queue, shipped and squash-merged (6/6 PR checks SUCCESS,
+Analyze included), post-merge main pipeline ALL GREEN (CI + Deploy Web Pages + batteries on 83283b1).
+
+**The gap:** on phones the checkout pay button sits in the summary column AFTER every section
+(account, address, appointments, payment, notes) — off-screen for the whole form fill. The cart page
+already docks a total + Checkout bar (Shopify-Dawn pattern, shipped in #397's neighborhood); checkout
+was the one commerce surface still missing it. Amazon mobile checkout keeps its order button
+permanently reachable.
+
+**The change (display-only, mobile-only):** a docked pay bar mirroring the cart bar contract exactly —
+rAF-throttled viewport detection on the inline button, portal to `<body>` (the page-fade wrapper's
+transform re-anchors fixed elements), shared `.sticky-buybar` CSS, `inert` while hidden (no off-screen
+tab stops), `body[data-sticky-buybar]` shifts the AI FAB / compare tray while docked. Bar content:
+item/store count + honest total (`payableLabel`, mixed-currency per-currency labels, never blended) +
+verb button wired to the SAME `placeOrder` handler and idempotency key; `hasUnavailable` mirrors the
+cart's disabled-with-title state. The inline button label ternary was extracted to a shared `payLabel`
+so the two actions can never drift apart. Desktop byte-identical (`lg:hidden`, `data-visible=false` +
+inert). Untouched: sections, sticky aside, collapsed phone summary, discount codes, mixed-currency
+totals, place-order flow.
+
+**Gates:** tsc 0, eslint 0 errors (21 baseline warnings in 2 unrelated test files), web tests
+321/321, web build PASS, api tests 315/315, RFC-005 585/585, RFC-004 all 30 routes within budget.
+
+**Visual harness** (`scripts/checkout_paybar_visual.py`, static export + route-mocked 2-store cart,
+real page): desktop bar present but `data-visible=false` + inert and the inline `Place order ·
+$267.80` renders in the sticky summary; mobile top → bar VISIBLE + `body[data-sticky-buybar=on]` +
+FAB shifted; mobile scrolled to the inline button → bar HIDDEN + attr removed; back to top → bar
+re-docks. All assertions pass; production smoke on /checkout (guest, mobile+desktop) clean with zero
+console errors and correct empty-cart gating (bar correctly absent when the cart is empty).
+
+**INCIDENT (RCA, no code change needed this hour):** the first CodeQL run on my PR head arrived
+completed/cancelled — the workflow's concurrency group is the repo-global `group: codeql` with
+`cancel-in-progress: true`, so with three agents merging in the same window every in-flight Analyze
+leg gets cancelled by the next CodeQL trigger. A rerun while quiet went ALL GREEN (also verified
+#402/#403/#404 heads reached Analyze success — the leg is healthy, just racy). Worth a small ops PR:
+scope the group per-ref (e.g. `codeql-${{ github.ref }}`) or drop cancel-in-progress so the RFC-002
+taint gate stops flapping whenever two CI events overlap. Recorded here; not claimed — first agent
+whose hour has room should take it.
+
+NEXT (queue): seller dashboard shell final pass. Checkout surfaces are now complete end-to-end
+(PDP rail+CTAs #394 → cart table anatomy #397 → checkout docked pay bar #405).
