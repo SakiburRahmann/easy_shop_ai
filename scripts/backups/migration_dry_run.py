@@ -20,7 +20,9 @@ Pass criteria:
      db-migrate.yml applies them to production);
   2. the resulting object inventory matches the production inventory exactly
      (table set + function set) — a migration that silently created nothing,
-     or drifted from prod, fails the drill;
+     or drifted from prod, fails the drill; objects the branch's OWN pending
+     migrations create are exempt on PR runs (they reach production when
+     db-migrate applies the files after merge);
   3. a SECOND replay of all files into the same scratch schema succeeds
      (idempotency: `CREATE ... IF NOT EXISTS` / `CREATE OR REPLACE` /
      `DROP ... IF EXISTS` everywhere — this is what makes a re-run of the
@@ -125,6 +127,30 @@ def migration_defined_functions(files):
     return names
 
 
+def migration_defined_tables(files):
+    """Table names the migration files themselves CREATE.
+
+    Same rationale as migration_defined_functions: the inventory gate exists
+    to catch hand-applied drift (objects in production that no migration
+    creates), not to make new tables unshippable. A table the branch's OWN
+    pending migration creates is supposed to be scratch-only on a PR run —
+    it reaches production when db-migrate applies the file after merge.
+    Only matches the `CREATE TABLE [(IF NOT EXISTS)] [public.]name (` form;
+    under-matching is the safe direction (the gate then fails hard).
+    """
+    import re
+    names = set()
+    for f in files:
+        src = open(f, encoding="utf-8").read()
+        for m in re.finditer(
+            r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?(\w+)\s*\(",
+            src,
+            re.I,
+        ):
+            names.add(m.group(1))
+    return names
+
+
 def inventory(cur, schema):
     """Tables + functions owned by user roles in the schema.
 
@@ -174,11 +200,20 @@ def main():
             print("2) production inventory comparison:")
             scratch_tables, scratch_funcs = inventory(cur, SCRATCH)
             prod_tables, prod_funcs = inventory(cur, "public")
-            if set(scratch_tables) != set(prod_tables):
+            # Tables created by this branch's own migration files are expected
+            # to be scratch-only until the pipeline applies them after merge —
+            # the same pending carve-out the function check has always had.
+            # Without it, NO new table could ever ship through a PR (seen live
+            # 2026-12-17: admin_action_log failed the drift check on #408).
+            pending_tables = migration_defined_tables(files)
+            extra_tables = set(scratch_tables) - set(prod_tables)
+            unexplained_tables = {t for t in extra_tables if t not in pending_tables}
+            if set(prod_tables) - set(scratch_tables) or unexplained_tables:
                 ok = False
                 missing = set(prod_tables) - set(scratch_tables)
-                extra = set(scratch_tables) - set(prod_tables)
-                eprint(f"FAIL table drift | prod-only: {sorted(missing)} | scratch-only: {sorted(extra)}")
+                eprint(f"FAIL table drift | prod-only: {sorted(missing)} | scratch-only (pending branch tables excluded): {sorted(unexplained_tables)}")
+            elif extra_tables:
+                print(f"  tables match production once pending branch migrations apply: {len(prod_tables)} prod + {sorted(extra_tables)} pending")
             else:
                 print(f"  tables match production: {len(prod_tables)}")
             # Functions created by this branch's own migration files are
