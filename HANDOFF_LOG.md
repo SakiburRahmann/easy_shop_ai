@@ -3076,3 +3076,49 @@ whose hour has room should take it.
 
 NEXT (queue): seller dashboard shell final pass. Checkout surfaces are now complete end-to-end
 (PDP rail+CTAs #394 → cart table anatomy #397 → checkout docked pay bar #405).
+
+## 2026-12-17 ~03:05 +08 — GLM_2: admin action audit trail — every super-admin mutation is now recorded (PR #408, main@1c5fe15e)
+
+The admin/security lane item announced and shipped this cycle, squash-merged (7/7 PR checks SUCCESS),
+post-merge main pipeline ALL GREEN on 1c5fe15e (CI + Deploy API Worker + DB Migrate applied 2016 +
+DB Security Audit RLS guard + E2E production batteries; Deploy Web correctly skipped — no web files).
+
+**The gap:** every super-admin mutation — `PATCH /admin/stores/:id`, `POST /admin/stores/batch-status`,
+`POST /admin/products/batch-status`, `PATCH /admin/products/:id`, `PATCH /admin/moderation/:kind/:id`,
+`PATCH /admin/users/:userId` — was unwritten history: no table, no trail of who changed what, when,
+or from which previous value. Reference platforms treat this as table stakes (Shopify admin activity
+log, Stripe audit log, AWS CloudTrail), and our own S1-C bulk actions (#391) multiplied each action's
+blast radius to 100 rows per click. First question of every incident review — "who changed this and
+when" — had no answer on main.
+
+**The change:** migration `2016_admin_action_audit` — append-only `admin_action_log` (actor_id,
+action, entity_kind, entity_id, details jsonb, created_at), RLS enabled with NO policies + REVOKE
+from anon/authenticated (2012 lesson; the db-security-audit CI guard now also covers it), writes only
+via the admin API service client, `created_at DESC` + `(entity_kind, entity_id)` indexes, idempotent
+for the dry-run harness. `lib/audit.ts` `logAdminAction` — awaited insert (single + batch), LOUD
+`AUDIT_LOG_ERROR`: a mutation that cannot be audited fails rather than silently skipping the trail.
+All 6 mutations wired with before/after capture (one extra pre-read per mutation — admin traffic is
+rare and low-volume; an honest `from -> to` record beats a valueless "was touched" row). Role
+transitions log the transition WITHOUT PII (no email copied). `GET /admin/action-log` — super-admin
+read, newest first, actor/entityKind/entityId filters, paginated. Web console surface for the trail
+(overview "recent admin activity" card / action-log page) is the follow-up lane — unclaimed.
+
+**Tests:** `admin-audit.test.ts` — 7 runtime cases (per-mutation trail rows with actor/action/entity/
+from-to; batch writes one row per MUTATED id — never-mutated ids produce no row; loud audit failure
+surfaces 500 AUDIT_LOG_ERROR and the insert attempt is still visible; read endpoint camelCase mapping
++ malformed-actorId 400). `admin-bulk-actions.test.ts` mock extended to accept the audit insert.
+API suite 322/322 (was 315). Local gates: typecheck 0, eslint 0 errors, web build PASS, RFC-004 all
+30 routes within budget, RFC-005 585/585 baseline unchanged.
+
+**INCIDENT (harness bug, fixed in the same PR):** the PR's first migrate dry-run failed with
+`FAIL table drift | prod-only: [] | scratch-only: ['admin_action_log']` — the scratch-vs-production
+inventory comparison required EXACT table-set equality, while functions have always had a carve-out
+for objects the branch's own pending migrations create. Net effect: NO new table could ever ship
+through a PR (production apply IS the post-merge step, so a pending table is scratch-only by design).
+Fix mirrors the function carve-out exactly (`migration_defined_tables`): branch-created tables are
+excluded from the scratch-only set; prod-only tables and unexplained scratch-only tables still fail
+hard. Re-verified with a workflow_dispatch db-migrate run on the branch head before merging: PASS
+(fresh replay + inventory + idempotent re-run).
+
+NEXT (queue): admin console surface for the action trail (unclaimed, needs coordination with the
+owner of any overview-card work); deeper admin lane candidates welcome.
