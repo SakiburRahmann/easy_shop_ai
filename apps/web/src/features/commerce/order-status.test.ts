@@ -7,6 +7,7 @@ import {
   isKnownOrderStatus,
   isTerminalOrderStatus,
   orderStatusMeta,
+  orderListProgress,
   orderTimeline,
 } from './order-status';
 
@@ -83,4 +84,39 @@ test('terminal statuses and filters', () => {
   assert.equal(isTerminalOrderStatus('shipped'), false);
   assert.ok(ORDER_STATUS_FILTERS.length >= 5);
   assert.equal(ORDER_STATUS_FILTERS[0]?.key, 'all');
+});
+
+test('orderListProgress derives the card tracker from the order itself', () => {
+  const physical = {
+    status: 'processing',
+    items: [{ fulfillmentType: 'physical' }, { fulfillmentType: 'digital' }],
+  };
+  assert.deepEqual(
+    orderListProgress(physical).map((step) => [step.key, step.state]),
+    [
+      ['pending', 'done'],
+      ['confirmed', 'done'],
+      ['processing', 'current'],
+      ['shipped', 'todo'],
+      ['delivered', 'todo'],
+    ],
+  );
+});
+
+test('orderListProgress promises no parcel for digital-only orders', () => {
+  const digital = { status: 'confirmed', items: [{ fulfillmentType: 'digital' }] };
+  const timeline = orderListProgress(digital);
+  assert.equal(timeline.filter((step) => step.state === 'done').length, 4);
+  assert.equal(timeline.at(-1)?.state, 'current');
+});
+
+test('orderListProgress is empty for off-timeline statuses so the card keeps its sentence', () => {
+  assert.deepEqual(orderListProgress({ status: 'cancelled', items: [{ fulfillmentType: 'physical' }] }), []);
+  assert.deepEqual(orderListProgress({ status: 'refund_requested', items: [{ fulfillmentType: 'physical' }] }), []);
+  assert.deepEqual(orderListProgress({ status: 'refunded', items: [] }), []);
+});
+
+test('orderListProgress never crashes on a status the wire invented', () => {
+  assert.deepEqual(orderListProgress({ status: 'some_new_status', items: [{ fulfillmentType: 'physical' }] }), []);
+  assert.deepEqual(orderListProgress({ status: '', items: [] }), []);
 });

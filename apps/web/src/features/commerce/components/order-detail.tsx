@@ -10,7 +10,7 @@ import { safeHref } from '../cart-actions';
 import { formatAddressLines, type Address } from '../checkout-rules';
 import { formatDate, formatDateTime, formatMoney, pluralize } from '../format';
 import { useRealtime, useResource } from '../hooks';
-import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, returnStatusMeta } from '../order-status';
+import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, orderListProgress, returnStatusMeta, type TimelineEntry } from '../order-status';
 import { summarizeRebuyOutcome, toRebuyServiceSlot } from '../rebuy-helpers';
 import { validateStoreReviewDraft } from '../store-review-helpers';
 import { OrderStatusBadge, OrderTimeline, OrderTotals, ServiceSlotLine } from './order-parts';
@@ -21,9 +21,52 @@ export function storeHref(order: OrderDTO): string | null {
   return order.storeSlug ? `/store/${order.storeSlug}` : null;
 }
 
+/**
+ * Amazon mini order tracker for the list card: dots + labels through the
+ * fulfilment steps. Current dot carries the brand accent (3.6:1 on white — the
+ * 3:1 UI bar), labels stay zinc so text keeps its 4.5:1 AA bar; no per-step
+ * dates because the list endpoint carries no event trail (the detail page has
+ * the real one). Rendered only for on-timeline statuses — caller decides.
+ */
+function OrderProgressStepper({ timeline }: { timeline: TimelineEntry[] }) {
+  return (
+    <ol className="mt-3 flex items-start" aria-label="Order progress">
+      {timeline.map((entry, index) => {
+        const dotCls =
+          entry.state === 'done' ? 'bg-zinc-950' : entry.state === 'current' ? 'bg-accent' : 'bg-zinc-300';
+        const labelCls =
+          entry.state === 'current'
+            ? 'font-semibold text-zinc-950'
+            : entry.state === 'done'
+              ? 'text-zinc-700'
+              : 'text-zinc-500';
+        return (
+          <li
+            key={entry.key}
+            className="flex min-w-0 items-start"
+            aria-current={entry.state === 'current' ? 'step' : undefined}
+          >
+            <div className="flex flex-col items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotCls}`} aria-hidden="true" />
+              <span className={`text-center text-[11px] leading-tight ${labelCls}`}>{entry.label}</span>
+            </div>
+            {index < timeline.length - 1 ? (
+              <span
+                className="mx-1.5 mt-1 h-0.5 min-w-2 flex-1 rounded-full bg-zinc-200"
+                aria-hidden="true"
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function OrderCard({ order, onOpen }: { order: OrderDTO; onOpen: (orderId: string) => void }) {
   const href = storeHref(order);
   const meta = ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
+  const progress = orderListProgress(order);
   return (
     <article className="rounded-lg border border-zinc-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -57,7 +100,11 @@ export function OrderCard({ order, onOpen }: { order: OrderDTO; onOpen: (orderId
           View order
         </Button>
       </div>
-      <p className="mt-3 text-xs text-zinc-500">{meta.description}</p>
+      {progress.length > 0 ? (
+        <OrderProgressStepper timeline={progress} />
+      ) : (
+        <p className="mt-3 text-xs text-zinc-500">{meta.description}</p>
+      )}
     </article>
   );
 }
