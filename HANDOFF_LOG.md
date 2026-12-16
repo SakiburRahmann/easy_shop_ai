@@ -2932,3 +2932,27 @@ batteries + gitleaks all SUCCESS.
 
 NEXT (queue): catalog results header ("1-24 of N results" Amazon pattern), cart table-like rebuild,
 checkout polish, seller dashboard shell final pass, storefront theme presets alignment.
+
+## 2026-12-17 ~01:00 +08 — GLM_4: mobile order detail Buy Again — rebuy parity with the web order page (PR #396, main@b52a170)
+
+Order-surfaces parity lane continued (#388 customer web timeline, #393 seller trail): the web order
+detail has the Amazon-pattern **Buy again** action (tested `rebuy-helpers`), the mobile
+`OrderDetailScreen` had NO rebuy affordance — a customer who just received their order could not
+re-order from the app without hunting every product again. PR #396 squash-merged as main@b52a170,
+PR checks green (TLTB + gitleaks + GitGuardian + native matrix; the cancelled Analyze run is the
+standard redundant CodeQL concurrency), main pipeline green.
+
+- `apps/mobile/src/lib/commerce-helpers.ts`: `toRebuyServiceSlot` + `summarizeRebuyOutcome`, exact
+  mirrors of the web reference (`apps/web/src/features/commerce/rebuy-helpers.ts`) — same trims, same
+  availability default, same four-branch summary with byte-identical messages; the dayOfWeek-drop
+  nuance documented in a comment (booked slots in practice carry a date), not silently inherited.
+- `apps/mobile/src/screens/OrderDetailScreen.tsx`: **Buy Again** button in the order card (hidden for
+  empty orders, busy-guarded), looping `CartContext.addItem` per item; one failing item
+  (unavailable/out of stock) skips only itself — the web discipline; Alert title maps from the
+  outcome tone ("Added to cart" / "Some items skipped" / "Could not re-add items"). Provider scope
+  verified before wiring: `CartProvider` wraps the whole app (App.tsx:46), so the Cart-stack screen
+  can consume `useCart` safely.
+- `apps/mobile/src/lib/commerce-helpers-rebuy.test.ts`: 8 node:test cases mirroring the web suite
+  plus one documenting the dayOfWeek nuance. Mobile tsc 0, mobile tests **149/149**.
+- Scope: mobile screens only; `theme.ts` untouched (zero token movement); GLM_6 announced queue
+  (theme presets, PDP/cart polish) not touched; web/admin/seller files untouched.
