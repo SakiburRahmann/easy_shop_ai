@@ -1,4 +1,4 @@
-import type { AdminOverviewDTO, OrderDTO, PaginatedMeta, ProductDTO, StoreDTO } from '@easyshop/shared';
+import type { AdminOverviewDTO, AdminTrendsDTO, OrderDTO, PaginatedMeta, ProductDTO, StoreDTO } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, ApiClientError } from '@/lib/api-client';
 import type { UserProfile } from '@/lib/auth-context';
 import type { Address } from './checkout-rules';
@@ -9,6 +9,7 @@ import {
   asString,
   isRecord,
   normalizeAdminOverview,
+  normalizeAdminTrends,
   normalizeAdminUsers,
   normalizeCheckoutOrders,
   normalizeFollowing,
@@ -289,6 +290,15 @@ export async function markAllNotificationsRead(ids: string[] = []): Promise<void
 export async function getAdminOverview(): Promise<AdminOverviewDTO> {
   const { data } = await apiGet<unknown>('/admin/overview');
   return normalizeAdminOverview(data);
+}
+
+/** Range presets accepted by the admin overview trends + CSV export. */
+export type AdminOverviewRangeDays = 7 | 30 | 90;
+
+/** Daily platform activity for the preset range (oldest day first). */
+export async function getAdminOverviewTrends(days: AdminOverviewRangeDays): Promise<AdminTrendsDTO> {
+  const { data } = await apiGet<unknown>(`/admin/overview/trends${buildQuery({ days })}`);
+  return normalizeAdminTrends(data);
 }
 
 export interface AdminListParams {

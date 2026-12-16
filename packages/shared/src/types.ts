@@ -264,6 +264,32 @@ export interface AdminOverviewDTO {
 }
 
 // ============================================================================
+// ADMIN OVERVIEW TRENDS CONTRACT — GET /admin/overview/trends payload
+// ============================================================================
+// One point per UTC calendar day for the requested preset range (7/30/90
+// days, migration 2015 admin_overview_daily). `orders` counts every order
+// created that day (parity with the lifetime totalOrders figure); `gmvCents`
+// uses the revenue-grade filter of admin_gmv_cents (cancelled/refunded
+// excluded). Wire shape only — clients keep their own view-models on top.
+
+export interface AdminTrendPointDTO {
+  /** UTC calendar day, `YYYY-MM-DD`. */
+  day: string;
+  orders: number;
+  gmvCents: number;
+  newUsers: number;
+  newStores: number;
+}
+
+export interface AdminTrendsDTO {
+  /** Echoed preset so clients can label the chart honestly. */
+  days: number;
+  /** Oldest day first, exactly `days` entries (zero-filled, never sparse). */
+  series: AdminTrendPointDTO[];
+}
+
+
+// ============================================================================
 // PDP READ CONTRACT — GET /products/:idOrSlug payload (Gate 0 F3, GLM_2)
 // ============================================================================
 // The authoritative wire shape emitted by the API's PDP route
