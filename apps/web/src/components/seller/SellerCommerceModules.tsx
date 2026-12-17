@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Power,
+  Printer,
   RotateCcw,
   Search,
   Send,
@@ -82,6 +83,7 @@ import {
   snapshotProductForm,
   type ProductFormSnapshot,
 } from '@/lib/unsaved-guard';
+import { buildPackingSlipModel, openPackingSlipPrintWindow } from '@/lib/packing-slip';
 // ============================================================================
 // 1. ORDERS, RETURNS, QUOTES & ABANDONED CARTS MODULE
 // ============================================================================
@@ -167,6 +169,13 @@ export function OrdersModule({
       return;
     }
     loadTrail(order.id);
+  };
+
+  const handlePrintSlip = (order: OrderDTO) => {
+    const opened = openPackingSlipPrintWindow(buildPackingSlipModel(order, store.name));
+    if (!opened) {
+      setActionError('The browser blocked the print window. Allow pop-ups for this site to print packing slips.');
+    }
   };
 
   const handleOrderStatus = async (orderId: string, nextStatus: OrderDTO['status']) => {
@@ -467,6 +476,15 @@ export function OrdersModule({
                   >
                     <History className="h-3.5 w-3.5" aria-hidden />
                     History
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrintSlip(order)}
+                    title="Print the packing slip for this order"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                  >
+                    <Printer className="h-3.5 w-3.5" aria-hidden />
+                    Packing slip
                   </button>
                 </div>
 
