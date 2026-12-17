@@ -294,6 +294,24 @@ ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
   return jsonOk(c, { returnRequest: inserted }, 201);
 });
 
+ordersRoutes.get('/quotes', requireAuth, async (c) => {
+  // Customer-owned quote list. quote_requests ships RLS-deny for anon/user
+  // reads (owner P0 discipline), so the admin client + explicit customer_id
+  // filter is the least-privilege pattern — same scoping as GET /orders.
+  // Guests (customer_id null) submitted quotes by email only and never had a
+  // signed-in surface; they intentionally do not appear here.
+  const userId = c.get('userId')!;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('quote_requests')
+    .select('*, products(title, slug), stores(name, slug, currency)')
+    .eq('customer_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  return jsonOk(c, data ?? []);
+});
+
 ordersRoutes.post('/quotes', leadsLimiter.middleware, async (c) => {
   const body = (await parseJsonBody(c, CreateQuoteRequestSchema as never)) as {
     storeId: string;

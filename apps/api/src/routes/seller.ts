@@ -25,7 +25,6 @@ import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
 import { statusAfterReturnRejection } from '../lib/orders-policy.js';
 import {
   aggregateStoreCustomers,
-  buildQuoteNotificationLink,
   isReturnTransitionAllowed,
   isSellerOrderTransitionAllowed,
 } from '../lib/seller-metrics.js';
@@ -973,13 +972,10 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
     })
     .eq('id', quoteId)
     .eq('store_id', storeId)
-    .select('*, products(slug)')
+    .select('*')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
   if (!quote) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
-
-  const rawProd = Array.isArray(quote.products) ? quote.products[0] : quote.products;
-  const productSlug = rawProd && typeof rawProd === 'object' ? (rawProd as { slug?: string }).slug : null;
 
   if (quote.customer_id) {
     await admin.from('notifications').insert({
@@ -988,7 +984,10 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
       type: 'quote_updated',
       title: `B2B Quote ${body.status}`,
       body: body.sellerResponse || `Seller responded to your quote request.`,
-      link: buildQuoteNotificationLink(productSlug),
+      // The response now has a dedicated home: /account/quotes shows the
+      // quoted price, the seller response and the status. The product page
+      // stays the submit surface and never rendered the response.
+      link: '/account/quotes',
     });
   }
   return jsonOk(c, quote);
