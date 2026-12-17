@@ -8,8 +8,14 @@ import {
   getAdminOverviewTrends,
   type AdminOverviewRangeDays,
 } from '@/features/commerce/api';
+import {
+  formatActionLabel,
+  formatEntityKind,
+  getAdminActionLog,
+  shortId,
+} from '@/features/commerce/admin-action-log';
 import { exportAdminOverviewCsv } from '@/features/commerce/admin-csv';
-import { formatMoney } from '@/features/commerce/format';
+import { formatDateTime, formatMoney } from '@/features/commerce/format';
 import { useResource } from '@/features/commerce/hooks';
 import { AdminShell } from '@/features/commerce/components/admin-shell';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
@@ -135,6 +141,64 @@ function TrendsPanel() {
   );
 }
 
+/** Latest super-admin mutations on the console home: the same append-only
+ *  trail /admin/action-log serves, surfaced so "who did what just now" is
+ *  visible without leaving the overview. */
+function RecentActivityCard() {
+  const { data, loading, error, reload } = useResource(() => getAdminActionLog({ page: 1, limit: 8 }), []);
+  const entries = data?.items ?? [];
+
+  return (
+    <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg text-zinc-950">Recent admin activity</h2>
+          <p className="mt-1 text-sm text-zinc-600">
+            Latest recorded super-admin mutations, newest first. The trail is append-only.
+          </p>
+        </div>
+        <Link
+          href="/admin/action-log"
+          className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-900 hover:border-zinc-500"
+        >
+          View full trail
+        </Link>
+      </div>
+
+      {loading && !data ? (
+        <LoadingBlock rows={2} />
+      ) : error ? (
+        <div className="mt-4">
+          <ErrorState message={error} onRetry={() => void reload()} />
+        </div>
+      ) : entries.length === 0 ? (
+        <p className="mt-4 text-sm text-zinc-600">No super-admin mutations recorded yet.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-zinc-100">
+          {entries.map((entry) => (
+            <li key={entry.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+              <span className="text-sm font-medium text-zinc-900">{formatActionLabel(entry.action)}</span>
+              <span className="text-xs text-zinc-500">
+                {formatEntityKind(entry.entityKind)}
+                {entry.entityId ? (
+                  <>
+                    {' '}
+                    <span title={entry.entityId}>{shortId(entry.entityId)}</span>
+                  </>
+                ) : null}
+                {' · '}
+                <span title={entry.actorId}>{shortId(entry.actorId)}</span>
+                {' · '}
+                {formatDateTime(entry.createdAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function OverviewView() {
   const { data, loading, error, reload } = useResource(getAdminOverview, []);
 
@@ -164,6 +228,8 @@ function OverviewView() {
       </div>
 
       <TrendsPanel />
+
+      <RecentActivityCard />
 
       {data && (data.flaggedReviewsCount > 0 || data.flaggedQnaCount > 0) ? (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-5">
