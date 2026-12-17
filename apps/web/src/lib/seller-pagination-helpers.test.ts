@@ -75,3 +75,48 @@ test('groupAbandonedCartRows handles guest carts without profile data', () => {
   assert.equal(grouped[0]!.customerName, null);
   assert.equal(grouped[0]!.subtotalCents, 0);
 });
+
+test('groupAbandonedCartRows marks guest vs account carts honestly', () => {
+  const mk = (userId: string | null) => ({
+    id: 'row-1',
+    cart_id: 'cart-1',
+    quantity: 1,
+    created_at: '2026-12-01T00:00:00.000000+00:00',
+    products: { id: 'p1', title: 'Widget', price_cents: 1500 },
+    carts: { id: 'cart-1', user_id: userId, guest_token: 'g', nudge_discount_code: null },
+  });
+  // No user_id → the nudge endpoint cannot notify anyone → isGuest.
+  assert.equal(groupAbandonedCartRows([mk(null)])[0]!.isGuest, true);
+  assert.equal(groupAbandonedCartRows([mk('u-1')])[0]!.isGuest, false);
+  assert.equal(groupAbandonedCartRows([{ id: 'r', cart_id: 'c', quantity: 1, created_at: '2026-12-01T00:00:00Z' }])[0]!.isGuest, true);
+});
+
+test('groupAbandonedCartRows collects item titles per cart and never fabricates nudgedAt', () => {
+  const grouped = groupAbandonedCartRows([
+    {
+      id: 'r1',
+      cart_id: 'cart-1',
+      quantity: 2,
+      created_at: '2026-12-01T00:00:00Z',
+      products: { id: 'p1', title: 'Wool Coat', price_cents: 1500 },
+      carts: { id: 'cart-1', user_id: 'u-1', nudge_discount_code: 'WELCOME10' },
+    },
+    {
+      id: 'r2',
+      cart_id: 'cart-1',
+      quantity: 1,
+      created_at: '2026-12-01T00:00:05Z',
+      products: { id: 'p2', title: 'Canvas Tote', price_cents: 8900 },
+      carts: { id: 'cart-1', user_id: 'u-1', nudge_discount_code: 'WELCOME10' },
+    },
+  ]);
+  assert.equal(grouped.length, 1);
+  const cart = grouped[0]!;
+  assert.deepEqual(cart.items, [
+    { title: 'Wool Coat', qty: 2 },
+    { title: 'Canvas Tote', qty: 1 },
+  ]);
+  // The discount code on the cart is NOT evidence a nudge was sent — the
+  // fabricated nudgedAt mapping is gone for good.
+  assert.equal('nudgedAt' in cart, false);
+});
