@@ -96,3 +96,28 @@ production; drill loaded every table into a scratch schema and matched all
 30 row counts (`RESTORE DRILL PASS`). The first rehearsal caught a real
 consistency bug (count/dump race → fixed with the snapshot transaction in
 `backup_database.py`), which is exactly what a rehearsal is for.
+
+## Drill scratch-schema cleanup guarantee (2026-12-17)
+
+The drill's scratch schema holds a COPY of production customer data. The
+2026-12-10 drill was interrupted before its final DROP and left the copy
+behind (`restore_drill_20261210172019`, 4 tables / 941 rows, no RLS) —
+migration `2013_drop_restore_drill_schema.sql` removed it. `restore_drill.py`
+now makes that leak class structurally impossible:
+
+- **finally-path cleanup** — the drill's OWN schema is dropped on every exit
+  path (exception, SIGTERM, success). Cleanup failures print the exact stamp
+  for a manual `DROP SCHEMA ... CASCADE` and never mask the original error.
+- **SIGTERM/SIGINT safety** — the signals CI job timeouts send are converted
+  to an exception so the cleanup runs before process exit (SIGKILL remains
+  uncatchable; the residue report covers that residual case).
+- **residue report** — at startup the drill lists any `restore_drill_*`
+  schemas left by earlier runs. Report-only by design: a recorded stamp is
+  dropped by an explicit migration (pattern `2013`), never pattern-matched,
+  so a concurrently running drill is never destroyed.
+
+Verified live on 2026-12-17 (GLM_2) against production with vault
+credentials handled per SECURITY.md §3: clean drill PASS (24/24 tables,
+schema dropped, pg_namespace residue unchanged) and a fault-injected
+mid-drill run (simulated timeout kill) exited non-zero with its schema
+STILL dropped and zero residue.
