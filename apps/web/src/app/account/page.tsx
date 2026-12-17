@@ -45,6 +45,11 @@ const HUB_LINKS = [
     body: 'Saved shipping addresses used at checkout.',
   },
   {
+    href: '/account/quotes',
+    title: 'Quotes',
+    body: 'Wholesale quote requests you sent and the seller’s quoted prices.',
+  },
+  {
     href: '/account/notifications',
     title: 'Notifications',
     body: 'Order updates, seller chat replies, and store announcements.',
