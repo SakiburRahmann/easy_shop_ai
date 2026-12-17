@@ -1,6 +1,5 @@
 import type { PaginatedMeta } from '@easyshop/shared';
-import { apiGet } from '@/lib/api-client';
-import { buildQuery } from './api';
+import { apiGet } from '../../lib/api-client';
 import { asNumber, asString, isRecord, normalizePage, type PageResult } from './normalize';
 
 // ---------------------------------------------------------------------------
@@ -34,21 +33,39 @@ export interface AdminActionLogParams {
 /** Entity kinds written by apps/api/src/lib/audit.ts call sites today. */
 export const ENTITY_KINDS = ['store', 'product', 'product-review', 'store-review', 'qna', 'user'] as const;
 
-/** Typed client for the trail. Lives beside the display helpers instead of the
- *  commerce/api barrel on purpose: only the admin surfaces consume it, and the
- *  barrel is imported by every storefront route (RFC-004 budgets may not grow
- *  without justification). */
+/**
+ * Query string for the trail call, built with the same semantics as the
+ * barrel's buildQuery (skip undefined/null/'' values). Duplicated as a tiny
+ * pure export instead of importing the commerce/api barrel: every storefront
+ * route imports that barrel, and adding the trail client to it pushed
+ * /compare, /product and /store over their RFC-004 budgets (the /compare
+ * route has 26 bytes of headroom on main — any shared chunk reshuffle lands
+ * it over). Only the admin surfaces import this module, so this keeps every
+ * untouched route byte-identical to main. Imports stay relative + alias-free
+ * so the test file is runnable by tsx from the repo root, matching CI.
+ */
+export function buildActionLogQuery(params: {
+  page: number;
+  limit: number;
+  actorId?: string;
+  entityKind?: string;
+  entityId?: string;
+}): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue;
+    search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
+/** Typed client for the trail. */
 export async function getAdminActionLog(params: AdminActionLogParams = {}): Promise<PageResult<AdminActionEntry>> {
   const page = params.page ?? 1;
   const limit = params.limit ?? 15;
   const { data, meta } = await apiGet<unknown, PaginatedMeta>(
-    `/admin/action-log${buildQuery({
-      page,
-      limit,
-      actorId: params.actorId,
-      entityKind: params.entityKind,
-      entityId: params.entityId,
-    })}`,
+    `/admin/action-log${buildActionLogQuery({ page, limit, actorId: params.actorId, entityKind: params.entityKind, entityId: params.entityId })}`,
   );
   return normalizeActionLog(data, meta, page, limit);
 }

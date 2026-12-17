@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildActionLogQuery,
   formatActionLabel,
   formatEntityKind,
   normalizeActionEntry,
@@ -8,6 +9,19 @@ import {
   shortId,
   summarizeDetails,
 } from './admin-action-log';
+
+test('buildActionLogQuery mirrors barrel buildQuery semantics: empty values are skipped, ? only when needed', () => {
+  assert.equal(
+    buildActionLogQuery({ page: 2, limit: 15, entityKind: 'store' }),
+    '?page=2&limit=15&entityKind=store',
+  );
+  assert.equal(
+    buildActionLogQuery({ page: 1, limit: 15, actorId: undefined, entityKind: '', entityId: null as unknown as string }),
+    '?page=1&limit=15',
+    'undefined / empty-string / null filters are omitted, like the barrel builder',
+  );
+  assert.equal(buildActionLogQuery({ page: 1, limit: 15 }), '?page=1&limit=15');
+});
 
 test('normalizeActionLog maps raw trail rows to camelCase entries with pagination meta', () => {
   const page = normalizeActionLog(
