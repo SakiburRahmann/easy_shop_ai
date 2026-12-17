@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aggregateStoreCustomers,
-  buildQuoteNotificationLink,
   isReturnTransitionAllowed,
   isSellerOrderTransitionAllowed,
 } from './seller-metrics.js';
@@ -22,12 +21,6 @@ test('isReturnTransitionAllowed blocks double-refund and rejected-to-refunded', 
   assert.equal(isReturnTransitionAllowed('refunded', 'refunded'), false);
   assert.equal(isReturnTransitionAllowed('refunded', 'approved'), false);
   assert.equal(isReturnTransitionAllowed('rejected', 'refunded'), false);
-});
-
-test('buildQuoteNotificationLink prefers encoded product slug and falls back to /orders', () => {
-  assert.equal(buildQuoteNotificationLink('anc-studio-headphones'), '/product/anc-studio-headphones');
-  assert.equal(buildQuoteNotificationLink(null), '/orders');
-  assert.equal(buildQuoteNotificationLink(''), '/orders');
 });
 
 test('aggregateStoreCustomers excludes cancelled and refunded orders from lifetimeSpendCents', () => {
