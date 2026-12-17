@@ -224,6 +224,7 @@ test('unwrapSchemaEchoReply recovers the grounded reply from a schema-echo gener
   // Garbage inputs are null, not crashes
   assert.equal(unwrapSchemaEchoReply(null), null);
   assert.equal(unwrapSchemaEchoReply(undefined), null);
-  assert.equal(unwrapSchemaEchoReply([1, 2] as any), null);
+  // Deliberately wrong-shaped garbage input (an array) must be rejected, not crash.
+  assert.equal(unwrapSchemaEchoReply([1, 2] as unknown as Record<string, unknown>), null);
   assert.equal(unwrapSchemaEchoReply({ type: 'OBJECT', properties: 'not-an-object' }), null);
 });

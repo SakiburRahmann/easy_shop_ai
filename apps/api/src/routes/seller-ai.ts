@@ -289,7 +289,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
 
   try {
     const provider = createAIProvider(c.env);
-    let accepted: Record<string, any> | null = null;
+    let accepted: Record<string, unknown> | null = null;
     for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
       const aiRes = await provider.generateStructured({
         systemInstruction,
@@ -304,7 +304,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
           parsedObj = { reply: plain };
         }
       }
-      const candidate = (parsedObj ?? {}) as Record<string, any>;
+      const candidate: Record<string, unknown> = parsedObj ?? {};
       if (
         isUsableStoreAiReply(candidate.reply) &&
         !looksLikeAiContextEcho(String(candidate.reply)) &&
@@ -313,7 +313,10 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
         accepted = candidate;
       }
     }
-    const parsed = (accepted ?? {}) as Record<string, any>;
+    const parsed: Record<string, unknown> = accepted ?? {};
+    // AI envelope fields are schema-shaped but arrive as parsed JSON — read
+    // them through one narrowed binding instead of per-site casts.
+    const createProduct = parsed.createProduct as Record<string, unknown> | undefined;
     const appliedChanges: Array<{ kind: string; summary: string; data?: Record<string, unknown> }> = [];
     const plannedMutations: Array<{
       kind: 'ast_update' | 'discount_create' | 'product_create';
@@ -358,10 +361,10 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
         });
       }
     }
-    if (!body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
-      const title = String(parsed.createProduct.title).trim().slice(0, 140);
+    if (!body.applyMutations && createProduct && createProduct.title) {
+      const title = String(createProduct.title).trim().slice(0, 140);
       if (title) {
-        const defaults = resolveAiProductDefaults(parsed.createProduct);
+        const defaults = resolveAiProductDefaults(createProduct);
         plannedMutations.push({
           kind: 'product_create',
           summary: `Create product "${title}" (${defaults.fulfillmentType}${defaults.trackInventory ? `, price ${defaults.priceCents}, stock ${defaults.stockQty}` : ', inventory untracked'})`,
@@ -448,19 +451,19 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       }
     }
 
-    if (body.applyMutations && parsed.createProduct && parsed.createProduct.title) {
-      const title = String(parsed.createProduct.title).trim().slice(0, 140);
+    if (body.applyMutations && createProduct && createProduct.title) {
+      const title = String(createProduct.title).trim().slice(0, 140);
       if (title) {
         const slug = buildSafeProductSlug(title);
-        const defaults = resolveAiProductDefaults(parsed.createProduct);
+        const defaults = resolveAiProductDefaults(createProduct);
         const { data: createdProd, error: pErr } = await admin
           .from('products')
           .insert({
             store_id: storeId,
             title,
             slug,
-            subtitle: String(parsed.createProduct.subtitle || ''),
-            description: String(parsed.createProduct.description || ''),
+            subtitle: String(createProduct.subtitle || ''),
+            description: String(createProduct.description || ''),
             fulfillment_type: defaults.fulfillmentType,
             track_inventory: defaults.trackInventory,
             category_id: store.category_id,

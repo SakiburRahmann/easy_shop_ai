@@ -72,11 +72,11 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
-      // Phase 1 (RFC 001): the 45 pre-existing `any`s stay visible as warnings
-      // so the gate ships green; the scorecard's "zero NEW any" is enforced by
-      // review on any PR whose diff ADDS one. Phase 2 tightens to error + a
-      // --max-warnings ratchet as the count reaches zero (TASK_BOARD card).
-      "@typescript-eslint/no-explicit-any": "warn",
+      // Phase 2 (RFC 001): all 45 phase-1 `any`s are eliminated and the rule
+      // is an error — new `any` annotations fail the gate outright. The
+      // --max-warnings 0 ratchet on the lint scripts keeps the workspaces at
+      // zero warnings (CI-1).
+      "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-array-constructor": "error",
       "@typescript-eslint/no-dupe-class-members": "error",
       "@typescript-eslint/no-loss-of-precision": "error",

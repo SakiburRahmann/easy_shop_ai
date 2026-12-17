@@ -410,7 +410,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       responseSchema: StoreAiStructuredSchema,
     });
     const validProductIds = new Set((products ?? []).map((p) => p.id));
-    let accepted: Record<string, any> | null = null;
+    let accepted: Record<string, unknown> | null = null;
     // Bounded attempt loop: at most 2 generations (1 retry) per message. A
     // generation is only accepted when it yields a usable, non-echo reply —
     // degenerate generations (empty, unparsable, or a verbatim echo of the
@@ -425,7 +425,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       if (!parsedRaw) {
         const plain = sanitizePlainTextAiReply(aiRes.text);
         if (plain) {
-          parsedRaw = { reply: plain } as Record<string, any>;
+          parsedRaw = { reply: plain };
         }
       } else {
         // Schema-echo recovery (GLM_1 production RCA 2026-12-10): the fallback
@@ -438,7 +438,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
           parsedRaw = unwrapped;
         }
       }
-      const candidate = (parsedRaw ?? {}) as Record<string, any>;
+      const candidate: Record<string, unknown> = parsedRaw ?? {};
       if (
         isUsableStoreAiReply(candidate.reply) &&
         !looksLikeAiContextEcho(String(candidate.reply)) &&
@@ -447,7 +447,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         accepted = candidate;
       }
     }
-    const raw = accepted ?? {} as Record<string, any>;
+    const raw: Record<string, unknown> = accepted ?? {};
     aiParsed.reply = accepted ? String(raw.reply).trim() : STORE_AI_EMPTY_REPLY_FALLBACK;
     aiParsed.escalated = Boolean(raw.escalated) && (aiConfig?.auto_escalate_on_uncertainty ?? true);
     aiParsed.escalationReason = typeof raw.escalationReason === 'string' ? raw.escalationReason : undefined;
