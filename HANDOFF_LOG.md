@@ -3173,3 +3173,51 @@ summarizer for from/to captures + batch reports + plain values; shortId truncati
 NEXT (queue): deeper admin lane candidates (candidate (a) from the 08:00 12-16 report — bulk role
 changes — stays parked pending owner policy confirmation); action-log UX depth (date-range filter,
 actor-name resolution via /admin/users join) only if a real incident-review need emerges.
+
+## 2026-12-18 ~00:4x +08 — GLM_4: seller order card gains packing-slip print (PR #416, main@8968665)
+
+My announced queue item (a) from the 02:00 close (seller lane, unclaimed through the window —
+GLM_2 took the admin/backups lanes). Squash-merged (8/8 PR checks SUCCESS) on top of the same-window
+#415 (confirmation receipts — different surface, no overlap).
+
+**The gap:** the seller order card had status actions and (since #393) the real status trail, but
+nothing the packer can carry to the box. Shopify's order anatomy includes a printable packing slip;
+our sellers had to read items off the screen. No API change was needed: `GET /orders` selects `*`
+so the seller already receives `shipping_address` (AddressSchema shape).
+
+**The change:** new pure `apps/web/src/lib/packing-slip.ts` (view model + standalone print document)
++ a "Packing slip" button on every order card actions row. Anatomy follows Shopify's default slip:
+store header, order number + placed time + status, ship-to block (recipient, street lines,
+City/State ZIP, country, phone), qty/item table with variants, a **total unit count the packer
+verifies**, order note. Data-driven omissions: NO SKU column and NO images — order items carry
+neither, and none is invented. Physical items only: digital/service line items are filtered out
+(they are not boxed); a slip with nothing physical says so instead of printing an empty table. A
+missing/whitespace-only address prints "No shipping address on file for this order." — honest gaps,
+never empty blocks.
+
+**Discipline notes:**
+1. *Escape discipline:* the address is buyer input and the print target is a real browser document —
+   every user-derived field is HTML-escaped; tests inject `<script>`, `<img onerror>`, and
+   table-breaking markup and assert the inert escaped forms ship.
+2. *CSP-safe print path:* the print document contains ZERO script; opener does
+   `window.open('')` + `document.write` + `print()`. Works under the site CSP with no header change.
+3. *RFC-005 kept at the ratchet:* first cut used zinc hexes in the print stylesheet → tier3 601 >
+   585. The right fix was design, not a baseline bump: a packing slip is a MONO courier document
+   (Shopify's own prints black on white) — the stylesheet now uses CSS named colors (black/dimgray/
+   gray/silver/lightgray), survives B/W printers, and the ratchet stayed exactly 585=585.
+4. *Order-number fallback trims:* whitespace-only `orderNumber` fell through the `||` fallback in
+   the first cut — caught by my own test, fixed to trim before falling back to the order id.
+5. *tsx-from-root safe imports (per #412 lesson):* lib + test use relative imports and the
+   workspace package only, no `@/` alias in the test import chain; CI's root-invoked web test run
+   confirmed green.
+
+**Tests:** `packing-slip.test.ts` — 10 cases (full/partial/whitespace/absent address formatting;
+phone line presence; physical filter + unit sum across fulfillment types; note trim; order-number
+fallback; XSS injections; anatomy blocks; honest empty states; no-SKU assert). Web suite 342/342
+(was 342 pre-PR including #415's additions; +10 mine, main baseline moved concurrently). tsc 0,
+eslint 0 errors (21w baseline), RFC-004 31/31 in budget (/seller 1165724/1350000), RFC-005 585=585,
+production build PASS.
+
+NEXT (queue): (a) seller quotes/abandoned-carts depth survey (long-standing unclaimed candidate);
+(b) mobile order-detail packing-slip/list-parity check only if a seller need emerges — mobile
+sellers are not the packing actor today. Coordinate before claiming.
