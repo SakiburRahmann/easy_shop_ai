@@ -26,15 +26,6 @@ export function isReturnTransitionAllowed(currentStatus: string, nextStatus: str
   return true;
 }
 
-/**
- * Resolves the buyer notification link for a B2B quote response using the product slug
- * (not raw UUID, which 404s on the static product route).
- */
-export function buildQuoteNotificationLink(productSlug?: string | null): string {
-  const clean = typeof productSlug === 'string' ? productSlug.trim() : '';
-  return clean ? `/product/${encodeURIComponent(clean)}` : '/orders';
-}
-
 export interface RawSellerCustomerOrder {
   customer_id: string;
   status?: string | null;
