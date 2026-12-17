@@ -170,7 +170,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
     // pseudo-JSON; parseStructuredAiJson handles both. Null means the answer
     // was unusable — keep the parsed envelope empty so the response still
     // carries the enrichment-driven actions below instead of a 500.
-    const parsed = (parseStructuredAiJson(aiRes.text) ?? {}) as Record<string, any>;
+    const parsed: Record<string, unknown> = parseStructuredAiJson(aiRes.text) ?? {};
     const hasImage = Boolean(body.imageBase64);
     const defaultActionType =
       hasImage || hasProductIntent(body.message) ? 'navigate_to_search' : 'show_message';

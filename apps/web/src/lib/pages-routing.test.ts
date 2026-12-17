@@ -218,12 +218,13 @@ test('buildStoreSeoMetadata emits schema.org/Store JSON-LD with rating when coun
     },
   });
   assert.ok(meta.jsonLd);
-  const ld = JSON.parse(meta.jsonLd) as Record<string, any>;
+  const ld = JSON.parse(meta.jsonLd) as Record<string, unknown>;
   assert.equal(ld['@type'], 'Store');
   assert.equal(ld.name, 'Atelier Kuro');
   assert.equal(ld.url, 'https://easyshopai.pages.dev/store/atelier-kuro');
-  assert.equal(ld.aggregateRating.ratingValue, '5.0');
-  assert.equal(ld.aggregateRating.reviewCount, 1);
+  const rating = ld.aggregateRating as Record<string, unknown>;
+  assert.equal(rating.ratingValue, '5.0');
+  assert.equal(rating.reviewCount, 1);
 });
 
 test('buildStoreSeoMetadata omits AggregateRating at zero reviews and clamps > 5', () => {
@@ -232,15 +233,15 @@ test('buildStoreSeoMetadata omits AggregateRating at zero reviews and clamps > 5
     siteOrigin: 'https://x.dev',
     store: { ratingAvg: 4.2, ratingCount: 0 },
   });
-  const zeroLd = JSON.parse(zero.jsonLd!) as Record<string, any>;
+  const zeroLd = JSON.parse(zero.jsonLd!) as Record<string, unknown>;
   assert.equal('aggregateRating' in zeroLd, false);
   const clamped = buildStoreSeoMetadata({
     slug: 's',
     siteOrigin: 'https://x.dev',
     store: { ratingAvg: 9.7, ratingCount: 3 },
   });
-  const clampedLd = JSON.parse(clamped.jsonLd!) as Record<string, any>;
-  assert.equal(clampedLd.aggregateRating.ratingValue, '5.0');
+  const clampedLd = JSON.parse(clamped.jsonLd!) as Record<string, unknown>;
+  assert.equal((clampedLd.aggregateRating as Record<string, unknown>).ratingValue, '5.0');
 });
 
 test('buildStoreSeoMetadata JSON-LD escapes angle brackets from store-supplied strings', () => {
@@ -261,7 +262,7 @@ test('buildStoreSeoMetadata subpage JSON-LD url points at the subpage', () => {
     siteOrigin: 'https://x.dev',
     store: { name: 'Atelier Kuro' },
   });
-  const ld = JSON.parse(meta.jsonLd!) as Record<string, any>;
+  const ld = JSON.parse(meta.jsonLd!) as Record<string, unknown>;
   assert.equal(ld.url, 'https://x.dev/store/atelier-kuro/about');
 });
 
