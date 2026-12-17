@@ -14,7 +14,15 @@ permissions:
   security-events: write
 
 concurrency:
-  group: codeql
+  # Scope the group per ref: a repo-global `group: codeql` with
+  # cancel-in-progress let every new CodeQL trigger cancel the still-running
+  # Analyze leg of ANY other PR (observed: #402/#403/#404 legs raced each
+  # other and re-runs got cancelled again; see HANDOFF_LOG 12-17 02:35).
+  # github.ref is defined for every trigger of this workflow (refs/pull/N/merge
+  # for pull_request, refs/heads/main for schedule and dispatch), so
+  # simultaneous PRs now analyze concurrently, while re-pushing the SAME PR
+  # still supersedes its own stale leg.
+  group: codeql-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
