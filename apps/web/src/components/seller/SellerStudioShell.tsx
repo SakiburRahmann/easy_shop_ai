@@ -1188,9 +1188,6 @@ export function SellerStudioShell({
                       onOrdersChange={(orders) => setBundle((prev) => (prev ? { ...prev, orders } : prev))}
                       onReturnsChange={(returns) => setBundle((prev) => (prev ? { ...prev, returns } : prev))}
                       onQuotesChange={(quotes) => setBundle((prev) => (prev ? { ...prev, quotes } : prev))}
-                      onAbandonedChange={(abandonedCarts) =>
-                        setBundle((prev) => (prev ? { ...prev, abandonedCarts } : prev))
-                      }
                       ordersLoadMore={makeLoadMoreHandle('orders')}
                       abandonedLoadMore={makeLoadMoreHandle('abandoned')}
                     />

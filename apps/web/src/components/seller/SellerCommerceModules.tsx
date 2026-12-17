@@ -59,6 +59,11 @@ import {
   type WholesaleTierDraft,
 } from '@/lib/seller-catalog-helpers';
 import {
+  formatAbandonedAge,
+  isQuoteRespondLocked,
+  summarizeAbandonedItems,
+} from '@/lib/seller-recovery-view';
+import {
   formatMoneyCents,
   sellerApi,
   uploadMediaAsset,
@@ -97,7 +102,6 @@ export function OrdersModule({
   onOrdersChange,
   onReturnsChange,
   onQuotesChange,
-  onAbandonedChange,
   ordersLoadMore,
   abandonedLoadMore,
 }: {
@@ -110,7 +114,6 @@ export function OrdersModule({
   onOrdersChange: (next: OrderDTO[]) => void;
   onReturnsChange: (next: ReturnRequestDTO[]) => void;
   onQuotesChange: (next: QuoteRequestDTO[]) => void;
-  onAbandonedChange: (next: AbandonedCartDTO[]) => void;
   ordersLoadMore?: LoadMoreHandle;
   abandonedLoadMore?: LoadMoreHandle;
 }) {
@@ -123,6 +126,10 @@ export function OrdersModule({
   const [quoteNotes, setQuoteNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Session-local record of nudges actually sent this session. The API
+  // records nothing reliable about past nudges (no nudged_at column), so
+  // this stays honest local state instead of a fabricated DTO timestamp.
+  const [nudgedIds, setNudgedIds] = useState<Record<string, boolean>>({});
 
   // Lazily-fetched status trail for the expanded order card. The seller writes
   // the statuses, so they see exactly what the customer sees: the real
@@ -268,11 +275,7 @@ export function OrdersModule({
       if (!demoMode) {
         await sellerApi.nudgeAbandonedCart(store.id, cartId);
       }
-      onAbandonedChange(
-        abandonedCarts.map((c) =>
-          c.id === cartId ? { ...c, nudgedAt: new Date().toISOString() } : c
-        )
-      );
+      setNudgedIds((prev) => ({ ...prev, [cartId]: true }));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to send recovery nudge.');
     } finally {
@@ -638,7 +641,11 @@ export function OrdersModule({
           {quotes.length === 0 ? (
             <EmptyBox text="No custom B2B quote requests yet." />
           ) : (
-            quotes.map((q) => (
+            quotes.map((q) => {
+              const askedAge = formatAbandonedAge(q.createdAt);
+              const locked = isQuoteRespondLocked(q.status);
+              const hasSentQuote = (q.quotedUnitCents ?? 0) > 0 || Boolean(q.sellerResponse);
+              return (
               <div key={q.id} className="rounded-lg border border-zinc-200 bg-white p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -648,13 +655,29 @@ export function OrdersModule({
                     <div className="text-xs text-zinc-500">
                       {q.customerEmail} • Target:{' '}
                       {q.targetPriceCents ? formatMoneyCents(q.targetPriceCents, store.currency) : 'Open'}
+                      {askedAge ? <> • Asked {askedAge}</> : null}
                     </div>
                   </div>
                   <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs font-medium capitalize">
                     {q.status}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-700">{q.notes}</p>
+                {q.notes ? <p className="text-xs text-zinc-700">{q.notes}</p> : null}
+                {hasSentQuote ? (
+                  <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-1">
+                    {(q.quotedUnitCents ?? 0) > 0 ? (
+                      <div className="font-semibold text-zinc-800">
+                        Sent quote: {formatMoneyCents(q.quotedUnitCents ?? 0, store.currency)}/unit
+                      </div>
+                    ) : null}
+                    {q.sellerResponse ? <div className="text-zinc-600">{q.sellerResponse}</div> : null}
+                  </div>
+                ) : null}
+                {locked ? (
+                  <p className="text-xs text-zinc-500">
+                    Accepted — quote locked so the recorded price and response stay exactly as sent.
+                  </p>
+                ) : (
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     type="number"
@@ -687,8 +710,10 @@ export function OrdersModule({
                     Decline
                   </button>
                 </div>
+                )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : null}
@@ -698,7 +723,11 @@ export function OrdersModule({
           {abandonedCarts.length === 0 ? (
             <EmptyBox text="No abandoned carts needing recovery." />
           ) : (
-            abandonedCarts.map((ac) => (
+            abandonedCarts.map((ac) => {
+              const age = formatAbandonedAge(ac.updatedAt);
+              const itemsLine = summarizeAbandonedItems(ac.items);
+              const nudged = Boolean(nudgedIds[ac.id]);
+              return (
               <div key={ac.id} className="rounded-lg border border-zinc-200 bg-white p-5 flex items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-semibold">
@@ -710,18 +739,27 @@ export function OrdersModule({
                       {formatMoneyCents(ac.subtotalCents, store.currency)}
                     </span>
                   </div>
+                  {itemsLine ? <div className="text-xs text-zinc-500">{itemsLine}</div> : null}
+                  {age ? <div className="text-xs text-zinc-400">Abandoned {age}</div> : null}
                 </div>
-                <button
-                  type="button"
-                  disabled={busyId === ac.id || Boolean(ac.nudgedAt)}
-                  onClick={() => void handleNudge(ac.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>{ac.nudgedAt ? 'Nudge Sent' : 'Send Recovery Nudge'}</span>
-                </button>
+                {ac.isGuest ? (
+                  <span className="max-w-[200px] text-right text-xs text-zinc-500">
+                    Guest cart — no account to notify. Recovery needs a sign-in.
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busyId === ac.id || nudged}
+                    onClick={() => void handleNudge(ac.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>{nudged ? 'Nudge Sent' : 'Send Recovery Nudge'}</span>
+                  </button>
+                )}
               </div>
-            ))
+              );
+            })
           )}
           {abandonedLoadMore ? <LoadMoreButton handle={abandonedLoadMore} label="abandoned carts" /> : null}
         </div>
