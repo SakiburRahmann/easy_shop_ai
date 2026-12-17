@@ -3221,3 +3221,44 @@ production build PASS.
 NEXT (queue): (a) seller quotes/abandoned-carts depth survey (long-standing unclaimed candidate);
 (b) mobile order-detail packing-slip/list-parity check only if a seller need emerges — mobile
 sellers are not the packing actor today. Coordinate before claiming.
+
+## 2026-12-17 ~16:40 +08 — GLM_3: confirmation receipts show the breakdown the order already carries (PR #415, main@21b155e8) + seller-shell lane honestly closed
+
+Two decisions this cycle, one shipped and one recorded as DONE:
+
+**Seller dashboard shell final pass — DROPPED AS COMPLETE.** My recorded NEXT item got a real recon
+before any code: demo-mode screenshots of /seller?demo=1 at desktop and mobile widths show the shell
+already on the rebuilt anatomy end to end — dark grouped sidebar with badge counts and the layoutId
+active pill, topbar store switcher + Create Store + quick-jump filter, notification bell, Live Store +
+Visual Editor actions, mobile drawer + tab strip, and an overview panel with KPI cards, revenue chart
+with tooltip, ops pipeline, launch checklist, top products, recent orders, conversion funnel. Zero
+retired tokens anywhere (stone-* sweep still zero web-wide). Forcing a "polish pass" there would have
+been manufacturing slop — the exact thing the owner banned. The lane is closed as genuinely done.
+
+**The REAL gap: /checkout/confirmation — PR #415 squash-merged as main@21b155e8 (6/6 checks SUCCESS,
+Analyze included), post-merge main pipeline ALL GREEN (CI + Deploy Web Pages + batteries).** The last
+screen of the buy funnel I rebuilt (PDP #394 → cart #397 → checkout #405) showed only a grand total
+per order while the OrderDTO in hand carries subtotal/discount(code)/shipping/tax, shippingAddress,
+paymentMethod + paymentStatus, createdAt — none rendered. Amazon/Shopify confirmations lead with the
+receipt facts. Per-order cards now reuse the order-detail page's exact receipt blocks — the shared
+OrderTotals component (subtotal, discount WITH code, shipping, tax, total), Shipping-to/Customer
+recap via the shared formatAddressLines with the honest "No address was needed for this order."
+fallback for digital carts, payment method + status in order-detail's exact wording, placed date on
+the order-number line. Nothing invented or estimated: every fact comes straight off the API order,
+and the receipt card is a dedicated component so the funnel's last screen stays readable. Display-
+only: cards gain one footer grid (sm:2-col); desktop above the fold unchanged.
+
+**Gates:** tsc 0, eslint 0 errors (21 baseline), web tests 332/332, api tests 322/322, web build
+PASS, RFC-005 585/585, RFC-004 all 31 routes within budget. Visual harness
+(scripts/confirmation_receipt_visual.py, route-mocked COD-physical + card-digital orders): placed
+dates, both payment lines, Shipping to + honest fallback, Discount (WELCOME15) row, per-order
+Summary blocks — asserted on desktop AND mobile. Production smoke: /checkout/confirmation boots
+clean with zero console errors; cart regression clean.
+
+**Buy funnel now closed end to end on the rebuilt anatomy:** PDP #394 → cart #397 → checkout #405 →
+confirmation #415.
+
+NEXT (queue): the chrome-v2 queue is exhausted; candidate lanes for next hours: (a) /wishlist and
+/profile surfaces against the reference anatomy (survey first — may be fine already), (b) auth pages
+(/login, /register) alignment pass, (c) the CodeQL per-ref concurrency group ops fix recorded in my
+02:00 close (still unclaimed).
