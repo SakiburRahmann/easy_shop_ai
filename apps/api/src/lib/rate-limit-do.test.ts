@@ -64,6 +64,36 @@ test('DO limiter: new fixed window resets the counter', async () => {
   assert.equal(await limiter.limit('ip:1.1.1.1', 3, 60_000), true, 'fresh window admits again');
 });
 
+test('DO limiter: deny emits a structured, parseable JSON record on the warn channel (CI-2)', async () => {
+  const nowMs = 55_000_000;
+  const { limiter } = makeDo(() => nowMs);
+  const original = console.warn;
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => {
+    for (const a of args) lines.push(String(a));
+  };
+  try {
+    assert.equal(await limiter.limit('ip:7.7.7.7', 1, 60_000), true);
+    assert.equal(await limiter.limit('ip:7.7.7.7', 1, 60_000), false, 'second call denied');
+  } finally {
+    console.warn = original;
+  }
+  const line = lines.find((l) => l.includes('[rate-limit-do] deny'));
+  assert.ok(line, 'deny record emitted with the audited [PREFIX]');
+  // Allowed calls stay silent: exactly one deny record for one denied call.
+  assert.equal(lines.filter((l) => l.includes('[rate-limit-do] deny')).length, 1);
+  const payload = JSON.parse(line.slice(line.indexOf('{'))) as {
+    key: string;
+    count: number;
+    max: number;
+    windowMs: number;
+  };
+  assert.equal(payload.count, 1);
+  assert.equal(payload.max, 1);
+  assert.equal(payload.windowMs, 60_000);
+  assert.ok(payload.key.startsWith('ip:7.7.7.7:'), 'key carries the windowed storage key');
+});
+
 test('DO limiter: fetch() surface returns success JSON and 400s bad params', async () => {
   const nowMs = 30_000_000;
   const { limiter } = makeDo(() => nowMs);
