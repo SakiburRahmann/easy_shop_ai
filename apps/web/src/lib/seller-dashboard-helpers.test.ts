@@ -138,7 +138,7 @@ test('computeOrderPipeline tallies fulfillment stages and needsAttention correct
         createdAt: '2026-12-01T10:00:00Z',
       },
     ],
-    [{ id: 'ab-1', itemCount: 2, subtotalCents: 5000, updatedAt: '2026-12-01T10:00:00Z' }],
+    [{ id: 'ab-1', itemCount: 2, subtotalCents: 5000, updatedAt: '2026-12-01T10:00:00Z', isGuest: false, items: [{ title: 'Widget', qty: 2 }] }],
   );
 
   assert.equal(pipeline.awaitingFulfillment, 2);

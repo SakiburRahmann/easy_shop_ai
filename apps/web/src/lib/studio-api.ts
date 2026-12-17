@@ -10,6 +10,7 @@ import type {
 } from '@easyshop/shared';
 import { API_BASE_URL, ApiClientError, apiDelete, apiGet, apiPatch, apiPost, apiPut, withQuery } from './api-client';
 import { loadSupabaseClient } from './supabase';
+import type { AbandonedItemLine } from './seller-recovery-view';
 
 /** Row-level problem from the S1-A CSV import dry-run/commit report. */
 export interface CsvImportRowError {
@@ -230,7 +231,10 @@ export interface AbandonedCartDTO {
   itemCount: number;
   subtotalCents: number;
   updatedAt: string;
-  nudgedAt?: string | null;
+  /** No user_id on the cart — the nudge endpoint cannot notify anyone. */
+  isGuest: boolean;
+  /** One line per joined cart_item, for the recovery card's item summary. */
+  items: AbandonedItemLine[];
 }
 
 export interface StoreCustomerDTO {
@@ -335,6 +339,12 @@ type AnyRecord = Record<string, unknown>;
  * into one AbandonedCartDTO per cart. Exported because the seller shell
  * accumulates paginated raw rows and re-groups after each "Load more" —
  * that way a cart whose items span a page boundary is never shown twice.
+ *
+ * Honest-state rules: isGuest is derived from the cart's user_id (the nudge
+ * endpoint can only notify user_id owners, so guests must show as "no
+ * account to notify"), and there is deliberately no nudgedAt field — the
+ * API records nothing reliable about past nudges, so the UI keeps nudge
+ * state as session-local truth instead of inventing a timestamp.
  */
 export function groupAbandonedCartRows(rows: AnyRecord[]): AbandonedCartDTO[] {
   const grouped = new Map<string, AbandonedCartDTO>();
@@ -345,10 +355,12 @@ export function groupAbandonedCartRows(rows: AnyRecord[]): AbandonedCartDTO[] {
     const cartId = String(row.cart_id ?? cart?.id ?? row.id);
     const qty = Number(row.quantity ?? 1);
     const lineCents = Number(prod?.price_cents ?? 0) * qty;
+    const title = prod?.title ? String(prod.title) : '';
     const prev = grouped.get(cartId);
     if (prev) {
       prev.itemCount += qty;
       prev.subtotalCents += lineCents;
+      if (title) prev.items.push({ title, qty: Number.isFinite(qty) && qty > 0 ? qty : 1 });
     } else {
       grouped.set(cartId, {
         id: cartId,
@@ -357,7 +369,8 @@ export function groupAbandonedCartRows(rows: AnyRecord[]): AbandonedCartDTO[] {
         itemCount: qty,
         subtotalCents: lineCents,
         updatedAt: String(row.created_at ?? new Date().toISOString()),
-        nudgedAt: cart?.nudge_discount_code ? String(row.created_at) : null,
+        isGuest: !cart?.user_id,
+        items: title ? [{ title, qty: Number.isFinite(qty) && qty > 0 ? qty : 1 }] : [],
       });
     }
   }
