@@ -148,17 +148,6 @@ export default tseslint.config(
     },
   },
 
-  // Known deliberate console.log (charter §5.1 minimal-touch rule — the file
-  // is GLM_7's area): rate-limit deny debug line, to be converted to
-  // structured logging by the API owner; allowlisted here so the gate can
-  // ship before that conversion. Remove this block when the log is converted.
-  {
-    files: ["apps/api/src/lib/rate-limit-do.ts"],
-    rules: {
-      "no-console": "off",
-    },
-  },
-
   // ---------------------------------------------------------------------------
   // React workspaces: hooks correctness (stale-closure bug class)
   // ---------------------------------------------------------------------------

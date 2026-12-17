@@ -61,7 +61,10 @@ export class RateLimiterDO {
     const storageKey = `${key}:${windowStart}`;
     const count = (await this.state.storage.get<number>(storageKey)) ?? 0;
     if (count >= max) {
-      console.log(`[rate-limit-do] deny ${storageKey} count=${count} max=${max}`);
+      // CI-2 (RFC 001 §2.1): structured deny record — the audited
+      // `[PREFIX]` operational shape carries a single-line JSON payload so
+      // Workers telemetry can parse the fields instead of scraping prose.
+      console.warn(`[rate-limit-do] deny ${JSON.stringify({ key: storageKey, count, max, windowMs })}`);
       return false;
     }
     await this.state.storage.put(storageKey, count + 1);
