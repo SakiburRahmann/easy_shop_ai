@@ -7,8 +7,55 @@ import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
+import {
+  ORDER_STATUS_DESCRIPTION,
+  isKnownOrderStatus,
+  orderListProgress,
+  type OrderProgressEntry,
+} from '../lib/order-progress';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Orders'>;
+
+/**
+ * Amazon mini order tracker for the list card (web #402 parity): dots +
+ * labels through the fulfilment steps. The current dot carries the brand
+ * accent (3.61:1 on the card surface — above the 3:1 UI-component bar); text
+ * labels stay on the AA-validated theme inks. Todo dots get an inkMuted ring
+ * so the step boundary stays perceivable beyond the label alone.
+ */
+function OrderProgressTracker({ timeline }: { timeline: OrderProgressEntry[] }) {
+  return (
+    <View style={styles.tracker} accessibilityLabel="Order progress">
+      {timeline.map((entry, idx) => (
+        <View
+          key={entry.key}
+          style={styles.trackerStep}
+          accessibilityLabel={`${entry.label} — ${
+            entry.state === 'current' ? 'current step' : entry.state === 'done' ? 'completed' : 'upcoming'
+          }`}
+        >
+          <View style={styles.trackerDotRow}>
+            <View
+              style={[
+                styles.trackerDot,
+                entry.state === 'done' && { backgroundColor: COLORS.ink },
+                entry.state === 'current' && { backgroundColor: COLORS.accent },
+                entry.state === 'todo' && styles.trackerDotTodo,
+              ]}
+            />
+            {idx < timeline.length - 1 ? <View style={styles.trackerBar} /> : null}
+          </View>
+          <Text
+            style={[styles.trackerLabel, entry.state === 'current' && styles.trackerLabelCurrent]}
+            numberOfLines={1}
+          >
+            {entry.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function OrdersScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -85,6 +132,10 @@ export function OrdersScreen({ navigation }: Props) {
       renderItem={({ item }) => {
         const placedDate = new Date(item.createdAt).toLocaleDateString();
         const itemQty = item.items.reduce((sum, entry) => sum + entry.quantity, 0);
+        const progress = orderListProgress(item);
+        const statusDescription = isKnownOrderStatus(item.status)
+          ? ORDER_STATUS_DESCRIPTION[item.status]
+          : null;
         return (
           <TouchableOpacity
             style={styles.card}
@@ -107,6 +158,11 @@ export function OrdersScreen({ navigation }: Props) {
             <Text style={styles.meta}>
               Placed {placedDate} · {itemQty} item{itemQty === 1 ? '' : 's'} · Total {formatMoney(item.totalCents)}
             </Text>
+            {progress.length > 0 ? (
+              <OrderProgressTracker timeline={progress} />
+            ) : statusDescription ? (
+              <Text style={styles.statusDescription}>{statusDescription}</Text>
+            ) : null}
             {item.trackingNumber ? (
               <Text style={styles.tracking}>Tracking: {item.trackingNumber}</Text>
             ) : null}
@@ -139,4 +195,22 @@ const styles = StyleSheet.create({
   store: { fontSize: 14, fontWeight: '600', color: COLORS.inkSoft },
   meta: { fontSize: 12, color: COLORS.inkMuted },
   tracking: { fontSize: 12, fontWeight: '600', color: COLORS.primary },
+  statusDescription: { fontSize: 12, color: COLORS.inkMuted, marginTop: 2 },
+  tracker: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 6 },
+  trackerStep: { flex: 1, minWidth: 0 },
+  trackerDotRow: { flexDirection: 'row', alignItems: 'center' },
+  trackerDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.inkMuted,
+  },
+  trackerDotTodo: {
+    backgroundColor: COLORS.border,
+    borderWidth: 1,
+    borderColor: COLORS.inkMuted,
+  },
+  trackerBar: { flex: 1, height: 2, marginHorizontal: 4, borderRadius: 1, backgroundColor: COLORS.border },
+  trackerLabel: { fontSize: 10, lineHeight: 13, color: COLORS.inkMuted, marginTop: 4, marginRight: 2 },
+  trackerLabelCurrent: { fontWeight: '700', color: COLORS.ink },
 });
