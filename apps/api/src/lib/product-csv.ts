@@ -9,7 +9,7 @@
  * Variants are intentionally NOT part of CSV v1 (nested rows in flat CSV are
  * an ambiguity magnet); the report says so honestly on import and export.
  */
-import { CreateProductSchema } from '@easyshop/shared';
+import { CreateProductSchema, type ProductDTO } from '@easyshop/shared';
 import { parseCsv, serializeCsv, stripCsvFormulaGuard, type CsvRow } from './csv.js';
 
 export const MAX_IMPORT_ROWS = 500;
@@ -255,7 +255,7 @@ function csvList(values: string[]): string {
 }
 
 /** Serialize mapped product rows (mapProductRow output) into the CSV contract. */
-export function productsToCsv(products: Array<Record<string, any>>): string {
+export function productsToCsv(products: Array<ProductDTO & { costCents?: number | null }>): string {
   const rows: CsvRow[] = [PRODUCT_CSV_HEADER];
   for (const p of products) {
     rows.push([

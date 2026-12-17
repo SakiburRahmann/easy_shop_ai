@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present -- --max-warnings 0",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspace=@easyshop/shared && npm run build --workspace=@easyshop/api && npm run build --workspace=@easyshop/web"
   },

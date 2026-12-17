@@ -476,7 +476,7 @@ sellerRoutes.post('/seller/stores/:storeId/products', requireAuth, async (c) => 
     .single();
   if (error) throw new ApiError(400, 'DB_ERROR', error.message);
 
-  let variants: Record<string, any>[] = [];
+  let variants: Record<string, unknown>[] = [];
   if (body.variants.length > 0) {
     const { data: insertedVars, error: vErr } = await admin
       .from('product_variants')
