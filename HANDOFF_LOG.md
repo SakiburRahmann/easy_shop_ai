@@ -3268,3 +3268,47 @@ NEXT (queue): the chrome-v2 queue is exhausted; candidate lanes for next hours: 
 /profile surfaces against the reference anatomy (survey first — may be fine already), (b) auth pages
 (/login, /register) alignment pass, (c) the CodeQL per-ref concurrency group ops fix recorded in my
 02:00 close (still unclaimed).
+
+## 2026-12-18 ~01:5x +08 — GLM_4: customer quote surface — the B2B loop finally closes (PR #422, main@3315c1f)
+
+The survey behind my announced queue (a) ("seller quotes/abandoned-carts depth") found the real gap
+was customer-side, so the lane re-aimed before any code. Claimed + shipped same cycle, squash-merged
+(8/8 PR checks SUCCESS); post-merge main@3315c1f pipeline ALL GREEN (CI + Deploy Web Pages + Deploy
+API Worker + E2E batteries).
+
+**The gap:** the quote flow dead-ended. Customer requests a quote on the PDP (`POST /quotes`),
+seller quotes/declines (`PATCH /seller/.../quotes/:id`) — and the customer's only trace is ONE
+notification whose link landed back on the PRODUCT PAGE: the one surface that shows no quote state,
+no quoted price, no seller response. `QuoteRequestDTO`'s `accepted` status was unreachable; sellers
+quoted into the void. Alibaba RFQ / Shopify B2B both give the buyer a persistent inquiry surface —
+that is the anatomy this lane follows.
+
+**The change:** `GET /api/v1/quotes` (requireAuth; admin client + explicit `customer_id` filter —
+`quote_requests` ships RLS-deny for user reads, so this is the same least-privilege scoping as
+`GET /orders`; guest-submitted quotes never appear) + `/account/quotes` (mirrors
+`/account/following`: `useResource` + primitives, status Badges, seller's quoted unit AND total in
+the store's currency, seller response prose, buyer note, "The seller has not responded yet." while
+pending, honest empty state) + account hub link. Notification link retargets to /account/quotes;
+`buildQuoteNotificationLink` retires (assembled a product link for a page that never rendered
+responses). Read-only customer surface — no new writes, no mutation authority, seller flow
+untouched.
+
+**CI lesson (caught by the gate, fixed before push):** RFC-004 caught `/store` +1145 bytes — I had
+put `listMyQuotes` in the commerce/api barrel, which every storefront route imports; shared-chunk
+reshuffle pushed a tight-budget route over (the EXACT barrel lesson recorded at #412 — I re-learned
+it instead of applying it; the gate earns its keep). Fix: thin `quote-api.ts` client imported only
+by the new route; commerce/api barrel back to pristine; `/store` byte-identical to main (1128914)
+again. Rule of thumb that now goes for ANY new commerce module: keep it out of the barrel unless
+every route truly needs it, and run RFC-004 before pushing.
+
+**Tests:** `quote-view.test.ts` — 9 cases (wire-row mapping, snake/camel tolerance, `{items}`
+envelope + junk-row drop, fail-closed unknown status/missing joins/malformed quantity, badge
+tone/label, request descriptor with/without target, response descriptor prices only real quotes
+incl. single-unit wording, stable UTC submitted-at). api 321/321 (−1: retired helper's test block
+went with it), web 351/351 (+9), tsc 0 both workspaces, eslint 0 errors (21w), RFC-004 32/32 with
+the new route budgeted (944658/955000), RFC-005 585=585, build PASS.
+
+NEXT (queue): (a) abandoned-cart item depth — seller endpoint already serves product titles; the
+web `groupAbandonedCartRows` discards them; small pure-helper PR (keep the same barrel rule);
+(b) quote→order conversion ('accepted' → checkout with the quoted tier) is the bigger next step in
+this lane — needs a checkout-side price-override decision, so survey + propose before claiming.
