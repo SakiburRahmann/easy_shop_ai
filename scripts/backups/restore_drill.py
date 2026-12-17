@@ -15,6 +15,15 @@ dump is loadable and row-faithful:
      against the manifest.
   4. Prints RESTORE DRILL PASS/FAIL and exits non-zero on any mismatch.
 
+Cleanup guarantee (lesson of the 2026-12-10 interrupted drill, whose scratch
+schema held copied production customer data until migration 2013 dropped it):
+the drill's OWN scratch schema is dropped in a `finally` path, so an
+exception mid-drill or a SIGTERM (CI job timeout) cannot leave the copy
+behind. Cleanup failures are reported with the exact stamp for manual
+dropping and never mask the original error. Pre-existing `restore_drill_*`
+schemas from OTHER runs are reported, never dropped (a concurrently running
+drill must not be destroyed).
+
 Usage:
   SUPABASE_PROJECT_REF=... SUPABASE_DB_PASSWORD=... \
   python3 scripts/backups/restore_drill.py backups/easyshop-db-<stamp>.manifest.json
@@ -22,12 +31,89 @@ Usage:
 
 import json
 import os
+import signal
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 POOLER_HOST = os.environ.get("SUPABASE_DB_POOLER_HOST", "aws-0-eu-west-2.pooler.supabase.com")
 POOLER_PORT = int(os.environ.get("SUPABASE_DB_POOLER_PORT", "5432"))
+
+
+class DrillInterrupted(SystemExit):
+    """SIGTERM/SIGINT converted to an exception so `finally` cleanup runs."""
+
+
+def _install_signal_guards():
+    """Turn kill signals the process can catch into DrillInterrupted.
+
+    CI job timeouts send SIGTERM (then SIGKILL after the grace period) —
+    without this the process dies with the scratch schema still created.
+    SIGKILL cannot be caught; the startup residue report covers that case
+    by surfacing stale stamps instead of letting them accumulate silently.
+    """
+
+    def _raise(signum, _frame):
+        raise DrillInterrupted(128 + signum)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _raise)
+        except (ValueError, OSError):  # not the main thread / unsupported
+            pass
+
+
+def report_residue(conn):
+    """Report-only: list restore_drill_* schemas left by earlier runs.
+
+    Called BEFORE this run creates its own schema, so everything listed is
+    genuine residue. Never drops anything — GLM_3's scope guard after 2013:
+    the recorded stamp is dropped by an explicit migration, never
+    pattern-matched, so a concurrently running drill is never destroyed.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT nspname FROM pg_namespace "
+            "WHERE nspname LIKE 'restore_drill_%' ORDER BY nspname"
+        )
+        stale = [r[0] for r in cur.fetchall()]
+    if stale:
+        eprint(
+            "WARNING: %d pre-existing restore_drill schema(s) from other "
+            "runs still hold copied production data: %s" % (len(stale), ", ".join(stale))
+        )
+        eprint(
+            "         report-only by design — drop a recorded stamp via an "
+            "explicit migration (pattern 2013), never pattern-matched here"
+        )
+    return stale
+
+
+def drop_own_schema(conn, schema):
+    """Best-effort DROP of THIS run's own scratch schema (finally path).
+
+    Runs only against `schema` — the stamp this process created — never a
+    pattern. A failed cleanup prints the exact name for manual dropping and
+    re-raises nothing: the original error must reach the operator.
+    """
+    try:
+        conn.rollback()  # clear any aborted transaction before DDL
+        with conn.cursor() as cur:
+            cur.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+        conn.commit()
+        eprint(f"cleanup: dropped own scratch schema {schema}")
+        return True
+    except Exception as cleanup_err:  # noqa: BLE001 — report, never mask
+        eprint(
+            f"ERROR: could not drop own scratch schema {schema!r} — it may "
+            "still hold copied production data; drop it explicitly "
+            f"(DROP SCHEMA {schema} CASCADE): {cleanup_err}"
+        )
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        return False
 
 
 def eprint(*args):
@@ -87,10 +173,12 @@ def main():
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     schema = f"restore_drill_{stamp}"
+    _install_signal_guards()
     conn = connect()
     ok = True
     try:
         with conn.cursor() as cur:
+            report_residue(conn)
             cur.execute(f'CREATE SCHEMA "{schema}"')
             conn.commit()
 
@@ -123,11 +211,14 @@ def main():
                 if want != got:
                     ok = False
                 print(f"  {table:34s} manifest={want:5d} restored={got:5d} {status}")
-
-            cur.execute(f'DROP SCHEMA "{schema}" CASCADE')
-            conn.commit()
     finally:
+        # Own-schema cleanup runs on EVERY exit path — exception, SIGTERM
+        # (converted above), or success — so an interrupted drill can never
+        # linger with copied production data (the 12-10 incident class).
+        dropped = drop_own_schema(conn, schema)
         conn.close()
+    if not dropped:
+        ok = False
 
     if ok:
         print("RESTORE DRILL PASS: every table row count matches the manifest")
