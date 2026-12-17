@@ -7,9 +7,11 @@ import { ArrowRight, CheckCircle2, Download } from 'lucide-react';
 import type { OrderDTO } from '@easyshop/shared';
 import { errorMessage, getOrder } from '@/features/commerce/api';
 import { safeHref } from '@/features/commerce/cart-actions';
+import { formatAddressLines, type Address } from '@/features/commerce/checkout-rules';
 import { formatConfirmationHeadline, formatConfirmationSubtext } from '@/features/commerce/checkout-presentation';
+import { formatDateTime } from '@/features/commerce/format';
 import { useBrowserLocation } from '@/features/commerce/hooks';
-import { OrderStatusBadge } from '@/features/commerce/components/order-parts';
+import { OrderStatusBadge, OrderTotals } from '@/features/commerce/components/order-parts';
 import { CommercePage } from '@/features/commerce/components/commerce-page';
 import { ErrorState, LoadingBlock, Money } from '@/features/commerce/components/primitives';
 
@@ -100,71 +102,116 @@ function ConfirmationView() {
       <div className="mt-6 space-y-4">
         {(loaded ?? []).map((entry, idx) =>
           entry.order ? (
-            <motion.article
-              key={entry.id}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: 0.06 * Math.min(idx + 1, 6), ease: [0.16, 1, 0.3, 1] }}
-              className="card-lift rounded-lg border border-zinc-200 bg-white p-5"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 tabular-nums">Order {entry.order.orderNumber}</p>
-                  <h2 className="mt-0.5 font-display text-lg font-semibold tracking-tight text-zinc-900">{entry.order.storeName ?? 'Store'}</h2>
-                </div>
-                <div className="text-right">
-                  <OrderStatusBadge status={entry.order.status} />
-                  <p className="mt-1.5 text-sm font-semibold text-zinc-900 tabular-nums">
-                    <Money cents={entry.order.totalCents} currency={entry.order.storeCurrency} />
-                  </p>
-                </div>
-              </div>
-              <ul className="mt-4 space-y-2">
-                {entry.order.items.map((item) => {
-                  const downloadUrl = item.digitalDownloadUrl ? safeHref(item.digitalDownloadUrl) : null;
-                  return (
-                    <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="text-zinc-700">
-                        {item.title} <span className="text-zinc-500 tabular-nums">× {item.quantity}</span>
-                      </span>
-                      {item.fulfillmentType === 'digital' ? (
-                        downloadUrl ? (
-                          <a
-                            href={downloadUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-strong"
-                          >
-                            <Download className="h-3.5 w-3.5" aria-hidden /> Download
-                          </a>
-                        ) : (
-                          <span className="text-xs text-zinc-500">Unlocks when the store confirms payment</span>
-                        )
-                      ) : (
-                        <span className="tabular-nums text-zinc-900">
-                          <Money cents={item.lineTotalCents} currency={entry.order?.storeCurrency} />
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Link href={`/order/${entry.order.id}`} className="link-underline text-xs font-medium text-accent hover:text-accent-strong">
-                  Track this order
-                </Link>
-                {entry.order.storeSlug ? (
-                  <Link href={`/store/${entry.order.storeSlug}`} className="link-underline text-xs font-medium text-accent hover:text-accent-strong">
-                    Visit {entry.order.storeName ?? 'store'}
-                  </Link>
-                ) : null}
-              </div>
-            </motion.article>
+            <ReceiptCard key={entry.id} order={entry.order} index={idx} prefersReducedMotion={prefersReducedMotion} />
           ) : (
             <ErrorState key={entry.id} message={entry.error ?? 'This order could not be loaded.'} />
           ),
         )}
       </div>
     </div>
+  );
+}
+
+/** One per-store receipt card. The receipt facts come straight off the order
+ *  the API returned — breakdown via the shared OrderTotals, address via the
+ *  shared address formatter, payment in the order-detail page's exact
+ *  wording. Nothing here is invented or estimated. */
+function ReceiptCard({
+  order,
+  index,
+  prefersReducedMotion,
+}: {
+  order: OrderDTO;
+  index: number;
+  prefersReducedMotion: boolean | null;
+}) {
+  const hasPhysicalItems = order.items.some((item) => item.fulfillmentType === 'physical');
+  const addressLines = formatAddressLines(order.shippingAddress as unknown as Address | null);
+  return (
+    <motion.article
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, delay: 0.06 * Math.min(index + 1, 6), ease: [0.16, 1, 0.3, 1] }}
+      className="card-lift rounded-lg border border-zinc-200 bg-white p-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 tabular-nums">
+            Order {order.orderNumber} · placed {formatDateTime(order.createdAt)}
+          </p>
+          <h2 className="mt-0.5 font-display text-lg font-semibold tracking-tight text-zinc-900">{order.storeName ?? 'Store'}</h2>
+        </div>
+        <div className="text-right">
+          <OrderStatusBadge status={order.status} />
+          <p className="mt-1.5 text-sm font-semibold text-zinc-900 tabular-nums">
+            <Money cents={order.totalCents} currency={order.storeCurrency} />
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {order.paymentMethod === 'simulated_card' ? 'Card (simulated)' : 'Cash on delivery'} ·{' '}
+            {order.paymentStatus === 'paid' ? 'paid' : order.paymentStatus === 'refunded' ? 'refunded' : 'payment pending'}
+          </p>
+        </div>
+      </div>
+      <ul className="mt-4 space-y-2">
+        {order.items.map((item) => {
+          const downloadUrl = item.digitalDownloadUrl ? safeHref(item.digitalDownloadUrl) : null;
+          return (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-zinc-700">
+                {item.title} <span className="text-zinc-500 tabular-nums">× {item.quantity}</span>
+              </span>
+              {item.fulfillmentType === 'digital' ? (
+                downloadUrl ? (
+                  <a
+                    href={downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-strong"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden /> Download
+                  </a>
+                ) : (
+                  <span className="text-xs text-zinc-500">Unlocks when the store confirms payment</span>
+                )
+              ) : (
+                <span className="tabular-nums text-zinc-900">
+                  <Money cents={item.lineTotalCents} currency={order.storeCurrency} />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 grid gap-5 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+        <div>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+            {hasPhysicalItems ? 'Shipping to' : 'Customer'}
+          </h3>
+          {addressLines.length > 0 ? (
+            addressLines.map((line) => (
+              <p key={line} className="text-sm text-zinc-700">
+                {line}
+              </p>
+            ))
+          ) : (
+            <p className="text-sm text-zinc-500">No address was needed for this order.</p>
+          )}
+        </div>
+        <div>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Summary</h3>
+          <OrderTotals order={order} />
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Link href={`/order/${order.id}`} className="link-underline text-xs font-medium text-accent hover:text-accent-strong">
+          Track this order
+        </Link>
+        {order.storeSlug ? (
+          <Link href={`/store/${order.storeSlug}`} className="link-underline text-xs font-medium text-accent hover:text-accent-strong">
+            Visit {order.storeName ?? 'store'}
+          </Link>
+        ) : null}
+      </div>
+    </motion.article>
   );
 }
