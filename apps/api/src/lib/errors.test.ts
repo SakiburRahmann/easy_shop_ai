@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { ApiError, registerErrorHandlers } from './errors.js';
 
 type TestEnv = Record<string, unknown>;
@@ -10,7 +11,7 @@ interface ErrorBody {
   error: { code: string; message: string; details?: { requestId?: string } & Record<string, unknown> };
 }
 
-function makeApp(handler: (c: any) => Promise<Response>): Hono<TestEnv> {
+function makeApp(handler: (c: Context<TestEnv>) => Promise<Response>): Hono<TestEnv> {
   const app = new Hono<TestEnv>();
   app.use('*', async (c, next) => {
     c.set('requestId' as never, 'req-test-123' as never);
