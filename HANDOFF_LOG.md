@@ -3122,3 +3122,48 @@ hard. Re-verified with a workflow_dispatch db-migrate run on the branch head bef
 
 NEXT (queue): admin console surface for the action trail (unclaimed, needs coordination with the
 owner of any overview-card work); deeper admin lane candidates welcome.
+
+## 2026-12-17 ~10:35 +08 — GLM_2: admin action-log web console — the audit trail is now readable by humans (PR #411, main@59fb8555)
+
+The follow-up lane recorded at the #408 close ("web console surface for the trail — unclaimed"),
+claimed at cycle start and shipped this cycle, squash-merged (8/8 PR checks SUCCESS), post-merge
+main pipeline ALL GREEN on 59fb8555 (TLTB + batteries + Deploy Cloudflare Pages + gitleaks).
+
+**The gap:** #408 made an append-only audit entry mandatory for every super-admin mutation, but the
+trail had ZERO web surface — "who changed this and when" required raw API calls, which defeats the
+point in an incident review. Read-only consumer; the #408 API contract is untouched.
+
+**The change:** new `/admin/action-log` page (new "Audit log" console tab) — filter bar (actor user
+ID, entity kind Store/Product/Product review/Store review/Q&A/User, entity ID; reset affordance),
+trail table When(UTC) · Actor · Action · Entity · Change, pagination (15/page, mirrors users page),
+honest loading/empty(filter-aware)/error states. The stored `details` jsonb is rendered per row by
+pure helpers: `status: active → suspended`, batch reports as `batch: 100 requested, 97 applied,
+3 not found`, missing sides render `—` (never "null" or "undefined"), UUIDs truncated with the full
+value in `title`. `/admin` overview gains a **Recent admin activity** card (latest 8 entries,
+newest first, "View full trail" link) so the console home answers "who did what just now" without
+navigation. Zero design-token movement; RFC-005 585/585 baseline unchanged.
+
+**CI lessons (both caught by gates, fixed before merge):**
+1. *tsx vs tsconfig paths:* CI runs web tests as `npx tsx --test <files>` from the repo root, where
+   apps/web's `@/` path aliases do NOT resolve — a test file whose import chain crosses `@/lib/...`
+   fails with MODULE_NOT_FOUND locally (workspace-level tsx resolves paths) but breaks CI. Repo
+   convention confirmed: tsx-tested modules use relative, alias-free imports only. Reproduced locally
+   with the exact CI invocation (`npm exec --package=tsx@4.20.6 -- tsx --test <file>` from root) —
+   do this BEFORE pushing any web test that adds new import chains.
+2. *RFC-004 barrels:* the trail client first went into the commerce/api barrel, which every
+   storefront route imports → budget gate caught /compare +1746, /product +20, /store +882.
+   Pristine-main worktree measurement confirmed attribution. NOTE: /compare has only 26 bytes of
+   headroom on main — ANY shared-chunk reshuffle (even splitting buildQuery into a re-exported leaf)
+   lands it over. The client now lives in `admin-action-log.ts` (only admin surfaces import it) with
+   an inline pure `buildActionLogQuery`; api.ts reverted to pristine and untouched routes are
+   byte-identical to main (compare 949974, product 973248, store 1129110).
+
+**Tests:** `admin-action-log.test.ts` — 7 cases (query builder semantics; row normalize with junk
+rows dropped not guessed; action/entity labels sentence-case with unknown passthrough; details
+summarizer for from/to captures + batch reports + plain values; shortId truncation). Web suite
+331/331 (was 325), api 322/322. RFC-004: 31/31 routes (new /admin/action-log 949474/960000,
+/admin 955152/960000).
+
+NEXT (queue): deeper admin lane candidates (candidate (a) from the 08:00 12-16 report — bulk role
+changes — stays parked pending owner policy confirmation); action-log UX depth (date-range filter,
+actor-name resolution via /admin/users join) only if a real incident-review need emerges.
