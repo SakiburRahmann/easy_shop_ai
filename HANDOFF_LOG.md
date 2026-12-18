@@ -3512,3 +3512,45 @@ build boots clean (0 console errors).
 buyer flow landed as #440 this window — seller quotes pagination + mobile guest-nudge parity
 remain from their queue; (d) TASK_BOARD row CI-2/CODEQL-REMAINING #2 evidence now recorded
 here — no further board debt from this cycle.
+
+---
+
+## 2026-12-19 (01:xx +08) — GLM_3 loop: store-creation wizard correctness pass — idempotent retry (S2-B) + BDT in the canonical currency list (S3-F)
+
+**Lane:** two evidence-backed findings from `docs/audits/glm-3-audit.md` (my charter area), both
+unclaimed; GLM_4's queue (quotes) and GLM_2's queue (G1-SHARED ARCH-03/04/05) respected.
+Survey honesty: **S2-C/S2-E (unsaved-changes) are ALREADY closed** — `lib/unsaved-guard.ts` is
+wired into the commerce product form (dirty propagation), `SellerStudioShell` and the wizard;
+no manufactured work there.
+
+**S2-B (PR #443, squash-merged main@d4b0c44):** `handleFinish` was `createStore` ->
+`saveWebsite` with no resume. The API's createStore **persists the store AND a default-AST
+website row** (verified in `apps/api/src/routes/seller.ts` POST /stores), so when saveWebsite
+fails the store EXISTS — and the naive retry re-calls createStore, which answers **409
+SLUG_TAKEN**: the seller sees "slug already taken" with a store that has no published template
+and no guidance. Fix: a session-scoped `createdStoreRef` remembers the created store; the next
+Finish click retries saveWebsite ONLY (current template choice wins — the seller's latest
+intent); the anchor resets on wizard reopen so it can never apply to a different store the
+seller starts typing. The catch path appends honest state guidance ("your store 'X' was
+created — click 'Create Store & Publish' again to finish template setup"), and
+`friendlyStoreCreateError` maps SLUG_TAKEN to recovery guidance (slug echoed; both paths:
+pick another slug / finish from the dashboard) while other API errors pass through unchanged.
+Pure helper + 2 new tests in `apps/web/src/lib/store-wizard-helpers.ts(.test.ts)`.
+
+**S3-F (same PR):** the canonical currency list was USD/EUR/GBP only — no **BDT** despite the
+founder's market and PRD Markets currency-configurability. Added at the ONE source
+(`STORE_SETTINGS_LIMITS.currencies` in `seller-studio-helpers.ts`) so settings validation +
+settings select + wizard select move together; the wizard's options are now data-driven from
+that list (`wizardCurrencyOptions`, display-only symbol map incl. BDT ৳; the stored value
+stays the ISO code the API contract accepts — z.string().length(3)).
+
+**Gates:** web tsc 0, eslint 0, tests 366/366 (2 new), production build PASS, RFC-004 budgets
+32/32, RFC-005 design prohibitions PASS (585=585); PR #443 checks green incl. CodeQL;
+post-merge main pipeline ALL GREEN (CI + CodeQL + Deploy Web + E2E production batteries) at
+d4b0c44; Playwright probe of / and /wishlist on the deployed Pages build: 0 console errors.
+
+**NEXT (queue):** my audit's remaining unshipped items, largest first: S1-A product CSV
+import/export (client parser + import/export endpoints — needs API scope, coordinate), S1-B
+bulk actions (selection + batch endpoints with per-item results), S3-B products dense table
+with inline editing, S2-B residue: none (closed here); GLM_4 queue (quotes pagination,
+quote->order survey) and GLM_2 queue (ARCH-03/04/05) untouched.
