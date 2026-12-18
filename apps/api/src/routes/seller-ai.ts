@@ -6,13 +6,13 @@ import {
   UpdateStoreAIConfigSchema,
   UpdateStoreWebsiteSchema,
   createDefaultAst,
+  validateAndSanitizeAst,
 } from '@easyshop/shared';
 import { AIUnavailableError, createAIProvider } from '../lib/ai/provider.js';
 import {
   applyAstMutations,
   buildMinimizedOrdersForAi,
   sanitizeAiPromptField,
-  validateAndSanitizeAst,
   wrapUntrustedAiData,
   type AstMutationOp,
 } from '../lib/ai/tools.js';
