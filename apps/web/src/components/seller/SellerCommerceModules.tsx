@@ -104,6 +104,7 @@ export function OrdersModule({
   onReturnsChange,
   onQuotesChange,
   ordersLoadMore,
+  quotesLoadMore,
   abandonedLoadMore,
 }: {
   store: StoreDTO;
@@ -116,6 +117,7 @@ export function OrdersModule({
   onReturnsChange: (next: ReturnRequestDTO[]) => void;
   onQuotesChange: (next: QuoteRequestDTO[]) => void;
   ordersLoadMore?: LoadMoreHandle;
+  quotesLoadMore?: LoadMoreHandle;
   abandonedLoadMore?: LoadMoreHandle;
 }) {
   const [subtab, setSubtab] = useState<'orders' | 'returns' | 'quotes' | 'abandoned'>('orders');
@@ -718,6 +720,7 @@ export function OrdersModule({
               );
             })
           )}
+          {quotesLoadMore ? <LoadMoreButton handle={quotesLoadMore} label="B2B quotes" /> : null}
         </div>
       ) : null}
 
