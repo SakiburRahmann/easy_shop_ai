@@ -947,13 +947,25 @@ sellerRoutes.get('/seller/stores/:storeId/quotes', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   await assertStoreOwner(c, storeId);
   const admin = createAdminClient(c.env);
-  const { data, error } = await admin
+  // Same server-side pagination as the other seller lists (PRD §5.3-3): the
+  // quote history is unbounded by nature — a capped default page + keyset
+  // cursor keeps the studio payload flat no matter how long the deal history
+  // grows. Body shape is unchanged; the cursor rides in `meta`.
+  const { limit, cursor } = parseSellerListQuery(c, 50);
+  let query = admin
     .from('quote_requests')
     .select('*, products(title, slug)')
     .eq('store_id', storeId)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    query = query.or(sellerKeysetFilter(cursor));
+  }
+  const { data, error } = await query;
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  return jsonOk(c, data ?? []);
+  const { items, meta } = buildSellerListMeta(data ?? [], limit);
+  return jsonOk(c, items, 200, meta);
 });
 
 sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async (c) => {
