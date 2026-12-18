@@ -1,5 +1,7 @@
 import type { StoreTheme } from '@easyshop/shared';
-import { UNSPLASH_HOST } from '@/lib/img-variants';
+// Relative (not '@/lib/...'): the unit-test runner (tsx --test) does not
+// resolve tsconfig path aliases for imports pulled in from components/.
+import { UNSPLASH_HOST } from '../../lib/img-variants';
 
 /**
  * Design widths for the scaled live template previews.
