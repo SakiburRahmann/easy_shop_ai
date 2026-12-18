@@ -1,4 +1,5 @@
 import type { StoreTheme } from '@easyshop/shared';
+import { UNSPLASH_HOST } from '@/lib/img-variants';
 
 /**
  * Design widths for the scaled live template previews.
@@ -64,8 +65,21 @@ export function scaledHeight(containerWidth: number, designWidth: number, design
  */
 export function previewImageUrl(rawUrl: string | undefined, width: number): string {
   if (!rawUrl) return '';
-  if (!rawUrl.includes('images.unsplash.com')) return rawUrl;
-  let next = rawUrl.replace(/([?&])w=\d+/g, `$1w=${width}`).replace(/([?&])q=\d+/g, '$1q=60');
-  if (!/[?&]w=/.test(next)) next += (next.includes('?') ? '&' : '?') + `w=${width}`;
-  return next;
+  // Host-exact allowlist (CodeQL #3): the old substring
+  // `includes(UNSPLASH_HOST)` check accepted spoof forms — an
+  // attacker-controlled suffix host (unsplash name embedded in a longer
+  // hostname), the userinfo trick (unsplash name before an `@`), and unsplash
+  // names embedded in a query string. Parse and compare the hostname instead
+  // — same allowlist pattern as img-variants.thumbnailUrl. The concrete
+  // spoof forms are pinned in template-preview-helpers.test.ts.
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return rawUrl;
+  }
+  if (parsed.hostname !== UNSPLASH_HOST) return rawUrl;
+  parsed.searchParams.set('w', String(width));
+  if (parsed.searchParams.get('q')) parsed.searchParams.set('q', '60');
+  return parsed.toString();
 }

@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGENCY_TEMPLATES } from './templates/presets';
-import { buildTemplatePreviewPayload } from './template-preview';
+import { buildTemplatePreviewPayload, collectTemplateImages } from './template-preview';
 import { DEMO_PRODUCTS } from './demo-studio-data';
+import type { AgencyTemplate } from './templates';
 
 describe('buildTemplatePreviewPayload', () => {
   it('builds a self-contained payload for every registered blueprint', () => {
@@ -80,5 +81,35 @@ describe('buildTemplatePreviewPayload', () => {
     for (const collection of payload.collections) {
       assert.ok(collection.id.startsWith('preview-col-'));
     }
+  });
+});
+
+describe('collectTemplateImages host-exactness (CodeQL #4 regression)', () => {
+  // Keys are chosen to miss the /image|photo|cover|hero|src/i heuristic arm so
+  // the test isolates the Unsplash allowlist arm.
+  const fake = (extraSection: Record<string, string>): AgencyTemplate =>
+    ({
+      previewImageUrl: '',
+      storyImageUrl: '',
+      extraSection,
+    }) as unknown as AgencyTemplate;
+
+  it('collects real unsplash URLs from extraSection', () => {
+    const urls = collectTemplateImages(
+      fake({ banner: 'https://images.unsplash.com/photo-1?w=1400' }),
+    );
+    assert.deepEqual(urls, ['https://images.unsplash.com/photo-1?w=1400']);
+  });
+
+  it('never collects spoof URLs that merely contain the unsplash hostname', () => {
+    const urls = collectTemplateImages(
+      fake({
+        banner: 'https://images.unsplash.com.evil.com/photo-1?w=1400', // suffix host
+        footnote: 'https://evil.com/?u=https://images.unsplash.com/photo-1', // host in query
+        credits: 'https://images.unsplash.com@evil.com/x', // userinfo trick
+        badge: '//images.unsplash.com/photo-1', // protocol-relative
+      }),
+    );
+    assert.deepEqual(urls, []);
   });
 });
