@@ -20,13 +20,32 @@
 
 import { isSafeHttpOrRelativeUrl, isSafeImageUrl, PageBuilderASTSchema, type PageBuilderAST } from './ast.js';
 
+/**
+ * Strips script blocks and any remaining HTML-ish tags from untrusted text.
+ *
+ * Hardens the historical one-pass version against the two weaknesses CodeQL
+ * flags (js/incomplete-multi-character-sanitization, js/bad-tag-filter):
+ *   1. single-pass removal can RECOMBINE hybrid fragments
+ *      (`<scr<script></script>ipt>` -> `<script>`) — removal iterates until
+ *      the text is stable, so fragments cannot reassemble into live markup;
+ *   2. the strict `</script>` end tag missed whitespace variants
+ *      (`</script >`) — end tags are whitespace-tolerant;
+ *   3. an unterminated trailing tag-like chunk (no closing `>`) could
+ *      survive the loop — any residual `<` is removed afterwards, so the
+ *      output structurally cannot contain an opening tag.
+ */
 export function sanitizeText(value: unknown, maxLen = 4000): string {
   if (typeof value !== 'string') return '';
-  return value
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<[^>]+>/g, '')
-    .trim()
-    .slice(0, maxLen);
+  let out = value;
+  let prev: string | null = null;
+  while (out !== prev) {
+    prev = out;
+    out = out
+      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<[^>]*>/g, '');
+  }
+  out = out.replace(/</g, '');
+  return out.trim().slice(0, maxLen);
 }
 
 function hasUnsafeControlOrProtocolRelative(trimmed: string): boolean {

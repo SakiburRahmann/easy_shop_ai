@@ -59,6 +59,25 @@ test('sanitizeText strips script and inline tags, clamps to maxLen', () => {
   assert.equal(sanitizeText(null), '');
 });
 
+test('sanitizeText is recombination-proof: hybrid fragments cannot reassemble into a tag', () => {
+  // One-pass strippers recombine this into a live <script>alert(1)</script>.
+  const hybrid = '<scr<script></script>ipt>alert(1)</scr</script>ipt>';
+  const clean = sanitizeText(hybrid);
+  assert.equal(clean.includes('<script'), false);
+  assert.equal(clean.includes('<'), false);
+  // Plain text with a stray comparison bracket keeps its words, loses the '<'.
+  assert.equal(sanitizeText('a < b'), 'a  b');
+});
+
+test('sanitizeText tolerates whitespace in script end tags and unterminated tails', () => {
+  // </script > (whitespace variant) — whole block removed, not just the tags.
+  assert.equal(sanitizeText('<script >x</script >y'), 'y');
+  // Unterminated script chunk (no closing '>') cannot survive either.
+  const clean = sanitizeText('a <script alert(1)');
+  assert.equal(clean.includes('<'), false);
+  assert.equal(clean.includes('script'), true); // inert text residue only
+});
+
 test('validateAndSanitizeAst rejects a structurally invalid AST via the shared Zod schema', () => {
   assert.throws(() => validateAndSanitizeAst({ header: 'not-an-object' }));
 });
