@@ -1,10 +1,25 @@
-import type { ChatConversationDTO, ChatMessageDTO, StoreDTO } from '@easyshop/shared';
+import { sanitizeImageUrl, type ChatConversationDTO, type ChatMessageDTO, type StoreDTO } from '@easyshop/shared';
 import type {
   AnalyticsPayload,
   SellerNotificationDTO,
   StoreContentDTO,
 } from './studio-api';
 import type { AgencyTemplate } from './templates';
+
+/**
+ * Stage 1 gate for seller-entered image URLs that want to reach the SEO
+ * module's live OpenGraph preview. The write path is already bounded by
+ * `UpdateStoreSchema` (`SafeUrlSchema`), but the pre-submit render reads raw
+ * state. This runs the value through the ARCH-02 canonical image sanitizer
+ * (`packages/shared/src/sanitize.ts`, PR #435) and returns '' for anything
+ * the gate refuses — the caller then renders the preview's existing
+ * empty-state fallback without attempting a fetch. Stage 2 in the component
+ * renders only the fetched response's blob object URL, so the DOM sink never
+ * sees the raw typed string (CODEQL-REMAINING #2, js/xss-through-dom).
+ */
+export function ogPreviewSrc(raw: string): string {
+  return sanitizeImageUrl(raw) ?? '';
+}
 
 export interface SeoCheckItem {
   id: 'title' | 'description' | 'og-image' | 'slug';

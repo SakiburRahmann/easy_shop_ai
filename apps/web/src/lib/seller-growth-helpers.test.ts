@@ -12,6 +12,7 @@ import {
   filterSellerChats,
   filterSellerContents,
   getStoreInitials,
+  ogPreviewSrc,
   type ChatThreadItem,
 } from './seller-growth-helpers';
 import { AGENCY_TEMPLATES } from './templates';
@@ -191,4 +192,25 @@ test('computeChatDeflectionPct is honest for zero conversations and clamps bad i
   assert.equal(computeChatDeflectionPct({ totalConversations: 10, aiHandled: 99, humanOrEscalated: 0 }), 100);
   assert.equal(computeChatDeflectionPct({ totalConversations: 10, aiHandled: -5, humanOrEscalated: 15 }), 0);
   assert.equal(computeChatDeflectionPct(undefined as unknown as { totalConversations: number; aiHandled: number; humanOrEscalated: number }), 0);
+});
+
+test('ogPreviewSrc passes safe image URLs and refuses every scheme and protocol spoof form (CODEQL-REMAINING #2)', () => {
+  // Safe inputs survive unchanged: remote http(s), relative path, raster data URL.
+  assert.equal(ogPreviewSrc('https://images.unsplash.com/photo-1441984904996-e0b6ba687e04'), 'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04');
+  assert.equal(ogPreviewSrc('https://cdn.example.com/og.png?w=1200&h=630'), 'https://cdn.example.com/og.png?w=1200&h=630');
+  assert.equal(ogPreviewSrc('/img/og-hero.webp'), '/img/og-hero.webp');
+  assert.equal(ogPreviewSrc('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
+  // Spoof forms the old raw render accepted straight into the DOM sink.
+  assert.equal(ogPreviewSrc('javascript:alert(1)'), '');
+  assert.equal(ogPreviewSrc('JaVaScRiPt:alert(1)'), '');
+  assert.equal(ogPreviewSrc('  javascript:alert(1)  '), '');
+  assert.equal(ogPreviewSrc('vbscript:msgbox(1)'), '');
+  assert.equal(ogPreviewSrc('data:text/html;base64,PHNjcmlwdD4='), '');
+  assert.equal(ogPreviewSrc('data:image/svg+xml;base64,PHN2Zy8+'), '');
+  assert.equal(ogPreviewSrc('//cdn.evil.example/x.png'), '');
+  assert.equal(ogPreviewSrc('java\nscript:alert(1)'), '');
+  assert.equal(ogPreviewSrc('java\u0000script:alert(1)'), '');
+  // Empty / non-string-ish input also yields the fallback sentinel.
+  assert.equal(ogPreviewSrc(''), '');
+  assert.equal(ogPreviewSrc('not a url at all'), '');
 });
