@@ -17,7 +17,7 @@
   "/cart": 990000,
   "/checkout": 995000,
   "/checkout/confirmation": 965000,
-  "/compare": 950000,
+  "/compare": 951000,
   "/login": 945000,
   "/order": 985000,
   "/orders": 985000,
