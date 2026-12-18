@@ -374,3 +374,76 @@ ordersRoutes.post('/quotes', leadsLimiter.middleware, async (c) => {
 
   return jsonOk(c, { quote: inserted }, 201);
 });
+
+// Buyer-accept closure for the B2B quote loop. The owner's customer surface
+// (#422) made quotes readable; `accepted` stayed unreachable without this —
+// sellers could concede a target price but the buyer had no action to take
+// on it. Only a `quoted` quote carrying a positive quoted unit price has
+// terms to accept; the guard is enforced atomically inside the UPDATE
+// (.eq('status', 'quoted')) so a state change racing the click cannot
+// overwrite a declined or already-accepted quote — the DB row decides.
+ordersRoutes.post('/quotes/:quoteId/accept', requireAuth, async (c) => {
+  const quoteId = c.req.param('quoteId');
+  if (!isValidUuid(quoteId)) {
+    throw new ApiError(400, 'INVALID_ID', 'Invalid quote ID');
+  }
+  const userId = c.get('userId')!;
+  const admin = createAdminClient(c.env);
+
+  const { data: quote, error } = await admin
+    .from('quote_requests')
+    .select('id, store_id, customer_id, quantity, quoted_unit_cents, status')
+    .eq('id', quoteId)
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  // 404 without an existence leak when the quote is not the caller's own.
+  if (!quote || quote.customer_id !== userId) {
+    throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+  }
+  if (quote.status === 'accepted') {
+    throw new ApiError(409, 'QUOTE_ALREADY_ACCEPTED', 'This quote was already accepted');
+  }
+  if (quote.status !== 'quoted' || !quote.quoted_unit_cents || quote.quoted_unit_cents <= 0) {
+    throw new ApiError(409, 'QUOTE_NOT_OPEN', 'This quote has no seller offer to accept yet');
+  }
+
+  const { data: updated, error: updateError } = await admin
+    .from('quote_requests')
+    .update({ status: 'accepted' })
+    .eq('id', quoteId)
+    .eq('customer_id', userId)
+    .eq('status', 'quoted')
+    .select('id, store_id, quantity, quoted_unit_cents, status')
+    .maybeSingle();
+  if (updateError) throw new ApiError(500, 'DB_ERROR', updateError.message);
+  if (!updated) {
+    throw new ApiError(409, 'QUOTE_NOT_OPEN', 'This quote is no longer open for acceptance');
+  }
+
+  // The seller learns about the acceptance the same way quote submissions
+  // reach them: a notification to the store owner. Fire-and-forget — the
+  // accept must not fail because the inbox write did.
+  const { data: store } = await admin
+    .from('stores')
+    .select('id, owner_id')
+    .eq('id', updated.store_id)
+    .maybeSingle();
+  if (store?.owner_id) {
+    await admin
+      .from('notifications')
+      .insert({
+        user_id: store.owner_id,
+        store_id: store.id,
+        type: 'quote_accepted',
+        title: `Buyer accepted your quote (${updated.quantity} units)`,
+        body: `Quoted at ${((Number(updated.quoted_unit_cents) || 0) / 100).toFixed(2)}/unit — review it in the seller Quotes tab.`,
+        link: `/seller?storeId=${store.id}&tab=orders`,
+      })
+      .then(
+        () => undefined,
+        () => undefined
+      );
+  }
+
+  return jsonOk(c, { quote: updated });
+});

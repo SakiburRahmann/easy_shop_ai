@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { FileText } from 'lucide-react';
-import { listMyQuotes } from '@/features/commerce/quote-api';
+import { acceptMyQuote, listMyQuotes } from '@/features/commerce/quote-api';
 import { useResource } from '@/features/commerce/hooks';
 import {
+  canAcceptQuote,
   describeQuoteRequest,
   describeQuoteResponse,
   quoteStatusLabel,
@@ -17,6 +19,28 @@ import { Badge, EmptyState, ErrorState, LoadingBlock, PageHeader } from '@/featu
 function QuotesView() {
   const { data, loading, error, reload } = useResource(listMyQuotes, []);
   const quotes = data ?? [];
+  // Accept flow: one quote in flight at a time; errors surface inline (keyed
+  // to the quote) and a stale-state 409 (the seller changed the quote between
+  // read and click) is an honest message, not a silent overwrite.
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [acceptError, setAcceptError] = useState<{ id: string; message: string } | null>(null);
+
+  const handleAccept = async (quoteId: string) => {
+    setAcceptingId(quoteId);
+    setAcceptError(null);
+    try {
+      const updated = await acceptMyQuote(quoteId);
+      if (!updated) throw new Error('The accepted quote could not be read back.');
+      await reload();
+    } catch (err) {
+      setAcceptError({
+        id: quoteId,
+        message: err instanceof Error ? err.message : 'Unable to accept the quote right now.',
+      });
+    } finally {
+      setAcceptingId(null);
+    }
+  };
 
   return (
     <>
@@ -77,6 +101,29 @@ function QuotesView() {
                 ) : null}
                 {quote.status === 'requested' ? (
                   <p className="mt-2 text-xs text-zinc-500">The seller has not responded yet.</p>
+                ) : null}
+                {quote.status === 'accepted' ? (
+                  <p className="mt-2 text-xs text-zinc-500">You accepted this quote — the seller is notified and will follow up on the order.</p>
+                ) : null}
+                {canAcceptQuote(quote) ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={acceptingId === quote.id}
+                      onClick={() => void handleAccept(quote.id)}
+                      className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {acceptingId === quote.id ? 'Accepting…' : 'Accept quote'}
+                    </button>
+                    <span className="text-xs text-zinc-500">
+                      Accepting locks the quoted price — the seller is notified and follows up on the order.
+                    </span>
+                  </div>
+                ) : null}
+                {acceptError && acceptError.id === quote.id ? (
+                  <p className="mt-2 text-xs text-rose-700" role="alert">
+                    {acceptError.message}
+                  </p>
                 ) : null}
               </li>
             );
