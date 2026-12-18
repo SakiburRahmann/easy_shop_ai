@@ -13,14 +13,18 @@
 
 import { formatDateTime, formatMoney } from './format';
 
-export type MyQuoteStatus = 'requested' | 'quoted' | 'accepted' | 'declined' | 'unknown';
+export type MyQuoteStatus = 'requested' | 'quoted' | 'accepted' | 'converted' | 'declined' | 'unknown';
+
+export type MyQuoteFulfillment = 'physical' | 'digital' | 'service';
 
 export interface MyQuoteDTO {
   id: string;
   storeName: string | null;
   storeCurrency: string | null;
+  productId: string | null;
   productTitle: string | null;
   productSlug: string | null;
+  productFulfillment: MyQuoteFulfillment;
   quantity: number;
   targetUnitPriceCents: number | null;
   quotedUnitPriceCents: number | null;
@@ -45,9 +49,20 @@ function asNumber(value: unknown): number | null {
 }
 
 function readStatus(value: unknown): MyQuoteStatus {
-  return value === 'requested' || value === 'quoted' || value === 'accepted' || value === 'declined'
+  // Wire vocabulary is the DB's: fresh requests are 'pending' (the column
+  // default), the buyer-facing word for that state is 'requested'. 'accepted'
+  // is the buyer's own action (#440) and 'converted' the order that follows
+  // it — anything else renders as unknown instead of masquerading.
+  if (value === 'pending' || value === 'requested') return 'requested';
+  return value === 'quoted' || value === 'accepted' || value === 'converted' || value === 'declined'
     ? value
     : 'unknown';
+}
+
+function readFulfillment(value: unknown): MyQuoteFulfillment {
+  // Same convention checkout applies: a missing fulfillment_type means the
+  // physical flow (address required), never an invented digital shortcut.
+  return value === 'digital' || value === 'service' ? value : 'physical';
 }
 
 /** Normalizes the GET /quotes payload; malformed rows are dropped, not guessed. */
@@ -68,8 +83,10 @@ export function normalizeMyQuotes(data: unknown): MyQuoteDTO[] {
         id,
         storeName: store ? asString(store.name) : null,
         storeCurrency: store ? asString(store.currency) : null,
+        productId: asString(row.product_id ?? row.productId),
         productTitle: product ? asString(product.title) : null,
         productSlug: product ? asString(product.slug) : null,
+        productFulfillment: readFulfillment(product?.fulfillment_type ?? product?.fulfillmentType),
         quantity: asNumber(row.quantity) ?? 1,
         targetUnitPriceCents: asNumber(row.target_price_cents ?? row.targetPriceCents),
         quotedUnitPriceCents: asNumber(row.quoted_unit_cents ?? row.quotedUnitCents),
@@ -95,6 +112,8 @@ export function quoteStatusTone(status: MyQuoteStatus): 'neutral' | 'info' | 'su
       return 'info';
     case 'accepted':
       return 'success';
+    case 'converted':
+      return 'success';
     case 'declined':
       return 'danger';
     default:
@@ -111,6 +130,8 @@ export function quoteStatusLabel(status: MyQuoteStatus): string {
       return 'Quoted';
     case 'accepted':
       return 'Accepted';
+    case 'converted':
+      return 'Converted to order';
     case 'declined':
       return 'Declined';
     default:
@@ -140,7 +161,7 @@ export function describeQuoteRequest(quote: MyQuoteDTO, currency?: string | null
  * fabricated price line.
  */
 export function describeQuoteResponse(quote: MyQuoteDTO, currency?: string | null): string | null {
-  if (quote.status !== 'quoted' && quote.status !== 'accepted') return null;
+  if (quote.status !== 'quoted' && quote.status !== 'accepted' && quote.status !== 'converted') return null;
   if (quote.quotedUnitPriceCents === null || quote.quotedUnitPriceCents <= 0) return null;
   const total = formatMoney(quote.quotedUnitPriceCents * quote.quantity, currency);
   return `${formatMoney(quote.quotedUnitPriceCents, currency)}/unit · ${total} for ${quote.quantity} unit${quote.quantity === 1 ? '' : 's'}`;
@@ -156,6 +177,22 @@ export function describeQuoteResponse(quote: MyQuoteDTO, currency?: string | nul
 export function canAcceptQuote(quote: MyQuoteDTO): boolean {
   return (
     quote.status === 'quoted' &&
+    quote.quotedUnitPriceCents !== null &&
+    quote.quotedUnitPriceCents > 0
+  );
+}
+
+/**
+ * Whether the buyer can turn this quote into an order right now. Mirrors the
+ * server rule on POST /quotes/:id/order: only an accepted quote with a
+ * positive quoted unit price AND a real product behind it becomes an order —
+ * a quote whose product was deleted has no line item to order, and no UI
+ * button should promise otherwise.
+ */
+export function canConvertQuote(quote: MyQuoteDTO): boolean {
+  return (
+    quote.status === 'accepted' &&
+    quote.productId !== null &&
     quote.quotedUnitPriceCents !== null &&
     quote.quotedUnitPriceCents > 0
   );
