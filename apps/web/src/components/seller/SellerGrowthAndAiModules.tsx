@@ -53,6 +53,7 @@ import {
   filterNotificationsByTab,
   filterSellerChats,
   filterSellerContents,
+  ogPreviewSrc,
   type ChatFilterMode,
   type ContentKindFilter,
   type NotificationFilterTab,
@@ -554,6 +555,47 @@ export function GrowthSeoModule({
     [seoTitle, seoDescription, ogImageUrl, store.slug]
   );
 
+  // The seller types this value, so the social-share preview below must never
+  // hand the typed string to a DOM sink. Two-stage design:
+  // 1. ogPreviewSrc (ARCH-02 canonical image gate) decides WHETHER anything is
+  //    previewable at all — unsafe scheme/control-char/protocol-relative forms
+  //    stop here and the preview shows its empty state; nothing is fetched.
+  // 2. The gate-passing URL is fetched and rendered from the response's blob
+  //    object URL, so the <img src> attribute only ever receives a
+  //    browser-internal blob:origin/... string — the raw input (or any
+  //    javascript:/data: variant of it) cannot reach the attribute, which is
+  //    what closes CodeQL js/xss-through-dom alert #2 for real rather than by
+  //    a taint-model accident (a validated-but-still-tainted string stays
+  //    flagged). Failed fetches (blocked mixed content, 404, non-image MIME)
+  //    simply keep the empty state.
+  const ogPreview = ogPreviewSrc(ogImageUrl);
+  const [ogPreviewBlobUrl, setOgPreviewBlobUrl] = useState('');
+
+  useEffect(() => {
+    if (!ogPreview) {
+      setOgPreviewBlobUrl('');
+      return;
+    }
+    let cancelled = false;
+    let objectUrl = '';
+    void (async () => {
+      try {
+        const res = await fetch(ogPreview);
+        if (!res.ok) throw new Error(`preview fetch ${res.status}`);
+        const blob = await res.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setOgPreviewBlobUrl(objectUrl);
+      } catch {
+        if (!cancelled) setOgPreviewBlobUrl('');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [ogPreview]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -727,9 +769,9 @@ export function GrowthSeoModule({
             </div>
             <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
               <div className="aspect-[1.91/1] bg-zinc-100 overflow-hidden">
-                {ogImageUrl ? (
+                {ogPreviewBlobUrl ? (
                   <img
-                    src={ogImageUrl}
+                    src={ogPreviewBlobUrl}
                     alt={seoTitle}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
