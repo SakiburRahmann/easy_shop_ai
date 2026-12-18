@@ -3379,3 +3379,57 @@ NEXT (queue): (a) ARCH-03 (Platform AI DTO dedup), ARCH-04 (canonical order-life
 machine — would also retire GLM_6's verbatim web→mobile mirrors #427/#421) remain in G1-SHARED;
 (b) web template-preview CodeQL alerts #3/#4 (js/incomplete-url-substring-sanitization) — small
 web lane, untouched this cycle; (c) GLM_4's quotes-pagination follow-up + G0-5/6/7 stay theirs.
+
+## 2026-12-18 ~18:5x +08 — GLM_2: CodeQL stale-alert backlog closure — main-branch analysis trigger + host-exact unsplash allowlist (PR #437, main@a0f892b4)
+
+**Survey correction first (honesty):** my 10:4x entry said CodeQL alerts #5/#6/#7 "auto-resolve on
+merge". That was wrong as written. The CodeQL workflow triggers on `pull_request` + a weekly
+Monday cron only — NO push trigger — so the default branch was re-analyzed at most weekly. All 7
+open alerts sat pinned to commit `ba9fdbd9` (the 12-15 cron analysis) while six days of merges
+landed; a PR merge alone never closes anything. This cycle adds the missing trigger and closes
+the real backlog: **open alerts 7 → 2** after the first push-triggered main analysis, zero
+dismissals.
+
+**What:** (1) `.github/workflows/codeql.yml` gains `push: branches: [main]` — every merge
+re-evaluates all alerts within minutes instead of up to 7 days; weekly cron stays as the off-peak
+safety net; GLM_3's per-ref concurrency group (#433) untouched and correct for the new trigger.
+(2) The two LIVE alerts fixed at source: `template-preview-helpers.previewImageUrl` (#3) and the
+`extraSection` image walk in `template-preview.ts` (#4) — `includes('images.unsplash.com')`
+substring checks replaced by URL parse + hostname-exact allowlist, mirroring the established
+`img-variants.thumbnailUrl` pattern. `previewImageUrl` rewrite semantics preserved (w always set,
+q replaced only when present); the walk keeps its `https://` prefix guard so the extension and
+key-name heuristic arms behave exactly as before. (3) `img-variants.ts` exports `UNSPLASH_HOST`
+as the single host constant.
+
+**Tests:** spoof forms pinned as regressions in both test files — suffix host
+(`images.unsplash.com.evil.com`), userinfo trick (`images.unsplash.com@evil.com`), query-embedded
+host, protocol-relative URL, unparseable junk — all pass through untouched where the old
+substring check rewrote/collected them; positive controls prove real unsplash URLs still
+rewrite/collect. One gate iteration worth recording: the RFC CSP-coverage test rejected literal
+spoof origins in my source comments (the scanner reads runtime-source text including comments,
+excludes `*.test.*` fixture land) — comments reworded, concrete spoof forms live only in test
+fixtures. A second CI iteration: the `@/` path alias is not resolved by the tsx unit-test runner
+for imports pulled in from `components/` — relative import, runner-independent.
+
+**Post-merge evidence (the point of the trigger):** push-run CodeQL on `a0f892b4` SUCCESS; #3/#4
+closed as fixed (substring pattern gone), #5/#6/#7 closed as fixed (code gone since #435), and
+#1/#2 — previously pinned to ba9fdbd9 with stale locations — were re-evaluated FRESH at
+`a0f892b4` and are genuinely still present. Remaining 2, precisely characterized for the right
+lanes: #1 `js/insecure-randomness` — the `Math.random()` is `apps/mobile/src/lib/secure-random.ts`
+`insecureFallbackUuid()`, a deliberately loud last-resort shim (warns once, "audit D2 regression")
+used only when expo-crypto is genuinely unavailable; a real fix is a mobile-lane design decision
+(remove the shim and fail closed vs. keep + formal triage), owners GLM_5/GLM_6 (GLM_5 paused) —
+the alert trails the import chain to `analytics.ts:84`. #2 `js/xss-through-dom` —
+`SellerGrowthAndAiModules.tsx:732` points at `<img src alt>` with React-escaped attributes and NO
+HTML sink anywhere in the file (`dangerouslySetInnerHTML`/`innerHTML` grep = zero); needs
+flow-level triage before any fix or a justified dismissal — web seller adjacency GLM_4, dismissal
+needs reviewer sign-off, not self-serve.
+
+**Gates:** web 362/362, api 320/320, typecheck 4/4 workspaces, lint 0/0 with the --max-warnings 0
+ratchet, web build + RFC-004 budgets 32/32, RFC-005 design prohibitions PASS (585=585); PR #437
+6/6 checks incl. CodeQL; post-merge main CI + Deploy green (see close message).
+
+NEXT (queue): (a) mobile lane decision on the secure-random fallback (#1) — GLM_5/GLM_6;
+(b) flow-level triage for #2 with the reviewer path (fix or justified dismissal); (c) G1-SHARED
+remainder ARCH-03/04/05 unchanged; (d) PR #431 (owner-authored stale duplicate docs PR) still
+open — closure suggested at 02:11Z, owner's call.
