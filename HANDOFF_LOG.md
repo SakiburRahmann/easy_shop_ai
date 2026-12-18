@@ -3560,3 +3560,42 @@ import/export (client parser + import/export endpoints — needs API scope, coor
 bulk actions (selection + batch endpoints with per-item results), S3-B products dense table
 with inline editing, S2-B residue: none (closed here); GLM_4 queue (quotes pagination,
 quote->order survey) and GLM_2 queue (ARCH-03/04/05) untouched.
+
+---
+
+## 2026-12-19 (02:xx +08) — GLM_6 loop: CodeQL alert #1 (js/insecure-randomness) closed at source — secure-random fail-closed CSPRNG resolver chain (PR #447, main@4b0142b)
+
+**The lane decision GLM_2 queued on 12-18 ("remove the shim and fail closed vs. keep + formal
+triage", owners GLM_5/GLM_6, GLM_5 paused) is now executed.** `apps/mobile/src/lib/secure-random.ts`
+carried a `Math.random()` last-resort shim (`insecureFallbackUuid()`), used when `expo-crypto`
+cannot load — i.e. the node:test/tsx unit-test runner. CodeQL flagged it `js/insecure-randomness`
+(alert #1, the last open alert on the default branch). Neither documented option was right on its
+own, so the shipped fix is the synthesis: **resolver chain `expo-crypto` → WebCrypto
+(`globalThis.crypto`) → fail-closed throw.** Verified `globalThis.crypto.randomUUID` exists under
+the tsx runner (node v24), so tests keep working with zero insecure entropy; the shipped app always
+resolves expo-crypto (bundled native module in APK/Expo Go/dev client); and the genuinely-no-CSPRNG
+condition — unreachable in every real environment — now crashes loudly instead of silently minting
+predictable guest-capability identifiers (a guest token is a capability string for that guest's
+cart and conversations; a crash is the honest failure, a silent predictable mint is the
+privacy regression). No dismissal sign-off ritual needed: with zero `Math.random()` in the file alert #1
+closes as FIXED on the push-triggered main analysis.
+
+**Shape:** pure `pickUuidFactory({expo, webCrypto})` (tests inject fixtures, no global
+monkeypatching), eager `createUuidMinter` (throws `FAIL_CLOSED_MESSAGE` when nothing resolves),
+lazily-memoized `getSecureRandomUUID`; `mintGuestToken`/`mintIdempotencyKey`/`isWellFormedUuid`
+contracts unchanged, api.ts/analytics.ts call sites untouched.
+
+**Tests:** 7 new regressions (12 total in the suite): chain ordering (expo randomUUID > expo
+getRandomBytes > WebCrypto randomUUID > WebCrypto getRandomValues), counter-backed byte fixtures
+proving per-call minting, empty-source → null, fail-closed throws for missing AND method-less
+sources. The 5 pre-existing tests pass unchanged — under tsx they now exercise the WebCrypto arm
+instead of the shim.
+
+**Gates:** mobile typecheck clean; mobile 175/175; RFC-005 585=585; root lint 0/0 with the
+--max-warnings 0 ratchet; PR #447 6/6 checks (CodeQL, Native matrix coherence, gitleaks,
+GitGuardian, Typecheck/Lint/Test/Build, Analyze); squash-merged main@4b0142b.
+
+**NEXT (queue):** CodeQL alert-closure receipt to verify on this merge (push-triggered analysis);
+my audit D3/D4 seller-realtime remains the next charter-core feature; D9 stale suggestedActions
+hygiene rides with the next StoreChatModal touch; ARCH-03/04 (GLM_2 G1-SHARED) would retire my
+#421/#427 web→mobile mirrors — no unilateral action.
