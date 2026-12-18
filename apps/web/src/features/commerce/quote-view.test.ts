@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  canAcceptQuote,
   describeQuoteRequest,
   describeQuoteResponse,
   normalizeMyQuotes,
@@ -113,4 +114,24 @@ test('quoteSubmittedAt renders the stable UTC display form and tolerates blanks'
   assert.equal(quoteSubmittedAt(q), 'Dec 17, 2026, 9:30 AM');
   const blank = normalizeMyQuotes([rowFixture({ created_at: '' })])[0]!;
   assert.equal(quoteSubmittedAt(blank), null);
+});
+
+test('canAcceptQuote allows exactly the priced quoted state', () => {
+  // The only state with terms to accept: seller priced it, buyer has not acted.
+  const open = normalizeMyQuotes([rowFixture({ status: 'quoted', quoted_unit_cents: 900 })])[0]!;
+  assert.equal(canAcceptQuote(open), true);
+  // A prose-only response has no terms to accept.
+  const proseOnly = normalizeMyQuotes([rowFixture({ status: 'quoted' })])[0]!;
+  assert.equal(canAcceptQuote(proseOnly), false);
+  // Zero/negative prices are never acceptable terms.
+  const zero = normalizeMyQuotes([rowFixture({ status: 'quoted', quoted_unit_cents: 0 })])[0]!;
+  assert.equal(canAcceptQuote(zero), false);
+  // Closed and pending states are not actionable.
+  assert.equal(canAcceptQuote(normalizeMyQuotes([rowFixture({ status: 'accepted', quoted_unit_cents: 900 })])[0]!), false);
+  assert.equal(canAcceptQuote(normalizeMyQuotes([rowFixture({ status: 'declined', quoted_unit_cents: 900 })])[0]!), false);
+  assert.equal(canAcceptQuote(normalizeMyQuotes([rowFixture()])[0]!), false);
+  // Unknown status never renders an accept action.
+  const unknown = normalizeMyQuotes([{ ...rowFixture(), status: 'weird' }])[0]!;
+  assert.equal(unknown.status, 'unknown');
+  assert.equal(canAcceptQuote(unknown), false);
 });

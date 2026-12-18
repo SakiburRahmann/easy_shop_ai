@@ -146,6 +146,21 @@ export function describeQuoteResponse(quote: MyQuoteDTO, currency?: string | nul
   return `${formatMoney(quote.quotedUnitPriceCents, currency)}/unit · ${total} for ${quote.quantity} unit${quote.quantity === 1 ? '' : 's'}`;
 }
 
+/**
+ * Whether the buyer can act on this quote right now. Only a quote the
+ * seller has priced (`quoted` with a positive quoted unit price) carries
+ * terms to accept — an accept button on a prose-only response, a not-yet-
+ * answered request, or a closed status would be a fake action. The same
+ * rule is enforced server-side by POST /quotes/:id/accept.
+ */
+export function canAcceptQuote(quote: MyQuoteDTO): boolean {
+  return (
+    quote.status === 'quoted' &&
+    quote.quotedUnitPriceCents !== null &&
+    quote.quotedUnitPriceCents > 0
+  );
+}
+
 /** Relative-free, timezone-stable submitted timestamp for the card meta line. */
 export function quoteSubmittedAt(quote: MyQuoteDTO): string | null {
   return quote.createdAt ? formatDateTime(quote.createdAt) : null;
