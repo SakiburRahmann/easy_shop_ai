@@ -79,6 +79,7 @@ import {
   type StoreCustomerDTO,
 } from '@/lib/studio-api';
 import { ProductDataExchange } from '@/components/seller/ProductDataExchange';
+import { ProductsTable } from '@/components/seller/ProductsTable';
 import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
 import { getOrderDetail } from '@/features/commerce/api';
 import { formatDateTime } from '@/features/commerce/format';
@@ -1353,6 +1354,30 @@ export function ProductsModule({
     }
   };
 
+  // S3-B inline editing: one single-field partial patch per commit (price or
+  // stock) through the same updateProduct endpoint the full form uses — the
+  // schema is partial-safe so variants are never touched. Demo mode patches
+  // local state only, mirroring handleSaveProduct. Returns success so the
+  // table cell can keep the previous value and say so honestly on failure.
+  const handleInlinePatch = async (
+    productId: string,
+    patch: { priceCents?: number; stockQty?: number },
+  ): Promise<boolean> => {
+    const exists = products.some((p) => p.id === productId);
+    if (!exists) return false;
+    if (demoMode) {
+      onProductsChange(products.map((p) => (p.id === productId ? { ...p, ...patch } : p)));
+      return true;
+    }
+    try {
+      const updated = await sellerApi.updateProduct(store.id, productId, patch);
+      onProductsChange(products.map((p) => (p.id === productId ? updated : p)));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const handleCreateCollection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!colTitle.trim()) return;
@@ -2135,7 +2160,25 @@ export function ProductsModule({
           ) : filteredProducts.length === 0 ? (
             <EmptyBox text="No products match your search or filters." />
           ) : (
-            filteredProducts.map((prod) => (
+            <>
+            {/* S3-B: dense sortable table with inline price/stock editing on
+                md+ screens; the card list stays for phones below it. */}
+            <ProductsTable
+              store={store}
+              products={filteredProducts}
+              selectedProductIds={selectedProductIds}
+              onToggleSelected={toggleProductSelected}
+              allVisibleSelected={allVisibleSelected}
+              someVisibleSelected={someVisibleSelected}
+              onToggleSelectAll={toggleSelectAllVisible}
+              onPatchProduct={handleInlinePatch}
+              onEditProduct={openEditForm}
+              onArchiveProduct={(prod) => void handleDeleteProduct(prod.id)}
+              onRestoreProduct={(prod) => void handleRestoreProduct(prod.id)}
+              onPurgeProduct={(prod) => void handlePurgeProduct(prod.id, prod.title)}
+            />
+            <div className="grid gap-3 md:hidden">
+            {filteredProducts.map((prod) => (
               <div
                 key={prod.id}
                 className="card-lift flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white p-4"
@@ -2248,6 +2291,9 @@ export function ProductsModule({
                 </div>
               </div>
             ))
+            }
+            </div>
+            </>
           )}
           {productsLoadMore ? <LoadMoreButton handle={productsLoadMore} label="products" /> : null}
           </div>
