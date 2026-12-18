@@ -5,6 +5,7 @@ import { ArrowRight, Check, Eye, Loader2, X } from 'lucide-react';
 import { BUSINESS_TAXONOMY, type StoreDTO } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
 import { anyFieldDirty, guardUnsavedNavigation } from '@/lib/unsaved-guard';
+import { friendlyStoreCreateError, wizardCurrencyOptions } from '@/lib/store-wizard-helpers';
 import { getTemplatesForCategory, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 import { TemplatePreviewModal } from '@/components/editor/TemplatePreviewModal';
 import { TemplatePreviewCard } from '@/components/templates/TemplatePreview';
@@ -49,6 +50,17 @@ export function CreateStoreWizard({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // S2-B resume anchor: the API's createStore persists the store AND a
+  // default-AST website, so if saveWebsite fails the store exists and a naive
+  // retry re-calls createStore, which answers 409 SLUG_TAKEN and strands the
+  // seller. Remember the created store for this wizard session; the next
+  // Finish click retries saveWebsite only. Reset on reopen so a stale anchor
+  // can never be applied to a different store the seller starts typing.
+  const createdStoreRef = useRef<{ store: StoreDTO; templateId: string } | null>(null);
+  useEffect(() => {
+    if (isOpen) createdStoreRef.current = null;
+  }, [isOpen]);
 
   // Unsaved-changes protection (audit S2-C): the wizard collects name, slug,
   // tagline, description, currency and category before anything exists on the
@@ -163,23 +175,32 @@ export function CreateStoreWizard({
         return;
       }
 
-      const res = await sellerApi.createStore({
-        name: cleanName,
-        slug: cleanSlug,
-        tagline: tagline.trim(),
-        description: description.trim(),
-        categoryId,
-        subcategoryId,
-        templateId: chosenTpl.id,
-        currency,
-        coverUrl: chosenTpl.previewImageUrl,
-      });
+      let store = createdStoreRef.current?.store ?? null;
+      if (!store) {
+        const res = await sellerApi.createStore({
+          name: cleanName,
+          slug: cleanSlug,
+          tagline: tagline.trim(),
+          description: description.trim(),
+          categoryId,
+          subcategoryId,
+          templateId: chosenTpl.id,
+          currency,
+          coverUrl: chosenTpl.previewImageUrl,
+        });
+        store = res.store;
+        createdStoreRef.current = { store, templateId: chosenTpl.id };
+      }
 
-      await sellerApi.saveWebsite(res.store.id, {
+      // Applies the CURRENT wizard choice (template may have changed between
+      // attempts; the seller's latest intent wins). On success the anchor is
+      // cleared; on failure it stays so the next Finish click resumes.
+      await sellerApi.saveWebsite(store.id, {
         templateId: chosenTpl.id,
         draftAst: initialAst,
         publish: true,
       });
+      createdStoreRef.current = null;
 
       setStep(1);
       setName('');
@@ -187,10 +208,18 @@ export function CreateStoreWizard({
       setSlugTouched(false);
       setTagline('');
       setDescription('');
-      onCreated(res.store, chosenTpl.id);
+      onCreated(store, chosenTpl.id);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create store');
+      const msg = err instanceof Error ? err.message : 'Could not create store';
+      const base = friendlyStoreCreateError(msg, cleanSlug);
+      if (createdStoreRef.current) {
+        setError(
+          `${base} Your store "${createdStoreRef.current.store.name}" was created — click "Create Store & Publish" again to finish template setup.`,
+        );
+      } else {
+        setError(base);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -279,9 +308,9 @@ export function CreateStoreWizard({
                   onChange={(e) => setCurrency(e.target.value)}
                   className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none"
                 >
-                  <option value="USD">USD ($)</option>
-                  <option value="EUR">EUR (€)</option>
-                  <option value="GBP">GBP (£)</option>
+                  {wizardCurrencyOptions().map((opt) => (
+                    <option key={opt.code} value={opt.code}>{opt.label}</option>
+                  ))}
                 </select>
               </label>
 
