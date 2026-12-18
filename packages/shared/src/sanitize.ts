@@ -21,30 +21,44 @@
 import { isSafeHttpOrRelativeUrl, isSafeImageUrl, PageBuilderASTSchema, type PageBuilderAST } from './ast.js';
 
 /**
- * Strips script blocks and any remaining HTML-ish tags from untrusted text.
+ * Strips HTML-ish markup from untrusted text by linear scan.
  *
- * Hardens the historical one-pass version against the two weaknesses CodeQL
- * flags (js/incomplete-multi-character-sanitization, js/bad-tag-filter):
- *   1. single-pass removal can RECOMBINE hybrid fragments
- *      (`<scr<script></script>ipt>` -> `<script>`) — removal iterates until
- *      the text is stable, so fragments cannot reassemble into live markup;
- *   2. the strict `</script>` end tag missed whitespace variants
- *      (`</script >`) — end tags are whitespace-tolerant;
- *   3. an unterminated trailing tag-like chunk (no closing `>`) could
- *      survive the loop — any residual `<` is removed afterwards, so the
- *      output structurally cannot contain an opening tag.
+ * Replaces the historical regex-replace chain (CodeQL:
+ * js/incomplete-multi-character-sanitization, js/bad-tag-filter) with a
+ * scanner that is safe BY CONSTRUCTION:
+ *   - every `<` either opens a dropped span (through its matching `>`,
+ *     however malformed the "tag" — `</script\t bar>`, `<script >`, junk)
+ *     or is removed as a bare bracket; the output contains no `<` at all,
+ *     so no tag-like construct — complete, hybrid, or unterminated — can
+ *     survive or recombine;
+ *   - no regexes involved, so there is no filter pattern to bypass;
+ *   - O(n), no recombination passes needed.
+ *
+ * Text between tags is kept (innerText semantics): `<b>Bold</b>` -> `Bold`.
+ * Content of a `<script>` block survives as inert text — harmless wherever
+ * sanitized AST text is consumed (React-escaped render, <untrusted_data>
+ * prompt wrapping).
  */
 export function sanitizeText(value: unknown, maxLen = 4000): string {
   if (typeof value !== 'string') return '';
-  let out = value;
-  let prev: string | null = null;
-  while (out !== prev) {
-    prev = out;
-    out = out
-      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
-      .replace(/<[^>]*>/g, '');
+  let out = '';
+  let i = 0;
+  const n = value.length;
+  while (i < n) {
+    const lt = value.indexOf('<', i);
+    if (lt === -1) {
+      out += value.slice(i);
+      break;
+    }
+    out += value.slice(i, lt);
+    const gt = value.indexOf('>', lt + 1);
+    if (gt === -1) {
+      // Unterminated tail after a bare '<': drop the bracket, keep the rest.
+      out += value.slice(lt + 1);
+      break;
+    }
+    i = gt + 1;
   }
-  out = out.replace(/</g, '');
   return out.trim().slice(0, maxLen);
 }
 

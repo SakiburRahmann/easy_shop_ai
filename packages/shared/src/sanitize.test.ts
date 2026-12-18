@@ -51,8 +51,10 @@ test('sanitizeImageUrl allows raster data URLs and relative paths, rejects SVG a
   assert.equal(sanitizeImageUrl(''), undefined);
 });
 
-test('sanitizeText strips script and inline tags, clamps to maxLen', () => {
-  assert.equal(sanitizeText('<script>alert(1)</script>Crafted'), 'Crafted');
+test('sanitizeText strips tags (innerText semantics), clamps to maxLen', () => {
+  // Markup removed; block content survives as INERT text (no tag can exist
+  // in the output because no '<' does).
+  assert.equal(sanitizeText('<script>alert(1)</script>Crafted'), 'alert(1)Crafted');
   assert.equal(sanitizeText('<b>Bold</b> Nova'), 'Bold Nova');
   assert.equal(sanitizeText('A'.repeat(50), 10), 'A'.repeat(10));
   assert.equal(sanitizeText(123), '');
@@ -69,10 +71,11 @@ test('sanitizeText is recombination-proof: hybrid fragments cannot reassemble in
   assert.equal(sanitizeText('a < b'), 'a  b');
 });
 
-test('sanitizeText tolerates whitespace in script end tags and unterminated tails', () => {
-  // </script > (whitespace variant) — whole block removed, not just the tags.
-  assert.equal(sanitizeText('<script >x</script >y'), 'y');
-  // Unterminated script chunk (no closing '>') cannot survive either.
+test('sanitizeText drops malformed tag spans and unterminated tails safely', () => {
+  // Whitespace/junk inside the "tag" — dropped to the first '>', no regex bypass.
+  assert.equal(sanitizeText('<script >x</script >y'), 'xy');
+  assert.equal(sanitizeText('</script\t\n bar>tail'), 'tail');
+  // Unterminated script chunk (no closing '>'): bracket dropped, tail kept inert.
   const clean = sanitizeText('a <script alert(1)');
   assert.equal(clean.includes('<'), false);
   assert.equal(clean.includes('script'), true); // inert text residue only
