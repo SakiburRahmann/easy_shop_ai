@@ -62,3 +62,27 @@ test('previewImageUrl downscales Unsplash variants and leaves other hosts untouc
   assert.equal(previewImageUrl('https://images.unsplash.com/photo-1', 640), 'https://images.unsplash.com/photo-1?w=640');
   assert.equal(previewImageUrl(undefined, 640), '');
 });
+
+test('previewImageUrl is host-exact: spoof URLs pass through untouched (CodeQL #3 regression)', () => {
+  // Every form below used to pass the substring check and get rewritten.
+  const spoofs = [
+    'https://evil.com/?u=https://images.unsplash.com/photo-1?w=1400', // host embedded in query
+    'https://images.unsplash.com.evil.com/photo-1?w=1400', // attacker-controlled suffix host
+    'https://images.unsplash.com@evil.com/x', // userinfo trick — real host is evil.com
+    '//images.unsplash.com/photo-1', // protocol-relative, unparseable without a base
+    'not a url', // unparseable
+  ];
+  for (const bad of spoofs) {
+    assert.equal(previewImageUrl(bad, 640), bad, `must pass through untouched: ${bad}`);
+  }
+  // q is replaced only when already present, never appended; missing w is added
+  assert.equal(
+    previewImageUrl('https://images.unsplash.com/photo-1?w=1400', 640),
+    'https://images.unsplash.com/photo-1?w=640',
+  );
+  // hostname-exact parity with img-variants.thumbnailUrl: same host over http still rewrites
+  assert.equal(
+    previewImageUrl('http://images.unsplash.com/photo-1?w=1400&q=80', 640),
+    'http://images.unsplash.com/photo-1?w=640&q=60',
+  );
+});

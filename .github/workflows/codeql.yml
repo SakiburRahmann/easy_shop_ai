@@ -3,11 +3,22 @@ name: CodeQL
 # RFC 002 (docs/rfcs/002-ci-verification-expansion.md): taint-flow analysis the
 # gitleaks/Dependabot gates do not cover. Free on public repos.
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:
     - cron: "17 4 * * 1" # weekly, off-peak
   workflow_dispatch:
+# Why the push trigger exists (12-18): with only pull_request + the weekly
+# cron, the default branch was re-analyzed at most once a week, so alert
+# states lagged merges by up to 7 days. Observed: all 7 open alerts stayed
+# pinned to the 12-15 analysis commit (ba9fdbd9) while six days of merges
+# landed — the #435 sanitizer rewrite could not close its three alerts
+# (#5/#6/#7) because no main-branch analysis ever ran on the fix, and two
+# more alerts (#1/#2) kept flagging code that no longer exists on main.
+# A push-triggered analysis re-evaluates every alert within minutes of each
+# merge; the weekly cron stays as the off-peak safety net.
 
 permissions:
   contents: read
