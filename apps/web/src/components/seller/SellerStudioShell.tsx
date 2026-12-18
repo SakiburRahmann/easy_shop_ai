@@ -48,6 +48,7 @@ import {
   mergeUniqueById,
   sellerApi,
   type LoadMoreHandle,
+  type QuoteRequestDTO,
 } from '@/lib/studio-api';
 import { CreateStoreWizard } from './CreateStoreWizard';
 import { SellerOverviewPanel } from './SellerOverviewPanel';
@@ -190,16 +191,17 @@ export function SellerStudioShell({
   const [pageCursors, setPageCursors] = useState<{
     products: string | null;
     orders: string | null;
+    quotes: string | null;
     abandoned: string | null;
     customers: string | null;
     leads: string | null;
-  }>({ products: null, orders: null, abandoned: null, customers: null, leads: null });
+  }>({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null });
   // Raw abandoned-cart rows are accumulated here (not in the bundle) so a cart
   // whose items span a page boundary still groups into a single card.
   // RFC-001 gate: only the setter is used — accumulation happens inside the updater.
   const [, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState<
-    'products' | 'orders' | 'abandoned' | 'customers' | 'leads' | null
+    'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | null
   >(null);
   // Unsaved-changes protection (audit S2-C/S2-E): the Products module reports
   // whether its form has drifted from its opening baseline; the shell uses
@@ -235,7 +237,7 @@ export function SellerStudioShell({
       if (demoMode && !user) {
         setBundle(buildDemoSellerBundle(storeId));
         setAbandonedRawRows([]);
-        setPageCursors({ products: null, orders: null, abandoned: null, customers: null, leads: null });
+        setPageCursors({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null });
         return;
       }
       setLoadingStudio(true);
@@ -249,7 +251,7 @@ export function SellerStudioShell({
           sellerApi.listCollections(storeId),
           sellerApi.listOrdersPage(storeId),
           sellerApi.listReturns(storeId),
-          sellerApi.listQuotes(storeId),
+          sellerApi.listQuotesPage(storeId),
           sellerApi.listAbandonedCartsPage(storeId),
           sellerApi.getCustomersAndLeadsPage(storeId),
           sellerApi.listChats(storeId),
@@ -299,7 +301,8 @@ export function SellerStudioShell({
         const ordersPage = take(4, 'Orders', { items: [] as OrderDTO[] | never[], nextCursor: null as string | null });
         const orders = ordersPage.items;
         const returns = take(5, 'Returns', []);
-        const quotes = take(6, 'Quotes', []);
+        const quotesPage = take(6, 'Quotes', { items: [] as QuoteRequestDTO[] | never[], nextCursor: null as string | null });
+        const quotes = quotesPage.items;
         const abandonedPage = take(7, 'Abandoned Carts', { items: [] as Array<Record<string, unknown> & { id: string }>, nextCursor: null as string | null });
         const abandonedCarts = groupAbandonedCartRows(abandonedPage.items as Parameters<typeof groupAbandonedCartRows>[0]);
         const custLeadsPage = take(8, 'Customers & Leads', {
@@ -387,6 +390,7 @@ export function SellerStudioShell({
           setPageCursors({
             products: productsPage.nextCursor,
             orders: ordersPage.nextCursor,
+            quotes: quotesPage.nextCursor,
             abandoned: abandonedPage.nextCursor,
             customers: custLeadsPage.customers.nextCursor,
             leads: custLeadsPage.leads.nextCursor,
@@ -403,7 +407,7 @@ export function SellerStudioShell({
 
   /** Fetch the next page of a paginated dashboard feed and append it. */
   const loadMoreFeed = useCallback(
-    async (kind: 'products' | 'orders' | 'abandoned' | 'customers' | 'leads') => {
+    async (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads') => {
       if (!activeStoreId || (demoMode && !user)) return;
       const cursor = pageCursors[kind];
       if (!cursor || loadingMoreKey) return;
@@ -422,6 +426,12 @@ export function SellerStudioShell({
             prev ? { ...prev, orders: mergeUniqueById(prev.orders, page.items) } : prev,
           );
           setPageCursors((prev) => ({ ...prev, orders: page.nextCursor }));
+        } else if (kind === 'quotes') {
+          const page = await sellerApi.listQuotesPage(storeId, cursor);
+          setBundle((prev) =>
+            prev ? { ...prev, quotes: mergeUniqueById(prev.quotes, page.items) } : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, quotes: page.nextCursor }));
         } else if (kind === 'abandoned') {
           const page = await sellerApi.listAbandonedCartsPage(storeId, cursor);
           setAbandonedRawRows((prev) => {
@@ -462,7 +472,7 @@ export function SellerStudioShell({
   );
 
   const makeLoadMoreHandle = useCallback(
-    (kind: 'products' | 'orders' | 'abandoned' | 'customers' | 'leads'): LoadMoreHandle => ({
+    (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads'): LoadMoreHandle => ({
       available: pageCursors[kind] !== null,
       loading: loadingMoreKey === kind,
       onLoadMore: () => void loadMoreFeed(kind),
@@ -1189,6 +1199,7 @@ export function SellerStudioShell({
                       onReturnsChange={(returns) => setBundle((prev) => (prev ? { ...prev, returns } : prev))}
                       onQuotesChange={(quotes) => setBundle((prev) => (prev ? { ...prev, quotes } : prev))}
                       ordersLoadMore={makeLoadMoreHandle('orders')}
+                      quotesLoadMore={makeLoadMoreHandle('quotes')}
                       abandonedLoadMore={makeLoadMoreHandle('abandoned')}
                     />
                   ) : null}

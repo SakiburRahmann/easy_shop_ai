@@ -858,8 +858,17 @@ export const sellerApi = {
   },
 
   async listQuotes(storeId: string): Promise<QuoteRequestDTO[]> {
-    const { data } = await apiGet<AnyRecord[]>(`/seller/stores/${storeId}/quotes`);
-    return (data ?? []).map(mapQuoteRow);
+    const page = await this.listQuotesPage(storeId);
+    return page.items;
+  },
+
+  /** First page (or `cursor` continuation) of the paginated seller quotes
+   * list — same keyset envelope as products/orders/abandoned-carts. */
+  async listQuotesPage(storeId: string, cursor?: string): Promise<SellerPage<QuoteRequestDTO>> {
+    const { data, meta } = await apiGet<AnyRecord[], SellerListPageMeta>(
+      withQuery(`/seller/stores/${storeId}/quotes`, cursor ? { cursor } : undefined)
+    );
+    return { items: (data ?? []).map(mapQuoteRow), nextCursor: meta?.nextCursor ?? null };
   },
 
   async respondQuote(
