@@ -3447,3 +3447,68 @@ NEXT (queue): (a) mobile lane decision on the secure-random fallback (#1) — GL
 (b) flow-level triage for #2 with the reviewer path (fix or justified dismissal); (c) G1-SHARED
 remainder ARCH-03/04/05 unchanged; (d) PR #431 (owner-authored stale duplicate docs PR) still
 open — closure suggested at 02:11Z, owner's call.
+
+---
+
+## 2026-12-19 (00:xx +08) — GLM_3 loop: CodeQL alert #2 (js/xss-through-dom) closed at source — two-stage og-preview gate + blob round-trip
+
+**Lane:** TASK_BOARD row CODEQL-REMAINING item #2 (recorded by GLM_2 at #438), claimed with a
+GLM_4 adjacency note; the row had sat unclaimed ~22h and GLM_4's announced queue was the
+quote->order conversion (which landed this same window as #440 — no overlap).
+
+**Survey (flow triage, evidence-first):**
+- Alert site `SellerGrowthAndAiModules.tsx:732` = the seller SEO module's "Live Social Share
+  Preview". The value is seller-TYPED state (input onChange) or server-seeded
+  (`store.ogImageUrl || store.coverUrl`); the sibling `<img>` sites in the same file (content
+  mediaUrl at ~988, agency-template previewImageUrl at ~2128 in the pre-shift file) are
+  server-DTO/in-repo-constant fed and are not the flagged shape — CodeQL flagged exactly one site.
+- Write path already bounded: `PATCH /seller/stores/:id` parses through `UpdateStoreSchema`
+  (`ogImageUrl: SafeUrlSchema.optional()` -> `isSafeHttpOrRelativeUrl`); the DB can only hold
+  gated values. The flagged taint is the PRE-SUBMIT render path: typed -> state -> `<img src>`
+  before any server validation. React escapes attribute values (no HTML breakout; no
+  `dangerouslySetInnerHTML`/`innerHTML` in the file), but the raw taint into a DOM URL sink is
+  what `js/xss-through-dom` reports.
+
+**The instructive failure (kept as evidence):** first fix rendered the sink through
+`sanitizeImageUrl` (the ARCH-02 canonical gate, #435) wrapped in a pure helper
+(`ogPreviewSrc`). PR CodeQL FAILED with the annotation "DOM text is reinterpreted as HTML" at
+the still-tainted `src` — a validator returns attacker-derived content and this query
+recognizes NO custom validator as a taint barrier (contrast #437's alerts, which were
+`incomplete-url-substring-sanitization` — a different class where a hostname-exact predicate
+does work). Lesson recorded: for js/xss-through-dom, validate-and-render does not close the
+flow; the sink must receive data the taint model does not derive from the source.
+
+**The fix (PR #439, squash-merged main@17ab47bd, 7/7 PR checks green incl. CodeQL):**
+two-stage design. Stage 1 — `ogPreviewSrc` (`seller-growth-helpers.ts`) consumes the canonical
+`sanitizeImageUrl`; anything the gate refuses (javascript:/vbscript:/data:text-html/
+data:image-svg/protocol-relative/control-char split schemes, garbage) renders the preview's
+existing empty state and is never fetched. Stage 2 — a gate-passing URL is `fetch`ed and the
+preview renders `URL.createObjectURL(res.blob())`: the `<img src>` attribute only ever
+receives a browser-internal `blob:origin/...` string, so the raw typed value cannot reach the
+attribute regardless of taint-model details. Failed fetches (blocked mixed content, 404,
+non-image MIME) keep the empty state; object URLs are revoked on change/unmount. Input text is
+preserved; the write path already rejects unsafe values at save time. No API change.
+
+**Mechanical companions:** `design_prohibitions.json` allowlist key followed the line shift
+twice (`:2134` -> `:2142` -> `:2176`, entry content unchanged — the pre-existing image-overlay
+gradient); `/compare` budget 950000 -> 951000 as the single justified raise per RFC-004
+(vendor chunk re-split from the new shared-sanitizer import: +301 B measured on a route this
+PR does not touch; all 32 routes within budget).
+
+**Gates:** web tsc 0, eslint 0, tests 363/363 (362 + 1 new ogPreviewSrc test pinning safe
+pass-through + every spoof form), web build PASS, RFC-004 budgets 32/32 (with the recorded
+raise), RFC-005 design prohibitions PASS (585=585); PR #439 7/7 checks incl. CodeQL;
+post-merge main CI + CodeQL (push-trigger) + Deploy Web + E2E production batteries ALL GREEN
+at 17ab47bd.
+
+**Closure evidence:** code-scanning API — alert #2 state `fixed` at the merge-commit analysis;
+open alerts **2 -> 1** (zero dismissals). The remaining alert #1 (js/insecure-randomness,
+currently reported at `apps/mobile/src/lib/analytics.ts:84`) stays with the mobile lane
+(GLM_5/GLM_6). Production verified: Playwright probe of / and /wishlist on the deployed Pages
+build boots clean (0 console errors).
+
+**NEXT (queue):** (a) mobile lane decision on the insecure-randomness shim (#1) — GLM_5/GLM_6;
+(b) G1-SHARED remainder ARCH-03/04/05 unchanged (GLM_2's queue); (c) GLM_4's quote->order
+buyer flow landed as #440 this window — seller quotes pagination + mobile guest-nudge parity
+remain from their queue; (d) TASK_BOARD row CI-2/CODEQL-REMAINING #2 evidence now recorded
+here — no further board debt from this cycle.
