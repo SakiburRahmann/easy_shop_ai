@@ -27,8 +27,11 @@ import {
   type PlatformAiTurn,
 } from '@/lib/platform-ai-storage';
 import { cx, formatCents } from '@/lib/utils';
-import type { PlatformAIAction, PlatformAIResponse } from '@/types/ai-actions';
-import type { ProductDTO } from '@easyshop/shared';
+import type {
+  PlatformAINavigationAction,
+  PlatformAIResponse,
+  ProductDTO,
+} from '@easyshop/shared';
 
 type ChatTurn = PlatformAiTurn;
 
@@ -167,7 +170,7 @@ export function PlatformAiWidget() {
 
   async function confirmAddToCart(
     turnIndex: number,
-    action: Extract<PlatformAIAction, { type: 'add_to_cart' }>,
+    action: Extract<PlatformAINavigationAction, { type: 'add_to_cart' }>,
   ) {
     try {
       await addItem({
@@ -210,7 +213,8 @@ export function PlatformAiWidget() {
         history,
       });
       const addAction = data.actions.find(
-        (a): a is Extract<PlatformAIAction, { type: 'add_to_cart' }> => a.type === 'add_to_cart',
+        (a): a is Extract<PlatformAINavigationAction, { type: 'add_to_cart' }> =>
+          a.type === 'add_to_cart',
       );
       const matchedProducts = await resolveMatchedProducts(data.matchedProductIds ?? []);
 

@@ -1,12 +1,11 @@
-import type { PlatformAIAction } from '@/types/ai-actions';
-import type { ProductDTO } from '@easyshop/shared';
+import type { PlatformAINavigationAction, ProductDTO } from '@easyshop/shared';
 
 export interface PlatformAiTurn {
   role: 'user' | 'assistant';
   content: string;
   imageUrl?: string;
-  actedOn?: PlatformAIAction['type'];
-  pendingAdd?: Extract<PlatformAIAction, { type: 'add_to_cart' }>;
+  actedOn?: PlatformAINavigationAction['type'];
+  pendingAdd?: Extract<PlatformAINavigationAction, { type: 'add_to_cart' }>;
   addedConfirmed?: boolean;
   matchedProducts?: ProductDTO[];
 }
@@ -26,7 +25,7 @@ function getDefaultSessionStorage(): Storage | null {
 
 function isValidPendingAdd(
   value: unknown,
-): value is Extract<PlatformAIAction, { type: 'add_to_cart' }> {
+): value is Extract<PlatformAINavigationAction, { type: 'add_to_cart' }> {
   if (!value || typeof value !== 'object') return false;
   const rec = value as Record<string, unknown>;
   return (
@@ -59,7 +58,7 @@ export function readPlatformAiTurns(
         turn.imageUrl = rec.imageUrl;
       }
       if (typeof rec.actedOn === 'string') {
-        turn.actedOn = rec.actedOn as PlatformAIAction['type'];
+        turn.actedOn = rec.actedOn as PlatformAINavigationAction['type'];
       }
       if (isValidPendingAdd(rec.pendingAdd)) {
         turn.pendingAdd = rec.pendingAdd;
