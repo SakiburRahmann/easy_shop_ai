@@ -93,8 +93,13 @@ export const STORE_SETTINGS_LIMITS = {
   nameMax: SETTINGS_NAME_MAX,
   taglineMax: SETTINGS_TAGLINE_MAX,
   descriptionMax: SETTINGS_DESCRIPTION_MAX,
-  /** Mirrors the currency options the creation wizard offers (consistency). */
-  currencies: ['USD', 'EUR', 'GBP'] as const,
+  /**
+   * Canonical currency list — the ONE source both the settings module and the
+   * creation wizard render from (S3-F: BDT added for the founder's market /
+   * PRD Markets currency-configurability; the API contract accepts any
+   * 3-letter code, this list is the product decision).
+   */
+  currencies: ['USD', 'EUR', 'GBP', 'BDT'] as const,
 } as const;
 
 export function storeSettingsDraftFromStore(store: StoreDTO): StoreSettingsDraft {
