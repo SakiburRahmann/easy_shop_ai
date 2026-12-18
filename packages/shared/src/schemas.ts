@@ -313,10 +313,24 @@ export const CreateQuoteRequestSchema = z.object({
   notes: z.string().trim().max(2000).default(''),
 });
 
+// Sellers respond with a price (`quoted`) or close the request (`declined`).
+// `accepted` is deliberately NOT in this enum: acceptance is the buyer's
+// action (POST /quotes/:id/accept), never the seller's — a seller marking
+// their own quote accepted would fabricate a deal the buyer never agreed to.
 export const RespondQuoteRequestSchema = z.object({
-  status: z.enum(['quoted', 'accepted', 'declined']),
+  status: z.enum(['quoted', 'declined']),
   quotedUnitCents: z.number().int().nonnegative().optional(),
   sellerResponse: z.string().max(2000).optional(),
+});
+
+// Buyer-initiated quote → order conversion (POST /quotes/:id/order). Mirrors
+// the checkout contract: an idempotency key guards the double-click, the
+// payment method matches the checkout enum, and the shipping address is
+// validated server-side for physical goods.
+export const ConvertQuoteToOrderSchema = z.object({
+  idempotencyKey: z.string().min(8).max(128),
+  paymentMethod: z.enum(['cod', 'simulated_card']).default('cod'),
+  shippingAddress: AddressSchema.optional(),
 });
 
 // ============================================================================

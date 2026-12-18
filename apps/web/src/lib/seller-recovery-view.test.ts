@@ -57,10 +57,13 @@ test('summarizeAbandonedItems drops blank titles and bad quantities honestly', (
   assert.equal(summarizeAbandonedItems(undefined as unknown as AbandonedItemLine[]), '');
 });
 
-test('isQuoteRespondLocked guards only the accepted terminal state', () => {
+test('isQuoteRespondLocked guards exactly the buyer-owned terminal states', () => {
   assert.equal(isQuoteRespondLocked('accepted'), true);
+  // A converted quote became an order — its terms are the deal's history.
+  assert.equal(isQuoteRespondLocked('converted'), true);
   assert.equal(isQuoteRespondLocked('requested'), false);
   assert.equal(isQuoteRespondLocked('quoted'), false);
+  // Re-opening a declined quote is a legitimate seller action.
   assert.equal(isQuoteRespondLocked('declined'), false);
   assert.equal(isQuoteRespondLocked('unknown'), false);
 });

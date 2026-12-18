@@ -675,7 +675,9 @@ export function OrdersModule({
                 ) : null}
                 {locked ? (
                   <p className="text-xs text-zinc-500">
-                    Accepted — quote locked so the recorded price and response stay exactly as sent.
+                    {q.status === 'converted'
+                      ? 'Converted — the buyer placed the order at your quoted price. Respond controls are closed.'
+                      : 'Accepted — quote locked so the recorded price and response stay exactly as sent.'}
                   </p>
                 ) : (
                 <div className="flex flex-wrap items-center gap-2">

@@ -963,6 +963,34 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
   const body = await parseJsonBody(c, RespondQuoteRequestSchema);
   const admin = createAdminClient(c.env);
 
+  // Terminal states are buyer-owned: once the buyer accepted (or the quote
+  // became an order), the recorded price and response are the deal's history
+  // — a seller silently rewriting them would fabricate terms the buyer never
+  // agreed to. Sellers act on pending/quoted/declined rows only; the guarded
+  // UPDATE below also closes the changed-between-read-and-write race.
+  const { data: current, error: readError } = await admin
+    .from('quote_requests')
+    .select('id, status')
+    .eq('id', quoteId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (readError) throw new ApiError(500, 'DB_ERROR', readError.message);
+  if (!current) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+  if (current.status === 'accepted') {
+    throw new ApiError(
+      409,
+      'QUOTE_LOCKED',
+      'The buyer already accepted this quote — the recorded price and response are locked'
+    );
+  }
+  if (current.status === 'converted') {
+    throw new ApiError(
+      409,
+      'QUOTE_LOCKED',
+      'This quote became an order — its terms are locked'
+    );
+  }
+
   const { data: quote, error } = await admin
     .from('quote_requests')
     .update({
@@ -972,10 +1000,14 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
     })
     .eq('id', quoteId)
     .eq('store_id', storeId)
+    // The atomic terminal guard: only seller-actionable rows can change.
+    .in('status', ['pending', 'quoted', 'declined'])
     .select('*')
     .maybeSingle();
   if (error) throw new ApiError(500, 'DB_ERROR', error.message);
-  if (!quote) throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+  if (!quote) {
+    throw new ApiError(409, 'QUOTE_LOCKED', 'This quote was accepted or converted before your response landed');
+  }
 
   if (quote.customer_id) {
     await admin.from('notifications').insert({
