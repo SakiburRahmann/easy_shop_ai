@@ -71,11 +71,12 @@ export function summarizeAbandonedItems(
 }
 
 /**
- * An accepted quote is terminal — the seller already recorded the committed
- * price and response, so respond controls must not render for it.
- * Every other status (requested / quoted / declined / unknown) stays
- * editable: revising a quote or re-opening a declined one is legitimate.
+ * A quote the buyer has acted on is terminal — an accepted quote has the
+ * committed price and response recorded, and a converted quote became an
+ * order; respond controls must not render for either. Every other status
+ * (requested / quoted / declined / unknown) stays editable: revising a quote
+ * or re-opening a declined one is legitimate.
  */
 export function isQuoteRespondLocked(status: string): boolean {
-  return status === 'accepted';
+  return status === 'accepted' || status === 'converted';
 }
