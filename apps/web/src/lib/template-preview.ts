@@ -1,5 +1,6 @@
 import type { PageBuilderAST, ProductDTO, StoreDTO } from '@easyshop/shared';
 import type { CollectionDTO, StorefrontPayload } from './studio-api';
+import { UNSPLASH_HOST } from './img-variants';
 import { DEMO_PRODUCTS } from './demo-studio-data';
 import { instantiateTemplateAst, type AgencyTemplate } from './templates';
 
@@ -21,7 +22,25 @@ const PREVIEW_RATINGS: Array<{ rating: 5; title: string; body: string; authorNam
   },
 ];
 
-function collectTemplateImages(template: AgencyTemplate): string[] {
+/**
+ * Host-exact Unsplash URL check (CodeQL #4): the old substring
+ * `includes(UNSPLASH_HOST)` accepted spoof forms — attacker-controlled
+ * suffix hosts (unsplash name embedded in a longer hostname), userinfo
+ * tricks, and unsplash names embedded in a query string. Parse and compare
+ * the hostname instead — same allowlist pattern as img-variants.thumbnailUrl.
+ * The concrete spoof forms are pinned in template-preview.test.ts.
+ */
+function isUnsplashImageUrl(raw: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return false;
+  }
+  return parsed.protocol === 'https:' && parsed.hostname === UNSPLASH_HOST;
+}
+
+export function collectTemplateImages(template: AgencyTemplate): string[] {
   const urls: string[] = [template.previewImageUrl, template.storyImageUrl];
   const walk = (node: unknown, depth: number): void => {
     if (depth > 6 || !node || typeof node !== 'object') return;
@@ -30,12 +49,11 @@ function collectTemplateImages(template: AgencyTemplate): string[] {
       return;
     }
     for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-      if (typeof value === 'string') {
+      if (typeof value === 'string' && value.startsWith('https://')) {
         const looksLikeImage =
-          value.startsWith('https://') &&
-          (value.includes('images.unsplash.com') ||
-            /\.(jpe?g|png|webp|avif)(\?|$)/.test(value) ||
-            /image|photo|cover|hero|src/i.test(key));
+          isUnsplashImageUrl(value) ||
+          /\.(jpe?g|png|webp|avif)(\?|$)/.test(value) ||
+          /image|photo|cover|hero|src/i.test(key);
         if (looksLikeImage && !urls.includes(value)) urls.push(value);
       } else if (value && typeof value === 'object') {
         walk(value, depth + 1);

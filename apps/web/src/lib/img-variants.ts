@@ -11,7 +11,8 @@
  * unchanged — no server-side resize exists for them.
  */
 
-const UNSPLASH_HOST = 'images.unsplash.com';
+/** The only CDN host whose URLs this repo rewrites (parameter-driven resize). */
+export const UNSPLASH_HOST = 'images.unsplash.com';
 
 export function thumbnailUrl(url: string | null | undefined, width = 640): string {
   if (!url) return '';
