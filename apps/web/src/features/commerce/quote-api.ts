@@ -26,3 +26,33 @@ export async function acceptMyQuote(quoteId: string): Promise<MyQuoteDTO | null>
   const row = data?.quote;
   return row ? normalizeMyQuotes([row])[0] ?? null : null;
 }
+
+export interface ConvertQuoteOrderPayload {
+  idempotencyKey: string;
+  paymentMethod: 'cod' | 'simulated_card';
+  shippingAddress?: Record<string, string>;
+}
+
+/**
+ * A per-attempt idempotency key, minted once when the buyer opens the order
+ * panel and reused across retries of that attempt — exactly the checkout
+ * discipline, so a network retry can never create a second order for the
+ * same quote conversion.
+ */
+export function newQuoteOrderIdempotencyKey(): string {
+  return `quote-order-${crypto.randomUUID()}`;
+}
+
+/**
+ * Converts an accepted quote into an order (POST /quotes/:id/order). The
+ * server flips the quote to `converted` atomically before creating the order
+ * at the quoted price through the checkout RPC; failures restore the quote
+ * to `accepted` so the buyer can retry. Server error messages surface
+ * through the thrown error, keyed inline by the caller.
+ */
+export async function convertQuoteToOrder(
+  quoteId: string,
+  payload: ConvertQuoteOrderPayload
+): Promise<void> {
+  await apiPost(`/quotes/${quoteId}/order`, payload);
+}

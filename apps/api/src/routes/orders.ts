@@ -1,6 +1,20 @@
 import { Hono } from 'hono';
-import { CreateQuoteRequestSchema, CreateReturnRequestSchema, PaginationQuerySchema } from '@easyshop/shared';
-import { isValidUuid } from '../lib/cart-checkout-policy.js';
+import {
+  calculateStoreCheckoutTotals,
+  ConvertQuoteToOrderSchema,
+  CreateQuoteRequestSchema,
+  CreateReturnRequestSchema,
+  PaginationQuerySchema,
+} from '@easyshop/shared';
+import {
+  isValidUuid,
+  unwrapJoinedRecord,
+  validateShippingAddressFields,
+} from '../lib/cart-checkout-policy.js';
+import {
+  assertOrderBelongsToCustomer,
+  scopeCheckoutIdempotencyKey,
+} from '../lib/checkout-security.js';
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
 import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
 import { mapOrderRow } from '../lib/mappers.js';
@@ -375,8 +389,8 @@ ordersRoutes.post('/quotes', leadsLimiter.middleware, async (c) => {
   return jsonOk(c, { quote: inserted }, 201);
 });
 
-// Buyer-accept closure for the B2B quote loop. The owner's customer surface
-// (#422) made quotes readable; `accepted` stayed unreachable without this —
+// Buyer-accept closure for the B2B quote loop (#440). The owner's customer
+// surface (#422) made quotes readable; `accepted` stayed unreachable —
 // sellers could concede a target price but the buyer had no action to take
 // on it. Only a `quoted` quote carrying a positive quoted unit price has
 // terms to accept; the guard is enforced atomically inside the UPDATE
@@ -446,4 +460,207 @@ ordersRoutes.post('/quotes/:quoteId/accept', requireAuth, async (c) => {
   }
 
   return jsonOk(c, { quote: updated });
+});
+
+// Quote → order conversion: the final link of the B2B loop. An accepted quote
+// used to be a dead end — the buyer committed to the seller's price but only
+// a human handshake could turn it into a real order. This endpoint creates
+// that order AT the quoted unit price through the same atomic RPC the normal
+// checkout uses, so stock reservation, totals and idempotency behave
+// identically. The guard discipline matches the accept route: the
+// accepted → converted transition happens atomically inside the UPDATE, and
+// a failed order creation restores the quote to `accepted` so the buyer can
+// retry when stock returns — the DB row always decides.
+ordersRoutes.post('/quotes/:quoteId/order', requireAuth, async (c) => {
+  const quoteId = c.req.param('quoteId');
+  if (!isValidUuid(quoteId)) {
+    throw new ApiError(400, 'INVALID_ID', 'Invalid quote ID');
+  }
+  const userId = c.get('userId')!;
+  const body = (await parseJsonBody(c, ConvertQuoteToOrderSchema as never)) as {
+    idempotencyKey: string;
+    paymentMethod: 'cod' | 'simulated_card';
+    shippingAddress?: Record<string, unknown>;
+  };
+  const admin = createAdminClient(c.env);
+
+  const { data: quote, error } = await admin
+    .from('quote_requests')
+    .select(
+      'id, store_id, customer_id, quantity, quoted_unit_cents, status, product_id, products(title, fulfillment_type, status, digital_file_url), stores(id, name, slug, owner_id, status)'
+    )
+    .eq('id', quoteId)
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  // 404 without an existence leak when the quote is not the caller's own.
+  if (!quote || quote.customer_id !== userId) {
+    throw new ApiError(404, 'QUOTE_NOT_FOUND', 'Quote request not found');
+  }
+  if (quote.status === 'converted') {
+    throw new ApiError(409, 'QUOTE_ALREADY_CONVERTED', 'This quote was already converted into an order');
+  }
+  if (quote.status !== 'accepted') {
+    throw new ApiError(409, 'QUOTE_NOT_CONVERTIBLE', 'Only an accepted quote can be converted into an order');
+  }
+  const quotedUnitCents = Number(quote.quoted_unit_cents ?? 0);
+  const quantity = Number(quote.quantity ?? 0);
+  if (!quote.product_id || quotedUnitCents <= 0 || quantity <= 0) {
+    // A quote without a product, a positive quantity or a positive quoted
+    // price has nothing to order — no fabricated line items.
+    throw new ApiError(409, 'QUOTE_NOT_CONVERTIBLE', 'This quote has no orderable terms');
+  }
+  const product = unwrapJoinedRecord(quote.products);
+  if (!product || String(product.status ?? 'active') !== 'active') {
+    throw new ApiError(409, 'QUOTE_PRODUCT_UNAVAILABLE', 'The quoted product is no longer available');
+  }
+  const store = unwrapJoinedRecord(quote.stores);
+  if (!store || String(store.status ?? 'active') !== 'active') {
+    throw new ApiError(409, 'STORE_UNAVAILABLE', 'This store is currently unavailable');
+  }
+  // Missing fulfillment_type means physical — the same convention checkout
+  // applies when the column is absent on the wire.
+  const fulfillmentType =
+    product.fulfillment_type === 'digital' || product.fulfillment_type === 'service'
+      ? (product.fulfillment_type as 'digital' | 'service')
+      : 'physical';
+  if (fulfillmentType === 'physical') {
+    const addrError = validateShippingAddressFields(body.shippingAddress);
+    if (addrError) {
+      throw new ApiError(400, 'INVALID_SHIPPING_ADDRESS', addrError);
+    }
+  }
+
+  // Totals reuse the checkout math with the QUOTED price as the unit price:
+  // no wholesale tiers are passed, so the quoted number cannot be silently
+  // re-discounted. Shipping and tax come from the store's default shipping
+  // profile exactly like a cart checkout.
+  const { data: sp } = await admin
+    .from('shipping_profiles')
+    .select('*')
+    .eq('store_id', String(quote.store_id))
+    .eq('is_default', true)
+    .maybeSingle();
+  const shippingProfile = sp
+    ? {
+        flatRateCents: Number(sp.flat_rate_cents ?? 0),
+        freeShippingThresholdCents:
+          sp.free_shipping_threshold_cents != null ? Number(sp.free_shipping_threshold_cents) : null,
+        taxRateBps: Number(sp.tax_rate_bps ?? 0),
+      }
+    : null;
+  const totals = calculateStoreCheckoutTotals({
+    items: [{ basePriceCents: quotedUnitCents, quantity, fulfillmentType }],
+    shippingProfile,
+  });
+
+  const orderPayload = {
+    store_id: String(quote.store_id),
+    customer_id: userId,
+    idempotency_key: scopeCheckoutIdempotencyKey(userId, body.idempotencyKey),
+    status: 'confirmed',
+    payment_method: body.paymentMethod,
+    payment_status: body.paymentMethod === 'simulated_card' ? 'paid' : 'pending',
+    subtotal_cents: totals.subtotalCents,
+    discount_cents: totals.discountCents,
+    shipping_cents: totals.shippingCents,
+    tax_cents: totals.taxCents,
+    total_cents: totals.totalCents,
+    discount_code: null,
+    discount_id: null,
+    shipping_address: fulfillmentType === 'physical' ? body.shippingAddress ?? null : null,
+    notes: `Converted from quote request ${quoteId}`,
+  };
+  const itemPayloads = [
+    {
+      product_id: String(quote.product_id),
+      variant_id: null,
+      title: String(product.title ?? 'Quoted item'),
+      variant_title: null,
+      fulfillment_type: fulfillmentType,
+      quantity,
+      unit_price_cents: quotedUnitCents,
+      line_total_cents: quotedUnitCents * quantity,
+      digital_download_url:
+        fulfillmentType === 'digital' ? ((product.digital_file_url as string | null) ?? null) : null,
+      service_slot: null,
+    },
+  ];
+
+  // Flip first, create second. If the order write fails below, the restore
+  // puts the quote back to `accepted` (guarded so only OUR flip is undone).
+  const { data: flipped, error: flipError } = await admin
+    .from('quote_requests')
+    .update({ status: 'converted' })
+    .eq('id', quoteId)
+    .eq('customer_id', userId)
+    .eq('status', 'accepted')
+    .select('id, status')
+    .maybeSingle();
+  if (flipError) throw new ApiError(500, 'DB_ERROR', flipError.message);
+  if (!flipped) {
+    throw new ApiError(409, 'QUOTE_ALREADY_CONVERTED', 'This quote is no longer convertible');
+  }
+
+  const { data: rpcResult, error: rpcErr } = await admin.rpc('create_store_order_atomic', {
+    p_order: orderPayload,
+    p_items: itemPayloads,
+  });
+  if (rpcErr) {
+    // Compensation: the conversion must not strand the quote in `converted`
+    // without an order behind it. Restore, then surface the real failure.
+    await admin
+      .from('quote_requests')
+      .update({ status: 'accepted' })
+      .eq('id', quoteId)
+      .eq('customer_id', userId)
+      .eq('status', 'converted')
+      .then(
+        () => undefined,
+        () => undefined
+      );
+    const msg = String(rpcErr.message ?? '');
+    if (msg.includes('INSUFFICIENT_STOCK')) {
+      throw new ApiError(409, 'INSUFFICIENT_STOCK', msg);
+    }
+    if (msg.includes('IDEMPOTENCY_CONFLICT')) {
+      throw new ApiError(
+        409,
+        'IDEMPOTENCY_CONFLICT',
+        'This conversion request key conflicts with another order. Please retry with a fresh key.'
+      );
+    }
+    throw new ApiError(500, 'DB_ERROR', msg || 'Failed to create the order from this quote');
+  }
+  const result = (rpcResult ?? {}) as {
+    replayed?: boolean;
+    order?: Record<string, unknown>;
+    items?: Record<string, unknown>[];
+  };
+  if (!result.order) {
+    await admin
+      .from('quote_requests')
+      .update({ status: 'accepted' })
+      .eq('id', quoteId)
+      .eq('customer_id', userId)
+      .eq('status', 'converted')
+      .then(
+        () => undefined,
+        () => undefined
+      );
+    throw new ApiError(500, 'DB_ERROR', 'Order creation returned no order');
+  }
+  assertOrderBelongsToCustomer(result.order, userId);
+
+  const mappedOrder = mapOrderRow(
+    { ...result.order, stores: { name: String(store.name ?? ''), slug: String(store.slug ?? '') } },
+    result.items ?? []
+  );
+  return jsonOk(
+    c,
+    {
+      order: mappedOrder,
+      quote: { id: String(flipped.id), status: String(flipped.status) },
+    },
+    201
+  );
 });

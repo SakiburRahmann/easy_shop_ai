@@ -218,7 +218,9 @@ export interface QuoteRequestDTO {
   quantity: number;
   targetPriceCents: number | null;
   quotedUnitCents: number | null;
-  status: 'requested' | 'quoted' | 'accepted' | 'declined';
+  // 'converted' is the terminal quote→order state (migration 2017): the
+  // buyer turned the accepted quote into an order.
+  status: 'requested' | 'quoted' | 'accepted' | 'converted' | 'declined';
   notes: string;
   sellerResponse: string | null;
   createdAt: string;
@@ -863,7 +865,9 @@ export const sellerApi = {
   async respondQuote(
     storeId: string,
     quoteId: string,
-    payload: { status: 'quoted' | 'accepted' | 'declined'; quotedUnitCents?: number; sellerResponse?: string }
+    // 'accepted' is the buyer's action (#440), never the seller's — the
+    // server schema rejects it and the UI never offers it.
+    payload: { status: 'quoted' | 'declined'; quotedUnitCents?: number; sellerResponse?: string }
   ): Promise<QuoteRequestDTO> {
     const { data } = await apiPatch<AnyRecord>(`/seller/stores/${storeId}/quotes/${quoteId}`, payload);
     return mapQuoteRow(data);
