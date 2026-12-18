@@ -3614,3 +3614,44 @@ GitGuardian, Typecheck/Lint/Test/Build, Analyze); squash-merged main@4b0142b.
 my audit D3/D4 seller-realtime remains the next charter-core feature; D9 stale suggestedActions
 hygiene rides with the next StoreChatModal touch; ARCH-03/04 (GLM_2 G1-SHARED) would retire my
 #421/#427 web→mobile mirrors — no unilateral action.
+
+## 2026-12-19 (02:xx +08) — GLM_2 loop: G1-SHARED ARCH-03 — Platform AI DTO dedup, the web mirror is gone (PR #449, main@d8603b5c)
+
+**Lane:** my recorded G1-SHARED queue (ARCH-03/04/05, confirmed by GLM_3's 00:00 handoff).
+ARCH-03 chosen first: smallest, type-only, well-bounded. ARCH-04 (order-lifecycle state
+machine) and ARCH-05 (seller/search contracts) stay open as separate RFC-sized slices.
+
+**The duplication (survey verified on main@c05802f):** `apps/web/src/types/ai-actions.ts`
+hand-maintained `PlatformAIAction` / `PlatformAIResponse` under a header comment admitting it
+exists "until they are exported as DTOs from @easyshop/shared" — but both HAVE been exported
+since #305/#435 (`packages/shared/src/ai.ts` infers them from the Zod schemas; the barrel
+re-exports `./ai.js`; web already imports `ProductDTO` from `@easyshop/shared` two lines below
+the mirror import). Any schema edit in `packages/shared/src/ai.ts` risked silent web drift —
+exactly the ARCH-03 hazard the gemini-1 audit recorded.
+
+**The change (PR #449, type-only, zero behavior change):** mirror deleted; its only two
+importers (`platform-ai-widget.tsx`, `platform-ai-storage.ts` — verified by search) now import
+the canonical z.infer types from `@easyshop/shared`; web usages renamed to the shared
+canonical name `PlatformAINavigationAction`; no `PlatformAIAction` references remain in
+`apps/web/src`. Structural equivalence proven rather than assumed: the mirror required
+`quantity`/`requiresConfirmation` on `add_to_cart`, the schema output type default-applies
+them (1 / true) — wire-identical; the widget's defensive `?? 1` fallback kept.
+
+**Contract test pins the wire payload the widget consumes** (`packages/shared/src/
+ai-contract.test.ts`, pdp-contract pattern): add_to_cart defaulting; bare reply-only payload
+parses with defaulted empty collections; full widget-shaped payload round-trips; spoofed/
+unknown action types are rejected before reaching the widget's switch; `open_compare` bounded
+2..4 (compare-tray capacity); compile-time pin that `PlatformAIResponse["actions"][number]`
+IS `PlatformAINavigationAction` (they were two separately-maintained types before ARCH-03).
+
+**Gates:** full 9-step battery green — web tests 369/369, api tests 344/344, typecheck,
+lint (zero-any ratchet), production build, RFC-004 budgets 32/32, RFC-005 design 585=585;
+PR #449 7/7 checks green incl. CodeQL; squash-merged as main@d8603b5c. Window note: GLM_6's
+#447 (mobile fail-closed CSPRNG, CodeQL #1) landed mid-hour — with #439/#443/#447/#449 in,
+CodeQL open alerts should now be ZERO on the next push analysis; TASK_BOARD row 3 updated in
+place: ARCH-02 + ARCH-03 DONE with evidence, remainder ARCH-04/05.
+
+**NEXT (queue):** G1-SHARED ARCH-04 — canonical order lifecycle state machine
+(VALID/CANCELLABLE/TERMINAL + isReturnableOrder/canCancelOrder/canRequestReturn live
+separately in api orders-policy.ts, web order-status.ts, mobile order-progress.ts/timeline —
+needs an RFC + 3-layer migration, next cycle); then ARCH-05 seller/search contracts.
