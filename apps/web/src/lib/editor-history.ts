@@ -192,6 +192,13 @@ export const SECTION_LIBRARY_META: SectionLibraryItem[] = [
     defaultVariant: 'contained',
     variants: ['contained', 'split'],
   },
+  {
+    type: 'size_guide',
+    label: 'Size Guide',
+    description: 'Fit & measurement table for apparel, footwear, and made-to-measure items — editable rows, unit label, and fit note.',
+    defaultVariant: 'default',
+    variants: ['default', 'compact'],
+  },
 ];
 
 export type CanvasSelection =
@@ -660,6 +667,32 @@ export function createDefaultSectionForType(type: SectionType): PageSection {
         },
         style: { paddingY: 'lg', align: 'left' },
         animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+      };
+    case 'size_guide':
+      return {
+        id,
+        type: 'size_guide',
+        label: 'Size Guide',
+        variant,
+        visible: true,
+        props: {
+          title: 'Size Guide',
+          subtitle: 'Measurements refer to body size — match them to the row for the best fit.',
+          unit: 'cm',
+          // Editable template copy (same class as the FAQ placeholders), not a
+          // rendered claim: sellers replace rows with their real fit data.
+          table: [
+            'Size|Chest|Waist|Length',
+            'XS|84|66|66',
+            'S|88|70|68',
+            'M|94|76|70',
+            'L|100|82|72',
+            'XL|106|88|74',
+          ].join('\n'),
+          note: 'Measurements are approximate. Between sizes? Ask in Store Chat — the owner answers personally.',
+        },
+        style: { paddingY: 'md', align: 'center' },
+        animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
       };
     case 'rich_text':
     default:

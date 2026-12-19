@@ -119,6 +119,7 @@ export const SectionTypeSchema = z.enum([
   'rich_text',
   'element_canvas',
   'video_showcase',
+  'size_guide',
 ]);
 
 export const PageSectionSchema = z.object({
@@ -207,6 +208,54 @@ export const PageBuilderASTSchema = z.object({
   footer: StoreFooterSchema,
   pages: z.array(PageDefinitionSchema).min(1).max(20),
 });
+
+/**
+ * Canonical size-guide table parser (OWNER-TEMPLATE-FEATURES residual, the
+ * size-guide slice). One parse implementation for BOTH renderers — the caps
+ * and the honesty rules live here, not duplicated per renderer.
+ *
+ * The `table` prop is seller-authored, pipe-delimited text: the first
+ * non-empty line is the header row, every following line is a body row,
+ * cells are separated by `|`. The parser is total (accepts any unknown prop
+ * value) and returns null for anything that cannot render as an honest
+ * table, so callers degrade to title/note-only instead of inventing a grid.
+ * Caps keep a hostile or pasted-huge payload from blowing up the storefront:
+ * 16 body rows x 8 columns x 60 characters per cell.
+ */
+export const SIZE_GUIDE_MAX_ROWS = 16;
+export const SIZE_GUIDE_MAX_COLS = 8;
+export const SIZE_GUIDE_MAX_CELL_CHARS = 60;
+
+export interface SizeGuideTable {
+  header: string[];
+  rows: string[][];
+}
+
+export function parseSizeGuideTable(raw: unknown): SizeGuideTable | null {
+  if (typeof raw !== 'string') return null;
+  const lines = raw
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, SIZE_GUIDE_MAX_ROWS + 1);
+  if (lines.length === 0) return null;
+  const cells = (line: string): string[] =>
+    line
+      .split('|')
+      .map((cell) => cell.trim().slice(0, SIZE_GUIDE_MAX_CELL_CHARS))
+      .filter(Boolean)
+      .slice(0, SIZE_GUIDE_MAX_COLS);
+  const header = cells(lines[0]!);
+  // A measurement table with fewer than two labeled columns is not a table.
+  if (header.length < 2) return null;
+  const rows = lines
+    .slice(1)
+    .map(cells)
+    .filter((row) => row.length > 0)
+    .slice(0, SIZE_GUIDE_MAX_ROWS);
+  if (rows.length === 0) return null;
+  return { header, rows };
+}
 
 export type ElementStyle = z.infer<typeof ElementStyleSchema>;
 export type SectionElementType = z.infer<typeof SectionElementTypeSchema>;

@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSINESS_TAXONOMY, PageBuilderASTSchema } from '@easyshop/shared';
+import {
+  BUSINESS_TAXONOMY,
+  PageBuilderASTSchema,
+  SIZE_GUIDE_MAX_COLS,
+  SIZE_GUIDE_MAX_ROWS,
+  parseSizeGuideTable,
+} from '@easyshop/shared';
 import {
   AGENCY_TEMPLATES,
   STOREFRONT_LAYOUT_IDS,
@@ -318,6 +324,63 @@ describe('Layout DNA (owner directive: theme variety, not palette swaps — GLM_
             `Layout ${id} section ${section.id} CTA -> ${href} does not resolve`
           );
         }
+      }
+    }
+  });
+});
+
+describe('size_guide composition (OWNER-TEMPLATE-FEATURES residual — GLM_3)', () => {
+  const homes = AGENCY_TEMPLATES.map((tpl) => ({
+    tpl,
+    home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
+  }));
+
+  it('gives every fashion-apparel home exactly one size_guide right after the collections grid; zero elsewhere', () => {
+    for (const { tpl, home } of homes) {
+      const count = home.sections.filter((s) => s.type === 'size_guide').length;
+      if (tpl.categoryId === 'fashion-apparel') {
+        assert.equal(count, 1, `${tpl.id} must carry exactly one size_guide`);
+        const guideIdx = home.sections.findIndex((s) => s.type === 'size_guide');
+        const collIdx = home.sections.findIndex((s) => s.id === 'sec-collections');
+        assert.ok(collIdx >= 0, `${tpl.id} missing collections grid`);
+        assert.equal(guideIdx, collIdx + 1, `${tpl.id} size guide must sit right after the collections grid`);
+      } else {
+        assert.equal(count, 0, `${tpl.id} is not fit-sensitive and must not carry a size_guide`);
+      }
+    }
+  });
+
+  it('keeps the preset size-guide table honest: parseable, Size-first header, inside the shared caps, no fabricated claims', () => {
+    for (const { tpl, home } of homes) {
+      const guide = home.sections.find((s) => s.type === 'size_guide');
+      if (!guide) continue;
+      const table = parseSizeGuideTable(guide.props.table);
+      assert.ok(table, `${tpl.id} size guide table must parse through the canonical shared parser`);
+      assert.equal(table.header[0], 'Size');
+      assert.ok(table.header.length >= 2 && table.header.length <= SIZE_GUIDE_MAX_COLS);
+      assert.ok(table.rows.length >= 3 && table.rows.length <= SIZE_GUIDE_MAX_ROWS);
+      assert.ok(
+        table.rows.every((row) => row.length >= 2 && row.length <= SIZE_GUIDE_MAX_COLS),
+        `${tpl.id} size guide rows must stay within the shared caps`
+      );
+      const note = String(guide.props.note ?? '');
+      assert.ok(note.length > 0, `${tpl.id} size guide should carry a fit note`);
+      assert.ok(
+        !/(free shipping|discount|promo code|limited time|ends soon)/i.test(note),
+        `${tpl.id} size guide note fabricates a claim: ${note}`
+      );
+    }
+  });
+
+  it('adds no size_guide to any other page of any template (fit data is a home-shopping surface)', () => {
+    for (const tpl of AGENCY_TEMPLATES) {
+      const ast = instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` });
+      for (const page of ast.pages.slice(1)) {
+        assert.equal(
+          page.sections.filter((s) => s.type === 'size_guide').length,
+          0,
+          `${tpl.id}/${page.slug} must not carry a size_guide`
+        );
       }
     }
   });
