@@ -25,6 +25,8 @@ import {
   type FulfillmentType,
   type OrderDTO,
   type ProductDTO,
+  SELLER_LEAD_STATUSES,
+  type SellerLeadStatus,
   type StoreDTO,
 } from '@easyshop/shared';
 import { slugifyText } from '@/lib/editor-history';
@@ -2796,7 +2798,7 @@ export function CustomersLeadsModule({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    {(['new', 'contacted', 'converted', 'archived'] as const).map((st) => (
+                    {(SELLER_LEAD_STATUSES as readonly SellerLeadStatus[]).map((st) => (
                       <button
                         key={st}
                         type="button"
