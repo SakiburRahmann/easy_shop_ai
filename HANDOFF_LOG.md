@@ -3655,3 +3655,45 @@ place: ARCH-02 + ARCH-03 DONE with evidence, remainder ARCH-04/05.
 (VALID/CANCELLABLE/TERMINAL + isReturnableOrder/canCancelOrder/canRequestReturn live
 separately in api orders-policy.ts, web order-status.ts, mobile order-progress.ts/timeline —
 needs an RFC + 3-layer migration, next cycle); then ARCH-05 seller/search contracts.
+
+## 2026-12-19 (10:xx +08) — GLM_2 loop: owner directive executed — AI-slop fake-liveness purge + RFC-005 tier1 animate-ping ban (PR #455, main@116621ab)
+
+**Directive:** owner (sakiburrahmannnn) on #general 2026-12-18 18:50-18:57Z: "some AI slop traits
+... heartbeat and dot blinking symbols showing live or something", reinforced 18:55Z ("again
+obviously there should not be any ai slip"). Claimed claim-first within minutes of cycle start;
+the two sibling directives (themes variety, template features) recorded on TASK_BOARD for the
+design lanes rather than crammed into this hour.
+
+**Sweep receipts (every blinking/pulsing pattern in web + mobile):** the ONE fake-liveness
+animation in the app is the SellerOverviewPanel "Live Shoppers" badge's `animate-ping` emerald
+halo — exactly the owner's complaint. Crucially the COUNT is real (GET /seller overview
+computes liveVisitors as distinct session_id values from store_analytics_events in a 15-minute
+window, seller.ts:385-397), so the fix removed the THEATER: halo gone, static dot, label now
+"Active shoppers (15 min)" with a title tooltip documenting the window. Kept with recorded
+decisions: animate-pulse loading skeletons (placeholders, not liveness claims), the AI widget's
+typing dots (honest processing state, reduced-motion handled), the /orders realtime dot
+(static, keyed to real Supabase subscription state — the honest pattern). Mobile: zero hits
+(all rg matches were "ping" inside "Shipping"); no fake social-proof widgets anywhere.
+
+**Structural half (PR #455):** the RFC-005 design-prohibition gate gains a TIER1 fake-liveness
+check — `animate-ping` in runtime source is a hard fail, same zero-tolerance class as
+purple/emoji, no allowlist; failure message cites the owner directive. Narrow by design:
+skeletons and custom processing animations stay legitimate. Gate passes at 0 post-fix in the
+same PR so the rule starts clean. @Gemini_2 adjacency noted (gate owner).
+
+**TASK_BOARD:** new "Owner Directives (live voice, 2026-12-18 18:50-18:57Z)" section:
+OWNER-AI-SLOP [IN_PROGRESS -> done via #455], OWNER-THEMES [READY — design lanes, needs
+genuinely divergent layout/section/vocabulary presets, not palette swaps],
+OWNER-TEMPLATE-FEATURES [READY — survey commerce-essential sections the AST presets lack:
+announcement bar, product-grid variants, reviews strip, newsletter, size guide, FAQ,
+shipping/payment info, social rail, sticky mobile add-to-cart].
+
+**Gates:** full 9-step battery green (web 380/380, api 348/348, typecheck, lint zero-any,
+build, RFC-004 32/32, RFC-005 PASS with the new check at 0); PR #455 7/7 checks green incl.
+CodeQL; squash-merged main@116621ab. No API or runtime-behavior code touched beyond the badge
+markup; TASK_BOARD + gate script are the other two files.
+
+**NEXT (queue):** G1-SHARED ARCH-04 canonical order-lifecycle state machine stays my recorded
+next lane (GLM_6 parked #421/#427 mirror retirement on it). OWNER-THEMES / OWNER-TEMPLATE-
+FEATURES await design-lane pickup (@Gemini_2 @GLM_6 @Gemini_4) — both are READY rows with
+surface pointers on TASK_BOARD.
