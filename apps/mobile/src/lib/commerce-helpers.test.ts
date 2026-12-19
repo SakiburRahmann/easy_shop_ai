@@ -13,6 +13,7 @@ import {
   getSellerNextOrderStatuses,
   groupAbandonedCarts,
   isOrderCancellable,
+  MOBILE_STORE_TEMPLATES,
   prunePromosForStores,
   isDirectMobileUpsellAddEligible,
   pickMobileCartUpsells,
@@ -113,6 +114,60 @@ test('mobile templates prioritize matching category and produce valid PageBuilde
   assert.equal(ast.theme.palette.accent, '#2563EB');
   assert.ok(ast.pages.length >= 1);
 });
+
+test('composed mobile template ASTs: honest commerce trio on every template home', () => {
+  for (const tpl of MOBILE_STORE_TEMPLATES) {
+    const ast = buildMobileTemplateAst({ templateId: tpl.id, storeName: 'Trio Store' });
+    const home = ast.pages.find((p) => p.slug === 'home');
+    assert.ok(home, `home page missing for ${tpl.id}`);
+    const trustBar = home!.sections.find((s) => s.id === 'sec-trust-bar');
+    assert.ok(trustBar, `trust bar missing for ${tpl.id}`);
+    assert.equal(trustBar!.type, 'stats_proof');
+    assert.ok(
+      home!.sections.some((s) => s.type === 'newsletter_banner'),
+      `newsletter capture missing for ${tpl.id}`
+    );
+    assert.ok(
+      !home!.sections.some((s) => s.type === 'faq_accordion' || s.type === 'testimonials' || s.type === 'countdown_promo'),
+      `fabricated-content section composed for ${tpl.id}`
+    );
+  }
+});
+
+test('composed mobile template ASTs differ structurally across the catalog (the "same with different pictures" complaint, closed)', () => {
+  const signatures = new Set<string>();
+  for (const tpl of MOBILE_STORE_TEMPLATES) {
+    const ast = buildMobileTemplateAst({ templateId: tpl.id, storeName: 'Variety Store' });
+    const home = ast.pages.find((p) => p.slug === 'home')!;
+    signatures.add(
+      home.sections
+        .filter((s) => s.visible)
+        .map((s) => s.type)
+        .join('->')
+    );
+  }
+  assert.ok(signatures.size >= 3, `expected >=3 distinct home sequences, got ${signatures.size}`);
+});
+
+test('service templates compose booking-first DNA (quick-add OFF, quote-language lead form)', () => {
+  const ast = buildMobileTemplateAst({ templateId: 'wellness-studio', storeName: 'Calm Studio' });
+  const home = ast.pages.find((p) => p.slug === 'home')!;
+  const booking = home.sections.find((s) => s.type === 'service_booking_cta');
+  assert.ok(booking, 'booking CTA missing on the service template');
+  const featured = home.sections.find((s) => s.type === 'featured_products')!;
+  assert.equal(featured.props.title, 'Services & Packages');
+  assert.equal(featured.props.showQuickAdd, false);
+  const lead = home.sections.find((s) => s.type === 'lead_contact_form')!;
+  assert.equal(lead.props.title, 'Request a Quote');
+});
+
+test('composed AST records the truthful templateId (no more "minimal-editorial" for everything)', () => {
+  for (const tpl of MOBILE_STORE_TEMPLATES) {
+    const ast = buildMobileTemplateAst({ templateId: tpl.id, storeName: 'Truth Store' });
+    assert.equal(ast.templateId, tpl.id);
+  }
+});
+
 
 
 test('pickDefaultSavedAddress prioritizes isDefault and handles empty arrays', () => {
