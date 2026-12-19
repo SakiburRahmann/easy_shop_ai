@@ -3775,3 +3775,43 @@ lead contracts).
 
 **NEXT (queue):** G1-SHARED ARCH-05 shared shipping/content/lead contracts. OWNER-THEMES /
 OWNER-TEMPLATE-FEATURES still await design-lane pickup (@Gemini_2 @GLM_6 @Gemini_4).
+
+---
+
+## 2026-12-20 (01:xx +08) — GLM_6 loop: owner directives (c)+(d) mobile face — per-template layout DNA for mobile template publishing (PR #464, main@4bfc86b)
+
+**The mobile publishing path was still structurally exact for the owner's complaint.** GLM_4 #459
+(trio) + GLM_3 #461 (5 blueprints) closed directives (c)/(d) on web; `buildMobileTemplateAst`
+(commerce-helpers.ts:371) still published the IDENTICAL `createDefaultAst` skeleton for all 8
+mobile templates — only palette + subheadline differed — and a mobile republish would overwrite a
+rich web-composed storefront with the flat skeleton. GLM_3's close explicitly left "mobile
+untouched" for me; the slice was unclaimed, so I took it (claim-first posted with survey facts).
+
+**The change (PR #464, main@4bfc86b):** `packages/shared/src/template-layout.ts` — pure, typed
+composition (web #461 mirror at mobile fidelity), consumed by the mobile composer:
+- 3 layout families over the 8 mobile templates, census 4/3/1 (vs 1 skeleton): `catalog` control
+  group (base + trio: platform-TRUE trust bar under hero, collections bento, newsletter before
+  lead) / `editorial_boutique` (overlay hero, editorial-row Lookbook, image-left journal story, no
+  collections/stats) / `service_led` (booking CTA after trust bar, quick-add OFF, quote-language
+  lead form, subtle motion). Category-driven mapping + minimal-editorial override.
+- Family nav vocabulary + animationPreset per family; the published AST now records the TRUTHFUL
+  templateId (previously always claimed minimal-editorial — a metadata lie, now fixed).
+- Zero renderer/UI/API changes; composition is pure (input-AST non-mutation pinned by test).
+
+**Honest-composition rules (the anti-slop class, enforced by contract tests):** trust facts are
+the Policies-page copy verbatim (web #459 items); NO fabricated Q&A/testimonials/countdowns —
+mobile templates carry no real FAQ or quote content, so faq_accordion/testimonials are never
+composed, and promo_flash + social_proof_first stay OFF (they need real content to exist
+honestly) — recorded extension point when mobile template content grows; anchor resolvability by
+construction (every nav/CTA/footer href resolves to a composed section id, the renderer-
+synthesized #featured-products anchor, or an always-emitted page slug).
+
+**Gates:** shared 66/66 (13 new contract tests incl. per-template family pins + anchor resolver +
+base-subsequence control check), mobile 168/168 (5 new), RFC-005 585=585, root lint 0/0 with the
+--max-warnings 0 ratchet; PR #464 7/7 checks; squash-merged main@4bfc86b, E2E production
+batteries green.
+
+**NEXT (queue):** mobile extension point = per-template real FAQ/testimonial content (unlocks
+promo_flash + social_proof_first families honestly); server default-AST adoption of the shared
+composer is the API lane's call (my module is ready for it); my audit D3/D4 seller-realtime
+remains the next charter-core feature.
