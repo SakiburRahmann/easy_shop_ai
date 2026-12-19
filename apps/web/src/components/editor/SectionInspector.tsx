@@ -405,7 +405,8 @@ export function SectionInspector({
         section.type === 'lead_contact_form' ||
         section.type === 'newsletter_banner' ||
         section.type === 'element_canvas' ||
-        section.type === 'video_showcase'
+        section.type === 'video_showcase' ||
+        section.type === 'size_guide'
           ? renderTextField('subtitle', 'Subtitle', true)
           : null}
         {section.type === 'announcement_bar' ? renderTextField('text', 'Announcement Text', true) : null}
@@ -413,6 +414,18 @@ export function SectionInspector({
           ? renderTextField('body', 'Body Copy', true)
           : null}
         {section.type === 'video_showcase' ? renderTextField('videoUrl', 'YouTube / Vimeo URL') : null}
+
+        {section.type === 'size_guide' ? (
+          <>
+            {renderTextField('unit', 'Unit Label (cm, in, …)')}
+            {renderTextField(
+              'table',
+              'Table — one row per line, cells separated by | (first line = header)',
+              true
+            )}
+            {renderTextField('note', 'Fit Note', true)}
+          </>
+        ) : null}
 
         {section.type === 'hero' ? (
           <>
