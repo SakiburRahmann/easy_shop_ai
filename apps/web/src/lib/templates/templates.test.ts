@@ -1,7 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSINESS_TAXONOMY, PageBuilderASTSchema } from '@easyshop/shared';
-import { AGENCY_TEMPLATES, getTemplatesForCategory, instantiateTemplateAst } from './index';
+import {
+  AGENCY_TEMPLATES,
+  STOREFRONT_LAYOUT_IDS,
+  getTemplatesForCategory,
+  instantiateTemplateAst,
+  type AgencyTemplate,
+  type StorefrontLayoutId,
+} from './index';
 
 describe('39 Agency Templates across all 13 PRD business categories', () => {
   it('provides 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
@@ -224,6 +231,93 @@ describe('commerce-essential home composition (owner directives 2026-12-18 18:54
           resolvable(href),
           `${tpl.id} ships a dead anchor ${href} — nav/CTA must resolve to a page or section`
         );
+      }
+    }
+  });
+});
+
+describe('Layout DNA (owner directive: theme variety, not palette swaps — GLM_3 #461 on top of #459)', () => {
+  const probe = (layoutId: StorefrontLayoutId) => {
+    const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
+    return instantiateTemplateAst(base, {
+      storeName: 'Probe Store',
+      tagline: 'Layout DNA probe',
+    });
+  };
+
+  it('assigns every template a known layout family with 3 DISTINCT families per category', () => {
+    for (const tpl of AGENCY_TEMPLATES) {
+      assert.ok(
+        STOREFRONT_LAYOUT_IDS.includes(tpl.layoutId),
+        `Template ${tpl.id} has unknown layoutId ${tpl.layoutId}`
+      );
+    }
+    for (const category of BUSINESS_TAXONOMY) {
+      const families = getTemplatesForCategory(category.id).map((t) => t.layoutId);
+      assert.equal(
+        new Set(families).size,
+        families.length,
+        `Category ${category.id} templates must differ in layout DNA (got ${families.join(', ')})`
+      );
+    }
+    for (const id of STOREFRONT_LAYOUT_IDS) {
+      const census = AGENCY_TEMPLATES.filter((t) => t.layoutId === id).length;
+      assert.ok(census >= 3, `Layout family ${id} must keep >= 3 templates, got ${census}`);
+    }
+  });
+
+  it('emits 5 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
+    const signatures = STOREFRONT_LAYOUT_IDS.map((id) =>
+      probe(id).pages[0]!.sections.map((s) => s.type).join('>')
+    );
+    assert.equal(
+      new Set(signatures).size,
+      STOREFRONT_LAYOUT_IDS.length,
+      `Home sequences must differ per family: ${signatures.join(' | ')}`
+    );
+    for (const id of STOREFRONT_LAYOUT_IDS) {
+      const parsed = PageBuilderASTSchema.safeParse(probe(id));
+      assert.equal(parsed.success, true, `Layout ${id} produced an invalid AST`);
+    }
+  });
+
+  it('gives each family its own vocabulary (nav labels) and motion character', () => {
+    const navSignatures = STOREFRONT_LAYOUT_IDS.map((id) =>
+      probe(id).header.navItems.map((n) => n.label).join('/')
+    );
+    assert.equal(new Set(navSignatures).size, STOREFRONT_LAYOUT_IDS.length);
+    // Family animationPreset override lands on the instantiated theme.
+    assert.equal(probe('promo_flash').theme.animationPreset, 'bold');
+    assert.equal(probe('service_led').theme.animationPreset, 'subtle');
+    assert.equal(probe('social_proof_first').theme.animationPreset, 'playful');
+    assert.equal(probe('editorial_boutique').theme.animationPreset, 'editorial');
+  });
+
+  it('keeps every nav item and section CTA anchor resolvable on the emitted home page', () => {
+    for (const id of STOREFRONT_LAYOUT_IDS) {
+      const ast = probe(id);
+      const home = ast.pages[0]!;
+      const resolvable = (href: string) => {
+        const target = href.replace(/^#/, '');
+        if (!target) return true;
+        return (
+          ast.pages.some((p) => p.slug === target) ||
+          home.sections.some(
+            (s) => s.id === target || (s.type === 'featured_products' && target === 'featured-products')
+          )
+        );
+      };
+      for (const item of ast.header.navItems) {
+        assert.ok(resolvable(item.href), `Layout ${id} nav item ${item.label} -> ${item.href} does not resolve`);
+      }
+      for (const section of home.sections) {
+        const href = section.props?.ctaHref;
+        if (typeof href === 'string' && href.startsWith('#')) {
+          assert.ok(
+            resolvable(href),
+            `Layout ${id} section ${section.id} CTA -> ${href} does not resolve`
+          );
+        }
       }
     }
   });

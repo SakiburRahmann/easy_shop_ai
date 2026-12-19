@@ -1,6 +1,18 @@
-import { AGENCY_TEMPLATES, instantiateTemplateAst, type AgencyTemplate } from './presets';
+import {
+  AGENCY_TEMPLATES,
+  STOREFRONT_LAYOUT_IDS,
+  instantiateTemplateAst,
+  type AgencyTemplate,
+  type StorefrontLayoutId,
+} from './presets';
 
-export { AGENCY_TEMPLATES, instantiateTemplateAst, type AgencyTemplate };
+export {
+  AGENCY_TEMPLATES,
+  STOREFRONT_LAYOUT_IDS,
+  instantiateTemplateAst,
+  type AgencyTemplate,
+  type StorefrontLayoutId,
+};
 
 export function getTemplateById(templateId: string): AgencyTemplate | undefined {
   return AGENCY_TEMPLATES.find((t) => t.id === templateId);
