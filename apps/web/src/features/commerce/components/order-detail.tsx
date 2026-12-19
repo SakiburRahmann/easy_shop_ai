@@ -3,14 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Download, ExternalLink, RotateCcw, ShoppingBag, Star, XCircle } from 'lucide-react';
-import type { OrderDTO } from '@easyshop/shared';
+import { canCancelOrder, canRequestReturn, orderListProgress, type OrderDTO } from '@easyshop/shared';
 import { useCart } from '@/lib/cart-context';
 import { cancelOrder, errorMessage, getOrderDetail, requestOrderReturn, submitStoreReview } from '../api';
 import { safeHref } from '../cart-actions';
 import { formatAddressLines, type Address } from '../checkout-rules';
 import { formatDate, formatDateTime, formatMoney, pluralize } from '../format';
 import { useRealtime, useResource } from '../hooks';
-import { ORDER_STATUS_META, canCancelOrder, canRequestReturn, orderListProgress, returnStatusMeta, type TimelineEntry } from '../order-status';
+import { ORDER_STATUS_META, returnStatusMeta, type TimelineEntry } from '../order-status';
 import { summarizeRebuyOutcome, toRebuyServiceSlot } from '../rebuy-helpers';
 import { validateStoreReviewDraft } from '../store-review-helpers';
 import { OrderStatusBadge, OrderTimeline, OrderTotals, ServiceSlotLine } from './order-parts';

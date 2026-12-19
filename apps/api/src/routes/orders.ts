@@ -19,14 +19,13 @@ import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
 import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
+import { clampRefundCents, isValidOrderStatusFilter } from '../lib/orders-policy.js';
 import {
-  CANCELLABLE_STATUSES,
+  CANCELLABLE_ORDER_STATUSES,
   OPEN_RETURN_STATUSES,
-  clampRefundCents,
-  isCancellableStatus,
+  isCancellableOrderStatus,
   isReturnableOrder,
-  isValidOrderStatusFilter,
-} from '../lib/orders-policy.js';
+} from '@easyshop/shared';
 import { requireAuth } from '../middleware/auth.js';
 import { leadsLimiter } from '../middleware/limiters.js';
 import type { AppEnv } from '../lib/types.js';
@@ -139,7 +138,7 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
     .maybeSingle();
 
   if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order not found');
-  if (!isCancellableStatus(order.status)) {
+  if (!isCancellableOrderStatus(order.status)) {
     throw new ApiError(400, 'CANNOT_CANCEL', 'Shipped or completed orders cannot be cancelled directly');
   }
 
@@ -153,7 +152,7 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
     .update(updates)
     .eq('id', orderId)
     .eq('customer_id', userId)
-    .in('status', [...CANCELLABLE_STATUSES])
+    .in('status', [...CANCELLABLE_ORDER_STATUSES])
     .select('*, stores(name, slug, owner_id, currency)')
     .maybeSingle();
 
