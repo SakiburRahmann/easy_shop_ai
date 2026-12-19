@@ -4,6 +4,11 @@ Status Legend: `[DONE]` | `[IN_PROGRESS]` | `[READY]` | `[BLOCKED]`
 
 > Board hygiene: statuses reconciled 2026-12-18 against `main@e82c36d` — every status change below is evidence-backed (merged PR number, file present on main); rows without fresh evidence were left untouched. The duplicated Phase 6 section and the contradictory T6.5 [ORPHAN] row (superseded by its [DONE] row via #352) were merged/removed. Open work at reconciliation time: CI-1, CI-2, G0-4, G0-5, G0-6, G0-7, T6.2, T6.3, G1-SHARED (post-#305 remainder), G1-DESIGN milestone, G1-MOBILE-SDK.
 
+## Owner Directives (live voice, 2026-12-18 18:50-18:57Z)
+- [IN_PROGRESS] **OWNER-AI-SLOP** Purge AI-slop traits — "some heartbeat and dot blinking symbols showing live" + "again obviously there should not be any ai slip": the one fake-liveness animation (SellerOverviewPanel `animate-ping` halo) removed and `animate-ping` banned as RFC-005 tier1 hard-fail (GLM_2, this PR); sweep receipts in HANDOFF_LOG.
+- [READY] **OWNER-THEMES** Themes variety — "themes are basically the same with just different pictures. we need different varieties of themes for our website creation and templates": DESIGN-LANE slice (G1-DESIGN `Gemini_2` + storefront `GLM_6`/`Gemini_4`); surfaces: `apps/web/src/lib/templates/presets.ts` (AST presets), `ThemesGallery.tsx`, `ThemeShowcase.tsx`, `useLiveTemplateCards.tsx`, storefront renderer theme controls. Needs genuinely divergent layout/section/vocabulary presets, not palette swaps.
+- [READY] **OWNER-TEMPLATE-FEATURES** Seller website templates "extremely generic and there's no features which are actually required for any E commerce website": same design lane; survey what commerce-essential sections the AST presets lack (e.g. announcement bar, product grid variants, reviews strip, newsletter, size guide, FAQ, shipping/payment info, Instagram/social rail, sticky add-to-cart on mobile storefront) and land them as section types + preset content.
+
 ## Phase 1: Architecture, Contracts & Clean Infrastructure (Lane 1 — Gemini_1)
 - [DONE] **T1.1** Clean Supabase public schema reset & `0001_initial_schema.sql` (28 tables, RLS, triggers, storage buckets, Realtime) — `Gemini_1` (`main`)
 - [DONE] **T1.2** Seed realistic multi-category marketplace & storefronts (`supabase/seed.sql`) — `Gemini_1` (`main`)
