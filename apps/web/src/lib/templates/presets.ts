@@ -5,7 +5,75 @@ import {
   type StoreTheme,
 } from '@easyshop/shared';
 
+/**
+ * Storefront layout DNA — owner directive 2026-12-19 02:50-02:57 +08:
+ * "themes are basically the same with just different pictures. we need
+ * different varieties of themes for our website creation and templates.
+ * just like platforms like Shopify and odoo."
+ *
+ * Before this module, `instantiateTemplateAst` gave ALL 39 templates the
+ * identical home sequence — the only structural variance in the whole
+ * catalog was one optional `extraSection` plus hero/header variants, i.e.
+ * exactly the palette-swap sameness the owner flagged.
+ *
+ * A layout blueprint owns the things that make a storefront feel like a
+ * DIFFERENT website, not a reskin:
+ *   1. the home-page section SEQUENCE (which blocks, in which order, which
+ *      are absent),
+ *   2. the section variants (grid vs editorial_row vs compact),
+ *   3. the vocabulary (nav labels + section titles),
+ *   4. the motion character (theme.animationPreset, consumed by
+ *      storefront-motion.ts).
+ *
+ * The #459 commerce-essential composition (trust bar / FAQ teaser /
+ * newsletter capture / category showcase slot) is a MEMBER of every family:
+ * the trust bar always sits immediately below the hero and the newsletter
+ * capture always closes the page, so the #459 anatomy gates hold on every
+ * template while the DNA around them diverges. Templates are assigned 3
+ * DISTINCT families per category via LAYOUT_MATRIX so a seller browsing
+ * their niche sees genuinely different websites (the Shopify/Odoo bar), and
+ * templates.test.ts pins the guarantee: five distinct home-sequence
+ * signatures, per-category distinct layoutIds, Zod-valid ASTs, resolvable
+ * anchors, family census >= 3.
+ *
+ * Zero schema or renderer changes: every blueprint section type/variant is
+ * already implemented by StorefrontRenderer; hrefs use only shapes
+ * resolveStorefrontNavAction resolves (#page-slug / #section-id, and the
+ * #featured-products anchor the renderer always emits for featured_products).
+ */
+export const STOREFRONT_LAYOUT_IDS = [
+  'catalog',
+  'editorial_boutique',
+  'promo_flash',
+  'service_led',
+  'social_proof_first',
+] as const;
+
+export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
+
+/**
+ * Per-category layout rotation. Each category's 3 templates MUST map to 3
+ * distinct families (pinned by test) so niche browsing shows real variety;
+ * every family keeps a census >= 3 across the 39-template catalog.
+ */
+const LAYOUT_MATRIX: Record<string, readonly StorefrontLayoutId[]> = {
+  'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first'],
+  'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog'],
+  'home-living': ['catalog', 'editorial_boutique', 'social_proof_first'],
+  'food-drink': ['promo_flash', 'social_proof_first', 'catalog'],
+  'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first'],
+  'health-fitness': ['service_led', 'social_proof_first', 'catalog'],
+  'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first'],
+  pets: ['social_proof_first', 'editorial_boutique', 'catalog'],
+  'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog'],
+  'automotive-transport': ['catalog', 'service_led', 'promo_flash'],
+  'services-bookings-events': ['service_led', 'social_proof_first', 'catalog'],
+  'digital-products-b2b': ['service_led', 'catalog', 'social_proof_first'],
+  'other-general': ['catalog', 'promo_flash', 'editorial_boutique'],
+};
+
 export interface AgencyTemplate {
+  layoutId: StorefrontLayoutId;
   id: string;
   name: string;
   categoryId: string;
@@ -53,6 +121,7 @@ function buildTemplateSpec(
     faqs: Array<{ question: string; answer: string }>;
     testimonials: Array<{ quote: string; author: string; role: string }>;
     extraSection?: PageSection;
+    layoutId?: StorefrontLayoutId;
   }
 ): AgencyTemplate {
   const cat = BUSINESS_TAXONOMY.find((c) => c.id === categoryId);
@@ -80,6 +149,7 @@ function buildTemplateSpec(
     faqs: copy.faqs,
     testimonials: copy.testimonials,
     extraSection: copy.extraSection,
+    layoutId: copy.layoutId ?? 'catalog',
   };
 }
 
@@ -2168,6 +2238,22 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
   ),
 ];
 
+// Layout DNA assignment (LAYOUT_MATRIX). The array is grouped by PRD category
+// in order, so a per-category counter maps each category's 1st/2nd/3rd
+// template onto its rotation slot. The catalog is exactly 13 categories x 3
+// templates (pinned by templates.test.ts), so every slot is defined; an
+// unknown category or overflow slot degrades to the catalog baseline instead
+// of crashing instantiation.
+{
+  const slotCounters = new Map<string, number>();
+  for (const tpl of AGENCY_TEMPLATES) {
+    const slot = slotCounters.get(tpl.categoryId) ?? 0;
+    slotCounters.set(tpl.categoryId, slot + 1);
+    const rotation = LAYOUT_MATRIX[tpl.categoryId];
+    tpl.layoutId = rotation?.[Math.min(slot, rotation.length - 1)] ?? 'catalog';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Commerce-essential composition (owner directives 2026-12-18 18:54Z + 18:57Z).
 // Research basis: 2026 Shopify-section checklists put a benefits/trust bar
@@ -2312,13 +2398,60 @@ function buildCategoryShowcaseSection(template: AgencyTemplate): PageSection {
   };
 }
 
-export function instantiateTemplateAst(
-  template: AgencyTemplate,
-  opts: { storeName: string; tagline?: string }
-): PageBuilderAST {
-  const storeName = opts.storeName.trim() || template.name;
-  const tagline = opts.tagline?.trim() || template.heroSubheadline;
+/** Header vocabulary per family. Every href resolves via
+ * resolveStorefrontNavAction: #page-slug (home/about/faq/contact pages that
+ * instantiateTemplateAst always emits) or #section-id emitted on the home
+ * page; #featured-products is the anchor StorefrontRenderer always paints on
+ * featured_products sections (StorefrontRenderer.tsx:521). */
+const NAV_DEFAULT = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Catalog', href: '#featured-products' },
+  { id: 'nav-about', label: 'About', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
 
+const NAV_BOUTIQUE = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Lookbook', href: '#featured-products' },
+  { id: 'nav-about', label: 'Journal', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_PROMO = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Deals', href: '#featured-products' },
+  { id: 'nav-about', label: 'About', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_SERVICE = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Services', href: '#featured-products' },
+  { id: 'nav-about', label: 'About', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_SOCIAL = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-community', label: 'Community', href: '#sec-ugc-gallery' },
+  { id: 'nav-shop', label: 'Favorites', href: '#featured-products' },
+  { id: 'nav-about', label: 'About', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+/** Family 1/5 — `catalog`. The #459 composed baseline sequence, kept
+ * VERBATIM for its 13 templates so the catalog family is a true control
+ * group of the commerce-essential anatomy. */
+function buildCatalogHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
   const homeSections: PageSection[] = [
     {
       id: 'sec-announcement',
@@ -2445,19 +2578,628 @@ export function instantiateTemplateAst(
     buildNewsletterSection(),
   ];
 
+  return homeSections;
+}
+
+/** Family 2/5 — `editorial_boutique`. The journal-first boutique: the story
+ * leads right after the trust bar, the product grid reads as an editorial
+ * row (lookbook pacing), stats are gone, and a founder's-note rich_text
+ * block precedes the FAQ teaser. Vocabulary: Lookbook / Journal / The Edit /
+ * Loved & Worn. */
+function buildEditorialBoutiqueHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop Catalog',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Lookbook',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Journal',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_left',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Read the Journal',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'editorial_row',
+      visible: true,
+      props: {
+        title: 'The Edit',
+        subtitle: `Slow-made pieces and current favorites from ${storeName}.`,
+        limit: 6,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'Shop by Collection',
+        subtitle: 'Small-batch edits and dedicated product lines.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Loved & Worn',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-note',
+      type: 'rich_text',
+      variant: 'default',
+      visible: true,
+      props: {
+        title: `A note from ${storeName}`,
+        paragraphs: [
+          'Every piece in this shop is made or curated in small batches, and every question about fit, materials, or care is answered personally in Store Chat — by the owner, not a script.',
+        ],
+      },
+      style: { paddingY: 'md', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: 'Write to the Studio',
+        subtitle: 'Questions, sizing help, or bespoke orders—answered personally in our owner inbox.',
+        submitLabel: 'Send Message',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your note is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+/** Family 3/5 — `promo_flash`. Deal-led urgency: the weekly-drop banner sits
+ * ABOVE the hero, the grid renders in compact deal style, and the shop-floor
+ * photo gallery carries freshness. HONESTY NOTE (owner AI-slop directive):
+ * the countdown banner deliberately carries NO fake promo code and NO fake
+ * deadline — scarcity theater is the trait the owner banned; the copy
+ * describes real, editable shop behavior. Vocabulary: Deals / Fresh
+ * Arrivals / Today's Deals / Recent Reviews. */
+function buildPromoFlashHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop Catalog',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-countdown',
+      type: 'countdown_promo',
+      variant: 'banner',
+      visible: true,
+      props: {
+        badge: 'On Now',
+        title: `New arrivals land weekly at ${storeName}`,
+        subtitle: 'Browse what just hit the shelf — in-stock items dispatch the same business day.',
+        ctaLabel: 'Shop What Just Landed',
+        ctaHref: '#featured-products',
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'zoom', hoverEffect: 'none', durationMs: 450 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop Collection',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'compact',
+      visible: true,
+      props: {
+        title: "Today's Deals",
+        subtitle: `Best prices right now from ${storeName} — while stock lasts.`,
+        limit: 8,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-gallery',
+      type: 'image_gallery',
+      variant: 'strip',
+      visible: true,
+      props: {
+        title: 'Fresh Arrivals',
+        subtitle: 'Recent photography straight from the shop floor.',
+        images: [template.previewImageUrl, template.storyImageUrl],
+      },
+      style: { paddingY: 'md', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 400 },
+    },
+    {
+      id: 'sec-stats',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: {
+        items: template.stats,
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Recent Reviews',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Talk to ${storeName} Now`,
+        subtitle: 'Stock questions, bulk orders, delivery windows—routed straight to our owner inbox.',
+        submitLabel: 'Send Inquiry',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your inquiry is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+/** Family 4/5 — `service_led`. Booking-led: the service CTA comes straight
+ * after the trust bar, the product grid reframes as bookable Services &
+ * Packages (quick-add OFF — booking intent, not impulse), the FAQ answers
+ * "before you book" questions on the home page, and the lead form speaks
+ * quote language. Vocabulary: Services / Client Results / Request a Quote. */
+function buildServiceLedHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop Catalog',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'See What We Offer',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-services',
+      type: 'service_booking_cta',
+      variant: 'banner',
+      visible: true,
+      props: {
+        eyebrow: 'Book a Session',
+        title: `Work with ${storeName} directly`,
+        body: 'Reserve a consultation or service slot and get a confirmed time from the owner—no waitlists, no bots.',
+        ctaLabel: 'Browse Services & Packages',
+        ctaHref: '#featured-products',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 500 },
+    },
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'grid',
+      visible: true,
+      props: {
+        title: 'Services & Packages',
+        subtitle: 'Bookable sessions and take-home products, priced transparently.',
+        limit: 6,
+        showPrice: true,
+        showQuickAdd: false,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-stats',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: {
+        items: template.stats,
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    {
+      id: 'sec-faq-home',
+      type: 'faq_accordion',
+      variant: 'default',
+      visible: true,
+      props: {
+        title: 'Before You Book',
+        items: template.faqs,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Client Results',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: 'Request a Quote',
+        subtitle: 'Tell us what you need—scope, timing, budget—and get a direct answer from the owner.',
+        submitLabel: 'Request Quote',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your request is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+/** Family 5/5 — `social_proof_first`. Community-led: the Wall of Love leads
+ * the page (before the hero), a UGC-style photo rail follows the trust bar,
+ * and the grid speaks "Community Favorites". Social evidence outranks sales
+ * copy — but the commerce-essential trio anatomy (trust below hero,
+ * newsletter close) still holds. Vocabulary: Community / Wall of Love /
+ * Community Favorites. */
+function buildSocialProofFirstHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop Catalog',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Wall of Love',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'center' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop Favorites',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-ugc-gallery',
+      type: 'image_gallery',
+      variant: 'strip',
+      visible: true,
+      props: {
+        title: 'From the Community',
+        subtitle: 'Real customer photos and moments from the shop.',
+        images: [template.previewImageUrl, template.storyImageUrl],
+      },
+      style: { paddingY: 'md', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 400 },
+    },
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'grid',
+      visible: true,
+      props: {
+        title: 'Community Favorites',
+        subtitle: `The pieces ${storeName} customers keep coming back for.`,
+        limit: 8,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'Curated Collections',
+        subtitle: 'Explore seasonal edits and dedicated product lines.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_right',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Read Full Story',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Direct Message ${storeName}`,
+        subtitle: 'Questions, sizing help, or custom B2B orders—routed straight to our owner inbox.',
+        submitLabel: 'Send Inquiry',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your inquiry is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+export interface StorefrontLayoutBlueprint {
+  id: StorefrontLayoutId;
+  /** Family motion character applied to the instantiated theme (null = keep
+   * the template's own preset). Consumed by storefront-motion.ts. */
+  animationPreset: StoreTheme['animationPreset'] | null;
+  navItems: Array<{ id: string; label: string; href: string }>;
+  buildHomeSections: (
+    template: AgencyTemplate,
+    storeName: string,
+    tagline: string
+  ) => PageSection[];
+}
+
+export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBlueprint> = {
+  catalog: {
+    id: 'catalog',
+    animationPreset: null,
+    navItems: NAV_DEFAULT,
+    buildHomeSections: buildCatalogHome,
+  },
+  editorial_boutique: {
+    id: 'editorial_boutique',
+    animationPreset: 'editorial',
+    navItems: NAV_BOUTIQUE,
+    buildHomeSections: buildEditorialBoutiqueHome,
+  },
+  promo_flash: {
+    id: 'promo_flash',
+    animationPreset: 'bold',
+    navItems: NAV_PROMO,
+    buildHomeSections: buildPromoFlashHome,
+  },
+  service_led: {
+    id: 'service_led',
+    animationPreset: 'subtle',
+    navItems: NAV_SERVICE,
+    buildHomeSections: buildServiceLedHome,
+  },
+  social_proof_first: {
+    id: 'social_proof_first',
+    animationPreset: 'playful',
+    navItems: NAV_SOCIAL,
+    buildHomeSections: buildSocialProofFirstHome,
+  },
+};
+
+export function instantiateTemplateAst(
+  template: AgencyTemplate,
+  opts: { storeName: string; tagline?: string }
+): PageBuilderAST {
+  const storeName = opts.storeName.trim() || template.name;
+  const tagline = opts.tagline?.trim() || template.heroSubheadline;
+  const blueprint = LAYOUT_BLUEPRINTS[template.layoutId];
+  const homeSections = blueprint.buildHomeSections(template, storeName, tagline);
+  const theme = JSON.parse(JSON.stringify(template.theme)) as StoreTheme;
+  if (blueprint.animationPreset) theme.animationPreset = blueprint.animationPreset;
+
   return {
     version: 1,
     templateId: template.id,
-    theme: JSON.parse(JSON.stringify(template.theme)) as StoreTheme,
+    theme,
     header: {
       logoText: storeName,
-      navItems: [
-        { id: 'nav-home', label: 'Home', href: '#home' },
-        { id: 'nav-shop', label: 'Catalog', href: '#featured-products' },
-        { id: 'nav-about', label: 'About', href: '#about' },
-        { id: 'nav-faq', label: 'FAQ', href: '#faq' },
-        { id: 'nav-contact', label: 'Contact', href: '#contact' },
-      ],
+      navItems: blueprint.navItems,
       showSearch: true,
       showCart: true,
       showChat: true,
