@@ -50,6 +50,7 @@ export type ProductFormSnapshot = {
   imageUrl: string;
   digitalUrl: string;
   serviceMins: string;
+  sizeGuide: string | null;
   serviceSlots: ServiceSlotSnapshot[];
   wholesaleTiers: WholesaleTierSnapshot[];
   variants: VariantSnapshot[];
@@ -57,11 +58,13 @@ export type ProductFormSnapshot = {
 
 export type ProductFormFields = Omit<
   ProductFormSnapshot,
-  'serviceSlots' | 'wholesaleTiers' | 'variants'
+  'serviceSlots' | 'wholesaleTiers' | 'variants' | 'sizeGuide'
 > & {
   serviceSlots: ReadonlyArray<ServiceSlotSnapshot>;
   wholesaleTiers: ReadonlyArray<WholesaleTierSnapshot>;
   variants: ReadonlyArray<VariantSnapshotInput>;
+  /** Serialized size-guide draft (see serializeSizeGuideForSnapshot); null = none. */
+  sizeGuide?: string | null;
 };
 
 const trim = (value: unknown): string =>
@@ -87,6 +90,7 @@ export function snapshotProductForm(fields: ProductFormFields): ProductFormSnaps
     imageUrl: trim(fields.imageUrl),
     digitalUrl: trim(fields.digitalUrl),
     serviceMins: trim(fields.serviceMins),
+    sizeGuide: fields.sizeGuide ?? null,
     serviceSlots: fields.serviceSlots.map((slot) => ({
       date: trim(slot.date),
       startTime: trim(slot.startTime),
