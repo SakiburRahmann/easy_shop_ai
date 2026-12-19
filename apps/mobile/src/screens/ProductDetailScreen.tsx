@@ -16,6 +16,7 @@ import {
   resolveUnitPriceCents,
   type ProductDTO,
   type ProductVariantDTO,
+  type SizeGuideDTO,
   type StoreDTO,
 } from '@easyshop/shared';
 import type { MarketplaceStackParamList } from '../navigation/types';
@@ -65,6 +66,71 @@ interface ProductDetailPayload {
   crossSellProducts: ProductDTO[];
 }
 
+/**
+ * Size guide modal (migration 2018, mobile parity with web #466): renders the
+ * seller-authored chart verbatim — no fabricated measurements, no default
+ * chart, and the affordance never renders when the seller authored none.
+ */
+function SizeGuideModal({
+  guide,
+  visible,
+  onClose,
+}: {
+  guide: SizeGuideDTO;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalBackdrop}>
+        <View style={[styles.modalCard, styles.sizeGuideCard]} accessible accessibilityViewIsModal>
+          <View style={styles.sizeGuideHeader}>
+            <Text style={styles.sizeGuideTitle} accessibilityRole="header">
+              Size guide{guide.unit ? ` (${guide.unit})` : ''}
+            </Text>
+            <TouchableOpacity
+              style={styles.sizeGuideClose}
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close size guide"
+            >
+              <Text style={styles.sizeGuideCloseText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.sizeGuideTable}>
+            <View style={[styles.sizeGuideRow, styles.sizeGuideHeadRow]}>
+              <Text style={styles.sizeGuideLabelHeadCell}>Size</Text>
+              {guide.columns.map((col, ci) => (
+                <Text key={`sg-col-${ci}`} style={styles.sizeGuideHeadCell}>
+                  {col}
+                </Text>
+              ))}
+            </View>
+            {guide.rows.map((row, ri) => (
+              <View
+                key={`sg-row-${ri}`}
+                style={[
+                  styles.sizeGuideRow,
+                  ri < guide.rows.length - 1 ? styles.sizeGuideRowDivider : null,
+                ]}
+              >
+                <Text style={styles.sizeGuideLabelCell}>{row.label}</Text>
+                {row.cells.map((cell, ci) => (
+                  <Text key={`sg-cell-${ri}-${ci}`} style={styles.sizeGuideCell}>
+                    {cell}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+          {guide.note ? <Text style={styles.sizeGuideNote}>{guide.note}</Text> : null}
+          <PrimaryButton label="Done" variant="outline" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function ProductDetailScreen({ route, navigation }: Props) {
   const { idOrSlug } = route.params;
   const { user, profile } = useAuth();
@@ -88,6 +154,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
   const [quoteModal, setQuoteModal] = useState(false);
   const [quoteQty, setQuoteQty] = useState('25');
   const [quoteNotes, setQuoteNotes] = useState('');
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +190,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
   if (error || !detail) return <ErrorView message={error || 'Product not found'} onRetry={() => void load()} />;
 
   const { product, store, variants, reviews, qna, crossSellProducts } = detail;
+  const sizeGuide = product.sizeGuide ?? null;
   const activeVariant = variants.find((v) => v.id === selectedVariantId) ?? null;
   const unitCents = resolveUnitPriceCents({
     basePriceCents: product.priceCents,
@@ -361,6 +429,30 @@ export function ProductDetailScreen({ route, navigation }: Props) {
               </View>
             </View>
           )}
+
+          {/* Size guide (migration 2018, mobile parity with web #466): the
+             affordance lives with the variant picker, renders ONLY the
+             seller-authored chart verbatim, and disappears entirely when the
+             seller has authored none — the platform never fabricates
+             measurements. */}
+          {sizeGuide ? (
+            <View style={styles.block}>
+              <TouchableOpacity
+                style={styles.sizeGuideBtn}
+                onPress={() => setSizeGuideOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  `Size guide${sizeGuide.unit ? ` (${sizeGuide.unit})` : ''}. ` +
+                  'Opens the seller-authored measurements table.'
+                }
+              >
+                <Text style={styles.sizeGuideBtnText}>
+                  Size guide{sizeGuide.unit ? ` (${sizeGuide.unit})` : ''}
+                </Text>
+                <Text style={styles.sizeGuideArrow}>→</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {product.fulfillmentType === 'service' && (
             <View style={styles.block}>
@@ -641,6 +733,14 @@ export function ProductDetailScreen({ route, navigation }: Props) {
           </View>
         </View>
       </Modal>
+
+      {sizeGuide ? (
+        <SizeGuideModal
+          guide={sizeGuide}
+          visible={sizeGuideOpen}
+          onClose={() => setSizeGuideOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -814,4 +914,66 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 12,
   },
+  sizeGuideCard: { maxHeight: '82%', width: '100%' },
+  sizeGuideHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sizeGuideTitle: { fontSize: 16, fontWeight: '800', color: COLORS.ink, flex: 1 },
+  sizeGuideClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceAlt,
+  },
+  sizeGuideCloseText: { fontSize: 15, color: COLORS.inkMuted },
+  sizeGuideBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  sizeGuideBtnText: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
+  sizeGuideArrow: { fontSize: 14, color: COLORS.inkMuted },
+  sizeGuideTable: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADII.md,
+    overflow: 'hidden',
+  },
+  sizeGuideRow: { flexDirection: 'row', backgroundColor: COLORS.surface },
+  sizeGuideHeadRow: { backgroundColor: COLORS.surfaceAlt },
+  sizeGuideRowDivider: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  sizeGuideLabelHeadCell: {
+    flex: 1.2,
+    padding: 8,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  sizeGuideHeadCell: {
+    flex: 1,
+    padding: 8,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  sizeGuideLabelCell: {
+    flex: 1.2,
+    padding: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  sizeGuideCell: { flex: 1, padding: 8, fontSize: 13, color: COLORS.inkSoft },
+  sizeGuideNote: { fontSize: 12, color: COLORS.inkMuted },
 });
