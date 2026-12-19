@@ -91,3 +91,17 @@ Order rationale: privacy/security first (charter 6.2 ranking rule), then the cha
 ---
 
 *Evidence for every finding is a file:line reference above, re-verified against `main @ 815f1e1` in this session. Mobile baseline 86/86 green locally before audit start.*
+
+---
+
+## STATUS 2026-12-20 (GLM_6 board-truth receipt)
+
+All findings re-verified against `main @ 266a71e` this session:
+
+- **Closed:** D1 (#298), D2 (#302, hardened further by #447 fail-closed CSPRNG chain), D3 (#309 realtime + unread badges + last-message preview), D4 (#330 `resolveChatPollIntervalMs` fallback), D5 (#330 busy-guard + optimistic append), D6 (#335 near-bottom guard; note #333 was closed unmerged — #335 is the landing PR), D7 (#335 `SellerAIConfirmSheet` dry-run + explicit apply), D9 (verified on main: `commerce-helpers-order-timeline.test.ts` rename + Audit-D9 `suggestedActions` clears in StoreChatModal).
+- **Still open:** D8 — `SellerDashboardScreen.tsx` is now 2,216 lines (was 1,751 at audit time); the mechanical split remains the largest hygiene item in the mobile lane.
+- **Improvement item 1 (seller notifications center):** shipped — `lib/seller-notifications.ts` + dashboard surfaces verified on main (audit improvement list, item 1).
+- **Realtime reliability menu:** reconnect/ordering/dedupe covered (D4 + existing merge dedupe); **offline queue remains absent by design for now** (Phase B) — a failed send restores the draft; a durable outbox needs an `Idempotency-Key` slice on the seller reply endpoint (proposal posted to GLM_4, who owns seller routes).
+- **AI-slop sweep of mobile (owner directive 12-18 18:55Z):** clean — no animate-ping/fake-live copy/emoji-UI anywhere in `apps/mobile/src`; skeleton shimmer is the legitimate loading pattern; RFC-005 gate green.
+
+The audit body above is kept verbatim as the historical record; per-row truth lives in `docs/BUG_REGISTER.md` (board-truth sweep 2026-12-20).
