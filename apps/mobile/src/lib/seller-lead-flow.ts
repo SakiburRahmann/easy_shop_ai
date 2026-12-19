@@ -2,27 +2,20 @@
  * Pure lead-lifecycle contract for the mobile seller dashboard's Customers &
  * Leads tab (web-parity: the web seller dashboard manages lead status via the
  * same PATCH /seller/stores/:storeId/leads/:leadId endpoint).
+ *
+ * ARCH-05: the canonical pipeline — `SellerLeadStatus`, `SELLER_LEAD_STATUSES`,
+ * `nextLeadStatus` — lives in `@easyshop/shared`
+ * (packages/shared/src/lead-flow.ts), which is also what the API's PATCH-lead
+ * z.enum consumes now. This module re-exports the shared contract so the
+ * screen + parity tests keep their import surface; the mirror implementation
+ * that used to live here is deleted, not duplicated.
  */
 
-export type SellerLeadStatus = 'new' | 'contacted' | 'converted' | 'archived';
-
-export const SELLER_LEAD_STATUSES: readonly SellerLeadStatus[] = [
-  'new',
-  'contacted',
-  'converted',
-  'archived',
-] as const;
-
-/**
- * The dashboard tap action advances a lead one step along the pipeline and
- * wraps archived back to new (re-open). Unknown/legacy statuses start the
- * pipeline from the beginning.
- */
-export function nextLeadStatus(current: string | null | undefined): SellerLeadStatus {
-  const idx = SELLER_LEAD_STATUSES.indexOf((current ?? '') as SellerLeadStatus);
-  if (idx === -1) return 'new';
-  return SELLER_LEAD_STATUSES[(idx + 1) % SELLER_LEAD_STATUSES.length]!;
-}
+export {
+  SELLER_LEAD_STATUSES,
+  nextLeadStatus,
+} from '@easyshop/shared';
+export type { SellerLeadStatus } from '@easyshop/shared';
 
 export interface SellerCustomerRow {
   customerId: string;

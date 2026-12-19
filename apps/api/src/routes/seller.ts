@@ -18,6 +18,7 @@ import {
   UpdateDiscountSchema,
   createDefaultAst,
   isValidCategoryPair,
+  SELLER_LEAD_STATUSES,
   statusAfterReturnRejection,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
@@ -1184,7 +1185,10 @@ sellerRoutes.patch('/seller/stores/:storeId/leads/:leadId', requireAuth, async (
   const storeId = c.req.param('storeId');
   const leadId = assertUuidParam(c.req.param('leadId'), 'lead');
   await assertStoreOwner(c, storeId);
-  const body = await parseJsonBody(c, z.object({ status: z.enum(['new', 'contacted', 'converted', 'archived']) }));
+  // ARCH-05: the lead status enum is the shared SELLER_LEAD_STATUSES tuple
+  // (packages/shared/src/lead-flow.ts) — same values the web CRM picker and
+  // the mobile pipeline walk advance by construction.
+  const body = await parseJsonBody(c, z.object({ status: z.enum(SELLER_LEAD_STATUSES) }));
   const admin = createAdminClient(c.env);
   const { data, error } = await admin
     .from('lead_submissions')
