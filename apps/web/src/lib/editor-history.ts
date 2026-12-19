@@ -199,6 +199,13 @@ export const SECTION_LIBRARY_META: SectionLibraryItem[] = [
     defaultVariant: 'default',
     variants: ['default', 'compact'],
   },
+  {
+    type: 'social_wall',
+    label: 'Social / UGC Wall',
+    description: 'Owner-curated community photo wall with an optional social-profile rail — your imagery, your captions, your real profiles.',
+    defaultVariant: 'mosaic',
+    variants: ['mosaic', 'strip'],
+  },
 ];
 
 export type CanvasSelection =
@@ -693,6 +700,29 @@ export function createDefaultSectionForType(type: SectionType): PageSection {
         },
         style: { paddingY: 'md', align: 'center' },
         animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+      };
+    case 'social_wall':
+      return {
+        id,
+        type: 'social_wall',
+        label: 'Social / UGC Wall',
+        variant,
+        visible: true,
+        props: {
+          title: 'From the Community',
+          subtitle: 'Moments and favorites from the shop, curated by the owner.',
+          // One editable starter tile (same accepted template-copy class as
+          // the FAQ placeholders and the size-guide preset table): sellers
+          // swap in their own imagery and captions, one post per line —
+          // image | caption | credit | link.
+          posts:
+            'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80|Pinned moment — swap in your own photo',
+          // Seller fills their REAL profiles (label | https URL per line);
+          // empty renders no rail at all — the platform never invents one.
+          links: '',
+        },
+        style: { paddingY: 'md', align: 'left' },
+        animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 400 },
       };
     case 'rich_text':
     default:

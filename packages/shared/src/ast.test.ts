@@ -87,10 +87,11 @@ test('isSafeHttpOrRelativeUrl rejects control characters in URLs', () => {
 });
 
 
-test('SectionTypeSchema accepts the 17th section type size_guide', () => {
+test('SectionTypeSchema accepts the 18th section type social_wall after the 17th size_guide', () => {
   const types = SectionTypeSchema.options as readonly string[];
-  assert.equal(types.length, 17);
+  assert.equal(types.length, 18);
   assert.ok(types.includes('size_guide'));
+  assert.ok(types.includes('social_wall'));
   const ast = createDefaultAst({ storeName: 'Fit Studio' });
   ast.pages[0]!.sections.push({
     id: 'sec-size-guide',

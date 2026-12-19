@@ -120,6 +120,7 @@ export const SectionTypeSchema = z.enum([
   'element_canvas',
   'video_showcase',
   'size_guide',
+  'social_wall',
 ]);
 
 export const PageSectionSchema = z.object({

@@ -6,7 +6,7 @@
   "/account/addresses": 965000,
   "/account/following": 955000,
   "/account/notifications": 955000,
-  "/account/quotes": 960000,
+  "/account/quotes": 961000,
   "/admin": 960000,
   "/admin/action-log": 960000,
   "/admin/moderation": 960000,
@@ -27,7 +27,7 @@
   "/sell": 945000,
   "/seller": 1350000,
   "/seller/editor": 1270000,
-  "/store": 1155000,
+  "/store": 1157000,
   "/stores": 955000,
   "/themes": 940000,
   "/wishlist": 970000

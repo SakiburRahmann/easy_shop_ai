@@ -406,7 +406,8 @@ export function SectionInspector({
         section.type === 'newsletter_banner' ||
         section.type === 'element_canvas' ||
         section.type === 'video_showcase' ||
-        section.type === 'size_guide'
+        section.type === 'size_guide' ||
+        section.type === 'social_wall'
           ? renderTextField('subtitle', 'Subtitle', true)
           : null}
         {section.type === 'announcement_bar' ? renderTextField('text', 'Announcement Text', true) : null}
@@ -424,6 +425,17 @@ export function SectionInspector({
               true
             )}
             {renderTextField('note', 'Fit Note', true)}
+          </>
+        ) : null}
+
+        {section.type === 'social_wall' ? (
+          <>
+            {renderTextField(
+              'posts',
+              'Posts — one per line: image URL | caption | credit | link (only the URL is required)',
+              true
+            )}
+            {renderTextField('links', 'Social profiles — one per line: label | https:// URL (empty = no rail)', true)}
           </>
         ) : null}
 
