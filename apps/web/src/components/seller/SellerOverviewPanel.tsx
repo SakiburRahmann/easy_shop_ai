@@ -133,18 +133,16 @@ export function SellerOverviewPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-medium text-emerald-900">
-            <span className="relative flex h-2 w-2">
-              {!prefersReducedMotion ? (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
-              ) : null}
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
-            </span>
+          <div
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-xs font-medium text-emerald-900"
+            title="Distinct visitor sessions with analytics events in the last 15 minutes"
+          >
+            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-600" aria-hidden />
             <Activity className="h-3.5 w-3.5 text-emerald-700" aria-hidden />
             <span className="tabular-nums font-semibold">
               {bundle.overview.kpis.liveVisitorsCount}
             </span>
-            <span>Live Shoppers</span>
+            <span>Active shoppers (15 min)</span>
           </div>
         </div>
       </div>
