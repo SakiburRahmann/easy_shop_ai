@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isValidCategoryPair } from './taxonomy.js';
 import { PageBuilderASTSchema, SafeUrlSchema } from './ast.js';
+import { sanitizeText } from './sanitize.js';
 
 export const PaginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -108,6 +109,47 @@ export const SafeSpecRecordSchema = z
     message: `Spec/option records accept at most ${SPEC_ENTRIES_MAX} entries (keys <= ${SPEC_KEY_MAX} chars, values <= ${SPEC_VALUE_MAX} chars)`,
   });
 
+/**
+ * Seller-authored size chart (migration 2018). The refine pins the structural
+ * invariant buyers rely on (every row has exactly one cell per column) BEFORE
+ * the sanitize transform; the transform then runs every string through the
+ * canonical linear-scan sanitizer (ARCH-02: validation boundary is the
+ * sanitization boundary) while preserving that 1:1 cell->column mapping, so
+ * what reaches the DB and the PDP is always a well-formed, inert chart.
+ * Caps: 8 columns x 14 rows is beyond any real apparel chart and keeps the
+ * JSONB well under a KB.
+ */
+export const SizeGuideSchema = z
+  .object({
+    unit: z.string().min(1).max(8),
+    note: z.string().max(280).optional(),
+    columns: z.array(z.string().min(1).max(16)).min(1).max(8),
+    rows: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(24),
+          cells: z.array(z.string().max(16)).max(8),
+        })
+      )
+      .min(1)
+      .max(14),
+  })
+  .refine((g) => g.rows.every((r) => r.cells.length === g.columns.length), {
+    message: 'Each size-guide row must have exactly one cell per column',
+    path: ['rows'],
+  })
+  .transform((g) => ({
+    unit: sanitizeText(g.unit, 8),
+    ...(g.note ? { note: sanitizeText(g.note, 280) } : {}),
+    columns: g.columns.map((c) => sanitizeText(c, 16)),
+    rows: g.rows.map((r) => ({
+      label: sanitizeText(r.label, 24),
+      cells: r.cells.map((cell) => sanitizeText(cell, 16)),
+    })),
+  }));
+
+export type SizeGuideInput = z.infer<typeof SizeGuideSchema>;
+
 // products.price_cents and related columns are Postgres int4 — reject values
 // the DB would reject anyway so callers get a clean VALIDATION_ERROR.
 const INT4_MAX = 2_147_483_647;
@@ -161,6 +203,7 @@ export const CreateProductObjectSchema = z.object({
   wholesaleTiers: z.array(WholesaleTierSchema).max(10).default([]),
   images: z.array(SafeUrlSchema).max(15).default([]),
   specs: SafeSpecRecordSchema,
+  sizeGuide: SizeGuideSchema.nullable().optional(),
   tags: z.array(z.string().max(40)).max(20).default([]),
   status: z.enum(['draft', 'active', 'archived']).default('active'),
   variants: z.array(ProductVariantInputSchema).max(50).default([]),

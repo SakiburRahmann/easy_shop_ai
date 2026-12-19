@@ -469,6 +469,7 @@ sellerRoutes.post('/seller/stores/:storeId/products', requireAuth, async (c) => 
       wholesale_tiers: body.wholesaleTiers,
       images: body.images,
       specs: body.specs,
+      size_guide: body.sizeGuide ?? null,
       tags: body.tags,
       status: body.status,
     })
@@ -528,6 +529,7 @@ sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, a
   if (body.wholesaleTiers !== undefined) updates.wholesale_tiers = body.wholesaleTiers;
   if (body.images !== undefined) updates.images = body.images;
   if (body.specs !== undefined) updates.specs = body.specs;
+  if (body.sizeGuide !== undefined) updates.size_guide = body.sizeGuide;
   if (body.tags !== undefined) updates.tags = body.tags;
   if (body.status !== undefined) updates.status = body.status;
 

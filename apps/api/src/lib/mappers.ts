@@ -8,6 +8,7 @@ import type {
   PageBuilderAST,
   ProductDTO,
   ProductVariantDTO,
+  SizeGuideDTO,
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
@@ -114,6 +115,11 @@ export function mapProductRow(
       : [],
     images: Array.isArray(row.images) ? (row.images as string[]) : [],
     specs: (row.specs && typeof row.specs === 'object' ? row.specs : {}) as Record<string, string>,
+    // Optional size chart (migration 2018). Shape was validated + sanitized by
+    // shared SizeGuideSchema at the write boundary, so it flows through verbatim.
+    ...(row.size_guide && typeof row.size_guide === 'object'
+      ? { sizeGuide: row.size_guide as SizeGuideDTO }
+      : {}),
     tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
     status: (row.status as ProductDTO['status'] | undefined) ?? 'active',
     isFeatured: Boolean(row.is_featured),

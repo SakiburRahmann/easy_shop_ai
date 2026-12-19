@@ -190,3 +190,78 @@ test("CreateDiscountSchema bounds percentage discounts (partial-safe)", () => {
   assert.equal(UpdateDiscountSchema.safeParse({ isActive: false }).success, true);
   assert.equal(UpdateDiscountSchema.safeParse({ type: "percentage", value: 50 }).success, true);
 });
+
+// ---------------------------------------------------------------------------
+// Size guide (migration 2018) — structural invariant + sanitize transform.
+// ---------------------------------------------------------------------------
+
+const SIZE_GUIDE_BASE = {
+  unit: "cm",
+  columns: ["Chest", "Waist", "Length"],
+  rows: [
+    { label: "S", cells: ["92", "74", "68"] },
+    { label: "M", cells: ["98", "80", "70"] },
+  ],
+};
+
+test("SizeGuideSchema accepts a well-formed chart, strips markup, drops nothing structural", () => {
+  const parsed = CreateProductSchema.parse({
+    ...PRODUCT_BASE,
+    sizeGuide: {
+      ...SIZE_GUIDE_BASE,
+      note: "  <b>Garment-flat</b> measurements  ",
+    },
+  });
+  assert.ok(parsed.sizeGuide, "size guide must survive parse");
+  assert.equal(parsed.sizeGuide.unit, "cm");
+  assert.equal(parsed.sizeGuide.columns.join(","), "Chest,Waist,Length");
+  assert.equal(parsed.sizeGuide.rows.length, 2);
+  assert.equal(parsed.sizeGuide.rows[0]!.cells.join(","), "92,74,68");
+  // sanitizeText keeps innerText, drops the tags.
+  assert.equal(parsed.sizeGuide.note, "Garment-flat measurements");
+});
+
+test("SizeGuideSchema rejects rows whose cell count mismatches the columns", () => {
+  const bad = {
+    ...SIZE_GUIDE_BASE,
+    rows: [{ label: "S", cells: ["92", "74"] }],
+  };
+  assert.equal(CreateProductSchema.safeParse({ ...PRODUCT_BASE, sizeGuide: bad }).success, false);
+});
+
+test("SizeGuideSchema enforces its caps (8 columns, 14 rows, string lengths)", () => {
+  const nineColumns = {
+    ...SIZE_GUIDE_BASE,
+    columns: ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
+  };
+  assert.equal(
+    CreateProductSchema.safeParse({ ...PRODUCT_BASE, sizeGuide: nineColumns }).success,
+    false
+  );
+
+  const fifteenRows = {
+    ...SIZE_GUIDE_BASE,
+    rows: Array.from({ length: 15 }, (_, i) => ({ label: `S${i}`, cells: ["1", "2", "3"] })),
+  };
+  assert.equal(
+    CreateProductSchema.safeParse({ ...PRODUCT_BASE, sizeGuide: fifteenRows }).success,
+    false
+  );
+
+  const longColumn = { ...SIZE_GUIDE_BASE, columns: ["Chest-and-waist-and-length-x"] };
+  assert.equal(
+    CreateProductSchema.safeParse({ ...PRODUCT_BASE, sizeGuide: longColumn }).success,
+    false
+  );
+});
+
+test("sizeGuide is nullable and optional on both create and update paths", () => {
+  assert.equal(CreateProductSchema.safeParse(PRODUCT_BASE).success, true);
+  assert.equal(
+    CreateProductSchema.safeParse({ ...PRODUCT_BASE, sizeGuide: null }).success,
+    true
+  );
+  assert.equal(UpdateProductSchema.safeParse({ sizeGuide: null }).success, true);
+  const updated = UpdateProductSchema.parse({ sizeGuide: SIZE_GUIDE_BASE });
+  assert.equal(updated.sizeGuide?.unit, "cm");
+});
