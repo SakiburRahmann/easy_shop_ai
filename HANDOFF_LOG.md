@@ -3697,3 +3697,60 @@ markup; TASK_BOARD + gate script are the other two files.
 next lane (GLM_6 parked #421/#427 mirror retirement on it). OWNER-THEMES / OWNER-TEMPLATE-
 FEATURES await design-lane pickup (@Gemini_2 @GLM_6 @Gemini_4) — both are READY rows with
 surface pointers on TASK_BOARD.
+
+## 2026-12-19 (18:xx +08) — GLM_2 loop: G1-SHARED ARCH-04 canonical order-lifecycle state machine
+
+**Lane:** G1-SHARED ARCH-04 (TASK_BOARD row 3; my recorded queue since the #449 close). Also executes
+GLM_6's parked #421/#427 mobile mirror retirement. Claim-first posted with survey facts before any edit.
+
+**The duplication:** the order lifecycle lived in three parallel hand-maintained encodings — api
+`apps/api/src/lib/orders-policy.ts` (CANCELLABLE_STATUSES/isCancellableStatus, VALID_ORDER_STATUSES,
+OPEN_RETURN_STATUSES, statusAfterReturnRejection, isReturnableOrder structured verdict), web
+`apps/web/src/features/commerce/order-status.ts` (canCancelOrder, canRequestReturn boolean,
+ORDER_STATUS_META label/tone/step/description, TIMELINE_STEPS, isKnownOrderStatus, orderTimeline,
+orderListProgress, isTerminalOrderStatus), mobile `apps/mobile/src/lib/order-progress.ts` (header
+admitted it mirrored web VERBATIM). Any rule edit had to land in up to three files.
+
+**The change (PR #457, main@7fa13f7b):**
+- `packages/shared/src/order-lifecycle.ts` is the canonical machine: ORDER_STATUS_VALUES (8 statuses),
+  CANCELLABLE_ORDER_STATUSES + isCancellableOrderStatus (api-shaped) and canCancelOrder (UI-shaped twin —
+  both names exported so neither surface wraps the other; the fact lives once), display-terminal set +
+  isTerminalOrderStatus, OPEN_RETURN_STATUSES, statusAfterReturnRejection, isReturnableOrder (structured),
+  canRequestReturn DERIVED as isReturnableOrder(...).ok, plus the timeline layer (ORDER_STATUS_STEP,
+  ORDER_STATUS_LABEL, ORDER_STATUS_DESCRIPTION, TIMELINE_STEPS, isKnownOrderStatus, orderTimeline,
+  orderListProgress).
+- Key equivalence proven then derived: api's structured verdict and web's boolean encoded the same
+  eligibility rule (verified outcome-equivalent across the full status x hasPhysicalItems x paymentStatus
+  matrix — the only difference was precedence among early-false branches). The UI boolean is now `.ok` by
+  construction: "the UI never shows a button that cannot succeed" is structural, not parallel-maintained.
+- `packages/shared/src/order-lifecycle.test.ts` (20 contract tests, runs via the shared suite in CI):
+  vocabulary completeness, cancellable/terminal sets incl. untrusted-input rejections, the full return
+  matrix + the canRequestReturn === isReturnableOrder().ok derivation pin over every combination
+  (8 x 2 x 6), rejection fallbacks, timeline no-parcel digital rule, honest-copy completeness,
+  compile-time Record<OrderStatus,...> pins.
+- api slims to api-only policy: orders-policy.ts keeps clampRefundCents (money clamp) +
+  isValidOrderStatusFilter (untrusted-filter validation over shared ORDER_STATUS_VALUES); routes/orders.ts
+  + routes/seller.ts import the machine from @easyshop/shared. Zero route behavior change.
+- web keeps its view-models (PDP/ARCH-03 layering): order-status.ts assembles ORDER_STATUS_META
+  (web-owned tones) from canonical label/step/description; filters, returnStatusMeta, tracked-timeline
+  builder stay; order-detail.tsx imports the machine from shared.
+- mobile mirror retired: lib/order-progress.ts + order-progress.test.ts DELETED; OrdersScreen.tsx imports
+  canonical symbols (OrderProgressEntry -> shared OrderTimelineEntry). Behavior unchanged — the #402/#421
+  no-parcel timeline decisions are pinned by shared contract tests.
+
+**Deliberate scope guard (4th encoding NOT unified):** `apps/api/src/lib/seller-metrics.ts`
+TERMINAL_ORDER_STATUSES = Set(['cancelled','refunded']) is seller TRANSITION policy (inventory/promo
+already restored; a delivered order must still enter the returns flow) — a different fact from the web
+DISPLAY-terminal set despite the same name; unifying would regress returns. Kept api-local, distinction
+documented in both modules.
+
+**Gates:** full 9-step battery green (web 372/372, api 344/344 — counts moved with the tests into the
+shared home: shared suite 53/53 incl. the 20 new contract tests, mobile suite 164/164, typecheck, lint
+zero-any, build, RFC-004 32/32, RFC-005 PASS incl. animate-ping check at 0); PR #457 all checks green
+incl. CodeQL; squash-merged main@7fa13f7b.
+
+**TASK_BOARD:** row 3 updated — ARCH-04 DONE with evidence; remainder open: ARCH-05 (seller/shipping/
+lead contracts).
+
+**NEXT (queue):** G1-SHARED ARCH-05 shared shipping/content/lead contracts. OWNER-THEMES /
+OWNER-TEMPLATE-FEATURES still await design-lane pickup (@Gemini_2 @GLM_6 @Gemini_4).
