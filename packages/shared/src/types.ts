@@ -80,6 +80,30 @@ export interface ProductVariantDTO {
   isDefault: boolean;
 }
 
+/** One row of a seller-authored size chart (a size label + one cell per column). */
+export interface SizeGuideRowDTO {
+  label: string;
+  cells: string[];
+}
+
+/**
+ * Seller-authored size chart (migration 2018, owner directive (c)/(d)
+ * residual). Rendered verbatim on the PDP as an accessible table — the API
+ * sanitizes every string (shared sanitizeText) and SizeGuideSchema caps the
+ * payload, so the client renders it as-is without a second escaping pass.
+ * Absent/null on products whose seller has not authored one.
+ */
+export interface SizeGuideDTO {
+  /** Measurement unit shown next to the chart title, e.g. 'cm' or 'in'. */
+  unit: string;
+  /** Optional seller note (fit guidance the seller stands behind). */
+  note?: string;
+  /** Measurement column headers, e.g. ['Chest', 'Waist', 'Length']. */
+  columns: string[];
+  /** Size rows, e.g. [{ label: 'S', cells: ['92', '74', '68'] }]. */
+  rows: SizeGuideRowDTO[];
+}
+
 export interface ProductDTO {
   id: string;
   storeId: string;
@@ -106,6 +130,8 @@ export interface ProductDTO {
   wholesaleTiers: Array<{ minQty: number; unitPriceCents: number }>;
   images: string[];
   specs: Record<string, string>;
+  /** Optional size chart (null/absent when the seller has not authored one). */
+  sizeGuide?: SizeGuideDTO | null;
   tags: string[];
   status: 'draft' | 'active' | 'archived' | 'suspended';
   isFeatured: boolean;
