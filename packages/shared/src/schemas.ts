@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isValidCategoryPair } from './taxonomy.js';
 import { PageBuilderASTSchema, SafeUrlSchema } from './ast.js';
 import { sanitizeText } from './sanitize.js';
+import { STORE_CONTENT_KINDS } from './store-content.js';
 
 export const PaginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -501,7 +502,8 @@ export const UpdateStoreWebsiteSchema = z.object({
 });
 
 export const CreateStoreContentSchema = z.object({
-  kind: z.enum(['media', 'announcement', 'policy', 'page']),
+  /** ARCH-05: the kind enum is the shared STORE_CONTENT_KINDS tuple — one home. */
+  kind: z.enum(STORE_CONTENT_KINDS),
   slug: z.string().max(80).optional(),
   title: z.string().min(1).max(160),
   body: z.string().max(20000).default(''),

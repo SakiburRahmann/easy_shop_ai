@@ -129,19 +129,17 @@ export function formatPriceBucketLabel(bucket: {
 
 /**
  * True when the mobile /search grid must say out loud that the results are
- * semantic-fallback neighbors, not matches for the query (#242 parity with web).
+ * semantic-fallback neighbors, not matches for the query (#242 parity with
+ * web).
  *
- * The API serves the closest catalog items with `meta.semantic: true` only
- * after a lexical miss; without this gate the grid silently implies the query
- * matched. A non-empty trimmed query is required so pure facet browsing
- * (empty query box) never trips the notice.
+ * ARCH-05: the canonical gate lives in `@easyshop/shared`
+ * (packages/shared/src/search.ts) — byte-identical to the web copy that used
+ * to sit next to it. Re-exported so the screen + parity tests keep their
+ * import surface. The honest-notice COPY below stays mobile-specific by
+ * design (web's names its assistant "Shop Guide", this one says "Platform AI
+ * assistant") — only the GATE is shared.
  */
-export function isSemanticFallbackResults(
-  query: string | null | undefined,
-  meta: { semantic?: boolean } | null | undefined,
-): boolean {
-  return Boolean(query && query.trim().length > 0 && meta?.semantic === true);
-}
+export { isSemanticFallbackResults } from '@easyshop/shared';
 
 /** The honest copy shown above the results grid when the fallback fires. */
 export function buildSemanticFallbackNotice(query: string): string {

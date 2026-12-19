@@ -1,13 +1,21 @@
-import { CreateStoreContentSchema } from '@easyshop/shared';
+import { CreateStoreContentSchema, type StoreContentKind } from '@easyshop/shared';
 
-export type StoreContentKind = 'media' | 'announcement' | 'policy' | 'page';
-
+/**
+ * ARCH-05: the canonical content-kind enum lives in `@easyshop/shared`
+ * (packages/shared/src/store-content.ts) — the SAME tuple
+ * `CreateStoreContentSchema` validates against, so a new kind fails to
+ * compile here until the mobile form handles it. CONTENT_KINDS below is the
+ * mobile picker's DISPLAY order (a UI fact, kept local); the enum values
+ * themselves come from shared.
+ */
 export const CONTENT_KINDS: readonly StoreContentKind[] = [
   'announcement',
   'policy',
   'page',
   'media',
 ] as const;
+
+export type { StoreContentKind };
 
 export interface StoreContentRow {
   id: string;

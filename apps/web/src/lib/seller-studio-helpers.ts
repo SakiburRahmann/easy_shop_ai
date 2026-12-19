@@ -1,23 +1,13 @@
 import { isSafeHttpOrRelativeUrl, isValidCategoryPair, type StoreDTO } from '@easyshop/shared';
-import type { SellerNotificationDTO, ShippingProfileDTO } from './studio-api';
+import type { SellerNotificationDTO } from './studio-api';
 
-export function clampShippingProfile(profile: ShippingProfileDTO): ShippingProfileDTO {
-  const flatRateCents = Math.max(0, Math.round(Number(profile.flatRateCents) || 0));
-  const freeShippingThresholdCents =
-    profile.freeShippingThresholdCents == null
-      ? null
-      : Math.max(0, Math.round(Number(profile.freeShippingThresholdCents) || 0));
-  const taxRateBps = Math.max(0, Math.min(5000, Math.round(Number(profile.taxRateBps) || 0)));
-  return {
-    ...profile,
-    name: profile.name.trim() || 'Standard Shipping',
-    region: profile.region.trim() || 'Domestic',
-    estimatedDays: profile.estimatedDays.trim() || '3–5 business days',
-    flatRateCents,
-    freeShippingThresholdCents,
-    taxRateBps,
-  };
-}
+/**
+ * ARCH-05: the canonical shipping-profile clamp + tax formatter live in
+ * @easyshop/shared (packages/shared/src/shipping.ts). Re-exported so the
+ * existing web import seam (SellerCommerceModules + tests) stays stable —
+ * implementations are deleted from this file, not duplicated.
+ */
+export { clampShippingProfile, formatTaxBpsPercent } from '@easyshop/shared';
 
 export function markNotificationReadInList(
   notifications: SellerNotificationDTO[],
@@ -56,11 +46,6 @@ export function computeAnalyticsBarPct(revenueCents: number, maxDayRevCents: num
   const safeMax = Number.isFinite(maxDayRevCents) ? Math.max(0, maxDayRevCents) : 0;
   if (safeVal <= 0 || safeMax <= 0) return 4;
   return Math.min(100, Math.max(8, Math.round((safeVal / safeMax) * 100)));
-}
-
-export function formatTaxBpsPercent(bps: number): string {
-  const clamped = Math.max(0, Math.min(5000, Math.round(Number(bps) || 0)));
-  return `${(clamped / 100).toFixed(2)}%`;
 }
 
 // ---------------------------------------------------------------------------

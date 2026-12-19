@@ -37,6 +37,7 @@ import {
   type ChatMessageDTO,
   type PageBuilderAST,
   type ProductDTO,
+  type StoreContentKind,
   type StoreDTO,
   type StoreWebsiteDTO,
 } from '@easyshop/shared';
@@ -813,7 +814,7 @@ export function ContentsModule({
   onContentsChange: (next: StoreContentDTO[]) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const [kind, setKind] = useState<'announcement' | 'policy' | 'page' | 'media'>('announcement');
+  const [kind, setKind] = useState<StoreContentKind>('announcement');
   const [kindFilter, setKindFilter] = useState<ContentKindFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [title, setTitle] = useState('');
