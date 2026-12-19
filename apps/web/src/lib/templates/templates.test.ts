@@ -56,3 +56,175 @@ describe('39 Agency Templates across all 13 PRD business categories', () => {
     }
   });
 });
+
+describe('commerce-essential home composition (owner directives 2026-12-18 18:54Z/18:57Z)', () => {
+  const homes = AGENCY_TEMPLATES.map((tpl) => ({
+    tpl,
+    home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
+  }));
+
+  const TRUST_LABELS = new Set([
+    'Hassle-Free Returns',
+    'Secure Platform Checkout',
+    'Store Chat With the Owner',
+    'Order Tracking Updates',
+  ]);
+
+  it('places the commerce-essential trio on every home: trust bar below the hero, FAQ teaser, newsletter capture', () => {
+    for (const { tpl, home } of homes) {
+      const types = home.sections.map((s) => s.type);
+      const trustIdx = home.sections.findIndex((s) => s.id === 'sec-trust-bar');
+      const heroIdx = home.sections.findIndex((s) => s.type === 'hero');
+      const featuredIdx = home.sections.findIndex((s) => s.type === 'featured_products');
+      assert.ok(trustIdx >= 0, `${tpl.id} missing the trust bar`);
+      assert.ok(
+        trustIdx === heroIdx + 1 && trustIdx < featuredIdx,
+        `${tpl.id} trust bar must sit immediately below the hero (2026 checklist anatomy)`
+      );
+      assert.ok(home.sections.some((s) => s.id === 'sec-faq-teaser'), `${tpl.id} missing the on-home FAQ teaser`);
+      assert.ok(
+        types[types.length - 1] === 'newsletter_banner',
+        `${tpl.id} newsletter capture must close the page before the footer`
+      );
+      const trust = home.sections.find((s) => s.id === 'sec-trust-bar')!;
+      const items = trust.props.items as Array<{ value: string; label: string }>;
+      assert.equal(items.length, 4);
+      for (const item of items) {
+        assert.ok(
+          TRUST_LABELS.has(item.label),
+          `${tpl.id} trust bar carries a fabricated claim: ${item.label}`
+        );
+      }
+    }
+  });
+
+  it('keeps the FAQ teaser honest: only questions the template itself ships, never fabricated Q&A', () => {
+    for (const { tpl, home } of homes) {
+      const teaser = home.sections.find((s) => s.id === 'sec-faq-teaser')!;
+      const items = teaser.props.items as Array<{ question: string; answer: string }>;
+      assert.ok(items.length >= 1 && items.length <= 3);
+      const shippedQuestions = new Set(tpl.faqs.map((f) => f.question));
+      for (const item of items) {
+        assert.ok(
+          shippedQuestions.has(item.question),
+          `${tpl.id} FAQ teaser invented a question the template does not ship`
+        );
+      }
+    }
+  });
+
+  it('breaks the single-skeleton sameness: every home carries a variety slot, slots differ across the catalog, category copy is flavored', () => {
+    // Within a category the three templates intentionally share the niche and
+    // already differ by the design-language gate above (accent/typography/hero).
+    // The sameness the owner flagged was the ONE fixed 8-section skeleton every
+    // template rendered — so the gate pins: a variety slot on every home, more
+    // than one slot composition across the catalog, and per-category flavor.
+    const slotTypeByCategory = new Map<string, Set<string>>();
+    const slotTitleByCategory = new Map<string, Set<string>>();
+    for (const { tpl, home } of homes) {
+      const slot = home.sections.find(
+        (s) => s.id === 'sec-category-showcase' || (tpl.extraSection != null && s.id === tpl.extraSection.id)
+      );
+      assert.ok(slot, `${tpl.id} home has no variety slot (neither extraSection nor category showcase)`);
+      const types = slotTypeByCategory.get(tpl.categoryId) ?? new Set<string>();
+      types.add(slot!.type);
+      slotTypeByCategory.set(tpl.categoryId, types);
+      if (slot!.props.title) {
+        const titles = slotTitleByCategory.get(tpl.categoryId) ?? new Set<string>();
+        titles.add(String(slot!.props.title));
+        slotTitleByCategory.set(tpl.categoryId, titles);
+      }
+    }
+    const slotTypes = new Set([...slotTypeByCategory.values()].flatMap((s) => [...s]));
+    assert.ok(
+      slotTypes.size >= 2,
+      `every category got the same filler slot (${[...slotTypes].join(',')}) — structural variety is the directive`
+    );
+    // Services commerce is appointments, not carts: their slot is a booking CTA.
+    assert.ok(
+      slotTypeByCategory.get('services-bookings-events')?.has('service_booking_cta'),
+      'services-bookings-events must compose the booking CTA slot'
+    );
+    // Category flavor: galleries must not all share one title.
+    const galleryTitles = new Set(
+      [...slotTitleByCategory.entries()]
+        .filter(([cat]) => cat !== 'services-bookings-events')
+        .flatMap(([, titles]) => [...titles])
+    );
+    assert.ok(
+      galleryTitles.size >= 10,
+      `gallery flavor collapsed to ${galleryTitles.size} titles across categories`
+    );
+    for (const { tpl, home } of homes) {
+      if (tpl.categoryId === 'services-bookings-events' && !tpl.extraSection) {
+        const showcase = home.sections.find((s) => s.id === 'sec-category-showcase');
+        assert.ok(showcase, `${tpl.id} services template missing the booking showcase`);
+        assert.equal(showcase!.type, 'service_booking_cta');
+      }
+    }
+  });
+
+  it('never fabricates: auto-composed sections carry no discount code and galleries reuse only shipping image URLs', () => {
+    const shippingUrls = new Set<string>();
+    for (const tpl of AGENCY_TEMPLATES) {
+      shippingUrls.add(tpl.previewImageUrl);
+      shippingUrls.add(tpl.storyImageUrl);
+    }
+    for (const { tpl, home } of homes) {
+      for (const section of home.sections) {
+        const autoComposed = ['sec-trust-bar', 'sec-category-showcase', 'sec-faq-teaser', 'sec-newsletter'].includes(
+          section.id
+        );
+        if (autoComposed) {
+          assert.equal(
+            section.props.code,
+            undefined,
+            `${tpl.id} auto-composed section fabricates a discount code (${section.type}) — the nudge_discount_code class`
+          );
+        }
+        if (section.id === 'sec-category-showcase' && section.type === 'image_gallery') {
+          const images = section.props.images as string[] | undefined;
+          assert.ok(Array.isArray(images), `${tpl.id} showcase gallery missing its images array`);
+          assert.ok(images.length >= 2, `${tpl.id} showcase gallery below the 2-image floor`);
+          for (const url of images) {
+            assert.ok(shippingUrls.has(url), `${tpl.id} gallery ships an image URL no template already uses`);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps every nav/CTA anchor resolvable: page slug, section id, or the featured-products DOM alias', () => {
+    for (const { tpl } of homes) {
+      const ast = instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` });
+      const slugs = new Set(ast.pages.map((p) => p.slug));
+      const sectionIds = new Set<string>();
+      for (const page of ast.pages) {
+        for (const section of page.sections) sectionIds.add(section.id);
+      }
+      // The web renderer special-cases the featured_products wrapper id.
+      const resolvable = (href: string) =>
+        href.startsWith('#') &&
+        (slugs.has(href.slice(1)) ||
+          sectionIds.has(href.slice(1)) ||
+          href.slice(1) === 'featured-products');
+      const hrefs: string[] = [];
+      for (const item of ast.header.navItems) hrefs.push(item.href);
+      for (const column of ast.footer.columns) {
+        for (const link of column.links) hrefs.push(link.href);
+      }
+      const home = ast.pages.find((p) => p.slug === 'home')!;
+      for (const section of home.sections) {
+        for (const [key, value] of Object.entries(section.props)) {
+          if (key.startsWith('cta') && key.endsWith('Href') && typeof value === 'string') hrefs.push(value);
+        }
+      }
+      for (const href of hrefs) {
+        assert.ok(
+          resolvable(href),
+          `${tpl.id} ships a dead anchor ${href} — nav/CTA must resolve to a page or section`
+        );
+      }
+    }
+  });
+});
