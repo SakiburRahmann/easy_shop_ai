@@ -39,6 +39,13 @@ import {
 } from '@/lib/seller-studio-helpers';
 import { clampShippingProfile, formatTaxBpsPercent } from '@/lib/seller-studio-helpers';
 import {
+  emptySizeGuideDraft,
+  parseSizeGuideDraft,
+  serializeSizeGuideForSnapshot,
+  sizeGuideDraftFromGuide,
+  type SizeGuideDraft,
+} from '@/lib/size-guide-helpers';
+import {
   filterOrders,
   filterProducts,
   findLowStockEditTarget,
@@ -832,6 +839,10 @@ export function ProductsModule({
   ]);
   const [wholesaleDraft, setWholesaleDraft] = useState<WholesaleTierDraft[]>([]);
   const [variantsDraft, setVariantsDraft] = useState<ProductVariantDraft[]>([]);
+  // Size guide draft (migration 2018): null = the seller has not enabled one
+  // for this product. Editing state lives as a structured draft so the
+  // unsaved-changes guard sees every keystroke.
+  const [sizeGuideDraft, setSizeGuideDraft] = useState<SizeGuideDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -867,6 +878,7 @@ export function ProductsModule({
     ]);
     setWholesaleDraft([]);
     setVariantsDraft([]);
+    setSizeGuideDraft(null);
     setError(null);
     productFormBaselineRef.current = snapshotProductForm({
       editingProductId: null,
@@ -881,6 +893,7 @@ export function ProductsModule({
       imageUrl: '',
       digitalUrl: '',
       serviceMins: '60',
+      sizeGuide: null,
       serviceSlots: [
         { date: upcomingDateIso(3), startTime: '10:00', endTime: '11:00', available: true },
       ],
@@ -938,6 +951,8 @@ export function ProductsModule({
         isDefault: Boolean(v.isDefault),
       }))
     );
+    const sizeGuideDraftNext = prod.sizeGuide ? sizeGuideDraftFromGuide(prod.sizeGuide) : null;
+    setSizeGuideDraft(sizeGuideDraftNext);
     productFormBaselineRef.current = snapshotProductForm({
       editingProductId: prod.id,
       title: prod.title,
@@ -951,6 +966,7 @@ export function ProductsModule({
       imageUrl: prod.images[0] ?? '',
       digitalUrl: prod.digitalFileUrl ?? '',
       serviceMins: String(prod.serviceDurationMins ?? 60),
+      sizeGuide: serializeSizeGuideForSnapshot(sizeGuideDraftNext),
       serviceSlots:
         (prod.serviceSlots ?? []).length > 0
           ? prod.serviceSlots.map((s) => ({
@@ -1014,6 +1030,7 @@ export function ProductsModule({
         imageUrl,
         digitalUrl,
         serviceMins,
+        sizeGuide: serializeSizeGuideForSnapshot(sizeGuideDraft),
         serviceSlots: serviceSlotsDraft,
         wholesaleTiers: wholesaleDraft,
         variants: variantsDraft,
@@ -1031,6 +1048,7 @@ export function ProductsModule({
       imageUrl,
       digitalUrl,
       serviceMins,
+      sizeGuideDraft,
       serviceSlotsDraft,
       wholesaleDraft,
       variantsDraft,
@@ -1114,6 +1132,13 @@ export function ProductsModule({
       setError(parsedSlots.error);
       return;
     }
+    // Size guide (migration 2018): null draft = seller chose not to attach one
+    // (an update then explicitly clears the stored chart).
+    const parsedSize = parseSizeGuideDraft(sizeGuideDraft);
+    if ('error' in parsedSize) {
+      setError(parsedSize.error);
+      return;
+    }
 
     const cat = BUSINESS_TAXONOMY.find((c) => c.id === store.categoryId) ?? BUSINESS_TAXONOMY[0]!;
     const subId = store.subcategoryId || cat.subcategories[0]!.id;
@@ -1140,6 +1165,7 @@ export function ProductsModule({
           wholesaleTiers: parsedWholesale.tiers,
           variants: parsedVariants.variants,
           images: cleanedImages,
+          sizeGuide: parsedSize.guide,
           status,
         };
         if (demoMode) {
@@ -1203,6 +1229,7 @@ export function ProductsModule({
             })),
             images: cleanedImages,
             specs: {},
+            sizeGuide: parsedSize.guide,
             tags: [fulfillmentType],
             status,
             isFeatured: false,
@@ -1232,6 +1259,7 @@ export function ProductsModule({
             wholesaleTiers: parsedWholesale.tiers,
             variants: parsedVariants.variants,
             images: cleanedImages,
+            ...(parsedSize.guide ? { sizeGuide: parsedSize.guide } : {}),
             status,
           });
           onProductsChange([created, ...products]);
@@ -1923,6 +1951,218 @@ export function ProductsModule({
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="sm:col-span-2 space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-zinc-800">Size Guide (Optional)</div>
+                <div className="text-[11px] text-zinc-500">
+                  Measurement chart shown on the product page, right where buyers pick a size.
+                </div>
+              </div>
+              {sizeGuideDraft ? (
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideDraft(null)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" /> Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideDraft(emptySizeGuideDraft())}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Add Size Guide
+                </button>
+              )}
+            </div>
+            {sizeGuideDraft ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-600">
+                    Unit
+                    <input
+                      value={sizeGuideDraft.unit}
+                      maxLength={8}
+                      onChange={(e) =>
+                        setSizeGuideDraft((prev) => (prev ? { ...prev, unit: e.target.value } : prev))
+                      }
+                      className="w-16 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs"
+                      aria-label="Measurement unit"
+                    />
+                  </label>
+                  <input
+                    value={sizeGuideDraft.note}
+                    maxLength={280}
+                    placeholder="Optional note, e.g. Measurements are garment-flat, taken by hand"
+                    onChange={(e) =>
+                      setSizeGuideDraft((prev) => (prev ? { ...prev, note: e.target.value } : prev))
+                    }
+                    className="min-w-[200px] flex-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs"
+                    aria-label="Size guide note"
+                  />
+                </div>
+
+                {(() => {
+                  const gridCols = `110px repeat(${Math.max(sizeGuideDraft.columns.length, 1)}, minmax(0, 1fr)) 32px`;
+                  return (
+                    <>
+                      <div className="grid gap-2" style={{ gridTemplateColumns: gridCols }}>
+                        <div className="self-center text-[11px] font-medium text-zinc-500">Size label</div>
+                        {sizeGuideDraft.columns.map((col, cIdx) => (
+                          <div key={cIdx} className="flex items-center gap-1">
+                            <input
+                              value={col}
+                              maxLength={16}
+                              placeholder={`Column ${cIdx + 1}`}
+                              onChange={(e) =>
+                                setSizeGuideDraft((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        columns: prev.columns.map((c, i) => (i === cIdx ? e.target.value : c)),
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs font-medium"
+                              aria-label={`Column ${cIdx + 1} name`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSizeGuideDraft((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        columns: prev.columns.filter((_, i) => i !== cIdx),
+                                        rows: prev.rows.map((r) => ({
+                                          ...r,
+                                          cells: r.cells.filter((_, i) => i !== cIdx),
+                                        })),
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="shrink-0 cursor-pointer text-zinc-400 hover:text-rose-600"
+                              aria-label={`Remove column ${cIdx + 1}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        <span />
+                      </div>
+
+                      {sizeGuideDraft.rows.map((row, rIdx) => (
+                        <div key={rIdx} className="grid gap-2" style={{ gridTemplateColumns: gridCols }}>
+                          <div className="flex items-center gap-1">
+                            <input
+                              value={row.label}
+                              maxLength={24}
+                              placeholder="S / M / L"
+                              onChange={(e) =>
+                                setSizeGuideDraft((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        rows: prev.rows.map((r, i) =>
+                                          i === rIdx ? { ...r, label: e.target.value } : r
+                                        ),
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs font-medium"
+                              aria-label={`Row ${rIdx + 1} size label`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSizeGuideDraft((prev) =>
+                                  prev ? { ...prev, rows: prev.rows.filter((_, i) => i !== rIdx) } : prev
+                                )
+                              }
+                              className="shrink-0 cursor-pointer text-zinc-400 hover:text-rose-600"
+                              aria-label={`Remove row ${rIdx + 1}`}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          {row.cells.map((cell, cIdx) => (
+                            <input
+                              key={cIdx}
+                              value={cell}
+                              maxLength={16}
+                              onChange={(e) =>
+                                setSizeGuideDraft((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        rows: prev.rows.map((r, i) =>
+                                          i === rIdx
+                                            ? {
+                                                ...r,
+                                                cells: r.cells.map((c, j) => (j === cIdx ? e.target.value : c)),
+                                              }
+                                            : r
+                                        ),
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs tabular-nums"
+                              aria-label={`${
+                                sizeGuideDraft.columns[cIdx] || `Column ${cIdx + 1}`
+                              } for size ${row.label || `row ${rIdx + 1}`}`}
+                            />
+                          ))}
+                          <span />
+                        </div>
+                      ))}
+                    </>
+                  );
+                })()}
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={sizeGuideDraft.columns.length >= 8}
+                    onClick={() =>
+                      setSizeGuideDraft((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              columns: [...prev.columns, ''],
+                              rows: prev.rows.map((r) => ({ ...r, cells: [...r.cells, ''] })),
+                            }
+                          : prev
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-3 w-3" /> Add Column
+                  </button>
+                  <button
+                    type="button"
+                    disabled={sizeGuideDraft.rows.length >= 14}
+                    onClick={() =>
+                      setSizeGuideDraft((prev) =>
+                        prev
+                          ? { ...prev, rows: [...prev.rows, { label: '', cells: prev.columns.map(() => '') }] }
+                          : prev
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-3 w-3" /> Add Size Row
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {error ? (

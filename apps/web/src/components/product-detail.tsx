@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, ThumbsDown, ThumbsUp, Truck } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, Ruler, ThumbsDown, ThumbsUp, Truck, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, SectionHeading, StarRating } from '@/components/ui';
 import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
@@ -113,6 +113,17 @@ export function ProductDetail({
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteTargetDollars, setQuoteTargetDollars] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
+  // Size guide modal (migration 2018): seller-authored chart, rendered
+  // verbatim — the API already sanitized every string at the write boundary.
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  useEffect(() => {
+    if (!sizeGuideOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSizeGuideOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sizeGuideOpen]);
   const [quoteStatus, setQuoteStatus] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null);
   const [quoteBusy, setQuoteBusy] = useState(false);
 
@@ -600,6 +611,23 @@ export function ProductDetail({
               onSelect={handleSelectVariant}
             />
           )}
+
+          {/* Size guide (migration 2018): the affordance lives exactly where
+              buyers pick a size (Amazon PDP / Shopify-Dawn pattern). Only
+              seller-authored content is shown — no fabricated fit claims. */}
+          {product.sizeGuide ? (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setSizeGuideOpen(true)}
+                aria-haspopup="dialog"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-accent underline underline-offset-4 hover:no-underline"
+              >
+                <Ruler className="h-4 w-4" aria-hidden />
+                Size guide{product.sizeGuide.unit ? ` (${product.sizeGuide.unit})` : ''}
+              </button>
+            </div>
+          ) : null}
 
           {product.fulfillmentType === 'service' && (
             <div className="mt-4">
@@ -1118,6 +1146,93 @@ export function ProductDetail({
                   'Add to cart'
                 )}
               </Button>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* Size guide modal — portaled to <body> for the same containing-block
+          reason as the sticky buy bar; Escape + backdrop click close; the
+          table is the semantic source of truth (scope'd headers, zebra rows). */}
+      {portalReady &&
+        sizeGuideOpen &&
+        product.sizeGuide &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-xs sm:items-center"
+            role="presentation"
+            onClick={() => setSizeGuideOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="size-guide-title"
+              className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h2 id="size-guide-title" className="text-base font-bold text-zinc-900">
+                  Size guide
+                  {product.sizeGuide.unit ? (
+                    <span className="ml-1.5 text-sm font-medium text-zinc-500">
+                      ({product.sizeGuide.unit})
+                    </span>
+                  ) : null}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(false)}
+                  autoFocus
+                  aria-label="Close size guide"
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+              <table className="mt-3 w-full border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      className="border-b border-zinc-200 px-2 py-2 text-left font-semibold text-zinc-700"
+                    >
+                      Size
+                    </th>
+                    {product.sizeGuide.columns.map((c, i) => (
+                      <th
+                        key={i}
+                        scope="col"
+                        className="border-b border-zinc-200 px-2 py-2 text-left font-semibold text-zinc-700"
+                      >
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {product.sizeGuide.rows.map((r, i) => (
+                    <tr key={i} className="even:bg-zinc-50">
+                      <th
+                        scope="row"
+                        className="border-b border-zinc-100 px-2 py-2 text-left font-medium text-zinc-900"
+                      >
+                        {r.label}
+                      </th>
+                      {r.cells.map((cell, j) => (
+                        <td
+                          key={j}
+                          className="border-b border-zinc-100 px-2 py-2 text-zinc-700 tabular-nums"
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {product.sizeGuide.note ? (
+                <p className="mt-3 text-xs text-zinc-500">{product.sizeGuide.note}</p>
+              ) : null}
             </div>
           </div>,
           document.body,
