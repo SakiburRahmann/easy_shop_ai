@@ -1,10 +1,20 @@
-import type { OrderStatus } from '@easyshop/shared';
+import {
+  ORDER_STATUS_DESCRIPTION,
+  ORDER_STATUS_LABEL,
+  ORDER_STATUS_STEP,
+  TIMELINE_STEPS,
+  isKnownOrderStatus,
+  type OrderStatus,
+  type OrderTimelineState,
+} from '@easyshop/shared';
 
 /**
- * Order lifecycle rules shared by the orders list, the order page and the
- * confirmation screen. The server enforces the same rules; these helpers only
- * decide which actions are offered, so the UI never shows a button that cannot
- * succeed.
+ * Web-presentational view-model on top of the canonical order-lifecycle
+ * machine (ARCH-04: vocabulary, predicates, timeline positions and copy live
+ * in `@easyshop/shared`; api/web/mobile all read them from there). What stays
+ * web-local: status tones, the filter chips, and the tracked-timeline builder
+ * that merges the real status-event trail (migration 2005) into the
+ * fulfilment stepper.
  */
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -18,66 +28,54 @@ export interface OrderStatusMeta {
 
 export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusMeta> = {
   pending: {
-    label: 'Pending',
+    label: ORDER_STATUS_LABEL.pending,
     tone: 'warning',
-    step: 0,
-    description: 'Order placed, waiting for the store to confirm.',
+    step: ORDER_STATUS_STEP.pending,
+    description: ORDER_STATUS_DESCRIPTION.pending,
   },
   confirmed: {
-    label: 'Confirmed',
+    label: ORDER_STATUS_LABEL.confirmed,
     tone: 'info',
-    step: 1,
-    description: 'The store confirmed the order and is preparing it.',
+    step: ORDER_STATUS_STEP.confirmed,
+    description: ORDER_STATUS_DESCRIPTION.confirmed,
   },
   processing: {
-    label: 'Processing',
+    label: ORDER_STATUS_LABEL.processing,
     tone: 'info',
-    step: 2,
-    description: 'The store is packing your order.',
+    step: ORDER_STATUS_STEP.processing,
+    description: ORDER_STATUS_DESCRIPTION.processing,
   },
   shipped: {
-    label: 'Shipped',
+    label: ORDER_STATUS_LABEL.shipped,
     tone: 'info',
-    step: 3,
-    description: 'Your order is on its way.',
+    step: ORDER_STATUS_STEP.shipped,
+    description: ORDER_STATUS_DESCRIPTION.shipped,
   },
   delivered: {
-    label: 'Delivered',
+    label: ORDER_STATUS_LABEL.delivered,
     tone: 'success',
-    step: 4,
-    description: 'Your order was delivered.',
+    step: ORDER_STATUS_STEP.delivered,
+    description: ORDER_STATUS_DESCRIPTION.delivered,
   },
   cancelled: {
-    label: 'Cancelled',
+    label: ORDER_STATUS_LABEL.cancelled,
     tone: 'neutral',
-    step: null,
-    description: 'This order was cancelled.',
+    step: ORDER_STATUS_STEP.cancelled,
+    description: ORDER_STATUS_DESCRIPTION.cancelled,
   },
   refund_requested: {
-    label: 'Return requested',
+    label: ORDER_STATUS_LABEL.refund_requested,
     tone: 'warning',
-    step: null,
-    description: 'You asked for a return or refund; the store is reviewing it.',
+    step: ORDER_STATUS_STEP.refund_requested,
+    description: ORDER_STATUS_DESCRIPTION.refund_requested,
   },
   refunded: {
-    label: 'Refunded',
+    label: ORDER_STATUS_LABEL.refunded,
     tone: 'neutral',
-    step: null,
-    description: 'This order was refunded.',
+    step: ORDER_STATUS_STEP.refunded,
+    description: ORDER_STATUS_DESCRIPTION.refunded,
   },
 };
-
-export const TIMELINE_STEPS: Array<{ key: string; label: string }> = [
-  { key: 'pending', label: 'Placed' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'processing', label: 'Processing' },
-  { key: 'shipped', label: 'Shipped' },
-  { key: 'delivered', label: 'Delivered' },
-];
-
-export function isKnownOrderStatus(value: string): value is OrderStatus {
-  return Object.prototype.hasOwnProperty.call(ORDER_STATUS_META, value);
-}
 
 export function orderStatusMeta(status: string): OrderStatusMeta {
   return isKnownOrderStatus(status) ? ORDER_STATUS_META[status] : ORDER_STATUS_META.pending;
@@ -86,43 +84,7 @@ export function orderStatusMeta(status: string): OrderStatusMeta {
 export interface TimelineEntry {
   key: string;
   label: string;
-  state: 'done' | 'current' | 'todo';
-}
-
-/**
- * Fulfilment progress for an on-timeline status. Orders that never ship
- * (digital downloads, booked services) are shown as delivered once confirmed,
- * so the timeline does not promise a parcel that will never arrive.
- */
-export function orderTimeline(status: OrderStatus, hasPhysicalItems = true): TimelineEntry[] {
-  const step = ORDER_STATUS_META[status].step;
-  if (step === null) return [];
-  const reached = hasPhysicalItems ? step : Math.max(step, TIMELINE_STEPS.length - 1);
-  return TIMELINE_STEPS.map((entry, index) => ({
-    ...entry,
-    state: index < reached ? 'done' : index === reached ? 'current' : 'todo',
-  }));
-}
-
-export function isTerminalOrderStatus(status: OrderStatus): boolean {
-  return status === 'cancelled' || status === 'refunded' || status === 'delivered';
-}
-
-/**
- * Compact progress for the /orders list card — the Amazon mini order tracker.
- * Derives the physical-goods question from the order's own items exactly like
- * the detail page does, so the card and the detail page never disagree about
- * whether a parcel is coming. Returns [] for statuses off the timeline
- * (cancelled / refund_requested / refunded) and for unknown runtime statuses:
- * the caller keeps its honest sentence instead of a tracker that lies.
- */
-export function orderListProgress(order: {
-  status: string;
-  items: ReadonlyArray<{ fulfillmentType?: string | null }>;
-}): TimelineEntry[] {
-  if (!isKnownOrderStatus(order.status)) return [];
-  const hasPhysicalItems = order.items.some((item) => item.fulfillmentType === 'physical');
-  return orderTimeline(order.status, hasPhysicalItems);
+  state: OrderTimelineState;
 }
 
 /** Row of `GET /orders/:id -> statusHistory` (migration 2005, camelCase DTO). */
@@ -220,13 +182,6 @@ export function buildTrackedTimeline(
   }));
 }
 
-/** Mirrors the cancel route: an order can be cancelled until the store ships it. */
-export function canCancelOrder(status: OrderStatus): boolean {
-  return status === 'pending' || status === 'confirmed' || status === 'processing';
-}
-
-export type ReturnStatus = 'requested' | 'approved' | 'rejected' | 'refunded';
-
 export const RETURN_STATUS_META: Record<ReturnStatus, { label: string; tone: StatusTone; description: string }> = {
   requested: { label: 'Requested', tone: 'warning', description: 'Waiting for the store to review the request.' },
   approved: { label: 'Approved', tone: 'info', description: 'The store approved the return. Send the item back to receive the refund.' },
@@ -234,29 +189,14 @@ export const RETURN_STATUS_META: Record<ReturnStatus, { label: string; tone: Sta
   refunded: { label: 'Refunded', tone: 'success', description: 'The refund was issued.' },
 };
 
+export type ReturnStatus = 'requested' | 'approved' | 'rejected' | 'refunded';
+
 export function returnStatusMeta(status: string): { label: string; tone: StatusTone; description: string } {
   return (RETURN_STATUS_META as Record<string, { label: string; tone: StatusTone; description: string }>)[status] ?? {
     label: status,
     tone: 'neutral',
     description: '',
   };
-}
-
-/**
- * Returns need something to return. Physical orders qualify once delivered
- * (or while in transit, when the customer refuses the parcel); orders that
- * never ship (downloads, bookings) qualify as soon as they are confirmed.
- */
-export function canRequestReturn(
-  status: OrderStatus,
-  options: { hasPhysicalItems: boolean; paymentStatus: 'pending' | 'paid' | 'refunded' },
-): boolean {
-  if (options.paymentStatus === 'refunded' || status === 'refund_requested') return false;
-  if (status === 'cancelled') return false;
-  if (options.hasPhysicalItems) {
-    return status === 'shipped' || status === 'delivered';
-  }
-  return status === 'confirmed' || status === 'processing' || status === 'delivered';
 }
 
 export const ORDER_STATUS_FILTERS: Array<{ key: string; label: string; statuses: OrderStatus[] }> = [
