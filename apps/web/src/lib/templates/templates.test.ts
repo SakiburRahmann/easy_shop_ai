@@ -6,6 +6,8 @@ import {
   SIZE_GUIDE_MAX_COLS,
   SIZE_GUIDE_MAX_ROWS,
   parseSizeGuideTable,
+  parseSocialWallLinks,
+  parseSocialWallPosts,
 } from '@easyshop/shared';
 import {
   AGENCY_TEMPLATES,
@@ -382,6 +384,80 @@ describe('size_guide composition (OWNER-TEMPLATE-FEATURES residual — GLM_3)', 
           `${tpl.id}/${page.slug} must not carry a size_guide`
         );
       }
+    }
+  });
+});
+
+
+describe('social_wall composition (OWNER-TEMPLATE-FEATURES residual — the deeper social/UGC rail, GLM_3)', () => {
+  const homes = AGENCY_TEMPLATES.map((tpl) => ({
+    tpl,
+    home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
+  }));
+  // Mirrors presets.ts CATEGORY_IMAGE_POOLS: per-category union of imagery
+  // already shipping in the category's templates.
+  const poolByCategory = new Map<string, Set<string>>();
+  for (const tpl of AGENCY_TEMPLATES) {
+    const set = poolByCategory.get(tpl.categoryId) ?? new Set<string>();
+    set.add(tpl.previewImageUrl);
+    set.add(tpl.storyImageUrl);
+    poolByCategory.set(tpl.categoryId, set);
+  }
+
+  it('carries exactly one social_wall on every social_proof_first home (id sec-ugc-gallery) and zero on every other family', () => {
+    for (const { tpl, home } of homes) {
+      const walls = home.sections.filter((s) => s.type === 'social_wall');
+      if (tpl.layoutId === 'social_proof_first') {
+        assert.equal(walls.length, 1, `${tpl.id} must carry exactly one social_wall`);
+        assert.equal(walls[0]!.id, 'sec-ugc-gallery', 'the Community nav anchor target must survive');
+        assert.equal(walls[0]!.variant, 'mosaic');
+      } else {
+        assert.equal(
+          walls.length,
+          0,
+          `${tpl.id} (${tpl.layoutId}) is not community-led and must not carry a social_wall`
+        );
+      }
+    }
+  });
+
+  it('is genuinely deeper than the retired 2-image gallery: >= 3 posts with >= 3 distinct in-pool images', () => {
+    for (const { tpl, home } of homes) {
+      const wall = home.sections.find((s) => s.type === 'social_wall');
+      if (!wall) continue;
+      const posts = parseSocialWallPosts(wall.props.posts);
+      assert.ok(
+        posts.length >= 3,
+        `${tpl.id} wall has ${posts.length} posts — the residual was "beyond the 2-image gallery"`
+      );
+      const images = new Set(posts.map((p) => p.image));
+      assert.ok(images.size >= 3, `${tpl.id} wall collapses to ${images.size} distinct tiles`);
+      const pool = poolByCategory.get(tpl.categoryId)!;
+      for (const post of posts) {
+        assert.ok(pool.has(post.image), `${tpl.id} wall ships an image outside the category pool`);
+      }
+    }
+  });
+
+  it('keeps the preset wall honest: no fabricated credits, links, or provenance claims', () => {
+    const claimRe =
+      /(free shipping|discount|promo code|limited time|ends soon|followers|real customer|verified buyer|from instagram|live from)/i;
+    for (const { tpl, home } of homes) {
+      const wall = home.sections.find((s) => s.type === 'social_wall');
+      if (!wall) continue;
+      const posts = parseSocialWallPosts(wall.props.posts);
+      for (const post of posts) {
+        assert.equal(post.credit, '', `${tpl.id} wall fabricates a customer credit: ${post.credit}`);
+        assert.equal(post.href, undefined, `${tpl.id} wall post fabricates a social link`);
+        assert.ok(!claimRe.test(post.caption), `${tpl.id} wall caption fabricates a claim: ${post.caption}`);
+      }
+      assert.deepEqual(
+        parseSocialWallLinks(wall.props.links),
+        [],
+        `${tpl.id} wall fabricates social profiles the seller never authored`
+      );
+      const subtitle = String(wall.props.subtitle ?? '');
+      assert.ok(!claimRe.test(subtitle), `${tpl.id} wall subtitle fabricates provenance: ${subtitle}`);
     }
   });
 });

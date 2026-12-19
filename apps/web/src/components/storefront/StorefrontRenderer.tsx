@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  AtSign,
   CalendarClock,
   Check,
   ChevronDown,
@@ -13,6 +14,9 @@ import {
   Download,
   Eye,
   EyeOff,
+  Facebook,
+  Instagram,
+  Link2,
   Mail,
   MessageSquare,
   Package,
@@ -24,6 +28,8 @@ import {
   Star,
   Store as StoreIcon,
   Trash2,
+  Twitter,
+  Youtube,
 } from 'lucide-react';
 import type {
   PageBuilderAST,
@@ -34,7 +40,7 @@ import type {
   StoreFooter,
   StoreHeader,
 } from '@easyshop/shared';
-import { parseSizeGuideTable } from '@easyshop/shared';
+import { parseSizeGuideTable, parseSocialWallLinks, parseSocialWallPosts } from '@easyshop/shared';
 import { EditableImage } from './EditableImage';
 import { ElementBlocksRenderer, toVideoEmbedUrl } from './ElementBlocksRenderer';
 import { InlineEditableText } from './InlineEditableText';
@@ -1842,6 +1848,120 @@ function SectionBlock({
               </div>
             ) : null}
             {note ? <p className="text-sm opacity-60 text-center max-w-xl mx-auto">{note}</p> : null}
+          </div>
+        </motion.section>
+      );
+    }
+    case 'social_wall': {
+      // OWNER-TEMPLATE-FEATURES residual (social/UGC rail slice): the
+      // seller-curated community wall. The canonical shared parser owns the
+      // caps and the honesty rules — only sanitizer-valid images render, and
+      // an empty wall degrades to header + real profile rail, never a
+      // fabricated grid or invented handles.
+      const wallPosts = parseSocialWallPosts(props.posts);
+      const wallLinks = parseSocialWallLinks(props.links);
+      const wallAspect = ['aspect-[4/5]', 'aspect-square', 'aspect-[4/3]', 'aspect-[3/4]', 'aspect-square', 'aspect-[4/5]'];
+      const wallLinkIcon = (label: string) => {
+        const l = label.toLowerCase();
+        if (l.includes('instagram')) return <Instagram className="h-3.5 w-3.5" />;
+        if (l.includes('twitter') || l === 'x') return <Twitter className="h-3.5 w-3.5" />;
+        if (l.includes('facebook')) return <Facebook className="h-3.5 w-3.5" />;
+        if (l.includes('youtube')) return <Youtube className="h-3.5 w-3.5" />;
+        if (l.includes('tiktok')) return <AtSign className="h-3.5 w-3.5" />;
+        return <Link2 className="h-3.5 w-3.5" />;
+      };
+      return (
+        <motion.section {...motionProps} style={sectionColors} className={pyClass}>
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className={`mb-8 ${alignClass}`}>
+              <InlineEditableText
+                as="h2"
+                value={String(props.title ?? 'From the Community')}
+                editable={interactiveEditorMode}
+                onCommit={(next) => onUpdateProps({ title: next })}
+                className="text-2xl sm:text-3xl font-semibold"
+                style={{ fontFamily: displayFont }}
+              />
+              {props.subtitle || interactiveEditorMode ? (
+                <InlineEditableText
+                  as="p"
+                  value={String(props.subtitle ?? '')}
+                  placeholder="Add a wall caption..."
+                  editable={interactiveEditorMode}
+                  onCommit={(next) => onUpdateProps({ subtitle: next })}
+                  className="mt-1.5 text-sm opacity-70"
+                />
+              ) : null}
+            </div>
+            {wallPosts.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {wallPosts.map((post, i) => {
+                  const tile = (
+                    <>
+                      <img
+                        src={post.image}
+                        alt={post.caption || 'Community wall photo'}
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      {post.caption || post.credit ? (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                          {post.caption ? (
+                            <p className="text-xs font-medium text-white">{post.caption}</p>
+                          ) : null}
+                          {post.credit ? (
+                            <p className="mt-0.5 text-[11px] text-white/80">{post.credit}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </>
+                  );
+                  const tileClass = `group relative overflow-hidden border ${wallAspect[i % wallAspect.length]} ${radius}`;
+                  return post.href ? (
+                    <a
+                      key={`${post.image}-${i}`}
+                      href={post.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={tileClass}
+                      style={{ borderColor: `${palette.text}14` }}
+                    >
+                      {tile}
+                    </a>
+                  ) : (
+                    <div
+                      key={`${post.image}-${i}`}
+                      className={tileClass}
+                      style={{ borderColor: `${palette.text}14` }}
+                    >
+                      {tile}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {wallLinks.length > 0 ? (
+              <div
+                className={`mt-6 flex flex-wrap items-center gap-2 ${
+                  alignClass === 'text-center' ? 'justify-center' : ''
+                }`}
+              >
+                {wallLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-80 ${radius}`}
+                    style={{ borderColor: `${palette.text}22`, color: palette.text }}
+                  >
+                    {wallLinkIcon(link.label)}
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+            ) : null}
           </div>
         </motion.section>
       );

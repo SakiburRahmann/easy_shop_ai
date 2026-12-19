@@ -3,6 +3,7 @@ import {
   Alert,
   Animated,
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
-import { parseSizeGuideTable } from '@easyshop/shared';
+import { parseSizeGuideTable, parseSocialWallLinks, parseSocialWallPosts } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { COLORS, RADII } from '../lib/theme';
 import { pickHeadingTone, pickLabelInk } from '../lib/storefront-contrast';
@@ -606,6 +607,85 @@ export function AstStorefrontRenderer({
               ) : null}
               {note ? (
                 <Text style={[styles.bodyText, { color: bodyInk, marginTop: 8 }]}>{note}</Text>
+              ) : null}
+            </View>
+          </View>
+        );
+      }
+
+      case 'social_wall': {
+        // OWNER-TEMPLATE-FEATURES residual (social/UGC rail slice): same
+        // canonical parser as the web renderer — caps and honesty live in
+        // @easyshop/shared. An empty wall renders header + real profile rail
+        // only, never fabricated tiles or handles.
+        const wallPosts = parseSocialWallPosts(p.posts);
+        const wallLinks = parseSocialWallLinks(p.links);
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>
+                {asStr(p.title, 'From the Community')}
+              </Text>
+              {asStr(p.subtitle) ? (
+                <Text style={[styles.secSub, { color: bodyInk, marginTop: 4 }]}>{asStr(p.subtitle)}</Text>
+              ) : null}
+              {wallPosts.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginTop: 10 }}
+                >
+                  <View style={{ flexDirection: 'row' }}>
+                    {wallPosts.map((post, i) => (
+                      <View key={`${post.image}-${i}`} style={{ width: 180, marginRight: 10 }}>
+                        <Image
+                          source={{ uri: post.image }}
+                          style={{
+                            width: 180,
+                            height: i % 3 === 1 ? 200 : 160,
+                            borderRadius: RADII.md,
+                          }}
+                          resizeMode="cover"
+                        />
+                        {post.caption ? (
+                          <Text
+                            numberOfLines={2}
+                            style={{ marginTop: 6, fontSize: 12, color: bodyInk }}
+                          >
+                            {post.caption}
+                          </Text>
+                        ) : null}
+                        {post.credit ? (
+                          <Text
+                            numberOfLines={1}
+                            style={{ marginTop: 2, fontSize: 11, color: COLORS.inkMuted }}
+                          >
+                            {post.credit}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              ) : null}
+              {wallLinks.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                  {wallLinks.map((link) => (
+                    <TouchableOpacity
+                      key={link.href}
+                      onPress={() => void Linking.openURL(link.href)}
+                      style={{
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: COLORS.inkMuted,
+                        borderRadius: RADII.md,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: fg }}>{link.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               ) : null}
             </View>
           </View>

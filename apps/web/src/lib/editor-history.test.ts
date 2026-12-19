@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { PageBuilderASTSchema, createDefaultAst, parseSizeGuideTable } from '@easyshop/shared';
+import {
+  PageBuilderASTSchema,
+  createDefaultAst,
+  parseSizeGuideTable,
+  parseSocialWallLinks,
+  parseSocialWallPosts,
+} from '@easyshop/shared';
 import {
   addPageToAst,
   addSectionToPage,
@@ -259,5 +265,38 @@ describe('size_guide editor wiring (OWNER-TEMPLATE-FEATURES residual — GLM_3)'
     const next = addSectionToPage(ast, 'home', section);
     assert.equal(PageBuilderASTSchema.safeParse(next).success, true);
     assert.ok(next.pages[0]!.sections.some((s) => s.type === 'size_guide'));
+  });
+});
+
+describe('social_wall editor wiring (OWNER-TEMPLATE-FEATURES residual — GLM_3)', () => {
+  it('exposes social_wall in the section library with an honest default', () => {
+    const meta = SECTION_LIBRARY_META.find((m) => m.type === 'social_wall');
+    assert.ok(meta, 'social_wall must appear in SECTION_LIBRARY_META');
+    assert.equal(meta.defaultVariant, 'mosaic');
+    assert.deepEqual(meta.variants, ['mosaic', 'strip']);
+
+    const section = createDefaultSectionForType('social_wall');
+    assert.equal(section.type, 'social_wall');
+    assert.equal(section.visible, true);
+    const posts = parseSocialWallPosts(section.props.posts);
+    assert.ok(posts.length >= 1, 'factory default must carry at least one editable starter tile');
+    for (const post of posts) {
+      assert.ok(post.image.startsWith('https://'), 'starter tile image must be a real https URL');
+      assert.equal(post.credit, '', 'factory default must not fabricate a customer credit');
+      assert.equal(post.href, undefined, 'factory default must not fabricate a social link');
+      assert.ok(
+        !/(free shipping|discount|promo code|limited time|followers)/i.test(post.caption),
+        'factory caption must not fabricate claims'
+      );
+    }
+    assert.deepEqual(parseSocialWallLinks(section.props.links), [], 'factory default must not invent social profiles');
+  });
+
+  it('keeps the new section passing AST Zod validation through addSectionToPage', () => {
+    const ast = createDefaultAst({ storeName: 'Community Studio' });
+    const section = createDefaultSectionForType('social_wall');
+    const next = addSectionToPage(ast, 'home', section);
+    assert.equal(PageBuilderASTSchema.safeParse(next).success, true);
+    assert.ok(next.pages[0]!.sections.some((s) => s.type === 'social_wall'));
   });
 });
