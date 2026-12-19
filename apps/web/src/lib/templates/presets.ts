@@ -2385,6 +2385,55 @@ function buildSizeGuideSection(): PageSection {
   };
 }
 
+/** Neutral, descriptive wall captions — template copy the seller replaces
+ * with their real community content (same accepted class as the FAQ
+ * placeholders and the size-guide preset table). No customer names, no
+ * follower counts, no promo claims: the presets must never fabricate social
+ * provenance. */
+const SOCIAL_WALL_CAPTIONS = [
+  'Pinned by the owner — a shop favorite.',
+  'Seasonal edit, styled on the studio shelf.',
+  'Workbench moment — how it gets made.',
+  'The piece as it lives at home.',
+  'Prep day — small batches, real hands.',
+  'A quiet detail worth a second look.',
+];
+
+/**
+ * The deeper social/UGC rail (OWNER-TEMPLATE-FEATURES residual — the
+ * social-wall slice). Replaces the community slot's old 2-image
+ * image_gallery (whose subtitle claimed "real customer photos" over stock
+ * imagery — the exact slop class the owner banned) with an owner-curated
+ * mosaic: 4-6 posts built exclusively from imagery the category's templates
+ * already ship, neutral descriptive captions, NO fabricated credits, links
+ * or follower counts, and an empty profile rail the seller fills with their
+ * REAL social URLs. parseSocialWallPosts owns the caps at render time, so a
+ * hostile or half-edited payload degrades to the header, never a fake grid.
+ */
+function buildSocialWallSection(template: AgencyTemplate): PageSection {
+  const pool = CATEGORY_IMAGE_POOLS[template.categoryId] ?? [
+    template.previewImageUrl,
+    template.storyImageUrl,
+  ];
+  const posts = SOCIAL_WALL_CAPTIONS.slice(0, Math.max(pool.length, 3))
+    .map((caption, i) => `${pool[i % pool.length]}|${caption}`)
+    .join('\n');
+  return {
+    id: 'sec-ugc-gallery',
+    type: 'social_wall',
+    variant: 'mosaic',
+    visible: true,
+    props: {
+      title: 'From the Community',
+      subtitle: 'Moments and favorites from the shop, curated by the owner.',
+      posts,
+      links: '',
+    },
+    style: { paddingY: 'md', align: 'left' },
+    animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 400 },
+  };
+}
+
 /**
  * The structural-variety slot: a category-appropriate section for templates
  * that carry no extraSection of their own, so two templates from different
@@ -3098,19 +3147,11 @@ function buildSocialProofFirstHome(
       animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
     },
     buildTrustBarSection(template.theme),
-    {
-      id: 'sec-ugc-gallery',
-      type: 'image_gallery',
-      variant: 'strip',
-      visible: true,
-      props: {
-        title: 'From the Community',
-        subtitle: 'Real customer photos and moments from the shop.',
-        images: [template.previewImageUrl, template.storyImageUrl],
-      },
-      style: { paddingY: 'md', align: 'left' },
-      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 400 },
-    },
+    // The community slot: the deeper social/UGC rail (social-wall slice) —
+    // an owner-curated mosaic replacing the old 2-image gallery whose
+    // subtitle fabricated "real customer photos" over stock imagery. The id
+    // stays sec-ugc-gallery so the Community nav anchor keeps resolving.
+    buildSocialWallSection(template),
     {
       id: 'sec-featured',
       type: 'featured_products',
