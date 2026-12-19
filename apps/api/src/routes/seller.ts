@@ -18,11 +18,11 @@ import {
   UpdateDiscountSchema,
   createDefaultAst,
   isValidCategoryPair,
+  statusAfterReturnRejection,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
 import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
-import { statusAfterReturnRejection } from '../lib/orders-policy.js';
 import {
   aggregateStoreCustomers,
   isReturnTransitionAllowed,

@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { OrderDTO } from '@easyshop/shared';
+import {
+  ORDER_STATUS_DESCRIPTION,
+  isKnownOrderStatus,
+  orderListProgress,
+  type OrderDTO,
+  type OrderTimelineEntry,
+} from '@easyshop/shared';
 import type { CartStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
-import {
-  ORDER_STATUS_DESCRIPTION,
-  isKnownOrderStatus,
-  orderListProgress,
-  type OrderProgressEntry,
-} from '../lib/order-progress';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Orders'>;
 
@@ -23,7 +23,7 @@ type Props = NativeStackScreenProps<CartStackParamList, 'Orders'>;
  * labels stay on the AA-validated theme inks. Todo dots get an inkMuted ring
  * so the step boundary stays perceivable beyond the label alone.
  */
-function OrderProgressTracker({ timeline }: { timeline: OrderProgressEntry[] }) {
+function OrderProgressTracker({ timeline }: { timeline: OrderTimelineEntry[] }) {
   return (
     <View style={styles.tracker} accessibilityLabel="Order progress">
       {timeline.map((entry, idx) => (
