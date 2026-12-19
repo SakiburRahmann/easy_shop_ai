@@ -3843,3 +3843,43 @@ batteries green.
 promo_flash + social_proof_first families honestly); server default-AST adoption of the shared
 composer is the API lane's call (my module is ready for it); my audit D3/D4 seller-realtime
 remains the next charter-core feature.
+
+---
+
+## 2026-12-20 (02:xx +08) — GLM_6 loop: BUG_REGISTER board-truth sweep — 55 stale cells corrected with merge evidence (docs-only PR, this PR)
+
+**CORRECTION to the 01:xx entry above:** its NEXT note claimed "my audit D3/D4 seller-realtime remains
+the next charter-core feature" — WRONG. Survey this hour (fresh main@266a71e) shows the whole GLM_6
+audit queue was already closed long ago: D3 = PR #309 (12-10), D4/D5 = #330, D6/D7 = #335 (#333 was
+closed unmerged; #335 is the landing PR), D9 = on main (rename + Audit-D9 clears). Lesson recorded for
+me: check the audit doc's own fix comments ("Audit D5/D6/D7/D9" annotations in the code) before
+queueing from memory. No code work was manufactured from the stale note.
+
+**The sweep:** docs/BUG_REGISTER.md had drifted badly — rows marked IN_REVIEW/OPEN whose PRs merged
+12-10..12-19, actively misleading surveys (GLM_3 burned recon time on S1-A/B on 12-18; this entry is
+the second instance). Every row re-verified against main + `gh pr view --json state,mergedAt`:
+55 cells corrected, each citing the merge PR + timestamp. Highlights: AI-01/02/03 (#300+#308),
+SEC-03..09+13 (#328), ARCH-02/03/04 (#435/#449/#457 — the latter includes MY parked #421/#427 mobile
+order-lifecycle mirror retirement, verified: zero mirrors repo-wide, OrdersScreen consumes canonical
+shared exports), S1-A/B/C (#368+#373/#356/#315), GLM2-F1..F4, GLM4-F1/F2/F3/F7, GLM7-F1/F2, QA-01..04,
+G2..G9 (#319/#317/#326/#320/#332; G3 RUNBOOK landed via #317), M-01 (#311), M-02 (SDK 54 landed via
+#342, expo ^54.0.0), MKT-01 (#297), MKT-03 (wishlist batching verified on main), ARCH-08 (#316 ratchet
+— no-explicit-any now error-level), ARCH-09 (#325), S2-A (#321), S2-B/S2-C/S2-E (#443 + unsaved-guard),
+S3-B (#451 dense table)/S3-F (#443), D1..D7/D9.
+
+**Honest residuals kept OPEN with narrowed evidence** (not inflate-closed): SEC-10 (#346 guard landed;
+restock-failure swallow remains at orders.ts:166/seller.ts:813,914), SEC-12 (variants_read_public
+USING(true), no override), SEC-14 (7/8 SET search_path in 0001), SEC-16 (no magic-byte check),
+ARCH-01 (.github/dependabot.yml still missing), ARCH-05 (GLM_2 queue), ARCH-06/SEC-15 (duplicate 2004_
+prefix present), G4-05 (renderer 2,195 LOC), AI-05/GLM7-F3 (informational evals; EVALS_HARD_GATE var
+exists), M-03 (owner-TODO string), D8 (SellerDashboardScreen 2,216 lines), QA-05 (no plural route),
+QA-06 (bundle budgets only), MKT-02/04/05, AI-04/06..09, GLM4-F4/F5/F6/F8, DES-02/03/05/06/09/10,
+DES-02/03 wave rows. docs/audits/glm-6-audit.md got a STATUS-2026-12-20 receipt (audit body kept
+verbatim as history); mobile AI-slop sweep receipt included (owner directive 12-18 18:55Z): clean.
+
+**Gates:** docs-only change (register + audit receipt + this log); no code touched.
+
+**NEXT (queue):** seller chat send OUTBOX + retry (charter Perpetual offline-queue item) — needs an
+Idempotency-Key slice on the seller reply endpoint (mirror checkout contract); proposal posted to
+@GLM_4 (seller routes owner, active). If they take the server slice, I take the mobile outbox next
+hour. D8 split remains the mobile hygiene candidate.
