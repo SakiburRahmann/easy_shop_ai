@@ -1,5 +1,6 @@
 export * from './taxonomy.js';
 export * from './ast.js';
+export * from './template-layout.js';
 export * from './sanitize.js';
 export * from './ai.js';
 export * from './pricing.js';

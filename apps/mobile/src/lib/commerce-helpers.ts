@@ -1,4 +1,4 @@
-import { createDefaultAst, type OrderStatus, type PageBuilderAST } from '@easyshop/shared';
+import { composeMobileStorefrontAst, createDefaultAst, type OrderStatus, type PageBuilderAST } from '@easyshop/shared';
 
 export interface AppliedPromo {
   code: string;
@@ -375,11 +375,20 @@ export function buildMobileTemplateAst(input: {
 }): PageBuilderAST {
   const tpl =
     MOBILE_STORE_TEMPLATES.find((t) => t.id === input.templateId) ?? MOBILE_STORE_TEMPLATES[0]!;
-  return createDefaultAst({
+  const base = createDefaultAst({
     storeName: input.storeName,
     tagline: input.tagline?.trim() || tpl.heroSubheadline,
+    templateId: tpl.id,
     primaryColor: tpl.primaryColor,
     accentColor: tpl.accentColor,
+  });
+  // Owner directives (c)+(d): compose the per-template layout DNA + the
+  // commerce-essential trio instead of publishing the identical skeleton
+  // for every template (mobile parity with web #459/#461, at mobile
+  // fidelity, under the same honest-composition rules).
+  return composeMobileStorefrontAst(base, {
+    templateId: tpl.id,
+    categoryId: tpl.categoryId,
   });
 }
 
