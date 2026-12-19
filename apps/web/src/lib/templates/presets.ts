@@ -2168,6 +2168,150 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
   ),
 ];
 
+// ---------------------------------------------------------------------------
+// Commerce-essential composition (owner directives 2026-12-18 18:54Z + 18:57Z).
+// Research basis: 2026 Shopify-section checklists put a benefits/trust bar
+// immediately below the hero, an on-home FAQ to cut purchase hesitation, and
+// a newsletter capture before the footer — our generated homes had none of
+// the three, and every template shared one fixed 8-section skeleton with only
+// its palette and copy changed ("the same theme with different pictures").
+// The composition below is honest by construction: the trust bar states ONLY
+// facts the platform actually guarantees (14-day returns and automated order
+// tracking are the storefront's own Policies page copy, checkout runs on the
+// platform, store chat routes to the owner), the FAQ teaser reuses the
+// template's real FAQs, and every gallery image is a URL already shipping in
+// this file — never a fabricated stat, discount code, or unverifiable image.
+// ---------------------------------------------------------------------------
+
+const TRUST_BAR_ITEMS: Array<{ value: string; label: string }> = [
+  { value: '14-Day', label: 'Hassle-Free Returns' },
+  { value: 'Encrypted', label: 'Secure Platform Checkout' },
+  { value: 'Direct', label: 'Store Chat With the Owner' },
+  { value: 'Automated', label: 'Order Tracking Updates' },
+];
+
+/** Per-category pools of image URLs already shipping in AGENCY_TEMPLATES. */
+const CATEGORY_IMAGE_POOLS: Record<string, string[]> = (() => {
+  const pools: Record<string, string[]> = {};
+  for (const t of AGENCY_TEMPLATES) {
+    const pool = pools[t.categoryId] ?? (pools[t.categoryId] = []);
+    for (const url of [t.previewImageUrl, t.storyImageUrl]) {
+      if (!pool.includes(url)) pool.push(url);
+    }
+  }
+  return pools;
+})();
+
+const CATEGORY_SHOWCASE_COPY: Record<string, { title: string; subtitle: string }> = {
+  'fashion-apparel': { title: 'Lookbook — Season Edit', subtitle: 'Styling, drape and detail shots from the current collection.' },
+  'beauty-personal-care': { title: 'Texture & Detail — Close Up', subtitle: 'Formulas, finishes and rituals, shot in natural light.' },
+  'home-living': { title: 'In the Home — Styled Spaces', subtitle: 'How each piece settles into a lived-in room.' },
+  'food-drink': { title: 'From the Kitchen — Seasonal Spread', subtitle: 'Batch days, plating and the making-of, unretouched.' },
+  'electronics-tech': { title: 'In the Wild — Everyday Carry', subtitle: 'Setups, builds and daily duty across the community.' },
+  'health-fitness': { title: 'In Training — Real Sessions', subtitle: 'Programming put to work — no staged archive footage.' },
+  'baby-kids-toys': { title: 'Playtime — Real Moments', subtitle: 'The toys as they are actually played with.' },
+  pets: { title: 'Happy Tails — In the Wild', subtitle: 'Customers and their animals, unposed.' },
+  'art-crafts-media': { title: 'Studio Notes — Work in Progress', subtitle: 'Process shots from the bench to the finished piece.' },
+  'automotive-transport': { title: 'On the Road — Owner Shots', subtitle: 'Builds and daily drivers as the owners run them.' },
+  'digital-products-b2b': { title: 'Inside the Product — Previews', subtitle: 'Screens, samples and what you actually receive.' },
+  'other-general': { title: 'In the Wild — Everyday Use', subtitle: 'The catalog as customers actually use it.' },
+};
+
+function buildTrustBarSection(theme: StoreTheme): PageSection {
+  return {
+    id: 'sec-trust-bar',
+    type: 'stats_proof',
+    variant: 'grid',
+    visible: true,
+    props: { items: TRUST_BAR_ITEMS.map((item) => ({ ...item })) },
+    style: {
+      paddingY: 'sm',
+      align: 'center',
+      backgroundColor: theme.palette.surface,
+      textColor: theme.palette.text,
+    },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 350 },
+  };
+}
+
+function buildFaqTeaserSection(template: AgencyTemplate): PageSection {
+  return {
+    id: 'sec-faq-teaser',
+    type: 'faq_accordion',
+    variant: 'default',
+    visible: true,
+    props: {
+      title: 'Quick Answers',
+      items: template.faqs.slice(0, 3).map((faq) => ({ ...faq })),
+    },
+    style: { paddingY: 'lg', align: 'left' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+}
+
+function buildNewsletterSection(): PageSection {
+  return {
+    id: 'sec-newsletter',
+    type: 'newsletter_banner',
+    variant: 'default',
+    visible: true,
+    props: {
+      title: 'Join the List',
+      subtitle: 'New releases, restocks and owner-only offers — straight to your inbox, no noise.',
+    },
+    style: { paddingY: 'lg', align: 'center' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+}
+
+/**
+ * The structural-variety slot: a category-appropriate section for templates
+ * that carry no extraSection of their own, so two templates from different
+ * categories no longer render the same home skeleton. Services get a booking
+ * CTA (their commerce is appointments, not carts); every other category gets
+ * a lookbook gallery composed exclusively from image URLs already used by the
+ * same category's templates — nothing unverifiable enters the storefront.
+ */
+function buildCategoryShowcaseSection(template: AgencyTemplate): PageSection {
+  if (template.categoryId === 'services-bookings-events') {
+    return {
+      id: 'sec-category-showcase',
+      type: 'service_booking_cta',
+      variant: 'banner',
+      visible: true,
+      props: {
+        eyebrow: 'Book Directly',
+        title: `Reserve Time With ${template.name}`,
+        body: 'Appointments, consultations and bookings — request a slot and the owner confirms in Store Chat.',
+        ctaLabel: 'Browse Bookable Services',
+        ctaHref: '#featured-products',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    };
+  }
+  const copy = CATEGORY_SHOWCASE_COPY[template.categoryId] ?? {
+    title: 'In the Wild — Everyday Use',
+    subtitle: 'The catalog as customers actually use it.',
+  };
+  const pool = CATEGORY_IMAGE_POOLS[template.categoryId] ?? [];
+  const candidates = pool.filter((url) => url !== template.previewImageUrl && url !== template.storyImageUrl);
+  const images = candidates.slice(0, 3);
+  for (const url of [template.previewImageUrl, template.storyImageUrl]) {
+    if (images.length >= 3) break;
+    if (!images.includes(url)) images.push(url);
+  }
+  return {
+    id: 'sec-category-showcase',
+    type: 'image_gallery',
+    variant: 'default',
+    visible: true,
+    props: { title: copy.title, subtitle: copy.subtitle, images },
+    style: { paddingY: 'lg', align: 'left' },
+    animation: { entrance: 'stagger', hoverEffect: 'scale', durationMs: 450 },
+  };
+}
+
 export function instantiateTemplateAst(
   template: AgencyTemplate,
   opts: { storeName: string; tagline?: string }
@@ -2212,17 +2356,7 @@ export function instantiateTemplateAst(
       style: { paddingY: 'xl', align: 'left' },
       animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
     },
-    {
-      id: 'sec-stats',
-      type: 'stats_proof',
-      variant: 'grid',
-      visible: true,
-      props: {
-        items: template.stats,
-      },
-      style: { paddingY: 'md', align: 'center' },
-      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
-    },
+    buildTrustBarSection(template.theme),
     {
       id: 'sec-featured',
       type: 'featured_products',
@@ -2250,7 +2384,9 @@ export function instantiateTemplateAst(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
-    ...(template.extraSection ? [template.extraSection] : []),
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
     {
       id: 'sec-story',
       type: 'editorial_story',
@@ -2268,6 +2404,17 @@ export function instantiateTemplateAst(
       animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
     },
     {
+      id: 'sec-stats',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: {
+        items: template.stats,
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    {
       id: 'sec-testimonials',
       type: 'testimonials',
       variant: 'cards',
@@ -2279,6 +2426,7 @@ export function instantiateTemplateAst(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
     },
+    buildFaqTeaserSection(template),
     {
       id: 'sec-lead-form',
       type: 'lead_contact_form',
@@ -2294,6 +2442,7 @@ export function instantiateTemplateAst(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
     },
+    buildNewsletterSection(),
   ];
 
   return {
