@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
+import { parseSizeGuideTable } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { COLORS, RADII } from '../lib/theme';
 import { pickHeadingTone, pickLabelInk } from '../lib/storefront-contrast';
@@ -553,6 +554,64 @@ export function AstStorefrontRenderer({
         );
       }
 
+      case 'size_guide': {
+        // OWNER-TEMPLATE-FEATURES residual (size-guide slice): same canonical
+        // parser as the web renderer — caps and honesty live in @easyshop/shared.
+        // Empty/malformed table renders title + note only, never a fake grid.
+        const table = parseSizeGuideTable(p.table);
+        const note = asStr(p.note);
+        const unit = asStr(p.unit).trim();
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.secTitle, { color: fg }]}>
+                {asStr(p.title, 'Size Guide')}
+              </Text>
+              {asStr(p.subtitle) ? (
+                <Text style={[styles.secSub, { color: bodyInk, marginTop: 4 }]}>{asStr(p.subtitle)}</Text>
+              ) : null}
+              {table ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginTop: 10 }}
+                >
+                  <View>
+                    <View style={[styles.sgRow, styles.sgHeadRow]}>
+                      {table.header.map((cell, i) => (
+                        <Text
+                          key={`h${i}`}
+                          style={[styles.sgHeadCell, { color: fg }]}
+                          numberOfLines={1}
+                        >
+                          {unit && i > 0 ? `${cell} (${unit})` : cell}
+                        </Text>
+                      ))}
+                    </View>
+                    {table.rows.map((row, r) => (
+                      <View key={`r${r}`} style={styles.sgRow}>
+                        {row.map((cell, c) => (
+                          <Text
+                            key={`c${c}`}
+                            style={[styles.sgCell, { color: bodyInk }, c === 0 ? styles.sgCellFirst : null]}
+                            numberOfLines={1}
+                          >
+                            {cell}
+                          </Text>
+                        ))}
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              ) : null}
+              {note ? (
+                <Text style={[styles.bodyText, { color: bodyInk, marginTop: 8 }]}>{note}</Text>
+              ) : null}
+            </View>
+          </View>
+        );
+      }
+
       case 'rich_text':
       default: {
         const paragraphs = Array.isArray(p.paragraphs) ? (p.paragraphs as string[]) : [];
@@ -656,6 +715,25 @@ const styles = StyleSheet.create({
   ctaSecondaryText: { fontWeight: '700', fontSize: 13 },
   secTitle: { fontSize: 18, fontWeight: '700' },
   secSub: { fontSize: 13, color: COLORS.inkMuted, marginTop: 2 },
+  sgRow: { flexDirection: 'row' },
+  sgHeadRow: {
+    backgroundColor: 'rgba(0,0,0,0.04)',
+    borderRadius: RADII.sm,
+  },
+  sgHeadCell: {
+    width: 88,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  sgCell: {
+    width: 88,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 13,
+  },
+  sgCellFirst: { fontWeight: '700' },
   featuredProdCol: { marginRight: 10, gap: 6 },
   quickAddBtn: {
     backgroundColor: COLORS.ink,

@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PageBuilderASTSchema, createDefaultAst, getPageBySlug, isSafeHttpOrRelativeUrl } from './ast.js';
+import {
+  PageBuilderASTSchema,
+  SectionTypeSchema,
+  SIZE_GUIDE_MAX_CELL_CHARS,
+  SIZE_GUIDE_MAX_COLS,
+  SIZE_GUIDE_MAX_ROWS,
+  createDefaultAst,
+  getPageBySlug,
+  isSafeHttpOrRelativeUrl,
+  parseSizeGuideTable,
+} from './ast.js';
 import { BUSINESS_TAXONOMY, isValidCategoryPair } from './taxonomy.js';
 import { CreateStoreSchema } from './schemas.js';
 
@@ -74,4 +84,50 @@ test('composable elements and element_canvas section pass PageBuilderASTSchema a
 
 test('isSafeHttpOrRelativeUrl rejects control characters in URLs', () => {
   assert.equal(isSafeHttpOrRelativeUrl('/products\r\nLocation: https://evil.example'), false);
+});
+
+
+test('SectionTypeSchema accepts the 17th section type size_guide', () => {
+  const types = SectionTypeSchema.options as readonly string[];
+  assert.equal(types.length, 17);
+  assert.ok(types.includes('size_guide'));
+  const ast = createDefaultAst({ storeName: 'Fit Studio' });
+  ast.pages[0]!.sections.push({
+    id: 'sec-size-guide',
+    type: 'size_guide',
+    variant: 'default',
+    visible: true,
+    props: { title: 'Size Guide', table: 'Size|Chest\nS|88' },
+  });
+  assert.equal(PageBuilderASTSchema.safeParse(ast).success, true);
+});
+
+test('parseSizeGuideTable parses pipe-delimited seller content with shared caps', () => {
+  const parsed = parseSizeGuideTable('Size | Chest (cm) | Waist\nS | 88 | 70\nM|94|76\nL|100|82');
+  assert.ok(parsed);
+  assert.deepEqual(parsed.header, ['Size', 'Chest (cm)', 'Waist']);
+  assert.deepEqual(parsed.rows, [['S', '88', '70'], ['M', '94', '76'], ['L', '100', '82']]);
+
+  // Honesty: anything that cannot render as a real table degrades to null so
+  // callers render title/note only instead of a fabricated grid.
+  assert.equal(parseSizeGuideTable(undefined), null);
+  assert.equal(parseSizeGuideTable(null), null);
+  assert.equal(parseSizeGuideTable(42), null);
+  assert.equal(parseSizeGuideTable(''), null);
+  assert.equal(parseSizeGuideTable('   \n  '), null);
+  assert.equal(parseSizeGuideTable('onlyonecolumn'), null);
+  assert.equal(parseSizeGuideTable('A|B\n\n\n'), null);
+
+  // Caps: 16 body rows max, 8 columns max, 60 chars per cell.
+  const manyRows = Array.from({ length: 30 }, (_, i) => `R${i}|x`).join('\n');
+  const capped = parseSizeGuideTable(`Size|Value\n${manyRows}`);
+  assert.ok(capped);
+  assert.equal(capped.rows.length, SIZE_GUIDE_MAX_ROWS);
+  const manyCols = Array.from({ length: 20 }, (_, i) => `C${i}`).join('|');
+  const cappedCols = parseSizeGuideTable(`${manyCols}\n${manyCols}`);
+  assert.ok(cappedCols);
+  assert.equal(cappedCols.header.length, SIZE_GUIDE_MAX_COLS);
+  const longCell = parseSizeGuideTable(`Size|Note\nS|${'x'.repeat(200)}`);
+  assert.ok(longCell);
+  assert.equal(longCell.rows[0]![1]!.length, SIZE_GUIDE_MAX_CELL_CHARS);
 });

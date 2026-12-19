@@ -2351,6 +2351,41 @@ function buildNewsletterSection(): PageSection {
 }
 
 /**
+ * Fit table for the fit-sensitive categories (OWNER-TEMPLATE-FEATURES
+ * residual — size-guide slice). Fashion & footwear homes carry a size guide
+ * right after the collections grid, where shoppers compare pieces before
+ * choosing. The table is editable template copy (the same class as the FAQ
+ * placeholders — sellers replace rows with their real fit data), the note
+ * points at Store Chat instead of claiming anything about policy, and the
+ * renderer prints ONLY what parseSizeGuideTable accepts, so a blank or
+ * malformed table never fabricates a grid.
+ */
+function buildSizeGuideSection(): PageSection {
+  return {
+    id: 'sec-size-guide',
+    type: 'size_guide',
+    variant: 'default',
+    visible: true,
+    props: {
+      title: 'Size Guide',
+      subtitle: 'Measurements refer to body size — match them to the row for the best fit.',
+      unit: 'cm',
+      table: [
+        'Size|Chest|Waist|Length',
+        'XS|84|66|66',
+        'S|88|70|68',
+        'M|94|76|70',
+        'L|100|82|72',
+        'XL|106|88|74',
+      ].join('\n'),
+      note: 'Measurements are approximate. Between sizes? Ask in Store Chat — the owner answers personally.',
+    },
+    style: { paddingY: 'md', align: 'center' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+}
+
+/**
  * The structural-variety slot: a category-appropriate section for templates
  * that carry no extraSection of their own, so two templates from different
  * categories no longer render the same home skeleton. Services get a booking
@@ -2517,6 +2552,9 @@ function buildCatalogHome(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (OWNER-TEMPLATE-FEATURES residual — size-guide slice).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     ...(template.extraSection
       ? [template.extraSection]
       : [buildCategoryShowcaseSection(template)]),
@@ -2672,6 +2710,9 @@ function buildEditorialBoutiqueHome(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (OWNER-TEMPLATE-FEATURES residual — size-guide slice).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     {
       id: 'sec-testimonials',
       type: 'testimonials',
@@ -3097,6 +3138,9 @@ function buildSocialProofFirstHome(
       style: { paddingY: 'lg', align: 'left' },
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (OWNER-TEMPLATE-FEATURES residual — size-guide slice).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     ...(template.extraSection
       ? [template.extraSection]
       : [buildCategoryShowcaseSection(template)]),

@@ -34,6 +34,7 @@ import type {
   StoreFooter,
   StoreHeader,
 } from '@easyshop/shared';
+import { parseSizeGuideTable } from '@easyshop/shared';
 import { EditableImage } from './EditableImage';
 import { ElementBlocksRenderer, toVideoEmbedUrl } from './ElementBlocksRenderer';
 import { InlineEditableText } from './InlineEditableText';
@@ -1774,6 +1775,77 @@ function SectionBlock({
       );
     }
 
+    case 'size_guide': {
+      // OWNER-TEMPLATE-FEATURES residual (size-guide slice): seller-authored
+      // fit table for apparel/footwear storefronts. The canonical shared
+      // parser owns the caps; an empty or malformed table renders the
+      // title/note only — never a fabricated grid.
+      const table = parseSizeGuideTable(props.table);
+      const note = typeof props.note === 'string' ? props.note : '';
+      const unit = typeof props.unit === 'string' ? props.unit.trim() : '';
+      return (
+        <motion.section {...motionProps} style={sectionColors} className={pyClass}>
+          <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 space-y-4">
+            <InlineEditableText
+              as="h2"
+              value={String(props.title ?? 'Size Guide')}
+              editable={interactiveEditorMode}
+              onCommit={(next) => onUpdateProps({ title: next })}
+              className="text-2xl sm:text-3xl font-semibold text-center"
+              style={{ fontFamily: displayFont }}
+            />
+            {typeof props.subtitle === 'string' && props.subtitle ? (
+              <InlineEditableText
+                as="p"
+                value={props.subtitle}
+                editable={interactiveEditorMode}
+                onCommit={(next) => onUpdateProps({ subtitle: next })}
+                className="text-sm opacity-70 text-center max-w-xl mx-auto"
+              />
+            ) : null}
+            {table ? (
+              <div
+                className="overflow-x-auto rounded-xl border"
+                style={{ backgroundColor: palette.surface, borderColor: `${palette.text}14` }}
+              >
+                <table className="w-full min-w-[420px] text-left text-sm">
+                  <thead>
+                    <tr
+                      style={{
+                        backgroundColor: `${palette.text}0A`,
+                        color: palette.text,
+                        fontFamily: displayFont,
+                      }}
+                    >
+                      {table.header.map((cell, i) => (
+                        <th key={i} scope="col" className="px-4 py-3 font-semibold whitespace-nowrap">
+                          {unit && i > 0 ? `${cell} (${unit})` : cell}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody style={{ color: palette.text }}>
+                    {table.rows.map((row, r) => (
+                      <tr key={r} className="border-t" style={{ borderColor: `${palette.text}10` }}>
+                        {row.map((cell, c) => (
+                          <td
+                            key={c}
+                            className={`px-4 py-2.5 whitespace-nowrap ${c === 0 ? 'font-semibold' : 'opacity-80'}`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+            {note ? <p className="text-sm opacity-60 text-center max-w-xl mx-auto">{note}</p> : null}
+          </div>
+        </motion.section>
+      );
+    }
     case 'rich_text':
     default: {
       const paragraphs = Array.isArray(props.paragraphs)

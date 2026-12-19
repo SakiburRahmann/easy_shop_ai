@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDefaultAst } from '@easyshop/shared';
+import { PageBuilderASTSchema, createDefaultAst, parseSizeGuideTable } from '@easyshop/shared';
 import {
   addPageToAst,
   addSectionToPage,
@@ -17,6 +17,7 @@ import {
   updateHeaderOnAst,
   updatePageSeoOnAst,
   updateSectionOnPage,
+  SECTION_LIBRARY_META,
   updateThemeOnAst,
   validateAst,
 } from './editor-history';
@@ -228,5 +229,35 @@ describe('composable element blocks & media library extraction', () => {
     ]);
     assert.ok(media.some((m) => m.source === 'product' && m.label === 'Wool Trench'));
     assert.ok(media.some((m) => m.source === 'page'));
+  });
+});
+
+describe('size_guide editor wiring (OWNER-TEMPLATE-FEATURES residual — GLM_3)', () => {
+  it('exposes size_guide in the section library with an honest default', () => {
+    const meta = SECTION_LIBRARY_META.find((m) => m.type === 'size_guide');
+    assert.ok(meta, 'size_guide must appear in SECTION_LIBRARY_META');
+    assert.equal(meta.defaultVariant, 'default');
+    assert.deepEqual(meta.variants, ['default', 'compact']);
+
+    const section = createDefaultSectionForType('size_guide');
+    assert.equal(section.type, 'size_guide');
+    assert.equal(section.visible, true);
+    const table = parseSizeGuideTable(section.props.table);
+    assert.ok(table, 'factory default table must parse');
+    assert.equal(table.header[0], 'Size');
+    assert.ok(table.rows.length >= 3);
+    assert.ok(String(section.props.note).length > 0);
+    assert.ok(
+      !/(free shipping|discount|promo code|limited time)/i.test(String(section.props.note)),
+      'factory note must not fabricate claims'
+    );
+  });
+
+  it('keeps the new section passing AST Zod validation through addSectionToPage', () => {
+    const ast = createDefaultAst({ storeName: 'Atelier Fit' });
+    const section = createDefaultSectionForType('size_guide');
+    const next = addSectionToPage(ast, 'home', section);
+    assert.equal(PageBuilderASTSchema.safeParse(next).success, true);
+    assert.ok(next.pages[0]!.sections.some((s) => s.type === 'size_guide'));
   });
 });
