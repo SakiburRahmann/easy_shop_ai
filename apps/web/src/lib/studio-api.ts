@@ -5,9 +5,13 @@ import type {
   PageBuilderAST,
   ProductDTO,
   SellerAIResponse,
+  SellerLeadStatus,
+  ShippingProfileDTO,
+  StoreContentKind,
   StoreDTO,
   StoreWebsiteDTO,
 } from '@easyshop/shared';
+import { mapShippingProfileRow } from '@easyshop/shared';
 import { API_BASE_URL, ApiClientError, apiDelete, apiGet, apiPatch, apiPost, apiPut, withQuery } from './api-client';
 import { loadSupabaseClient } from './supabase';
 import type { AbandonedItemLine } from './seller-recovery-view';
@@ -145,7 +149,8 @@ export interface StoreReviewDTO {
 export interface StoreContentDTO {
   id: string;
   storeId: string;
-  kind: 'media' | 'announcement' | 'policy' | 'page';
+  /** ARCH-05: the canonical content-kind enum from @easyshop/shared. */
+  kind: StoreContentKind;
   slug: string | null;
   title: string;
   body: string;
@@ -257,7 +262,8 @@ export interface LeadSubmissionDTO {
   subject: string;
   message: string;
   sourcePage: string;
-  status: 'new' | 'contacted' | 'converted' | 'archived';
+  /** ARCH-05: the canonical seller lead-pipeline enum from @easyshop/shared. */
+  status: SellerLeadStatus;
   createdAt: string;
 }
 
@@ -276,17 +282,10 @@ export interface DiscountDTO {
   createdAt: string;
 }
 
-export interface ShippingProfileDTO {
-  id?: string;
-  storeId?: string;
-  name: string;
-  region: string;
-  flatRateCents: number;
-  freeShippingThresholdCents: number | null;
-  localPickupEnabled: boolean;
-  estimatedDays: string;
-  taxRateBps: number;
-}
+/** ARCH-05: the canonical shipping-profile DTO now lives in @easyshop/shared
+ *  (packages/shared/src/shipping.ts); re-exported here so the studio DTO
+ *  surface stays stable for web consumers. */
+export type { ShippingProfileDTO };
 
 export interface StoreAIConfigDTO {
   enabled: boolean;
@@ -442,36 +441,6 @@ function mapDiscountRow(d: AnyRecord): DiscountDTO {
     expiresAt: (d.expiresAt ?? d.expires_at ?? null) as string | null,
     isActive: Boolean(d.isActive ?? d.is_active ?? true),
     createdAt: String(d.createdAt ?? d.created_at ?? new Date().toISOString()),
-  };
-}
-
-function mapShippingRow(s: AnyRecord | undefined): ShippingProfileDTO {
-  if (!s) {
-    return {
-      name: 'Standard Shipping',
-      region: 'GLOBAL',
-      flatRateCents: 0,
-      freeShippingThresholdCents: null,
-      localPickupEnabled: false,
-      estimatedDays: '3-5 business days',
-      taxRateBps: 0,
-    };
-  }
-  return {
-    id: s.id ? String(s.id) : undefined,
-    storeId: s.store_id ? String(s.store_id) : (s.storeId as string | undefined),
-    name: String(s.name ?? 'Standard Shipping'),
-    region: String(s.region ?? 'GLOBAL'),
-    flatRateCents: Number(s.flatRateCents ?? s.flat_rate_cents ?? 0),
-    freeShippingThresholdCents:
-      s.freeShippingThresholdCents != null
-        ? Number(s.freeShippingThresholdCents)
-        : s.free_shipping_threshold_cents != null
-          ? Number(s.free_shipping_threshold_cents)
-          : null,
-    localPickupEnabled: Boolean(s.localPickupEnabled ?? s.local_pickup_enabled ?? false),
-    estimatedDays: String(s.estimatedDays ?? s.estimated_days ?? '3-5 business days'),
-    taxRateBps: Number(s.taxRateBps ?? s.tax_rate_bps ?? 0),
   };
 }
 
@@ -1023,13 +992,13 @@ export const sellerApi = {
 
   async getShipping(storeId: string): Promise<ShippingProfileDTO> {
     const { data } = await apiGet<AnyRecord | AnyRecord[]>(`/seller/stores/${storeId}/shipping`);
-    const first = Array.isArray(data) ? data[0] : data;
-    return mapShippingRow(first);
+    // ARCH-05: the canonical mapper handles array / single-row / nothing.
+    return mapShippingProfileRow(data);
   },
 
   async upsertShipping(storeId: string, payload: ShippingProfileDTO): Promise<ShippingProfileDTO> {
     const { data } = await apiPut<AnyRecord>(`/seller/stores/${storeId}/shipping`, payload);
-    return mapShippingRow(data);
+    return mapShippingProfileRow(data);
   },
 
   async listContents(storeId: string): Promise<StoreContentDTO[]> {
