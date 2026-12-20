@@ -304,6 +304,12 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   // absence, never a fabricated channel).
   if (body.whatsappPhone !== undefined) updates.whatsapp_phone = body.whatsappPhone;
   if (body.messengerUsername !== undefined) updates.messenger_username = body.messengerUsername;
+  // Business info block: null clears (the footer block disappears — same
+  // honest-absence rule). Shapes were validated by UpdateStoreSchema.
+  if (body.addressText !== undefined) updates.address_text = body.addressText;
+  if (body.phone !== undefined) updates.phone = body.phone;
+  if (body.openingHours !== undefined) updates.opening_hours = body.openingHours;
+  if (body.socialLinks !== undefined) updates.social_links = body.socialLinks;
   if (reopenProducts) updates.status = 'active';
 
   const admin = createAdminClient(c.env);
