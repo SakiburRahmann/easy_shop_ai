@@ -69,7 +69,29 @@ export interface StoreDTO {
   whatsappPhone?: string | null;
   /** Seller Messenger m.me username; null = channel not configured (no storefront button). */
   messengerUsername?: string | null;
+  /** Business address as free text; null = not configured (no footer address block). */
+  addressText?: string | null;
+  /** Public business phone in E.164 (the listed number, distinct from the WhatsApp chat channel); null = not configured. */
+  phone?: string | null;
+  /** Weekly opening hours (day 0=Sunday per Date.getDay()); null = not configured. Shape validated by UpdateStoreSchema. */
+  openingHours?: OpeningHoursRow[] | null;
+  /** Social profiles (closed platform enum, https URLs); null = not configured. Shape validated by UpdateStoreSchema. */
+  socialLinks?: SocialLink[] | null;
   createdAt: string;
+}
+
+/** One row of the seller's weekly opening hours (see OpeningHoursRowSchema). */
+export interface OpeningHoursRow {
+  day: number;
+  closed: boolean;
+  open?: string | null;
+  close?: string | null;
+}
+
+/** One social profile (see SocialLinkSchema). */
+export interface SocialLink {
+  platform: 'instagram' | 'facebook' | 'x' | 'youtube' | 'linkedin';
+  url: string;
 }
 
 export interface ProductVariantDTO {

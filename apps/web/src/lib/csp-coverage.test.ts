@@ -60,6 +60,21 @@ const IGNORED_HOSTS = new Set([
   // The storefront never fetches, embeds or frames these hosts.
   'wa.me',
   'm.me',
+  // Business info block (owner directive 09:28Z slice): the "Open in Maps"
+  // link is a pure <a href> NAVIGATION to a Google search for the seller's
+  // own address — the visitor leaves the page by clicking, no fetch/embed/
+  // frame of google.com ever happens from our pages (that is exactly why the
+  // block ships a link, not a third-party map iframe).
+  'www.google.com',
+  // Social profile destinations (same slice): the footer renders seller-
+  // configured https profiles as plain <a href> navigations, and the settings
+  // UI shows https placeholder examples. The storefront never fetches,
+  // embeds or frames these hosts — they are click-out destinations only.
+  'instagram.com',
+  'facebook.com',
+  'x.com',
+  'youtube.com',
+  'linkedin.com',
 ]);
 
 function parseCspDirectives(raw: string): Map<string, string[]> {

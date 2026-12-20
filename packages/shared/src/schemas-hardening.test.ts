@@ -9,6 +9,7 @@ import {
   SubmitLeadFormSchema,
   UpdateDiscountSchema,
   UpdateProductSchema,
+  UpdateStoreSchema,
 } from "./schemas.js";
 
 test("text schemas reject whitespace-only strings and trim surrounding spaces", () => {
@@ -264,4 +265,84 @@ test("sizeGuide is nullable and optional on both create and update paths", () =>
   assert.equal(UpdateProductSchema.safeParse({ sizeGuide: null }).success, true);
   const updated = UpdateProductSchema.parse({ sizeGuide: SIZE_GUIDE_BASE });
   assert.equal(updated.sizeGuide?.unit, "cm");
+});
+
+// ============================================================================
+// UpdateStoreSchema — business info block (owner directive 09:28Z slice).
+// The API boundary is the validation boundary (ARCH-02): a hostile or
+// pasted-huge payload must be rejected here, never reach the storefront
+// renderer or the DB unchecked.
+// ============================================================================
+
+test("UpdateStoreSchema accepts a well-formed business info payload", () => {
+  const parsed = UpdateStoreSchema.safeParse({
+    addressText: "House 12, Road 5, Dhanmondi, Dhaka 1205",
+    phone: "+8801712345678",
+    openingHours: [
+      { day: 1, closed: false, open: "09:00", close: "17:00" },
+      { day: 0, closed: true },
+    ],
+    socialLinks: [
+      { platform: "instagram", url: "https://instagram.com/shop" },
+      { platform: "x", url: "https://x.com/shop" },
+    ],
+  });
+  assert.equal(parsed.success, true);
+  if (parsed.success) {
+    assert.equal(parsed.data.openingHours!.length, 2);
+    assert.equal(parsed.data.socialLinks!.length, 2);
+  }
+});
+
+test("UpdateStoreSchema null clears every business info field (ARCH-05)", () => {
+  const parsed = UpdateStoreSchema.safeParse({
+    addressText: null,
+    phone: null,
+    openingHours: null,
+    socialLinks: null,
+  });
+  assert.equal(parsed.success, true);
+});
+
+test("UpdateStoreSchema rejects out-of-bound business info shapes", () => {
+  // phone / address bounds
+  assert.equal(UpdateStoreSchema.safeParse({ phone: "01712345678" }).success, false); // no country code
+  assert.equal(UpdateStoreSchema.safeParse({ phone: "+0123456789" }).success, false); // bad country code
+  assert.equal(UpdateStoreSchema.safeParse({ addressText: "x".repeat(281) }).success, false);
+
+  // opening hours bounds
+  const eight = Array.from({ length: 8 }, (_, i) => ({ day: Math.min(i, 6), closed: true }));
+  assert.equal(UpdateStoreSchema.safeParse({ openingHours: eight }).success, false); // > 7 rows
+  assert.equal(UpdateStoreSchema.safeParse({ openingHours: [{ day: 7, closed: true }] }).success, false); // day out of range
+  assert.equal(UpdateStoreSchema.safeParse({ openingHours: [{ day: 1.5, closed: true }] }).success, false); // non-integer
+  assert.equal(
+    UpdateStoreSchema.safeParse({ openingHours: [{ day: 1, closed: true }, { day: 1, closed: true }] }).success,
+    false
+  ); // duplicate day
+  assert.equal(UpdateStoreSchema.safeParse({ openingHours: [{ day: 1, closed: false }] }).success, false); // open day without times
+  assert.equal(
+    UpdateStoreSchema.safeParse({ openingHours: [{ day: 1, closed: false, open: "18:00", close: "09:00" }] }).success,
+    false
+  ); // close before open
+  assert.equal(
+    UpdateStoreSchema.safeParse({ openingHours: [{ day: 1, closed: false, open: "9am", close: "5pm" }] }).success,
+    false
+  ); // bad format
+  assert.equal(
+    UpdateStoreSchema.safeParse({ openingHours: [{ day: 1, closed: false, open: "24:00", close: "25:00" }] }).success,
+    false
+  ); // out-of-range clock
+
+  // social links bounds
+  const six = ["instagram", "facebook", "x", "youtube", "linkedin"].map((p) => ({ platform: p, url: `https://${p}.example/1` }));
+  assert.equal(UpdateStoreSchema.safeParse({ socialLinks: six }).success, true);
+  const seven = [...six, { platform: "instagram", url: "https://instagram.com/2" }];
+  assert.equal(UpdateStoreSchema.safeParse({ socialLinks: seven }).success, false); // > 6 links
+  assert.equal(UpdateStoreSchema.safeParse({ socialLinks: [{ platform: "myspace", url: "https://myspace.example/1" }] }).success, false); // unknown platform
+  assert.equal(UpdateStoreSchema.safeParse({ socialLinks: [{ platform: "instagram", url: "http://instagram.com/shop" }] }).success, false); // non-https
+  assert.equal(UpdateStoreSchema.safeParse({ socialLinks: [{ platform: "instagram", url: "javascript:alert(1)" }] }).success, false); // scheme trick
+  assert.equal(
+    UpdateStoreSchema.safeParse({ socialLinks: [{ platform: "instagram", url: "https://instagram.com/1" }, { platform: "instagram", url: "https://instagram.com/2" }] }).success,
+    false
+  ); // duplicate platform
 });

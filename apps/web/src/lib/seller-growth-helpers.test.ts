@@ -13,6 +13,9 @@ import {
   filterSellerContents,
   getStoreInitials,
   ogPreviewSrc,
+  buildHoursRowsUi,
+  buildBusinessInfoPayload,
+  validateBusinessInfo,
   type ChatThreadItem,
 } from './seller-growth-helpers';
 import { AGENCY_TEMPLATES } from './templates';
@@ -213,4 +216,75 @@ test('ogPreviewSrc passes safe image URLs and refuses every scheme and protocol 
   // Empty / non-string-ish input also yields the fallback sentinel.
   assert.equal(ogPreviewSrc(''), '');
   assert.equal(ogPreviewSrc('not a url at all'), '');
+});
+
+// ============================================================================
+// BUSINESS INFO (owner directive 09:28Z slice) — settings-UI <-> payload
+// ============================================================================
+
+test('buildHoursRowsUi returns the full week in day order, filling configured rows', () => {
+  const ui = buildHoursRowsUi(null);
+  assert.equal(ui.length, 7);
+  assert.ok(ui.every((row) => row.closed && row.open === '' && row.close === ''));
+  const filled = buildHoursRowsUi([
+    { day: 1, closed: false, open: '09:00', close: '17:00' },
+    { day: 0, closed: true },
+    { day: 9, closed: false, open: '10:00', close: '18:00' }, // junk dropped
+  ]);
+  assert.equal(filled[0]!.closed, true);
+  assert.deepEqual({ day: filled[1]!.day, closed: filled[1]!.closed, open: filled[1]!.open, close: filled[1]!.close }, {
+    day: 1, closed: false, open: '09:00', close: '17:00',
+  });
+  assert.equal(filled[1]!.day, 1);
+  assert.ok(filled.every((row) => row.day >= 0 && row.day <= 6));
+});
+
+test('buildBusinessInfoPayload sends nulls when nothing is configured (no fabricated week)', () => {
+  const payload = buildBusinessInfoPayload({
+    addressText: '   ',
+    phone: '',
+    hoursRows: buildHoursRowsUi(null),
+    socialLinks: {},
+  });
+  assert.deepEqual(payload, { addressText: null, phone: null, openingHours: null, socialLinks: null });
+});
+
+test('buildBusinessInfoPayload sends all 7 rows once any day is open, with closed flags', () => {
+  const rows = buildHoursRowsUi([{ day: 1, closed: false, open: '09:00', close: '17:00' }]);
+  const payload = buildBusinessInfoPayload({ addressText: ' Dhaka ', phone: '+8801712345678', hoursRows: rows, socialLinks: { instagram: 'https://instagram.com/a' } });
+  assert.equal(payload.addressText, 'Dhaka');
+  assert.equal(payload.phone, '+8801712345678');
+  assert.equal(payload.openingHours!.length, 7);
+  assert.deepEqual(payload.openingHours![1], { day: 1, closed: false, open: '09:00', close: '17:00' });
+  assert.deepEqual(payload.openingHours![0], { day: 0, closed: true });
+  assert.deepEqual(payload.socialLinks, [{ platform: 'instagram', url: 'https://instagram.com/a' }]);
+});
+
+test('buildBusinessInfoPayload drops empty social fields and clears when all blank', () => {
+  const payload = buildBusinessInfoPayload({
+    addressText: '',
+    phone: '',
+    hoursRows: buildHoursRowsUi(null),
+    socialLinks: { instagram: '  ', x: 'https://x.com/shop' },
+  });
+  assert.deepEqual(payload.socialLinks, [{ platform: 'x', url: 'https://x.com/shop' }]);
+  const empty = buildBusinessInfoPayload({ addressText: '', phone: '', hoursRows: buildHoursRowsUi(null), socialLinks: { x: '   ' } });
+  assert.equal(empty.socialLinks, null);
+});
+
+test('validateBusinessInfo mirrors UpdateStoreSchema and reports the first violation', () => {
+  const clean = {
+    addressText: 'Dhaka',
+    phone: '+8801712345678',
+    hoursRows: buildHoursRowsUi([{ day: 1, closed: false, open: '09:00', close: '17:00' }]),
+    socialLinks: { instagram: 'https://instagram.com/a' } as Record<string, string>,
+  };
+  assert.equal(validateBusinessInfo(clean), null);
+  assert.match(validateBusinessInfo({ ...clean, phone: '01712345' })!, /E\.164/);
+  assert.match(validateBusinessInfo({ ...clean, addressText: 'x'.repeat(281) })!, /280/);
+  const badTime = buildHoursRowsUi([{ day: 2, closed: false, open: '9am', close: '17:00' }]);
+  assert.match(validateBusinessInfo({ ...clean, hoursRows: badTime })!, /Tuesday/);
+  const overnight = buildHoursRowsUi([{ day: 2, closed: false, open: '18:00', close: '09:00' }]);
+  assert.match(validateBusinessInfo({ ...clean, hoursRows: overnight })!, /after open/);
+  assert.match(validateBusinessInfo({ ...clean, socialLinks: { x: 'http://x.com/a' } })!, /https/);
 });

@@ -602,6 +602,12 @@ export const sellerApi = {
       whatsappPhone: string | null;
       /** null clears the channel (the storefront button disappears). */
       messengerUsername: string | null;
+      /** Business info block (owner directive 09:28Z slice): null clears the
+       * field — the footer section disappears with it. */
+      addressText: string | null;
+      phone: string | null;
+      openingHours: { day: number; closed: boolean; open?: string | null; close?: string | null }[] | null;
+      socialLinks: { platform: string; url: string }[] | null;
     }>
   ): Promise<StoreDTO> {
     const { data } = await apiPatch<StoreDTO>(`/seller/stores/${storeId}`, payload);

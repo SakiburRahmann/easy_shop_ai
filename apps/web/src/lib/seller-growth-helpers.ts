@@ -1,4 +1,4 @@
-import { sanitizeImageUrl, type ChatConversationDTO, type ChatMessageDTO, type StoreDTO } from '@easyshop/shared';
+import { sanitizeImageUrl, type ChatConversationDTO, type ChatMessageDTO, type SocialLink, type StoreDTO } from '@easyshop/shared';
 import type {
   AnalyticsPayload,
   SellerNotificationDTO,
@@ -257,4 +257,131 @@ export function getStoreInitials(store: Pick<StoreDTO, 'name'>): string {
   if (words.length === 0) return 'ES';
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
   return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+}
+
+// ============================================================================
+// BUSINESS INFO (owner directive 2026-12-20 09:28Z slice) — the settings-UI
+// <-> UpdateStoreSchema payload bridge for the storefront footer block.
+// Mirrors the WhatsApp/Messenger client-side validation discipline: malformed
+// input stops HERE with a readable error instead of a 400 from the API, and
+// empty input clears the field (null) so the footer block disappears with it.
+// ============================================================================
+
+export interface HoursRowUi {
+  day: number;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+export const BUSINESS_INFO_PLATFORMS = [
+  { platform: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourstore' },
+  { platform: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/yourstore' },
+  { platform: 'x', label: 'X (Twitter)', placeholder: 'https://x.com/yourstore' },
+  { platform: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@yourstore' },
+  { platform: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/company/yourstore' },
+] as const;
+
+/** The full 7-day week in day order (0 = Sunday, the schema's convention) —
+ * configured rows fill their slot, everything else starts closed/blank so the
+ * editor can never emit a duplicate day and never invents a time. */
+export function buildHoursRowsUi(rows: { day: number; closed?: boolean; open?: string | null; close?: string | null }[] | null | undefined): HoursRowUi[] {
+  const ui: HoursRowUi[] = Array.from({ length: 7 }, (_, day) => ({ day, closed: true, open: '', close: '' }));
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (!row || !Number.isInteger(row.day) || row.day < 0 || row.day > 6) continue;
+      ui[row.day] = {
+        day: row.day,
+        closed: Boolean(row.closed),
+        open: typeof row.open === 'string' ? row.open : '',
+        close: typeof row.close === 'string' ? row.close : '',
+      };
+    }
+  }
+  return ui;
+}
+
+export function buildSocialLinksUi(links: { platform: string; url: string }[] | null | undefined): Record<string, string> {
+  const ui: Record<string, string> = {};
+  if (Array.isArray(links)) {
+    for (const link of links) {
+      if (link && typeof link.platform === 'string' && typeof link.url === 'string') ui[link.platform] = link.url;
+    }
+  }
+  return ui;
+}
+
+const HHMM_RE_UI = /^([01]\d|2[0-3]):[0-5]\d$/;
+const E164_RE_UI = /^\+[1-9]\d{6,14}$/;
+
+/** Client-side mirror of UpdateStoreSchema's business-info refinements.
+ * Returns the first violation as a readable message, or null when clean. */
+export function validateBusinessInfo(input: {
+  addressText: string;
+  phone: string;
+  hoursRows: HoursRowUi[];
+  socialLinks: Record<string, string>;
+}): string | null {
+  if (input.addressText.trim().length > 280) {
+    return 'Address must be 280 characters or fewer.';
+  }
+  const phone = input.phone.trim();
+  if (phone && !E164_RE_UI.test(phone)) {
+    return 'Phone must be E.164: leading +, country code, 7-15 digits (e.g. +8801712345678).';
+  }
+  for (const row of input.hoursRows) {
+    if (row.closed) continue;
+    if (!HHMM_RE_UI.test(row.open) || !HHMM_RE_UI.test(row.close)) {
+      return `${DAY_NAMES_UI[row.day]} needs zero-padded 24h times (e.g. 09:00 and 17:30), or mark the day closed.`;
+    }
+    if (row.close <= row.open) {
+      return `${DAY_NAMES_UI[row.day]}: close time must be after open time (no overnight spans).`;
+    }
+  }
+  for (const { platform } of BUSINESS_INFO_PLATFORMS) {
+    const url = (input.socialLinks[platform] ?? '').trim();
+    if (url && !/^https:\/\/.{1,2000}$/.test(url)) {
+      return `${labelForPlatform(platform)} link must be an absolute https:// URL.`;
+    }
+  }
+  return null;
+}
+
+const DAY_NAMES_UI = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+function labelForPlatform(platform: string): string {
+  return BUSINESS_INFO_PLATFORMS.find((p) => p.platform === platform)?.label ?? platform;
+}
+
+export interface BusinessInfoPayload {
+  addressText: string | null;
+  phone: string | null;
+  openingHours: { day: number; closed: boolean; open?: string | null; close?: string | null }[] | null;
+  socialLinks: SocialLink[] | null;
+}
+
+/** Deterministic UI -> PATCH payload shape. All-default (nothing open, no
+ * text, no links) sends nulls — the storefront block stays absent instead of
+ * rendering a fabricated all-closed week. A week with at least one open day
+ * sends all 7 rows (mixed open/closed), so the block shows exactly what the
+ * seller set. */
+export function buildBusinessInfoPayload(input: {
+  addressText: string;
+  phone: string;
+  hoursRows: HoursRowUi[];
+  socialLinks: Record<string, string>;
+}): BusinessInfoPayload {
+  const addressText = input.addressText.trim() || null;
+  const phone = input.phone.trim() || null;
+  const anyOpen = input.hoursRows.some((row) => !row.closed);
+  const openingHours = anyOpen
+    ? input.hoursRows.map((row) =>
+        row.closed
+          ? { day: row.day, closed: true }
+          : { day: row.day, closed: false, open: row.open, close: row.close }
+      )
+    : null;
+  const socialLinks = BUSINESS_INFO_PLATFORMS.map(({ platform }) => ({ platform, url: (input.socialLinks[platform] ?? '').trim() }))
+    .filter((link) => link.url.length > 0);
+  return { addressText, phone, openingHours, socialLinks: socialLinks.length ? socialLinks : null };
 }

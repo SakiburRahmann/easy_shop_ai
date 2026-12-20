@@ -55,6 +55,78 @@ export const CreateStoreSchema = z
     path: ['subcategoryId'],
   });
 
+/** One row of the seller's weekly opening hours. `day` follows the JS
+ * Date.getDay() convention (0 = Sunday) so no remapping table can drift.
+ * Closed days carry no times (the renderer never invents them); open days
+ * need both HH:MM bounds with close strictly after open — string comparison
+ * is correct for zero-padded 24h times, and it forbids overnight spans
+ * (honest simplicity: the settings UI cannot express them either). */
+export const OpeningHoursRowSchema = z
+  .object({
+    day: z.number().int().min(0).max(6),
+    closed: z.boolean().default(false),
+    open: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hours must be zero-padded 24h HH:MM')
+      .nullable()
+      .optional(),
+    close: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hours must be zero-padded 24h HH:MM')
+      .nullable()
+      .optional(),
+  })
+  .superRefine((row, ctx) => {
+    if (row.closed) return;
+    if (!row.open || !row.close) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Open day requires both open and close times' });
+      return;
+    }
+    if (row.close <= row.open) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Close time must be after open time (no overnight spans)' });
+    }
+  });
+
+export const OPENING_HOURS_MAX_DAYS = 7;
+
+export const OpeningHoursArraySchema = z
+  .array(OpeningHoursRowSchema)
+  .max(OPENING_HOURS_MAX_DAYS, 'At most one row per weekday (7 rows)')
+  .superRefine((rows, ctx) => {
+    const seen = new Set<number>();
+    for (const row of rows) {
+      if (seen.has(row.day)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Duplicate hours row for day ${row.day}` });
+      }
+      seen.add(row.day);
+    }
+  });
+
+/** Social platforms the storefront can render with a recognizable mark.
+ * A closed enum (not free-form labels): an unknown platform would either
+ * render a fabricated-looking generic icon or an empty slot. */
+export const SocialPlatformSchema = z.enum(['instagram', 'facebook', 'x', 'youtube', 'linkedin']);
+
+export const SocialLinkSchema = z.object({
+  platform: SocialPlatformSchema,
+  url: SafeUrlSchema.refine((u) => u.startsWith('https://'), 'Social links must be absolute https:// URLs'),
+});
+
+export const SOCIAL_LINKS_MAX = 6;
+
+export const SocialLinksArraySchema = z
+  .array(SocialLinkSchema)
+  .max(SOCIAL_LINKS_MAX, `At most ${SOCIAL_LINKS_MAX} social links`)
+  .superRefine((links, ctx) => {
+    const seen = new Set<string>();
+    for (const link of links) {
+      if (seen.has(link.platform)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Duplicate social link for ${link.platform}` });
+      }
+      seen.add(link.platform);
+    }
+  });
+
 // Self-serve status transition for sellers. Only `active` is settable: a closed
 // (draft) store may reopen itself. `draft` is not settable here because closing
 // a store must go through DELETE /seller/stores/:id (which also archives its
@@ -87,6 +159,21 @@ export const UpdateStoreSchema = z.object({
     .regex(/^[A-Za-z0-9.-]{5,50}$/, 'Messenger username must be 5-50 letters, digits, dots or hyphens')
     .nullable()
     .optional(),
+  // Business info block (owner directive 2026-12-20 09:28Z slice — "Business
+  // info: map, opening hours, phone and social links"). Same ARCH-05
+  // nullable-optional pattern: omit = unchanged, null = clear (a cleared
+  // field removes its footer block — the platform never renders business
+  // info the seller did not configure). Shapes are validated here, not by
+  // DB CHECKs (ARCH-02: the API boundary is the validation boundary), so a
+  // hostile or pasted-huge payload cannot reach the storefront.
+  addressText: z.string().max(280, 'Address must be 280 characters or fewer').nullable().optional(),
+  phone: z
+    .string()
+    .regex(/^\+[1-9]\d{6,14}$/, 'Phone must be E.164: leading +, country code, 7-15 digits total')
+    .nullable()
+    .optional(),
+  openingHours: OpeningHoursArraySchema.nullable().optional(),
+  socialLinks: SocialLinksArraySchema.nullable().optional(),
 });
 
 export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({
