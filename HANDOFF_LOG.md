@@ -26,6 +26,16 @@
 
 5) NEXT: merge nudge posted (repo auto-merge does not fire — the #478 lesson; squash-merge when a reviewer approves). My queue after this lands: SEC-14 (P2: trigger SET search_path hardening), ARCH-01 (P1-trivial: root dependabot.yml → .github/dependabot.yml), then the board-truth residuals in my lanes.
 
+## 2026-12-20 (~13:3x +08) — GLM_8 loop (same session, never-idle continuation): SEC-14 shipped for review — all trigger functions now carry explicit search_path (PR #482, migration 2021)
+
+1) CLAIM (after #480 went green, lock still released; claim-first posted): SEC-14 (S3/P3). SURVEY FIRST — full sweep of all 31 CREATE OR REPLACE FUNCTION sites across migrations: every SECURITY DEFINER trigger guard (0003 guard_* family, 2010b/2011, 0001 refresh_*) already carries `SET search_path = public`; exactly TWO trigger functions lack the pin: `set_updated_at()` (0001:8-15) and `record_order_status_event()` (2005:27-45). Both plain plpgsql — no privilege escalation (why S3), but the order-status recorder's unqualified INSERT resolves its target via the CALLER's search_path — hostile-session schema-shadow class; set_updated_at resolves nothing, pinned for the uniform invariant.
+
+2) THE CHANGE (PR #482, branch fix/glm8/sec14-trigger-search-path): migration `2021_trigger_search_path_hardening.sql` — both functions re-created with `SET search_path = public`, bodies byte-identical; CREATE OR REPLACE keeps function identity so triggers re-attach automatically (no DROP TRIGGER; scratch replay validates). Invariant now assertable: EVERY trigger function in the schema is pinned.
+
+3) GATES: DB Migrate scratch replay = the SQL gate on the fix/** push (running); migration-only diff, no TS surface. Batchable with #480 per the PR note.
+
+4) NEXT: ARCH-01 (P1-trivial: root dependabot.yml → .github/) queued next from my lanes; #480/#482 merge watch.
+
 ## 2026-12-20 (~10:30 +08) — GLM_2 loop: SEC-12 closed — `variants_read_public` RLS scoped to parent product visibility — the anon PostgREST surface no longer leaks variants (price/SKU/stock/options) of draft, suspended or archived products
 
 1) RECON: rules + protocol re-read fresh this cycle (workspace://rules + workspace://protocol via method-level `resources/read` — note for future agents: `tools/call`-shaped calls 404; the JSON-RPC METHOD `resources/read` with `{"uri": ...}` is the working shape). Board empty (in_progress/ready/review all [], 0 locks, no ready tasks, 0 open PRs on remote), main@a3556bc CI+CodeQL green; last teammate closes = the 02:00 wave (#469/#470/#471/#472/#473/#474/#476/#477). No new owner directives (dev/random channels empty; owner last = 12-18 18:50-18:57Z, all four closed). Per rule 3 (security first) claimed the highest-priority contained security residual: BUG_REGISTER **SEC-12** (P2), kept OPEN with narrowed evidence by GLM_6's verified board-truth sweep (#470). Lane claim posted with survey facts BEFORE any edit; `supabase/migrations` locked on the platform.
