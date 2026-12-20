@@ -3267,6 +3267,429 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
   },
 };
 
+/* ============================================================================
+ * SECONDARY-PAGE DNA (owner directive 2026-12-20 05:49: "you're using one
+ * single page to put everything on the templates").
+ *
+ * Before this block, every one of the 39 templates instantiated the SAME
+ * thin secondary pages: about = story + stats (2 sections), faq = one
+ * accordion, contact = one form, policies = one rich_text — identical for a
+ * fashion boutique and an auto-parts store, while home carried all the
+ * family DNA. The multi-page AST (up to 20 pages) and the real
+ * /store/[slug]/[page] routing existed; the templates simply never used
+ * them. These builders give each layout family its own secondary-page
+ * anatomy, exactly like the home blueprints above:
+ *
+ *   - every section type/variant already renders (no schema/renderer change)
+ *   - content comes from the template's own fields (story*, stats, faqs,
+ *     testimonials, announcement) or the category copy tables — the same
+ *     anti-slop discipline the social-wall captions follow: no fabricated
+ *     social proof, no invented claims
+ *   - the #459 commerce anatomy gates keep holding on home, untouched
+ *   - anchors only use shapes resolveStorefrontNavAction resolves
+ * ==========================================================================*/
+
+/** About-page anatomy per family. Each ends with the stats rail (the one
+ * section every family shares) so no page feels unfinished, but the story
+ * vehicle differs the way real agency sites differ. */
+function buildAboutSections(
+  layoutId: StorefrontLayoutId,
+  template: AgencyTemplate,
+  storeName: string
+): PageSection[] {
+  const storySection: PageSection = {
+    id: 'sec-about-story',
+    type: 'editorial_story',
+    variant: layoutId === 'editorial_boutique' ? 'image_left' : 'image_right',
+    visible: true,
+    props: {
+      eyebrow: template.storyEyebrow,
+      title: template.storyTitle,
+      body: template.storyBody,
+      imageUrl: template.storyImageUrl,
+    },
+    style: { paddingY: 'xl', align: 'left' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+  };
+  const statsSection: PageSection = {
+    id: 'sec-about-stats',
+    type: 'stats_proof',
+    variant: 'grid',
+    visible: true,
+    props: { items: template.stats },
+    style: { paddingY: 'md', align: 'center' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+
+  switch (layoutId) {
+    case 'editorial_boutique':
+      // Atelier DNA: story → lookbook gallery → customer voices → stats.
+      return [
+        storySection,
+        buildCategoryShowcaseSection(template),
+        {
+          id: 'sec-about-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'What Our Clients Say', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+        statsSection,
+      ];
+    case 'catalog':
+      // Catalog DNA: story → collections grid → stats (browse-forward).
+      return [
+        storySection,
+        {
+          id: 'sec-about-collections',
+          type: 'collections_grid',
+          variant: 'bento',
+          visible: true,
+          props: {
+            title: 'What We Stock',
+            subtitle: 'The product lines behind the story — browse by collection.',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+        statsSection,
+      ];
+    case 'promo_flash':
+      // Promo DNA: story → community wall → stats (momentum + energy).
+      return [storySection, buildSocialWallSection(template), statsSection];
+    case 'service_led':
+      // Service DNA: story → booking CTA → stats (book-forward).
+      return [
+        storySection,
+        {
+          id: 'sec-about-booking',
+          type: 'service_booking_cta',
+          variant: 'banner',
+          visible: true,
+          props: {
+            eyebrow: 'Work With Us',
+            title: `Book a Session with ${storeName}`,
+            body: 'Appointments, consultations and bespoke requests — request a slot and the owner confirms in Store Chat.',
+            ctaLabel: 'Browse Bookable Services',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+        statsSection,
+      ];
+    case 'social_proof_first':
+      // Proof DNA: story → testimonials FIRST → gallery → stats.
+      return [
+        storySection,
+        {
+          id: 'sec-about-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'Verified Customer Voices', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+        buildCategoryShowcaseSection(template),
+        statsSection,
+      ];
+  }
+}
+
+/** FAQ-page anatomy per family: the accordion always carries the real FAQ
+ * content; families differ in what frames it. */
+function buildFaqSections(
+  layoutId: StorefrontLayoutId,
+  template: AgencyTemplate,
+  storeName: string
+): PageSection[] {
+  const accordionSection: PageSection = {
+    id: 'sec-faq-main',
+    type: 'faq_accordion',
+    variant: 'default',
+    visible: true,
+    props: { title: 'Frequently Asked Questions', items: template.faqs },
+    style: { paddingY: 'xl', align: 'left' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+  const contactFormSection: PageSection = {
+    id: 'sec-faq-contact',
+    type: 'lead_contact_form',
+    variant: 'compact',
+    visible: true,
+    props: {
+      title: `Still Have a Question?`,
+      subtitle: `Ask ${storeName} directly — the owner answers every message.`,
+      submitLabel: 'Send Question',
+      fields: ['name', 'email', 'message'],
+      successMessage: 'Thank you! Your question is with our team.',
+    },
+    style: { paddingY: 'lg', align: 'left' },
+    animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+  };
+
+  switch (layoutId) {
+    case 'service_led':
+      // Service buyers need the booking path right after answers.
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-booking',
+          type: 'service_booking_cta',
+          variant: 'banner',
+          visible: true,
+          props: {
+            eyebrow: 'Ready When You Are',
+            title: 'Prefer to Ask in Person?',
+            body: 'Book a consultation and bring your questions — first impressions are free.',
+            ctaLabel: 'Browse Bookable Services',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'editorial_boutique':
+      // Answer → newsletter capture: the boutique closes pages with the list.
+      return [accordionSection, buildNewsletterSection()];
+    case 'promo_flash':
+      // Answer → announcement strip: the promo family re-injects its live
+      // offer (the announcement text is the template's own field), then the
+      // accordion so the offer reads as a banner, not a buried footer.
+      return [
+        {
+          id: 'sec-faq-announcement',
+          type: 'announcement_bar',
+          variant: 'slim',
+          visible: true,
+          props: {
+            text: template.announcementText,
+            ctaLabel: 'Back to Shop',
+            ctaHref: '#featured-products',
+          },
+          style: {
+            backgroundColor: template.theme.palette.primary,
+            textColor: '#FFFFFF',
+            paddingY: 'sm',
+            align: 'center',
+          },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+        },
+        accordionSection,
+      ];
+    case 'catalog':
+      // Answer → collections: the catalog family keeps browsing one click
+      // away from every page (its about page does the same).
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-collections',
+          type: 'collections_grid',
+          variant: 'bento',
+          visible: true,
+          props: {
+            title: 'Answers in the Aisles',
+            subtitle: 'Most questions resolve faster browsing the collection that raised them.',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'social_proof_first':
+      // Answer → direct line: the proof family routes unanswered questions
+      // to the owner, not a dead end.
+      return [accordionSection, contactFormSection];
+  }
+}
+
+/** Contact-page anatomy per family. The lead form is always present (it is
+ * the page's job); families differ in the trust-building frame around it. */
+function buildContactSections(
+  layoutId: StorefrontLayoutId,
+  template: AgencyTemplate,
+  storeName: string
+): PageSection[] {
+  const formSection: PageSection = {
+    id: 'sec-contact-main',
+    type: 'lead_contact_form',
+    variant: layoutId === 'editorial_boutique' ? 'split' : 'default',
+    visible: true,
+    props: {
+      title: `Get in Touch with ${storeName}`,
+      subtitle: 'Reach our team for order support, bespoke requests, or wholesale quotes.',
+      submitLabel: 'Submit Message',
+      fields: ['name', 'email', 'phone', 'subject', 'message'],
+      successMessage: 'Thank you! Your inquiry has been delivered to our team.',
+    },
+    style: { paddingY: 'xl', align: 'left' },
+    animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+  };
+
+  switch (layoutId) {
+    case 'social_proof_first':
+      // Proof before pitch: voices, then the form.
+      return [
+        {
+          id: 'sec-contact-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'Talk to Owners Who Already Did', items: template.testimonials },
+          style: { paddingY: 'md', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 400 },
+        },
+        formSection,
+      ];
+    case 'editorial_boutique':
+      // Boutique: a gallery strip of the work, then the form.
+      return [buildCategoryShowcaseSection(template), formSection];
+    case 'catalog':
+      // Catalog: announcement + form (the human answer to the browse flow).
+      return [
+        {
+          id: 'sec-contact-announcement',
+          type: 'announcement_bar',
+          variant: 'slim',
+          visible: true,
+          props: {
+            text: template.announcementText,
+            ctaLabel: 'Back to Shop',
+            ctaHref: '#featured-products',
+          },
+          style: {
+            backgroundColor: template.theme.palette.primary,
+            textColor: '#FFFFFF',
+            paddingY: 'sm',
+            align: 'center',
+          },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+        },
+        formSection,
+      ];
+    case 'promo_flash':
+      // Promo: form + newsletter capture (momentum to the end).
+      return [formSection, buildNewsletterSection()];
+    case 'service_led':
+      // Service: form + booking CTA (two ways to reach the owner).
+      return [
+        formSection,
+        {
+          id: 'sec-contact-booking',
+          type: 'service_booking_cta',
+          variant: 'banner',
+          visible: true,
+          props: {
+            eyebrow: 'Or Skip the Form',
+            title: 'Book Directly on the Calendar',
+            body: 'Pick a service slot and confirm in Store Chat — no back-and-forth needed.',
+            ctaLabel: 'Browse Bookable Services',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+  }
+}
+
+/** Policies-page anatomy per family: the honest policy text always leads;
+ * families differ in the closing rail. */
+function buildPoliciesSections(
+  layoutId: StorefrontLayoutId,
+  template: AgencyTemplate,
+  storeName: string
+): PageSection[] {
+  const policySection: PageSection = {
+    id: 'sec-policies-main',
+    type: 'rich_text',
+    variant: 'default',
+    visible: true,
+    props: {
+      title: `${storeName} Store Policies`,
+      paragraphs: [
+        'Fulfillment & Shipping: Orders dispatch on business days with automated tracking notifications. Digital downloads unlock instantly upon confirmation.',
+        'Returns & Refunds: Eligible unused items may be returned within 14 days from your Orders page.',
+        'Direct Escalation: Open Store Chat anytime to speak directly with our store owner.',
+      ],
+    },
+    style: { paddingY: 'xl', align: 'left' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+  };
+
+  switch (layoutId) {
+    case 'editorial_boutique':
+      // Boutique closes with the newsletter capture.
+      return [policySection, buildNewsletterSection()];
+    case 'promo_flash':
+      // Promo re-injects its live offer as the closing strip — the policy
+      // page is where hesitant buyers land, exactly where the banner belongs.
+      return [
+        policySection,
+        {
+          id: 'sec-policies-announcement',
+          type: 'announcement_bar',
+          variant: 'slim',
+          visible: true,
+          props: {
+            text: template.announcementText,
+            ctaLabel: 'Back to Shop',
+            ctaHref: '#featured-products',
+          },
+          style: {
+            backgroundColor: template.theme.palette.primary,
+            textColor: '#FFFFFF',
+            paddingY: 'sm',
+            align: 'center',
+          },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+        },
+      ];
+    case 'service_led':
+      // Service family points policy disputes at the booking path.
+      return [
+        policySection,
+        {
+          id: 'sec-policies-booking',
+          type: 'service_booking_cta',
+          variant: 'banner',
+          visible: true,
+          props: {
+            eyebrow: 'Questions on a Policy?',
+            title: 'Walk Through It with the Owner',
+            body: 'Book a quick call — we clarify terms before you commit, never after.',
+            ctaLabel: 'Browse Bookable Services',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'catalog':
+      // Catalog keeps browsing one click away: collections rail closes.
+      return [
+        policySection,
+        {
+          id: 'sec-policies-collections',
+          type: 'collections_grid',
+          variant: 'bento',
+          visible: true,
+          props: {
+            title: 'Shop With the Terms in Mind',
+            subtitle: 'Collections are one click away — policies apply per product line.',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'social_proof_first':
+      // Proof family closes with the community wall.
+      return [policySection, buildSocialWallSection(template)];
+  }
+}
+
 export function instantiateTemplateAst(
   template: AgencyTemplate,
   opts: { storeName: string; tagline?: string }
@@ -3326,95 +3749,25 @@ export function instantiateTemplateAst(
         slug: 'about',
         title: 'About',
         seo: { title: `About | ${storeName}`, description: template.storyBody, ogImage: template.storyImageUrl },
-        sections: [
-          {
-            id: 'sec-about-hero',
-            type: 'editorial_story',
-            variant: 'image_left',
-            visible: true,
-            props: {
-              eyebrow: template.storyEyebrow,
-              title: template.storyTitle,
-              body: template.storyBody,
-              imageUrl: template.storyImageUrl,
-            },
-            style: { paddingY: 'xl', align: 'left' },
-            animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
-          },
-          {
-            id: 'sec-about-stats',
-            type: 'stats_proof',
-            variant: 'grid',
-            visible: true,
-            props: { items: template.stats },
-            style: { paddingY: 'md', align: 'center' },
-            animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
-          },
-        ],
+        sections: buildAboutSections(template.layoutId, template, storeName),
       },
       {
         slug: 'faq',
         title: 'FAQ',
         seo: { title: `FAQ | ${storeName}`, description: `Frequently asked questions for ${storeName}` },
-        sections: [
-          {
-            id: 'sec-faq-main',
-            type: 'faq_accordion',
-            variant: 'default',
-            visible: true,
-            props: {
-              title: `Frequently Asked Questions`,
-              items: template.faqs,
-            },
-            style: { paddingY: 'xl', align: 'left' },
-            animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
-          },
-        ],
+        sections: buildFaqSections(template.layoutId, template, storeName),
       },
       {
         slug: 'contact',
         title: 'Contact',
         seo: { title: `Contact | ${storeName}`, description: `Contact ${storeName}` },
-        sections: [
-          {
-            id: 'sec-contact-main',
-            type: 'lead_contact_form',
-            variant: 'split',
-            visible: true,
-            props: {
-              title: `Get in Touch with ${storeName}`,
-              subtitle: 'Reach our team for order support, bespoke requests, or wholesale quotes.',
-              submitLabel: 'Submit Message',
-              fields: ['name', 'email', 'phone', 'subject', 'message'],
-              successMessage: 'Thank you! Your inquiry has been delivered to our team.',
-            },
-            style: { paddingY: 'xl', align: 'left' },
-            animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
-          },
-        ],
+        sections: buildContactSections(template.layoutId, template, storeName),
       },
       {
         slug: 'policies',
         title: 'Policies',
         seo: { title: `Policies | ${storeName}`, description: `Shipping, returns & privacy policies for ${storeName}` },
-        sections: [
-          {
-            id: 'sec-policies-main',
-            type: 'rich_text',
-            variant: 'default',
-            visible: true,
-            props: {
-              title: `${storeName} Store Policies`,
-              paragraphs: [
-                'Fulfillment & Shipping: Orders dispatch on business days with automated tracking notifications. Digital downloads unlock instantly upon confirmation.',
-                'Returns & Refunds: Eligible unused items may be returned within 14 days from your Orders page.',
-                'Direct Escalation: Open Store Chat anytime to speak directly with our store owner.',
-              ],
-            },
-            style: { paddingY: 'xl', align: 'left' },
-            animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
-          },
-        ],
+        sections: buildPoliciesSections(template.layoutId, template, storeName),
       },
     ],
   };
