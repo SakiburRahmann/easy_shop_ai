@@ -194,3 +194,58 @@ test('buildStoreJsonLd emits Store + BreadcrumbList graph and optional FAQPage',
   assert.equal(faqNode['@type'], 'FAQPage');
   assert.equal(node(nodes(faqNode.mainEntity)[0]).name, 'Shipping speed?');
 });
+
+test('buildStoreJsonLd carries seller-configured business info only (migrations 2023/2024)', () => {
+  const ld = node(
+    (() => {
+      return buildStoreJsonLd({
+        slug: 'nordic-hearth',
+        name: 'Nordic Hearth',
+        origin: 'https://easyshopai.pages.dev',
+        phone: '+8801712345678',
+        addressText: 'House 12, Road 5, Dhanmondi, Dhaka 1205',
+        addressLat: 23.810332,
+        addressLng: 90.412518,
+        openingHours: [
+          { day: 1, closed: false, open: '09:00', close: '18:00' },
+          { day: 0, closed: true },
+          { day: 6, closed: false, open: '25:00', close: '26:00' }, // malformed -> dropped
+        ],
+      });
+    })()
+  );
+  const graph = nodes(ld['@graph']);
+  const storeNode = node(graph[0]);
+  assert.equal(storeNode['@type'], 'Store');
+  assert.equal(storeNode.telephone, '+8801712345678');
+  const address = node(storeNode.address);
+  assert.equal(address['@type'], 'PostalAddress');
+  assert.equal(address.streetAddress, 'House 12, Road 5, Dhanmondi, Dhaka 1205');
+  const geo = node(storeNode.geo);
+  assert.equal(geo['@type'], 'GeoCoordinates');
+  assert.equal(geo.latitude, 23.810332);
+  assert.equal(geo.longitude, 90.412518);
+  const spec = nodes(storeNode.openingHoursSpecification);
+  assert.equal(spec.length, 1, 'malformed and closed-only rows never enter the schema.org graph');
+  assert.deepEqual(spec[0], {
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: 'https://schema.org/Monday',
+    opens: '09:00',
+    closes: '18:00',
+  });
+
+  // An unconfigured store emits NONE of the business-info properties —
+  // omit, never invent (schema.org penalizes fabricated local-business data).
+  const bare = node(
+    buildStoreJsonLd({
+      slug: 'nordic-hearth',
+      name: 'Nordic Hearth',
+      origin: 'https://easyshopai.pages.dev',
+    })
+  );
+  const bareStore = node(nodes(bare['@graph'])[0]);
+  assert.equal('telephone' in bareStore, false);
+  assert.equal('address' in bareStore, false);
+  assert.equal('geo' in bareStore, false);
+  assert.equal('openingHoursSpecification' in bareStore, false);
+});

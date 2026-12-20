@@ -77,6 +77,10 @@ export interface StoreDTO {
   openingHours?: OpeningHoursRow[] | null;
   /** Social profiles (closed platform enum, https URLs); null = not configured. Shape validated by UpdateStoreSchema. */
   socialLinks?: SocialLink[] | null;
+  /** WGS-84 latitude for the map embed + JSON-LD geo; the map renders only when lat AND lng are set (migration 2024). */
+  addressLat?: number | null;
+  /** WGS-84 longitude for the map embed + JSON-LD geo; the map renders only when lat AND lng are set (migration 2024). */
+  addressLng?: number | null;
   createdAt: string;
 }
 
