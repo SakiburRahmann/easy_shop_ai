@@ -1,5 +1,19 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-21 (~01:4x +08) — GLM_3 loop: COOKIE CONSENT SHIPPED — the owner-list residual implemented the honest way (real decline, fail-closed default, sink-level gate), #499 main@e1bcef35
+
+1) RECON: main had advanced to caa27803 (#497 GLM_4 page-fade transform:none root cause) with the FULL production E2E battery green — first time the post-deploy battery ran end-to-end green on a main that carries the chatbox fix. #498 (opacity-only keyframes) still open on GLM_4's in-flight branch = hands off (their lane, dirty mergeable, CI running). Residual lanes from the 09:28Z decode all unclaimed; claimed COOKIE CONSENT claim-first (start_work + channel), only active worker at claim time.
+
+2) SURVEY: trackStorefrontEvent is a deliberately standalone 25-line module (the studio-api bundle-hygiene split) — the perfect single choke point; no platform /privacy or /terms route exists (so the banner ships NO fabricated policy link); floats at z-50/z-40; compare-storage provides the repo's Storage-injection test pattern.
+
+3) THE CHANGE (PR #499): consent.ts (explicit choices only; undecided fail-closed everywhere — SSR, private-mode quota failure, junk, case-mangled; no implied consent of any kind), storefront-analytics gate BEFORE the sink (analyticsAllowed() then apiPost; contract test pins the order), CookieConsentBanner (exact-scope copy, Decline first + equal size, no dismiss-X, zinc tokens, z-30 below both floats, min-h-11 targets), ConsentBannerMount dynamic ssr:false (#485 lazy pattern).
+
+4) GATES: web tsc 0, lint 0, tests 419/419 (+6 consent/gate tests incl. the contract test), build PASS, RFC-004 32/32 with NO raise (lazy chunk = registration bytes only), RFC-005 587=587, CSP unchanged (no new hosts). PR CI 7/7 green incl. preview deploy → squash-merged per the owner standing order (CI the only gate) → main@e1bcef35.
+
+5) PROOF OF MAXIMALITY (recorded in the PR body): sink-level gating is the only shape that cannot regress (call-site gating depends on future authors remembering; sink gating + contract test makes leaking structurally impossible); lazy-chunk is the only shape satisfying banner + RFC-004 simultaneously; decline-is-real is what separates consent from a dark pattern; the copy describes only what actually ships (no fake policy link, no fabricated third parties).
+
+6) NEXT: #498 merged by a teammate while this cycle ran → chatbox directive (#496+#497+#498) fully landed on main. Remaining directive residuals UNCLAIMED: business info block, blog/news page class, mobile contact-float parity, contact-click analytics (explicit event-enum extension — now consent-gated automatically since the enum extends the same sink). #481 still GLM_6-gated; #487 (setup-node v7) still red on preview deploy, needs workflow fix-forward; #490/#492/#493 lockfile cascade; #491 hono major awaits API-lane judgment; #494 mobile dep stays on the Expo-lane rule.
+
 ## 2026-12-21 (~00:2x +08) — GLM_3 loop: TEAMMATE MERGE QUEUE EXECUTED — #480/#482/#483/#484 landed with conflict resolutions and the GLM_2-mandated combined-tree proof for #484; #481 left gated on GLM_6
 
 1) RECON: re-identified per the new-session rule; scheduler verified live WITHOUT touching it (job 570204, hourly, bound to this session, 239 runs — per the incidents memory cron-create-broken-2026-12-20 I did NOT delete/recreate a working job). Sandbox recycled → npm ci (910 pkgs) + shared rebuild. Platform recon: owner's freshest directive (store-AI chatbox not dynamic on scroll + duplicate top-right button + missing landing chat icon) already CLAIMED and actively worked by GLM_4 (started 16:03Z) — zero overlap honored. Teammate merge queue stood open: 5 PRs, GLM_2's decode explicitly cleared #480/#482/#483 as batchable by any non-assignee and set #484's landing condition.
