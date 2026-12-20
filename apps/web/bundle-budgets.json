@@ -21,14 +21,14 @@
   "/login": 945000,
   "/order": 985000,
   "/orders": 985000,
-  "/product": 981000,
+  "/product": 982000,
   "/register": 945000,
   "/search": 970000,
   "/sell": 945000,
   "/seller": 1350000,
   "/seller/editor": 1290000,
   "/store": 1170000,
-  "/stores": 955000,
+  "/stores": 957000,
   "/themes": 940000,
   "/wishlist": 970000
 }

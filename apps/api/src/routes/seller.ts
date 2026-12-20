@@ -310,6 +310,10 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   if (body.phone !== undefined) updates.phone = body.phone;
   if (body.openingHours !== undefined) updates.opening_hours = body.openingHours;
   if (body.socialLinks !== undefined) updates.social_links = body.socialLinks;
+  // Map coordinates (migration 2024): null clears; the storefront embed and
+  // the JSON-LD geo node render only when BOTH are set.
+  if (body.addressLat !== undefined) updates.address_lat = body.addressLat;
+  if (body.addressLng !== undefined) updates.address_lng = body.addressLng;
   if (reopenProducts) updates.status = 'active';
 
   const admin = createAdminClient(c.env);

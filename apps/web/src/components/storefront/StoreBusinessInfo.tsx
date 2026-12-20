@@ -13,9 +13,11 @@
  * third-party iframe — CSP and the #499 consent discipline stay untouched);
  * the social marks are lucide icons, the phone a plain tel: link.
  */
-import { Facebook, Instagram, Linkedin, MapPin, Phone, Twitter, Youtube } from 'lucide-react';
+import { Facebook, Instagram, Linkedin, MapPin, Navigation, Phone, Twitter, Youtube } from 'lucide-react';
 import {
   buildMapsLink,
+  buildOsmDirectionsUrl,
+  buildOsmEmbedUrl,
   buildSocialLinks,
   buildTelLink,
   formatOpeningHours,
@@ -45,6 +47,8 @@ export function StoreBusinessInfo({
     phone?: string | null;
     openingHours?: { day: number; closed?: boolean; open?: string | null; close?: string | null }[] | null;
     socialLinks?: { platform: string; url: string }[] | null;
+    addressLat?: number | null;
+    addressLng?: number | null;
   };
   /** Footer palette text color — the block inherits the theme like every footer column. */
   paletteText: string;
@@ -53,17 +57,44 @@ export function StoreBusinessInfo({
   const telHref = buildTelLink(store.phone);
   const hours = formatOpeningHours(store.openingHours);
   const socials = buildSocialLinks(store.socialLinks);
-  if (!mapsHref && !telHref && !hours && !socials) return null;
+  // Map pin (migration 2024): the embed renders only when BOTH coordinates
+  // are set — an address-only store keeps the #502 open-in-maps link.
+  const mapEmbedUrl = buildOsmEmbedUrl(store.addressLat, store.addressLng);
+  const directionsHref = buildOsmDirectionsUrl(store.addressLat, store.addressLng);
+  if (!mapsHref && !telHref && !hours && !socials && !mapEmbedUrl) return null;
 
   const labelCls = 'text-xs font-semibold uppercase tracking-wider opacity-60';
   const itemCls = 'text-sm opacity-75';
 
   return (
     <div
-      className="mt-8 grid gap-8 border-t pt-8 sm:grid-cols-2 lg:grid-cols-4"
+      className="mt-8 space-y-8 border-t pt-8"
       style={{ borderColor: `${paletteText}14` }}
       data-testid="store-business-info"
     >
+      {mapEmbedUrl ? (
+        <div className="space-y-2">
+          <iframe
+            src={mapEmbedUrl}
+            title={`Map to the store${(store.addressText ?? '').trim() ? ` — ${(store.addressText ?? '').trim()}` : ''}`}
+            loading="lazy"
+            className="h-64 w-full rounded-lg border"
+            style={{ borderColor: `${paletteText}14` }}
+          />
+          {directionsHref ? (
+            <a
+              href={directionsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm opacity-75 underline-offset-4 hover:underline hover:opacity-100"
+            >
+              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <span>Get directions</span>
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
       {mapsHref ? (
         <div className="space-y-2">
           <h4 className={labelCls}>Address</h4>
@@ -128,6 +159,7 @@ export function StoreBusinessInfo({
           </ul>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

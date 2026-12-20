@@ -270,6 +270,16 @@ export interface SeoStorePageInput {
   pageTitle?: string;
   origin?: string;
   faqItems?: Array<{ question: string; answer: string }>;
+  /** Business info (migrations 2023/2024): only seller-configured fields flow
+   * into the Store node's telephone / PostalAddress / GeoCoordinates /
+   * OpeningHoursSpecification — the structured-data advantage the 09:28Z
+   * directive asks for. Fields the seller left unset are omitted (schema.org
+   * penalizes fabricated local-business data — omit, never invent). */
+  phone?: string | null;
+  addressText?: string | null;
+  addressLat?: number | null;
+  addressLng?: number | null;
+  openingHours?: Array<{ day: number; closed?: boolean; open?: string | null; close?: string | null }> | null;
 }
 
 /**
@@ -296,6 +306,63 @@ export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unkno
     url: storeUrl,
     ...(image ? { image: [image] } : {}),
   };
+
+  // Business info (migrations 2023/2024): omit unset fields entirely — never
+  // invent a phone, address, pin or hour the seller did not configure.
+  const phone = (input.phone ?? "").trim();
+  if (phone) {
+    storeNode.telephone = phone;
+  }
+  const address = (input.addressText ?? "").trim();
+  if (address) {
+    storeNode.address = {
+      "@type": "PostalAddress",
+      streetAddress: address,
+    };
+  }
+  if (
+    typeof input.addressLat === "number" &&
+    typeof input.addressLng === "number" &&
+    input.addressLat >= -90 &&
+    input.addressLat <= 90 &&
+    input.addressLng >= -180 &&
+    input.addressLng <= 180
+  ) {
+    storeNode.geo = {
+      "@type": "GeoCoordinates",
+      latitude: input.addressLat,
+      longitude: input.addressLng,
+    };
+  }
+  if (Array.isArray(input.openingHours)) {
+    // schema.org OpeningHoursSpecification: dayOfWeek uses the DayOfWeek
+    // enumeration; the stored rows follow the JS Date.getDay() convention
+    // (0 = Sunday), which maps 1:1 onto the enumeration's order.
+    const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+    const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const spec = input.openingHours
+      .filter(
+        (h): h is { day: number; open: string; close: string } =>
+          Number.isInteger(h.day) &&
+          h.day >= 0 &&
+          h.day <= 6 &&
+          !h.closed &&
+          typeof h.open === "string" &&
+          typeof h.close === "string" &&
+          HHMM.test(h.open) &&
+          HHMM.test(h.close) &&
+          h.close > h.open
+      )
+      .map((h) => ({
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: `https://schema.org/${DAY_NAMES[h.day]}`,
+        opens: h.open,
+        closes: h.close,
+      }));
+    if (spec.length > 0) {
+      storeNode.openingHoursSpecification = spec;
+    }
+  }
 
   if (
     typeof input.ratingCount === "number" &&

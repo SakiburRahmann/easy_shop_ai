@@ -346,3 +346,14 @@ test("UpdateStoreSchema rejects out-of-bound business info shapes", () => {
     false
   ); // duplicate platform
 });
+
+test("UpdateStoreSchema map coordinates are WGS-84 bounds-checked, nullable-optional (migration 2024)", () => {
+  assert.equal(UpdateStoreSchema.safeParse({ name: "Shop" }).success, true, "omit = unchanged");
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: 23.810332, addressLng: 90.412518 }).success, true);
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: null, addressLng: null }).success, true, "null clears");
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: 95, addressLng: 90 }).success, false);
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: -95, addressLng: 0 }).success, false);
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: 23, addressLng: -181 }).success, false);
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: 23, addressLng: 181 }).success, false);
+  assert.equal(UpdateStoreSchema.safeParse({ addressLat: "north", addressLng: 90 }).success, false);
+});

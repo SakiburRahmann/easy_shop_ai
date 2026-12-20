@@ -1,46 +1,16 @@
 {
   "hex_baseline_outside_token_homes": 587,
-  "gradient_allowlist": {
-    "apps/web/src/app/stores/client.tsx:246": {
-      "reason": "scroll-fade edge mask (from-[#fafafa] matches the page background)",
-      "review": "one-time reconcile 2026-12-15: landed on main between the Dec-10 baseline push and this gate landing (wave merges #360/#365/#371); counted against the bumped baseline; pending Gemini_2 review like the rest"
-    },
-    "apps/web/src/components/editor/ImagePickerModal.tsx:304": {
-      "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/components/product-detail.tsx:422": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/components/product-detail.tsx:455": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/components/product-detail.tsx:500": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/components/store-card.tsx:88": {
-      "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; line rebased 2026-12-15 (main drift), content unchanged"
-    },
-    "apps/web/src/components/templates/TemplatePreview.tsx:214": {
-      "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; line rebased 2026-12-15 (main drift), content unchanged"
-    },
-    "apps/web/src/components/ui.tsx:270": {
-      "reason": "hairline divider (zinc fade)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review"
-    },
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:912": {
-      "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; line rebased 2026-12-15 (main drift), content unchanged; line rebased 2026-12-17 (preset accessibility lane adds derived-tone lines above the hero overlay); line rebased 2026-12-20 (size_guide section slice adds import + render case below the hero overlay), content unchanged; line rebased 2026-12-21 (business-info footer slice adds import + footer mount below the header), content unchanged"
-    },
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1900": 2,
-    "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2390": {
-      "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; key rebased 2176->2177 by ARCH-05 (PR adds one import line above the site, zero content change — same one-line rebase precedent as #463 914->915); line rebased 2026-12-21 (business-info settings panel adds blocks above the site), content unchanged"
-    }
-  }
+  "gradient_allowlist": [
+    "apps/web/src/app/stores/client.tsx:246",
+    "apps/web/src/components/editor/ImagePickerModal.tsx:304",
+    "apps/web/src/components/product-detail.tsx:422",
+    "apps/web/src/components/product-detail.tsx:455",
+    "apps/web/src/components/product-detail.tsx:500",
+    "apps/web/src/components/store-card.tsx:88",
+    "apps/web/src/components/templates/TemplatePreview.tsx:214",
+    "apps/web/src/components/ui.tsx:270",
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:912",
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1900",
+    "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2434"
+  ]
 }

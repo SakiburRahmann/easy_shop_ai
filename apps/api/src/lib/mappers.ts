@@ -67,6 +67,12 @@ export function mapStoreRow(row: DbRow): StoreDTO {
     phone: (row.phone as string | null) ?? null,
     openingHours: Array.isArray(row.opening_hours) ? (row.opening_hours as StoreDTO['openingHours']) : null,
     socialLinks: Array.isArray(row.social_links) ? (row.social_links as StoreDTO['socialLinks']) : null,
+    // Defensive: only finite numbers flow — a junk stored value degrades to
+    // null (no pin) instead of leaking a malformed coordinate downstream.
+    addressLat:
+      typeof row.address_lat === 'number' && Number.isFinite(row.address_lat) ? row.address_lat : null,
+    addressLng:
+      typeof row.address_lng === 'number' && Number.isFinite(row.address_lng) ? row.address_lng : null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
