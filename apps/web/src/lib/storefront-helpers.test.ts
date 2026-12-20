@@ -11,6 +11,7 @@ import {
   resolveStorefrontNavAction,
   sanitizeStorefrontImageUrl,
   extractStorefrontFaqItems,
+  isStoreChatLauncherVisible,
 } from './storefront-helpers';
 
 const baseConversation: ChatConversationDTO = {
@@ -270,4 +271,15 @@ test('extractStorefrontFaqItems extracts visible FAQ Q&A pairs for active page',
   assert.ok(faqs.length >= 2);
   assert.ok(faqs[0]!.question.length > 0 && faqs[0]!.answer.length > 0);
   assert.deepEqual(extractStorefrontFaqItems(ast, 'home'), []);
+});
+
+test('isStoreChatLauncherVisible gates the single storefront chat FAB (owner directive 2026-12-20 15:26Z)', () => {
+  // Enabled AI + showChat toggle on + panel closed -> the one bottom-right icon.
+  assert.equal(isStoreChatLauncherVisible({ aiEnabled: true, showChat: true, chatOpen: false }), true);
+  // Panel open -> launcher hides (the open panel replaces it).
+  assert.equal(isStoreChatLauncherVisible({ aiEnabled: true, showChat: true, chatOpen: true }), false);
+  // Seller disabled the chat affordance in the editor ("Show Store AI Button").
+  assert.equal(isStoreChatLauncherVisible({ aiEnabled: true, showChat: false, chatOpen: false }), false);
+  // Store AI not configured -> honest absence, no affordance is fabricated.
+  assert.equal(isStoreChatLauncherVisible({ aiEnabled: false, showChat: true, chatOpen: false }), false);
 });

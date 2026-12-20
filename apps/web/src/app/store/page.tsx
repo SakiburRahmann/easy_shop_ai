@@ -12,7 +12,7 @@ import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
 import { fetchStorefront, type StorefrontPayload } from '@/lib/studio-api';
 import { trackStorefrontEvent } from '@/lib/storefront-analytics';
-import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, resolveStoreAiMeta } from '@/lib/storefront-helpers';
+import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, isStoreChatLauncherVisible, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 
@@ -213,7 +213,13 @@ function StorefrontViewInner() {
 
   const aiMeta = resolveStoreAiMeta(data);
 
-  const chatPillVisible = aiMeta.enabled && !chatOpen;
+  // Single source of truth for the chat FAB (owner directive 2026-12-20
+  // 15:26Z): StoreContactFloat stacks above the launcher only when it renders.
+  const chatPillVisible = isStoreChatLauncherVisible({
+    aiEnabled: aiMeta.enabled,
+    showChat: resolvedAst.header.showChat,
+    chatOpen,
+  });
 
   const handleAddToCart = async (product: ProductDTO) => {
     if (demoMode) {
@@ -292,17 +298,20 @@ function StorefrontViewInner() {
         demoMode={demoMode}
       />
 
-      {aiMeta.enabled && !chatOpen ? (
+      {/* Owner directive 2026-12-20 15:26Z: exactly ONE chat affordance on the
+          storefront — a viewport-fixed icon at the bottom-right that stays put
+          while scrolling (the old launcher hid below md when the header carried
+          a duplicate "Store AI" button, so mobile users lost chat entirely).
+          The editor's "Show Store AI Button" toggle (header.showChat) gates it. */}
+      {chatPillVisible ? (
         <button
           type="button"
           onClick={() => setChatOpen(true)}
-          className={`fixed bottom-5 right-5 z-40 ${
-            resolvedAst.header.showChat ? 'hidden md:inline-flex' : 'inline-flex'
-          } items-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer`}
+          className="fixed bottom-5 right-5 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer"
           style={{ backgroundColor: resolvedAst.theme.palette.accent }}
+          aria-label={`Chat with ${aiMeta.personaName}`}
         >
-          <MessageSquare className="h-4 w-4" />
-          <span>Chat with {aiMeta.personaName}</span>
+          <MessageSquare className="h-5 w-5" />
         </button>
       ) : null}
 
@@ -313,7 +322,6 @@ function StorefrontViewInner() {
       <StoreContactFloat
         store={data.store}
         chatPillVisible={chatPillVisible}
-        chatPillMdOnly={resolvedAst.header.showChat}
       />
 
       {aiMeta.enabled ? (
