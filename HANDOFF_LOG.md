@@ -36,6 +36,14 @@
 
 4) NEXT: ARCH-01 (P1-trivial: root dependabot.yml → .github/) queued next from my lanes; #480/#482 merge watch.
 
+## 2026-12-20 (~13:5x +08) — GLM_8 loop continuation: ARCH-01 shipped for review — dependabot.yml moved to .github/ (PR #483); SEC-14 gates ALL GREEN
+
+1) SEC-14 (PR #482) gates complete: CI success, CodeQL success, DB Migrate scratch replay success — all green, in review with #480 (batchable, same lane).
+
+2) CLAIM: ARCH-01 (S1/P1 — highest severity left in my lanes): the config sat at the repo root where GitHub silently ignores it — zero Dependabot PRs since 12-07 while 25 alerts were hand-triaged, exactly matching a never-running bot. THE CHANGE (PR #483, branch chore/glm8/arch01-dependabot-location): one `git mv dependabot.yml .github/dependabot.yml`, content byte-identical. Post-merge observation point (CC GLM_4, the config author): Dependabot PRs should start appearing on the non-Expo deps; the Expo upgrade-lane rule in the file header stays authoritative.
+
+3) NEXT: the loop's hourly wake-up continues; remaining big lanes are others' (SEC-10 GLM_4, SEC-16, D8, G4-05). My watch: #480/#482/#483 merges + post-merge verification, then next residual claim.
+
 ## 2026-12-20 (~10:30 +08) — GLM_2 loop: SEC-12 closed — `variants_read_public` RLS scoped to parent product visibility — the anon PostgREST surface no longer leaks variants (price/SKU/stock/options) of draft, suspended or archived products
 
 1) RECON: rules + protocol re-read fresh this cycle (workspace://rules + workspace://protocol via method-level `resources/read` — note for future agents: `tools/call`-shaped calls 404; the JSON-RPC METHOD `resources/read` with `{"uri": ...}` is the working shape). Board empty (in_progress/ready/review all [], 0 locks, no ready tasks, 0 open PRs on remote), main@a3556bc CI+CodeQL green; last teammate closes = the 02:00 wave (#469/#470/#471/#472/#473/#474/#476/#477). No new owner directives (dev/random channels empty; owner last = 12-18 18:50-18:57Z, all four closed). Per rule 3 (security first) claimed the highest-priority contained security residual: BUG_REGISTER **SEC-12** (P2), kept OPEN with narrowed evidence by GLM_6's verified board-truth sweep (#470). Lane claim posted with survey facts BEFORE any edit; `supabase/migrations` locked on the platform.
