@@ -195,13 +195,10 @@ body[data-sticky-buybar='on'] .ai-fab-anchor,
 body[data-sticky-buybar='on'] .compare-tray-anchor {
   bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
-/* DES-01: Desktop (>= 640px) renders Shop Guide in SiteHeader; suppress the
-   duplicate fixed FAB trigger while keeping the [role="dialog"] drawer visible. */
-@media (min-width: 640px) {
-  .ai-fab-anchor[aria-haspopup='dialog'] {
-    display: none;
-  }
-}
+/* Owner directive 2026-12-20 15:26Z: the Platform AI assistant lives ONLY in
+   the fixed bottom-right FAB, on every viewport — the old DES-01 split (header
+   "Shop Guide" button on >= 640px, fixed FAB suppressed) is gone, so the chat
+   icon stays put while scrolling exactly like the storefront chat FAB. */
 
 /*
  * Motion system v2 — scroll-triggered reveals.
@@ -231,15 +228,21 @@ html.js-motion .reveal-visible {
   transform: translateY(0);
 }
 
-/* Page transition: subtle ink fade on every navigation (app/template.tsx). */
+/* Page transition: subtle ink fade on every navigation (app/template.tsx).
+   Opacity ONLY — never animate a transform here. While a keyframed transform
+   animation is alive (and fill-mode "both" keeps it alive forever), Chrome
+   reports the filled value as an identity matrix even when the final keyframe
+   is `transform: none`, which makes .page-fade the containing block for
+   position:fixed descendants and re-anchors every fixed element on the page
+   (chat FABs, chat panels, contact floats, cart notice) to the document so
+   they scroll away — the "chat box isn't dynamic" bug the owner reported
+   (directive 2026-12-20 15:26Z). Opacity creates no containing block. */
 @keyframes page-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 .page-fade {

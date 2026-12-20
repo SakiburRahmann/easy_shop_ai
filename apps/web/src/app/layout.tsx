@@ -3,6 +3,7 @@ import Script from 'next/script';
 import { Poppins, Playfair_Display } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
+import ConsentBannerMount from '@/components/consent/ConsentBannerMount';
 import { API_ORIGIN, SITE_ORIGIN, SUPABASE_ORIGIN } from '@/lib/site-config';
 import './globals.css';
 
@@ -93,6 +94,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           <MarketplaceShell>{children}</MarketplaceShell>
         </AppProviders>
+        {/* Cookie/analytics consent banner (owner 09:28Z residual): lazy
+            client-only chunk, undecided visitors only; sits z-30 below the
+            chat FAB (z-50) and contact float (z-40) so floats stay reachable. */}
+        <ConsentBannerMount />
         {/* PWA service worker: conservative same-origin static-asset cache
             only (see public/sw.js) — never HTML or API responses. The
             readyState check handles hydration running after the load event. */}

@@ -137,7 +137,7 @@ jobs:
 
       - name: Upload Android APK artifact
         if: steps.check_expo.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: easyshop-ai-android-apk
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk

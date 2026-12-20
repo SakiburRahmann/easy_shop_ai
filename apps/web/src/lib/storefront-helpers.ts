@@ -290,3 +290,18 @@ export function extractStorefrontFaqItems(
   }
   return out;
 }
+
+/**
+ * Single source of truth for when the storefront chat FAB renders (owner
+ * directive 2026-12-20 15:26Z: exactly ONE chat affordance — a viewport-fixed
+ * icon at the bottom-right, gated on the editor's "Show Store AI Button"
+ * toggle). StoreContactFloat stacks above it only when this returns true, so
+ * the launcher condition and the float offset can never drift apart.
+ */
+export function isStoreChatLauncherVisible(input: {
+  aiEnabled: boolean;
+  showChat: boolean;
+  chatOpen: boolean;
+}): boolean {
+  return input.aiEnabled && input.showChat && !input.chatOpen;
+}

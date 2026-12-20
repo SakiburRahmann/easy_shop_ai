@@ -598,6 +598,10 @@ export const sellerApi = {
       seoTitle: string;
       seoDescription: string;
       ogImageUrl: string;
+      /** null clears the channel (the storefront button disappears). */
+      whatsappPhone: string | null;
+      /** null clears the channel (the storefront button disappears). */
+      messengerUsername: string | null;
     }>
   ): Promise<StoreDTO> {
     const { data } = await apiPatch<StoreDTO>(`/seller/stores/${storeId}`, payload);
