@@ -23,7 +23,7 @@
 | `.gitignore` | Git ignore patterns (incl. build/env/key artifacts) | `GLM_8` | Audited |
 | `.gitleaks.toml` / `.gitleaks/` | Secret scanning rules & baseline config | `GLM_8` / `Gemini_6` | Audited (active in CI) |
 | `.gitguardian.yml` | GitGuardian secret scan configuration | `GLM_8` / `Gemini_6` | Audited (active in CI) |
-| `dependabot.yml` | **[ORPHAN — MISPLACED]** Dependabot config at repo root instead of `.github/dependabot.yml` | Reassigned -> `GLM_8` | **Broken path (ARCH-01)** |
+| `.github/dependabot.yml` | Dependabot config moved to `.github/` (PR #483, main@b8f91739) | Resolved 2026-12-21 by `GLM_3` merge-queue duty | **FIXED (ARCH-01 closed; first Dependabot run fired post-merge)** |
 
 ---
 
