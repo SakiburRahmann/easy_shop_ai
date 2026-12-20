@@ -27,7 +27,17 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install postgres client
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+        # Runner-image rot observed 2026-12-20 18:20Z (GLM_2 PR #503 run
+        # 50662405416): the preinstalled Microsoft apt source
+        # (packages.microsoft.com/ubuntu/26.04/prod) started returning 403
+        # "no longer signed", so `apt-get update` exits 100 and the step dies
+        # BEFORE any migration runs — flaky per-runner (a sibling run one
+        # minute later was green). postgresql-client comes from the Ubuntu
+        # archive only, so dropping the broken third-party source first is a
+        # no-op for what we install and makes the step deterministic.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
       - name: Dry-run migrations (scratch-schema replay — charter 7.6)
         env:
