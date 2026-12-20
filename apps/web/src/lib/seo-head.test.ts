@@ -194,3 +194,76 @@ test('buildStoreJsonLd emits Store + BreadcrumbList graph and optional FAQPage',
   assert.equal(faqNode['@type'], 'FAQPage');
   assert.equal(node(nodes(faqNode.mainEntity)[0]).name, 'Shipping speed?');
 });
+
+// ---------------------------------------------------------------------------
+// Business info -> Store JSON-LD (OWNER-BIZSITE-PARITY slice 3)
+// ---------------------------------------------------------------------------
+
+test('buildStoreJsonLd emits telephone, PostalAddress, openingHoursSpecification and sameAs only when configured', () => {
+  const ld = node(
+    buildStoreJsonLd({
+      slug: 'aroma-craft',
+      name: 'Aroma & Craft',
+      origin: 'https://easyshopai.pages.dev',
+      contactPhone: '+8801712345678',
+      addressLine: 'House 12, Road 5, Dhanmondi',
+      addressCity: 'Dhaka',
+      addressCountry: 'Bangladesh',
+      openingHours: [
+        { day: 'mon', open: '09:00', close: '18:00' },
+        { day: 'sat', open: '10:00', close: '14:00' },
+      ],
+      socialLinks: { instagram: 'https://instagram.com/aromacraft', youtube: 'https://youtube.com/@aromacraft' },
+    })
+  );
+  const storeNode = node(nodes(ld['@graph'])[0]);
+  assert.equal(storeNode['@type'], 'Store');
+  assert.equal(storeNode.telephone, '+8801712345678');
+  const address = node(storeNode.address);
+  assert.equal(address['@type'], 'PostalAddress');
+  assert.equal(address.streetAddress, 'House 12, Road 5, Dhanmondi');
+  assert.equal(address.addressLocality, 'Dhaka');
+  assert.equal(address.addressCountry, 'Bangladesh');
+  const specs = nodes(storeNode.openingHoursSpecification);
+  assert.equal(specs.length, 2);
+  const spec0 = node(specs[0]);
+  const spec1 = node(specs[1]);
+  assert.equal(spec0['@type'], 'OpeningHoursSpecification');
+  assert.equal(spec0.dayOfWeek, 'https://schema.org/Monday');
+  assert.equal(spec0.opens, '09:00');
+  assert.equal(spec0.closes, '18:00');
+  assert.equal(spec1.dayOfWeek, 'https://schema.org/Saturday');
+  const sameAs = nodes(storeNode.sameAs as unknown as Record<string, unknown>[]);
+  assert.deepEqual(sameAs, ['https://instagram.com/aromacraft', 'https://youtube.com/@aromacraft']);
+});
+
+test('buildStoreJsonLd omits business-info nodes entirely when nothing is published', () => {
+  const ld = node(
+    buildStoreJsonLd({ slug: 'aroma-craft', name: 'Aroma & Craft', origin: 'https://easyshopai.pages.dev' })
+  );
+  const storeNode = node(nodes(ld['@graph'])[0]);
+  for (const key of ['telephone', 'address', 'openingHoursSpecification', 'sameAs']) {
+    assert.equal(key in storeNode, false, `${key} must be absent when not configured`);
+  }
+});
+
+test('buildStoreJsonLd drops malformed business-info entries fail-closed', () => {
+  const ld = node(
+    buildStoreJsonLd({
+      slug: 'aroma-craft',
+      name: 'Aroma & Craft',
+      origin: 'https://easyshopai.pages.dev',
+      contactPhone: 'not-a-phone',
+      addressCity: 'Dhaka', // address without a street line must not emit a PostalAddress
+      openingHours: [
+        { day: 'funday', open: '09:00', close: '18:00' },
+        { day: 'mon', open: '18:00', close: '09:00' },
+      ],
+      socialLinks: { instagram: 'http://instagram.com/a', youtube: 42 as unknown as string },
+    })
+  );
+  const storeNode = node(nodes(ld['@graph'])[0]);
+  for (const key of ['telephone', 'address', 'openingHoursSpecification', 'sameAs']) {
+    assert.equal(key in storeNode, false, `malformed ${key} must be dropped, not emitted`);
+  }
+});

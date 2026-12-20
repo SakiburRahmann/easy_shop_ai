@@ -161,6 +161,14 @@ function StorefrontViewInner() {
         pageTitle: activeAstPage?.title,
         origin: typeof window !== 'undefined' ? window.location.origin : undefined,
         faqItems: storeFaqItems,
+        // Business info (OWNER-BIZSITE-PARITY slice 3): emitted as JSON-LD
+        // telephone / PostalAddress / openingHoursSpecification / sameAs.
+        contactPhone: data.store.contactPhone,
+        addressLine: data.store.addressLine,
+        addressCity: data.store.addressCity,
+        addressCountry: data.store.addressCountry,
+        openingHours: data.store.openingHours,
+        socialLinks: data.store.socialLinks ?? null,
       })
     : null;
 

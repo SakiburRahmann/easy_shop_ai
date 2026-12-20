@@ -69,6 +69,18 @@ export interface StoreDTO {
   whatsappPhone?: string | null;
   /** Seller Messenger m.me username; null = channel not configured (no storefront button). */
   messengerUsername?: string | null;
+  /** Public business phone in E.164; null = not published (no storefront line, no JSON-LD telephone). */
+  contactPhone?: string | null;
+  /** Public street address line; null = not published. With city/country powers the business-info block, the Maps link and JSON-LD PostalAddress. */
+  addressLine?: string | null;
+  /** Public city / locality; null = not published. */
+  addressCity?: string | null;
+  /** Public country name; null = not published. */
+  addressCountry?: string | null;
+  /** Published opening hours [{day: mon..sun, open: HH:MM, close: HH:MM}]; null = not published. */
+  openingHours?: Array<{ day: string; open: string; close: string }> | null;
+  /** Published social profile URLs on the platform's own host; null = none published. */
+  socialLinks?: Partial<Record<string, string>> | null;
   createdAt: string;
 }
 

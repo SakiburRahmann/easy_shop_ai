@@ -55,6 +55,86 @@ export const CreateStoreSchema = z
     path: ['subcategoryId'],
   });
 
+// ---- Business-info primitives (owner directive 2026-12-20 09:28Z,
+// OWNER-BIZSITE-PARITY slice 3). Defined BEFORE UpdateStoreSchema because the
+// schema's initializer references them at module load.
+
+// Canonical business-day keys (index 0 = Monday … 6 = Sunday). Shared by the
+// schema refine, the seller hours editor and the web renderer so the stored
+// shape, the editor and the human/JSON-LD output can never drift apart.
+export const BUSINESS_DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type BusinessDayKey = (typeof BUSINESS_DAY_KEYS)[number];
+export const STORE_HOUR_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const OpeningHoursEntrySchema = z
+  .object({
+    day: z.enum(BUSINESS_DAY_KEYS),
+    open: z.string().regex(STORE_HOUR_RE, 'Open time must be HH:MM (00:00-23:59)'),
+    close: z.string().regex(STORE_HOUR_RE, 'Close time must be HH:MM (00:00-23:59)'),
+  })
+  .refine((e) => e.open < e.close, {
+    message: 'Close must be after open (overnight spans model as two entries)',
+    path: ['close'],
+  });
+
+export const OpeningHoursSchema = z
+  .array(OpeningHoursEntrySchema)
+  .max(7)
+  .refine((rows) => new Set(rows.map((r) => r.day)).size === rows.length, {
+    message: 'Each weekday may appear at most once',
+  });
+
+// Social links are rendered as storefront links and emitted as JSON-LD
+// sameAs — the URL must point at the platform's own host (or its www
+// subdomain) so a seller can never turn the business-info block into a
+// redirector, phishing hop or script URL. Path must be non-trivial: the
+// platform root alone is not a profile.
+const SOCIAL_HOST_ALLOWLIST: Record<string, readonly string[]> = {
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com'],
+  tiktok: ['tiktok.com'],
+  x: ['x.com'],
+  twitter: ['twitter.com'],
+  youtube: ['youtube.com'],
+  linkedin: ['linkedin.com'],
+};
+
+export function isSocialProfileUrl(platform: string, raw: string): boolean {
+  const hosts = SOCIAL_HOST_ALLOWLIST[platform];
+  if (!hosts) return false;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (!hosts.includes(host)) return false;
+    const path = url.pathname.replace(/\/+$/, '');
+    return path.length >= 2 && !path.includes('//');
+  } catch {
+    return false;
+  }
+}
+
+function socialProfileUrlSchema(platform: string) {
+  return z
+    .string()
+    .max(2048)
+    .refine((url) => isSocialProfileUrl(platform, url), {
+      message: `Must be an https ${platform} profile URL on ${platform}'s own host`,
+    });
+}
+
+export const SocialLinksSchema = z
+  .object({
+    instagram: socialProfileUrlSchema('instagram').optional(),
+    facebook: socialProfileUrlSchema('facebook').optional(),
+    tiktok: socialProfileUrlSchema('tiktok').optional(),
+    x: socialProfileUrlSchema('x').optional(),
+    twitter: socialProfileUrlSchema('twitter').optional(),
+    youtube: socialProfileUrlSchema('youtube').optional(),
+    linkedin: socialProfileUrlSchema('linkedin').optional(),
+  })
+  .strict();
+
 // Self-serve status transition for sellers. Only `active` is settable: a closed
 // (draft) store may reopen itself. `draft` is not settable here because closing
 // a store must go through DELETE /seller/stores/:id (which also archives its
@@ -87,6 +167,22 @@ export const UpdateStoreSchema = z.object({
     .regex(/^[A-Za-z0-9.-]{5,50}$/, 'Messenger username must be 5-50 letters, digits, dots or hyphens')
     .nullable()
     .optional(),
+  // ---- Business info (owner directive 2026-12-20 09:28Z, OWNER-BIZSITE-
+  // PARITY slice 3: "Business info: map, opening hours, phone and social
+  // links"). Same nullable-optional contract as the contact channels above:
+  // omit = unchanged, null = clear, and a cleared field removes the
+  // storefront render + JSON-LD node (the platform never fabricates
+  // business data).
+  contactPhone: z
+    .string()
+    .regex(/^\+[1-9]\d{6,14}$/, 'Contact phone must be E.164: leading +, country code, 7-15 digits total')
+    .nullable()
+    .optional(),
+  addressLine: z.string().min(1).max(200).nullable().optional(),
+  addressCity: z.string().min(1).max(80).nullable().optional(),
+  addressCountry: z.string().min(1).max(80).nullable().optional(),
+  openingHours: OpeningHoursSchema.nullable().optional(),
+  socialLinks: SocialLinksSchema.nullable().optional(),
 });
 
 export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({

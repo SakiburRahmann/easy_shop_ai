@@ -60,6 +60,13 @@ const IGNORED_HOSTS = new Set([
   // The storefront never fetches, embeds or frames these hosts.
   'wa.me',
   'm.me',
+  // Business-info "View on map" link (OWNER-BIZSITE-PARITY slice 3): the
+  // official universal Google Maps search URL (google.com/maps/search/?api=1)
+  // rendered as a plain <a target="_blank"> navigation. Never fetched,
+  // embedded or framed — an iframe embed would need frame-src and would
+  // widen the CSP for zero functional benefit, so the link-only pattern is
+  // the deliberate ceiling.
+  'www.google.com',
 ]);
 
 function parseCspDirectives(raw: string): Map<string, string[]> {

@@ -270,6 +270,15 @@ export interface SeoStorePageInput {
   pageTitle?: string;
   origin?: string;
   faqItems?: Array<{ question: string; answer: string }>;
+  // Business info (OWNER-BIZSITE-PARITY slice 3): flows straight into the
+  // Store JSON-LD node (telephone / PostalAddress / openingHoursSpecification
+  // / sameAs). Only configured fields emit nodes — never fabricated.
+  contactPhone?: string | null;
+  addressLine?: string | null;
+  addressCity?: string | null;
+  addressCountry?: string | null;
+  openingHours?: Array<{ day: string; open: string; close: string }> | null;
+  socialLinks?: Record<string, string | undefined> | null;
 }
 
 /**
@@ -308,6 +317,61 @@ export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unkno
       ratingValue: Math.min(5, Math.round(input.ratingAvg * 10) / 10),
       reviewCount: input.ratingCount,
     };
+  }
+
+  // Business info (OWNER-BIZSITE-PARITY slice 3, owner directive 09:28Z:
+  // "clean structured data on every page is a real advantage"). Emitted ONLY
+  // for fields the seller actually published — fail-closed per entry, so a
+  // hand-edited DB row can never emit a malformed structured-data node.
+  const phone = (input.contactPhone || "").trim();
+  if (/^\+[1-9]\d{6,14}$/.test(phone)) {
+    storeNode.telephone = phone;
+  }
+  const addrLine = (input.addressLine || "").trim();
+  const addrCity = (input.addressCity || "").trim();
+  const addrCountry = (input.addressCountry || "").trim();
+  if (addrLine) {
+    storeNode.address = {
+      "@type": "PostalAddress",
+      streetAddress: addrLine,
+      ...(addrCity ? { addressLocality: addrCity } : {}),
+      ...(addrCountry ? { addressCountry: addrCountry } : {}),
+    };
+  }
+  const HOUR_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const SCHEMA_DAY_NAMES: Record<string, string> = {
+    mon: "Monday",
+    tue: "Tuesday",
+    wed: "Wednesday",
+    thu: "Thursday",
+    fri: "Friday",
+    sat: "Saturday",
+    sun: "Sunday",
+  };
+  const specs = (Array.isArray(input.openingHours) ? input.openingHours : [])
+    .filter(
+      (h) =>
+        h &&
+        typeof h.day === "string" &&
+        SCHEMA_DAY_NAMES[h.day] !== undefined &&
+        HOUR_RE.test(h.open) &&
+        HOUR_RE.test(h.close) &&
+        h.open < h.close,
+    )
+    .map((h) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: `https://schema.org/${SCHEMA_DAY_NAMES[h.day]}`,
+      opens: h.open,
+      closes: h.close,
+    }));
+  if (specs.length > 0) {
+    storeNode.openingHoursSpecification = specs;
+  }
+  const sameAs = Object.values(input.socialLinks || {}).filter(
+    (v) => typeof v === "string" && v.startsWith("https://"),
+  );
+  if (sameAs.length > 0) {
+    storeNode.sameAs = sameAs;
   }
 
   const breadcrumbs: Array<Record<string, unknown>> = [

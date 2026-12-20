@@ -304,6 +304,14 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   // absence, never a fabricated channel).
   if (body.whatsappPhone !== undefined) updates.whatsapp_phone = body.whatsappPhone;
   if (body.messengerUsername !== undefined) updates.messenger_username = body.messengerUsername;
+  // Business info (OWNER-BIZSITE-PARITY slice 3): same null-clears contract —
+  // a cleared field disappears from the storefront block and the JSON-LD.
+  if (body.contactPhone !== undefined) updates.contact_phone = body.contactPhone;
+  if (body.addressLine !== undefined) updates.address_line = body.addressLine;
+  if (body.addressCity !== undefined) updates.address_city = body.addressCity;
+  if (body.addressCountry !== undefined) updates.address_country = body.addressCountry;
+  if (body.openingHours !== undefined) updates.opening_hours = body.openingHours;
+  if (body.socialLinks !== undefined) updates.social_links = body.socialLinks;
   if (reopenProducts) updates.status = 'active';
 
   const admin = createAdminClient(c.env);

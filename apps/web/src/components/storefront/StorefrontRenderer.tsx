@@ -60,6 +60,7 @@ import {
 } from '@/lib/storefront-helpers';
 import { accentLabelNeedsDarkInk, pickHeadingTone } from '@/lib/color-contrast';
 import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
+import { StoreBusinessInfo } from '@/components/storefront/StoreBusinessInfo';
 
 export interface StorefrontRendererProps {
   store: StoreDTO;
@@ -726,6 +727,10 @@ export function StorefrontRenderer({
                 <span>•</span>
                 <span>{store.followerCount.toLocaleString()} followers</span>
               </div>
+              {/* Business info (owner directive 09:28Z slice 3): address + map
+                  link, phone, opening hours, social links — rendered ONLY for
+                  fields the seller published (component returns null otherwise). */}
+              <StoreBusinessInfo store={store} palette={palette} />
             </div>
 
             {ast.footer.columns.map((col) => (

@@ -59,8 +59,38 @@ export function mapStoreRow(row: DbRow): StoreDTO {
     ogImageUrl: (row.og_image_url as string | null) ?? null,
     whatsappPhone: (row.whatsapp_phone as string | null) ?? null,
     messengerUsername: (row.messenger_username as string | null) ?? null,
+    contactPhone: (row.contact_phone as string | null) ?? null,
+    addressLine: (row.address_line as string | null) ?? null,
+    addressCity: (row.address_city as string | null) ?? null,
+    addressCountry: (row.address_country as string | null) ?? null,
+    // JSONB columns come back as arrays/objects already; pass them through
+    // only when they have the expected shape so a hand-edited row can never
+    // smuggle junk into the DTO (defensive mirror of the variant options map).
+    openingHours: isOpeningHoursShape(row.opening_hours)
+      ? (row.opening_hours as NonNullable<StoreDTO['openingHours']>)
+      : null,
+    socialLinks: isSocialLinksShape(row.social_links)
+      ? (row.social_links as NonNullable<StoreDTO['socialLinks']>)
+      : null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
+}
+
+function isOpeningHoursShape(value: unknown): value is NonNullable<StoreDTO['openingHours']> {
+  if (!Array.isArray(value) || value.length > 7) return false;
+  const days = new Set<string>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return false;
+    const e = entry as Record<string, unknown>;
+    if (typeof e.day !== 'string' || typeof e.open !== 'string' || typeof e.close !== 'string') return false;
+    days.add(e.day);
+  }
+  return days.size === value.length;
+}
+
+function isSocialLinksShape(value: unknown): value is NonNullable<StoreDTO['socialLinks']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.values(value as Record<string, unknown>).every((v) => typeof v === 'string' && v.length > 0);
 }
 
 export function mapVariantRow(row: DbRow): ProductVariantDTO {

@@ -602,6 +602,15 @@ export const sellerApi = {
       whatsappPhone: string | null;
       /** null clears the channel (the storefront button disappears). */
       messengerUsername: string | null;
+      /** null clears the field (it disappears from the storefront block + JSON-LD). */
+      contactPhone: string | null;
+      addressLine: string | null;
+      addressCity: string | null;
+      addressCountry: string | null;
+      /** null clears published hours (no hours render, no JSON-LD specification). */
+      openingHours: Array<{ day: string; open: string; close: string }> | null;
+      /** null clears all social links (no Follow row, no JSON-LD sameAs). */
+      socialLinks: Record<string, string> | null;
     }>
   ): Promise<StoreDTO> {
     const { data } = await apiPatch<StoreDTO>(`/seller/stores/${storeId}`, payload);
