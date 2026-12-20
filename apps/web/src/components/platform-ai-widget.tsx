@@ -266,13 +266,12 @@ export function PlatformAiWidget() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="ai-fab-anchor btn-motion fixed right-4 bottom-4 z-50 flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-xs font-semibold text-white shadow-lg ring-1 ring-white/10 hover:bg-ink-strong sm:right-5 sm:bottom-5 sm:h-11 sm:text-sm"
+          className="ai-fab-anchor btn-motion fixed right-4 bottom-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-lg ring-1 ring-white/10 hover:bg-ink-strong sm:right-5 sm:bottom-5"
           aria-label="Open Platform AI shopping assistant"
           aria-haspopup="dialog"
           aria-expanded={false}
         >
-          <Compass className="h-4 w-4 text-accent-border" aria-hidden />
-          <span className="whitespace-nowrap">Shop Guide</span>
+          <Compass className="h-5 w-5 text-accent-border" aria-hidden />
         </motion.button>
       ) : (
         <motion.div

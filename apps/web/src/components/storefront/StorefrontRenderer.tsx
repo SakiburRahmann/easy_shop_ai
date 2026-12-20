@@ -18,7 +18,6 @@ import {
   Instagram,
   Link2,
   Mail,
-  MessageSquare,
   Package,
   Play,
   Plus,
@@ -312,9 +311,6 @@ export function StorefrontRenderer({
   // Dark templates keep a dark CTA-capable primary; primary-colored headings
   // would vanish on the dark background, so derive a readable tone instead.
   const headingTone = pickHeadingTone(palette.primary, palette.text, palette.background, palette.surface);
-  // Light metallic accents on dark lookbooks cannot carry a white label.
-  const accentInk = accentLabelNeedsDarkInk(palette.accent) ? palette.background : undefined;
-
   return (
     <div
       className="min-h-screen transition-colors duration-300"
@@ -436,17 +432,6 @@ export function StorefrontRenderer({
               </a>
             ) : null}
 
-            {ast.header.showChat && onOpenChat ? (
-              <button
-                type="button"
-                onClick={onOpenChat}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white transition-transform active:scale-[0.98] ${radius} cursor-pointer`}
-                style={{ backgroundColor: palette.accent, color: accentInk }}
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                <span className={isMobilePreview ? 'hidden' : 'hidden sm:inline'}>Store AI</span>
-              </button>
-            ) : null}
           </div>
         </div>
 

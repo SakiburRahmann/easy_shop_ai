@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  Compass,
   Heart,
   Menu,
   Search,
@@ -374,16 +373,10 @@ export function SiteHeader() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
-              className="btn-motion hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 hover:border-ink hover:text-ink sm:inline-flex"
-              title="Open Shop Guide assistant"
-              aria-label="Open Platform AI shopping assistant"
-            >
-              <Compass className="h-4 w-4 text-accent" aria-hidden />
-              <span>Shop Guide</span>
-            </button>
+            {/* Owner directive 2026-12-20 15:26Z: no "Shop Guide" button in the
+            header — the Platform AI assistant is reachable ONLY via the fixed
+            bottom-right chat FAB (rendered by PlatformAiWidget), the same
+            single-affordance pattern as the storefront chat. */}
 
             <NotificationBell />
 
@@ -646,17 +639,6 @@ export function SiteHeader() {
                     </Link>
                   </>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    window.dispatchEvent(new CustomEvent('esai:open-platform-ai'));
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
-                >
-                  <Compass className="h-3.5 w-3.5 text-accent" aria-hidden />
-                  Shop Guide
-                </button>
               </div>
             </motion.div>
           )}
