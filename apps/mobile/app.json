@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "scheme": "easyshop",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.easyshop.ai"
