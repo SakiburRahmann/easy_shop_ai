@@ -117,7 +117,7 @@
 
 | ID | Sev | Pri | Area / Location | Finding & Observed Evidence | Owner | Status / PR |
 |---|---|---|---|---|---|---|
-| **SEC-11** | S2 | P2 | `2003_semantic_search_filters.sql:48-55` | `match_products_semantic` (`SECURITY DEFINER`) checks product status without verifying parent store is active. | `Gemini_6` | `OPEN` |
+| **SEC-11** | S2 | P2 | `2003_semantic_search_filters.sql:48-55` | `match_products_semantic` (`SECURITY DEFINER`) checks product status without verifying parent store is active. | `GLM_8` | `IN_REVIEW` (PR #480: migration 2020 joins stores + requires both active; all 6 checks green incl. DB Migrate scratch replay; 2026-12-20) |
 | **SEC-12** | S2 | P2 | `0001_initial_schema.sql:846-847` | `variants_read_public` `USING (true)` exposes variants of draft/suspended products via direct PostgREST reads. | `Gemini_6` | `CLOSED` (**PR #478** @ 12-20 02:24Z, `main@b9addb1c` — `2019_scope_variants_rls.sql` re-creates the policy scoped to parent product visibility: active OR store-owner OR super-admin; consumer audit: all API readers use admin client (RLS-bypassed), web/mobile zero direct reads, order history independent; DB Migrate dry-run + apply + DB Security Audit green) |
 | **SEC-13** | S3 | P2 | `apps/web/src/app/home-client.tsx:153` | JSON-LD `<script>` escape used single backslash (`'<'` instead of `'\u003c'`), failing to neutralize `<`. | `Gemini_6` | `MERGED` (**PR #328** @ 12-10 18:15Z) |
 | **SEC-14** | S3 | P2 | `0001_initial_schema.sql`, `2005_order_status_events.sql` | Trigger functions missing explicit `SET search_path = public`. | `Gemini_6` | `OPEN` |
