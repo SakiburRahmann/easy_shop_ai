@@ -42,21 +42,14 @@ const LINK_STYLES: Record<StoreContactLink['kind'], string> = {
 export function StoreContactFloat({
   store,
   chatPillVisible,
-  chatPillMdOnly,
 }: {
   store: { name: string; whatsappPhone?: string | null; messengerUsername?: string | null };
-  /** The in-store chat pill is currently rendered (stack the channels above it). */
+  /** The storefront chat FAB is currently rendered (stack the channels above it). */
   chatPillVisible: boolean;
-  /** The chat pill hides on mobile (header showChat toggle) — bottom offset follows. */
-  chatPillMdOnly: boolean;
 }) {
   const links = buildStoreContactLinks(store);
   if (!links.length) return null;
-  const offset = !chatPillVisible
-    ? 'bottom-5'
-    : chatPillMdOnly
-      ? 'bottom-5 md:bottom-[4.75rem]'
-      : 'bottom-[4.75rem]';
+  const offset = chatPillVisible ? 'bottom-[4.75rem]' : 'bottom-5';
   return (
     <div className={`fixed right-5 z-40 flex flex-col gap-2 ${offset}`}>
       {links.map((link) => (
