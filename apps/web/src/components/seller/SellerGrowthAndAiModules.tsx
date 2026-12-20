@@ -533,6 +533,14 @@ export function GrowthSeoModule({
   // the field (null) — the footer block disappears with it. Hours are edited
   // as the full 7-day week; a day toggled closed carries no times.
   const [addressText, setAddressText] = useState(store.addressText ?? '');
+  // Map pin inputs (migration 2024): raw strings; empty = unset. The embed
+  // renders only when BOTH are set — validated in validateBusinessInfo.
+  const [addressLat, setAddressLat] = useState(
+    store.addressLat === null || store.addressLat === undefined ? '' : String(store.addressLat)
+  );
+  const [addressLng, setAddressLng] = useState(
+    store.addressLng === null || store.addressLng === undefined ? '' : String(store.addressLng)
+  );
   const [businessPhone, setBusinessPhone] = useState(store.phone ?? '');
   const [hoursRows, setHoursRows] = useState<HoursRowUi[]>(() => buildHoursRowsUi(store.openingHours));
   const [socialLinks, setSocialLinks] = useState<Record<string, string>>(() => buildSocialLinksUi(store.socialLinks));
@@ -548,6 +556,8 @@ export function GrowthSeoModule({
     setWhatsappPhone(store.whatsappPhone ?? '');
     setMessengerUsername(store.messengerUsername ?? '');
     setAddressText(store.addressText ?? '');
+    setAddressLat(store.addressLat === null || store.addressLat === undefined ? '' : String(store.addressLat));
+    setAddressLng(store.addressLng === null || store.addressLng === undefined ? '' : String(store.addressLng));
     setBusinessPhone(store.phone ?? '');
     setHoursRows(buildHoursRowsUi(store.openingHours));
     setSocialLinks(buildSocialLinksUi(store.socialLinks));
@@ -564,6 +574,8 @@ export function GrowthSeoModule({
     store.whatsappPhone,
     store.messengerUsername,
     store.addressText,
+    store.addressLat,
+    store.addressLng,
     store.phone,
     store.openingHours,
     store.socialLinks,
@@ -647,8 +659,8 @@ export function GrowthSeoModule({
     // Business info mirror of UpdateStoreSchema (same client-side discipline
     // as the channels above): malformed input stops here, empty clears. The
     // payload builder trims; the validator reports the first violation.
-    const businessInfo = buildBusinessInfoPayload({ addressText, phone: businessPhone, hoursRows, socialLinks });
-    const bizError = validateBusinessInfo({ addressText, phone: businessPhone, hoursRows, socialLinks });
+    const businessInfo = buildBusinessInfoPayload({ addressText, phone: businessPhone, hoursRows, socialLinks, addressLat, addressLng });
+    const bizError = validateBusinessInfo({ addressText, phone: businessPhone, hoursRows, socialLinks, addressLat, addressLng });
     if (bizError) {
       setError(bizError);
       setSaving(false);
@@ -667,6 +679,8 @@ export function GrowthSeoModule({
           phone: businessInfo.phone,
           openingHours: businessInfo.openingHours,
           socialLinks: businessInfo.socialLinks,
+          addressLat: businessInfo.addressLat,
+          addressLng: businessInfo.addressLng,
         });
         onStoreUpdate(updated);
       } else {
@@ -681,6 +695,8 @@ export function GrowthSeoModule({
           phone: businessInfo.phone,
           openingHours: businessInfo.openingHours,
           socialLinks: businessInfo.socialLinks,
+          addressLat: businessInfo.addressLat,
+          addressLng: businessInfo.addressLng,
         });
       }
       setSaved(true);
@@ -836,6 +852,34 @@ export function GrowthSeoModule({
                 className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
               />
             </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1 text-xs font-medium text-zinc-800">
+                <span>Map latitude</span>
+                <input
+                  value={addressLat}
+                  onChange={(e) => setAddressLat(e.target.value)}
+                  placeholder="23.810332"
+                  inputMode="decimal"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+                />
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-800">
+                <span>Map longitude</span>
+                <input
+                  value={addressLng}
+                  onChange={(e) => setAddressLng(e.target.value)}
+                  placeholder="90.412518"
+                  inputMode="decimal"
+                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] text-zinc-500">
+              Optional pin: set BOTH coordinates and the storefront footer
+              shows a real map (OpenStreetMap) with your pin — right-click the
+              spot in Google Maps and copy the two numbers. Coordinates also
+              feed search engines via your store's structured data.
+            </p>
             <label className="block space-y-1 text-xs font-medium text-zinc-800">
               <span>Public phone (international format)</span>
               <input

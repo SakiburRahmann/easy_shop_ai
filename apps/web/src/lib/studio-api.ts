@@ -608,6 +608,9 @@ export const sellerApi = {
       phone: string | null;
       openingHours: { day: number; closed: boolean; open?: string | null; close?: string | null }[] | null;
       socialLinks: { platform: string; url: string }[] | null;
+      /** Map coordinates (migration 2024): null clears; both must be sent together. */
+      addressLat: number | null;
+      addressLng: number | null;
     }>
   ): Promise<StoreDTO> {
     const { data } = await apiPatch<StoreDTO>(`/seller/stores/${storeId}`, payload);

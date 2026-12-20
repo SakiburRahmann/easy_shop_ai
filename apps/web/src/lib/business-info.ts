@@ -130,3 +130,30 @@ export function hasBusinessInfo(fields: {
   const hasSocial = Array.isArray(fields.socialLinks) && fields.socialLinks.length > 0;
   return hasAddress || hasPhone || hasHours || hasSocial;
 }
+
+/** Map-coordinate helpers (migration 2024 — completing the "map" half of the
+ * directive beyond the #502 open-in-maps link). Coordinates are seller opt-in:
+ * the embed renders only when BOTH are finite numbers in WGS-84 bounds; an
+ * address-only store keeps the #502 behavior untouched. OpenStreetMap is the
+ * no-key, no-tracking tile source — no API key, nothing loads from an ad
+ * vendor, and the CSP frames it exactly like the existing youtube-nocookie /
+ * vimeo embeds (frame-src). */
+
+export function buildOsmEmbedUrl(lat: number | null | undefined, lng: number | null | undefined): string | null {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  // A small fixed viewport (~0.8 km at the equator) centered on the pin.
+  const d = 0.004;
+  const bbox = `${(lng - d).toFixed(6)},${(lat - d).toFixed(6)},${(lng + d).toFixed(6)},${(lat + d).toFixed(6)}`;
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}
+
+/** Human directions link out of the embed (user-initiated navigation to the
+ * full OSM map — same class as the #502 open-in-maps link). */
+export function buildOsmDirectionsUrl(lat: number | null | undefined, lng: number | null | undefined): string | null {
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlng=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
+}

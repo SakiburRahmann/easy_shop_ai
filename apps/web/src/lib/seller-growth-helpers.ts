@@ -321,9 +321,33 @@ export function validateBusinessInfo(input: {
   phone: string;
   hoursRows: HoursRowUi[];
   socialLinks: Record<string, string>;
+  /** Map coordinates as raw input strings (empty = unset, migration 2024). */
+  addressLat?: string;
+  addressLng?: string;
 }): string | null {
   if (input.addressText.trim().length > 280) {
     return 'Address must be 280 characters or fewer.';
+  }
+  // Map coordinates: both-or-neither + WGS-84 bounds — the storefront embed
+  // renders only for a full pin, so a lone coordinate is a typo, not data.
+  const latRaw = (input.addressLat ?? '').trim();
+  const lngRaw = (input.addressLng ?? '').trim();
+  const latSet = latRaw.length > 0;
+  const lngSet = lngRaw.length > 0;
+  if (latSet !== lngSet) {
+    return 'Set BOTH map coordinates (or leave both empty) — a map needs a full pin.';
+  }
+  if (latSet) {
+    const lat = Number(latRaw);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      return 'Map latitude must be a number between -90 and 90 (right-click the spot in Google Maps and copy the first coordinate).';
+    }
+  }
+  if (lngSet) {
+    const lng = Number(lngRaw);
+    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return 'Map longitude must be a number between -180 and 180 (right-click the spot in Google Maps and copy the second coordinate).';
+    }
   }
   const phone = input.phone.trim();
   if (phone && !E164_RE_UI.test(phone)) {
@@ -358,6 +382,9 @@ export interface BusinessInfoPayload {
   phone: string | null;
   openingHours: { day: number; closed: boolean; open?: string | null; close?: string | null }[] | null;
   socialLinks: SocialLink[] | null;
+  /** Map pin (migration 2024): null unless BOTH coordinates parse in bounds. */
+  addressLat: number | null;
+  addressLng: number | null;
 }
 
 /** Deterministic UI -> PATCH payload shape. All-default (nothing open, no
@@ -370,9 +397,26 @@ export function buildBusinessInfoPayload(input: {
   phone: string;
   hoursRows: HoursRowUi[];
   socialLinks: Record<string, string>;
+  addressLat?: string;
+  addressLng?: string;
 }): BusinessInfoPayload {
   const addressText = input.addressText.trim() || null;
   const phone = input.phone.trim() || null;
+  // Both-or-neither (validateBusinessInfo enforces the same rule): a pair of
+  // finite in-bounds numbers becomes the pin; anything else stays null —
+  // the embed and the JSON-LD geo node only render for a full pin.
+  const latRaw = (input.addressLat ?? '').trim();
+  const lngRaw = (input.addressLng ?? '').trim();
+  let addressLat: number | null = null;
+  let addressLng: number | null = null;
+  if (latRaw && lngRaw) {
+    const lat = Number(latRaw);
+    const lng = Number(lngRaw);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      addressLat = lat;
+      addressLng = lng;
+    }
+  }
   const anyOpen = input.hoursRows.some((row) => !row.closed);
   const openingHours = anyOpen
     ? input.hoursRows.map((row) =>
@@ -383,5 +427,5 @@ export function buildBusinessInfoPayload(input: {
     : null;
   const socialLinks = BUSINESS_INFO_PLATFORMS.map(({ platform }) => ({ platform, url: (input.socialLinks[platform] ?? '').trim() }))
     .filter((link) => link.url.length > 0);
-  return { addressText, phone, openingHours, socialLinks: socialLinks.length ? socialLinks : null };
+  return { addressText, phone, openingHours, socialLinks: socialLinks.length ? socialLinks : null, addressLat, addressLng };
 }

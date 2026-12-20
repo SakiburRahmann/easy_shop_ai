@@ -246,7 +246,59 @@ test('buildBusinessInfoPayload sends nulls when nothing is configured (no fabric
     hoursRows: buildHoursRowsUi(null),
     socialLinks: {},
   });
-  assert.deepEqual(payload, { addressText: null, phone: null, openingHours: null, socialLinks: null });
+  assert.deepEqual(payload, {
+    addressText: null,
+    phone: null,
+    openingHours: null,
+    socialLinks: null,
+    addressLat: null,
+    addressLng: null,
+  });
+});
+
+test('buildBusinessInfoPayload carries a valid map pin and nulls a lone/out-of-bounds coordinate (migration 2024)', () => {
+  const pin = buildBusinessInfoPayload({
+    addressText: 'Dhaka',
+    phone: '',
+    hoursRows: buildHoursRowsUi(null),
+    socialLinks: {},
+    addressLat: ' 23.810332 ',
+    addressLng: '90.412518',
+  });
+  assert.equal(pin.addressLat, 23.810332);
+  assert.equal(pin.addressLng, 90.412518);
+
+  for (const coords of [{ addressLat: '23.81', addressLng: '' }, { addressLat: '', addressLng: '90.41' }]) {
+    const lone = buildBusinessInfoPayload({ addressText: '', phone: '', hoursRows: buildHoursRowsUi(null), socialLinks: {}, ...coords });
+    assert.equal(lone.addressLat, null, `lone coordinate never becomes a pin: ${JSON.stringify(coords)}`);
+    assert.equal(lone.addressLng, null);
+  }
+
+  const outOfBounds = buildBusinessInfoPayload({
+    addressText: '',
+    phone: '',
+    hoursRows: buildHoursRowsUi(null),
+    socialLinks: {},
+    addressLat: '95',
+    addressLng: '90',
+  });
+  assert.equal(outOfBounds.addressLat, null, 'out-of-bounds input never becomes a pin');
+  assert.equal(outOfBounds.addressLng, null);
+});
+
+test('validateBusinessInfo rejects a lone coordinate and out-of-bounds pins (both-or-neither + WGS-84)', () => {
+  const base = {
+    addressText: 'Dhaka',
+    phone: '+8801712345678',
+    hoursRows: buildHoursRowsUi(null),
+    socialLinks: { instagram: 'https://instagram.com/a' } as Record<string, string>,
+  };
+  assert.match(validateBusinessInfo({ ...base, addressLat: '23.81' })!, /BOTH/);
+  assert.match(validateBusinessInfo({ ...base, addressLng: '90.41' })!, /BOTH/);
+  assert.match(validateBusinessInfo({ ...base, addressLat: '95', addressLng: '90' })!, /-90 and 90/);
+  assert.match(validateBusinessInfo({ ...base, addressLat: '23', addressLng: '181' })!, /-180 and 180/);
+  assert.match(validateBusinessInfo({ ...base, addressLat: '23.81', addressLng: 'abc' })!, /-180 and 180/);
+  assert.equal(validateBusinessInfo({ ...base, addressLat: '23.81', addressLng: '90.41' }), null);
 });
 
 test('buildBusinessInfoPayload sends all 7 rows once any day is open, with closed flags', () => {
