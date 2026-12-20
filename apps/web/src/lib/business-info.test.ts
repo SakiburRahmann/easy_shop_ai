@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildMapsLink,
+  buildOsmDirectionsUrl,
+  buildOsmEmbedUrl,
   buildTelLink,
   formatOpeningHours,
   buildSocialLinks,
@@ -83,4 +85,33 @@ test('hasBusinessInfo is true only when at least one field is configured', () =>
   assert.equal(hasBusinessInfo({ phone: '+8801712345678' }), true);
   assert.equal(hasBusinessInfo({ openingHours: [{ day: 1, closed: true }] }), true);
   assert.equal(hasBusinessInfo({ socialLinks: [{ platform: 'x', url: 'https://x.com/a' }] }), true);
+});
+
+test('buildOsmEmbedUrl requires both finite coordinates in WGS-84 bounds (migration 2024)', () => {
+  assert.equal(buildOsmEmbedUrl(null, 90), null);
+  assert.equal(buildOsmEmbedUrl(23, null), null);
+  assert.equal(buildOsmEmbedUrl(undefined, undefined), null);
+  assert.equal(buildOsmEmbedUrl(NaN, 90), null);
+  assert.equal(buildOsmEmbedUrl(95, 90), null);
+  assert.equal(buildOsmEmbedUrl(23, -200), null);
+});
+
+test('buildOsmEmbedUrl embeds a bbox centered on the pin with a marker', () => {
+  const url = buildOsmEmbedUrl(23.810332, 90.412518);
+  assert.ok(url);
+  assert.ok(url.startsWith('https://www.openstreetmap.org/export/embed.html?bbox='), url);
+  const params = new URLSearchParams(url.split('?')[1] ?? '');
+  const [minLng = 0, minLat = 0, maxLng = 0, maxLat = 0] = (params.get('bbox') ?? '').split(',').map(Number);
+  assert.ok(minLng < 90.412518 && maxLng > 90.412518, 'bbox spans the pin longitude');
+  assert.ok(minLat < 23.810332 && maxLat > 23.810332, 'bbox spans the pin latitude');
+  assert.equal(params.get('marker'), '23.810332,90.412518');
+  assert.equal(params.get('layer'), 'mapnik');
+});
+
+test('buildOsmDirectionsUrl builds an OSM link only for valid coordinates', () => {
+  assert.equal(buildOsmDirectionsUrl(null, null), null);
+  assert.equal(buildOsmDirectionsUrl(91, 0), null);
+  const url = buildOsmDirectionsUrl(23.810332, 90.412518);
+  assert.ok(url);
+  assert.ok(url.includes('#map=17/23.810332/90.412518'), url);
 });

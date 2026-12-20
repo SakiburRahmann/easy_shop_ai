@@ -174,6 +174,22 @@ export const UpdateStoreSchema = z.object({
     .optional(),
   openingHours: OpeningHoursArraySchema.nullable().optional(),
   socialLinks: SocialLinksArraySchema.nullable().optional(),
+  // Map coordinates (migration 2024, completing the "map" half of the
+  // directive's business-info bullet beyond #502's open-in-maps link):
+  // WGS-84 bounds, nullable-optional — the storefront embed renders only
+  // when BOTH are set, so a lone coordinate is rejected at the boundary.
+  addressLat: z
+    .number()
+    .min(-90, 'Latitude must be between -90 and 90')
+    .max(90, 'Latitude must be between -90 and 90')
+    .nullable()
+    .optional(),
+  addressLng: z
+    .number()
+    .min(-180, 'Longitude must be between -180 and 180')
+    .max(180, 'Longitude must be between -180 and 180')
+    .nullable()
+    .optional(),
 });
 
 export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({

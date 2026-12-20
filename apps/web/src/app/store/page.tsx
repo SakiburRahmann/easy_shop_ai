@@ -161,6 +161,14 @@ function StorefrontViewInner() {
         pageTitle: activeAstPage?.title,
         origin: typeof window !== 'undefined' ? window.location.origin : undefined,
         faqItems: storeFaqItems,
+        // Business info (migrations 2023/2024): telephone / address / geo /
+        // opening hours flow into the Store node — only the fields the
+        // seller set (unset fields are omitted from the JSON-LD).
+        phone: data.store.phone,
+        addressText: data.store.addressText,
+        addressLat: data.store.addressLat,
+        addressLng: data.store.addressLng,
+        openingHours: data.store.openingHours,
       })
     : null;
 
