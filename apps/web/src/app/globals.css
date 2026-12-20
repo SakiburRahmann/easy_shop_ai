@@ -228,22 +228,21 @@ html.js-motion .reveal-visible {
   transform: translateY(0);
 }
 
-/* Page transition: subtle ink fade on every navigation (app/template.tsx). */
+/* Page transition: subtle ink fade on every navigation (app/template.tsx).
+   Opacity ONLY — never animate a transform here. While a keyframed transform
+   animation is alive (and fill-mode "both" keeps it alive forever), Chrome
+   reports the filled value as an identity matrix even when the final keyframe
+   is `transform: none`, which makes .page-fade the containing block for
+   position:fixed descendants and re-anchors every fixed element on the page
+   (chat FABs, chat panels, contact floats, cart notice) to the document so
+   they scroll away — the "chat box isn't dynamic" bug the owner reported
+   (directive 2026-12-20 15:26Z). Opacity creates no containing block. */
 @keyframes page-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    /* transform: NONE, not translateY(0): fill-mode "both" keeps the final
-       keyframe applied forever, and an identity matrix — even a 0-offset one —
-       makes .page-fade the containing block for position:fixed descendants,
-       re-anchoring every fixed element (chat FABs, contact floats, cart
-       notice) to the document so they scroll away (owner directive
-       2026-12-20 15:26Z: "the chat box isn't dynamic"). none → no containing
-       block once the entry animation settles. */
-    transform: none;
   }
 }
 .page-fade {
