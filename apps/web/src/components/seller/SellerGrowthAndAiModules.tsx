@@ -519,6 +519,10 @@ export function GrowthSeoModule({
   const [seoTitle, setSeoTitle] = useState(store.seoTitle || store.name);
   const [seoDescription, setSeoDescription] = useState(store.seoDescription || store.tagline);
   const [ogImageUrl, setOgImageUrl] = useState(store.ogImageUrl || store.coverUrl || '');
+  // Off-platform contact channels (owner directive 09:28Z slice). Empty input
+  // clears the channel (null) — the storefront button disappears with it.
+  const [whatsappPhone, setWhatsappPhone] = useState(store.whatsappPhone ?? '');
+  const [messengerUsername, setMessengerUsername] = useState(store.messengerUsername ?? '');
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -528,6 +532,8 @@ export function GrowthSeoModule({
     setSeoTitle(store.seoTitle || store.name);
     setSeoDescription(store.seoDescription || store.tagline);
     setOgImageUrl(store.ogImageUrl || store.coverUrl || '');
+    setWhatsappPhone(store.whatsappPhone ?? '');
+    setMessengerUsername(store.messengerUsername ?? '');
     setError(null);
     setSaved(false);
   }, [
@@ -538,6 +544,8 @@ export function GrowthSeoModule({
     store.tagline,
     store.ogImageUrl,
     store.coverUrl,
+    store.whatsappPhone,
+    store.messengerUsername,
   ]);
 
   const shareUrl =
@@ -600,6 +608,21 @@ export function GrowthSeoModule({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    // Client-side mirror of UpdateStoreSchema's strict formats: the values are
+    // handed to wa.me / m.me deep links, so malformed input stops HERE rather
+    // than at a 400 from the API. Empty = clear (null).
+    const phone = whatsappPhone.trim();
+    const username = messengerUsername.trim();
+    if (phone && !/^\+[1-9]\d{6,14}$/.test(phone)) {
+      setError('WhatsApp number must be E.164: leading +, country code, 7-15 digits (e.g. +8801712345678).');
+      setSaving(false);
+      return;
+    }
+    if (username && !/^[A-Za-z0-9.-]{5,50}$/.test(username)) {
+      setError('Messenger username must be 5-50 letters, digits, dots or hyphens.');
+      setSaving(false);
+      return;
+    }
     setSaving(true);
     try {
       if (!demoMode) {
@@ -607,15 +630,24 @@ export function GrowthSeoModule({
           seoTitle,
           seoDescription,
           ogImageUrl: ogImageUrl || undefined,
+          whatsappPhone: phone || null,
+          messengerUsername: username || null,
         });
         onStoreUpdate(updated);
       } else {
-        onStoreUpdate({ ...store, seoTitle, seoDescription, ogImageUrl });
+        onStoreUpdate({
+          ...store,
+          seoTitle,
+          seoDescription,
+          ogImageUrl,
+          whatsappPhone: phone || null,
+          messengerUsername: username || null,
+        });
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save SEO metadata.');
+      setError(err instanceof Error ? err.message : 'Unable to save store settings.');
     } finally {
       setSaving(false);
     }
@@ -714,6 +746,40 @@ export function GrowthSeoModule({
             />
           </label>
 
+          {/* Off-platform contact channels (owner directive 09:28Z slice): the
+              storefront renders a WhatsApp / Messenger float button only for a
+              channel configured here. Empty field = channel off (clears). */}
+          <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Off-platform Contact Channels
+            </div>
+            <label className="block space-y-1 text-xs font-medium text-zinc-800">
+              <span>WhatsApp number (international format)</span>
+              <input
+                value={whatsappPhone}
+                onChange={(e) => setWhatsappPhone(e.target.value)}
+                placeholder="+8801712345678"
+                inputMode="tel"
+                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+              />
+            </label>
+            <label className="block space-y-1 text-xs font-medium text-zinc-800">
+              <span>Messenger username</span>
+              <input
+                value={messengerUsername}
+                onChange={(e) => setMessengerUsername(e.target.value)}
+                placeholder="aroma.craft"
+                inputMode="text"
+                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+              />
+            </label>
+            <p className="text-[11px] text-zinc-500">
+              Buyers get a chat button that opens WhatsApp or Messenger with a
+              greeting naming your store. Leave a field empty to hide that
+              button — buttons only appear for channels you actually use.
+            </p>
+          </div>
+
           <div className="grid gap-2 pt-1 sm:grid-cols-2">
             {seoReadiness.checks.map((chk) => (
               <div
@@ -734,13 +800,13 @@ export function GrowthSeoModule({
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">
-            {saved ? <span className="text-xs font-medium text-emerald-700">SEO settings saved</span> : null}
+            {saved ? <span className="text-xs font-medium text-emerald-700">Store settings saved</span> : null}
             <button
               type="submit"
               disabled={saving}
               className="press rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save SEO Settings'}
+              {saving ? 'Saving...' : 'Save Store Settings'}
             </button>
           </div>
         </form>

@@ -300,6 +300,10 @@ sellerRoutes.patch('/seller/stores/:storeId', requireAuth, async (c) => {
   if (body.seoTitle !== undefined) updates.seo_title = body.seoTitle;
   if (body.seoDescription !== undefined) updates.seo_description = body.seoDescription;
   if (body.ogImageUrl !== undefined) updates.og_image_url = body.ogImageUrl;
+  // Contact channels: null clears (the storefront button disappears — honest
+  // absence, never a fabricated channel).
+  if (body.whatsappPhone !== undefined) updates.whatsapp_phone = body.whatsappPhone;
+  if (body.messengerUsername !== undefined) updates.messenger_username = body.messengerUsername;
   if (reopenProducts) updates.status = 'active';
 
   const admin = createAdminClient(c.env);
