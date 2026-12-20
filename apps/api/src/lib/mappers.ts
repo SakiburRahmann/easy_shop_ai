@@ -57,6 +57,8 @@ export function mapStoreRow(row: DbRow): StoreDTO {
     seoTitle: (row.seo_title as string | null) ?? null,
     seoDescription: (row.seo_description as string | null) ?? null,
     ogImageUrl: (row.og_image_url as string | null) ?? null,
+    whatsappPhone: (row.whatsapp_phone as string | null) ?? null,
+    messengerUsername: (row.messenger_username as string | null) ?? null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
