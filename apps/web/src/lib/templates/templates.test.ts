@@ -461,3 +461,139 @@ describe('social_wall composition (OWNER-TEMPLATE-FEATURES residual — the deep
     }
   });
 });
+
+describe('secondary-page DNA (owner directive 2026-12-20 05:49: no single-page templates)', () => {
+  const SECONDARY_SLUGS = ['about', 'faq', 'contact', 'policies'] as const;
+  const astsByFamily = new Map<StorefrontLayoutId, ReturnType<typeof instantiateTemplateAst>>();
+  const allAsts = AGENCY_TEMPLATES.map((tpl) => ({
+    tpl,
+    ast: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}`, tagline: 'Secondary DNA run' }),
+  }));
+  for (const { tpl, ast } of allAsts) astsByFamily.set(tpl.layoutId, ast);
+
+  it('every secondary page carries at least 2 sections (no thin 1-section boilerplate)', () => {
+    for (const { tpl, ast } of allAsts) {
+      for (const slug of SECONDARY_SLUGS) {
+        const page = ast.pages.find((p) => p.slug === slug)!;
+        assert.ok(
+          page.sections.length >= 2,
+          `${tpl.id} /${slug} has only ${page.sections.length} section(s) — thin single-section boilerplate is the slop class the owner banned`
+        );
+      }
+    }
+  });
+
+  it('the 5 layout families produce 5 distinct secondary-page signatures per slug', () => {
+    for (const slug of SECONDARY_SLUGS) {
+      const signatures = new Set<string>();
+      for (const layoutId of STOREFRONT_LAYOUT_IDS) {
+        const ast = astsByFamily.get(layoutId)!;
+        const page = ast.pages.find((p) => p.slug === slug)!;
+        signatures.add(page.sections.map((s) => s.type).join('>'));
+      }
+      assert.equal(
+        signatures.size,
+        STOREFRONT_LAYOUT_IDS.length,
+        `/${slug} section sequences must differ across all 5 layout families (got ${signatures.size})`
+      );
+    }
+  });
+
+  it('about pages always keep the story + stats anchors and add family-specific depth (>= 3 sections)', () => {
+    for (const { tpl, ast } of allAsts) {
+      const about = ast.pages.find((p) => p.slug === 'about')!;
+      assert.ok(
+        about.sections.some((s) => s.type === 'editorial_story'),
+        `${tpl.id} about lost the brand story`
+      );
+      assert.ok(
+        about.sections.some((s) => s.type === 'stats_proof'),
+        `${tpl.id} about lost the stats rail`
+      );
+      assert.ok(
+        about.sections.length >= 3,
+        `${tpl.id} about still thin: ${about.sections.length} sections`
+      );
+    }
+  });
+
+  it('faq pages always keep the real FAQ accordion (template.faqs content survives)', () => {
+    for (const { tpl, ast } of allAsts) {
+      const faq = ast.pages.find((p) => p.slug === 'faq')!;
+      const accordion = faq.sections.find((s) => s.type === 'faq_accordion');
+      assert.ok(accordion, `${tpl.id} faq lost the accordion`);
+      assert.deepEqual(accordion!.props.items, tpl.faqs, `${tpl.id} faq no longer ships the template's real FAQ content`);
+    }
+  });
+
+  it('contact pages always keep the lead form with the full field set', () => {
+    for (const { tpl, ast } of allAsts) {
+      const contact = ast.pages.find((p) => p.slug === 'contact')!;
+      const form = contact.sections.find((s) => s.type === 'lead_contact_form');
+      assert.ok(form, `${tpl.id} contact lost the lead form`);
+      assert.ok(
+        Array.isArray(form!.props.fields) && form!.props.fields.length >= 3,
+        `${tpl.id} contact form lost its fields`
+      );
+    }
+  });
+
+  it('policies pages always keep the honest policy text (no fabricated legal depth)', () => {
+    for (const { tpl, ast } of allAsts) {
+      const policies = ast.pages.find((p) => p.slug === 'policies')!;
+      const rich = policies.sections.find((s) => s.type === 'rich_text');
+      assert.ok(rich, `${tpl.id} policies lost the policy text`);
+      const paragraphs = rich!.props.paragraphs as string[];
+      assert.ok(
+        paragraphs.some((p) => p.includes('Returns & Refunds')),
+        `${tpl.id} policies lost the returns terms`
+      );
+    }
+  });
+
+  it('secondary sections only use section types the renderer already ships, with Zod-valid ASTs', () => {
+    for (const { ast } of allAsts) {
+      const parsed = PageBuilderASTSchema.safeParse(ast);
+      assert.equal(parsed.success, true, 'secondary-page DNA broke PageBuilderASTSchema');
+      for (const slug of SECONDARY_SLUGS) {
+        const page = ast.pages.find((p) => p.slug === slug)!;
+        for (const section of page.sections) {
+          assert.equal(
+            typeof section.type === 'string' && section.type.length > 0,
+            true,
+            `/${slug} has an empty section type`
+          );
+        }
+      }
+    }
+  });
+
+  it('secondary-page content stays honest: no fabricated social proof or promo claims in the family-framing sections', () => {
+    // The stats rail reuses template.stats — pre-existing content the home
+    // suite already pins. This check targets the NEW framing sections the
+    // secondary DNA adds (galleries, testimonials, CTA banners, walls).
+    const claimRe = /(free shipping|discount|limited time|ends soon|followers|real customer)/i;
+    const framingTypes = new Set([
+      'image_gallery',
+      'testimonials',
+      'social_wall',
+      'service_booking_cta',
+      'newsletter_banner',
+      'announcement_bar',
+      'collections_grid',
+    ]);
+    for (const { tpl, ast } of allAsts) {
+      for (const slug of SECONDARY_SLUGS) {
+        const page = ast.pages.find((p) => p.slug === slug)!;
+        for (const section of page.sections) {
+          if (!framingTypes.has(section.type)) continue;
+          const serialized = JSON.stringify(section.props ?? {});
+          assert.ok(
+            !claimRe.test(serialized),
+            `${tpl.id} /${slug} section ${section.id} fabricates a claim: ${serialized.slice(0, 120)}`
+          );
+        }
+      }
+    }
+  });
+});
