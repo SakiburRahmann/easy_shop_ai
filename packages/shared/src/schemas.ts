@@ -72,6 +72,21 @@ export const UpdateStoreSchema = z.object({
   seoDescription: z.string().max(320).optional(),
   ogImageUrl: SafeUrlSchema.optional(),
   status: z.literal('active').optional(),
+  // Off-platform contact channels (owner directive 2026-12-20 09:28Z slice):
+  // strict formats because the values are handed to wa.me / m.me deep links.
+  // Nullable-optional per the ARCH-05 pattern: omit = unchanged, null = clear
+  // (and a cleared channel removes the storefront button — the platform never
+  // renders a contact method the seller did not configure).
+  whatsappPhone: z
+    .string()
+    .regex(/^\+[1-9]\d{6,14}$/, 'WhatsApp phone must be E.164: leading +, country code, 7-15 digits total')
+    .nullable()
+    .optional(),
+  messengerUsername: z
+    .string()
+    .regex(/^[A-Za-z0-9.-]{5,50}$/, 'Messenger username must be 5-50 letters, digits, dots or hyphens')
+    .nullable()
+    .optional(),
 });
 
 export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({

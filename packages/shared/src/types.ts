@@ -65,6 +65,10 @@ export interface StoreDTO {
   seoTitle?: string | null;
   seoDescription?: string | null;
   ogImageUrl?: string | null;
+  /** Seller WhatsApp number in E.164; null = channel not configured (no storefront button). */
+  whatsappPhone?: string | null;
+  /** Seller Messenger m.me username; null = channel not configured (no storefront button). */
+  messengerUsername?: string | null;
   createdAt: string;
 }
 

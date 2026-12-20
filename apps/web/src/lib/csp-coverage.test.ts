@@ -53,6 +53,13 @@ const IGNORED_HOSTS = new Set([
   'fonts.gstatic.com',
   'example.com',
   'localhost',
+  // Off-platform contact deep links (owner directive 09:28Z slice): these are
+  // pure <a href> NAVIGATIONS out of the app — the browser leaves the page, so
+  // no fetch-directive (script/style/font/connect/frame) governs them and
+  // widening any of those directives to cover them would only weaken the CSP.
+  // The storefront never fetches, embeds or frames these hosts.
+  'wa.me',
+  'm.me',
 ]);
 
 function parseCspDirectives(raw: string): Map<string, string[]> {

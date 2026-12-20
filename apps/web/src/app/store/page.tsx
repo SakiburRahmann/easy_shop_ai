@@ -17,6 +17,19 @@ import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 
 /**
+ * Seller-configured WhatsApp / Messenger contact float (owner directive
+ * 09:28Z slice). Dynamic + ssr:false exactly like the chat widget: none of
+ * the contact-link code (deep-link builders, brand marks) enters the
+ * storefront's First Load bundle — /store's RFC-004 budget does not move for
+ * a channel most stores have not configured. The component self-gates:
+ * nothing renders when the seller configured no channel.
+ */
+const StoreContactFloat = dynamic(
+  () => import('@/components/storefront/StoreContactFloat').then((m) => m.StoreContactFloat),
+  { ssr: false },
+);
+
+/**
  * Interactive-only chat panel: opened by the floating chat button, so its code
  * (and the motion-runtime it pulls in) loads after hydration instead of
  * blocking the storefront's First Load bundle.
@@ -200,6 +213,8 @@ function StorefrontViewInner() {
 
   const aiMeta = resolveStoreAiMeta(data);
 
+  const chatPillVisible = aiMeta.enabled && !chatOpen;
+
   const handleAddToCart = async (product: ProductDTO) => {
     if (demoMode) {
       setDemoCartCount((c) => c + 1);
@@ -290,6 +305,16 @@ function StorefrontViewInner() {
           <span>Chat with {aiMeta.personaName}</span>
         </button>
       ) : null}
+
+      {/* Off-platform contact channels (owner directive 09:28Z slice): the
+          seller-configured WhatsApp / Messenger deep links float alongside the
+          in-store chat button. The lazy component self-gates — honest absence:
+          nothing renders when the seller configured no channel. */}
+      <StoreContactFloat
+        store={data.store}
+        chatPillVisible={chatPillVisible}
+        chatPillMdOnly={resolvedAst.header.showChat}
+      />
 
       {aiMeta.enabled ? (
         <StoreChatWidget
