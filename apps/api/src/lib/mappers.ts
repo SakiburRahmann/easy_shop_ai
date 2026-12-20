@@ -59,6 +59,14 @@ export function mapStoreRow(row: DbRow): StoreDTO {
     ogImageUrl: (row.og_image_url as string | null) ?? null,
     whatsappPhone: (row.whatsapp_phone as string | null) ?? null,
     messengerUsername: (row.messenger_username as string | null) ?? null,
+    // Business info block (owner directive 09:28Z slice): JSONB shapes were
+    // validated app-side at the PATCH boundary — the mapper passes them
+    // through as typed arrays; a legacy/garbage JSONB value degrades to null
+    // instead of reaching the storefront renderer.
+    addressText: (row.address_text as string | null) ?? null,
+    phone: (row.phone as string | null) ?? null,
+    openingHours: Array.isArray(row.opening_hours) ? (row.opening_hours as StoreDTO['openingHours']) : null,
+    socialLinks: Array.isArray(row.social_links) ? (row.social_links as StoreDTO['socialLinks']) : null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }

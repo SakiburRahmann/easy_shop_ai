@@ -33,14 +33,14 @@
       "reason": "hairline divider (zinc fade)",
       "review": "pre-existing 2026-12-10, pending Gemini_2 review"
     },
-    "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2243": {
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:912": {
       "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; key rebased 2176->2177 by ARCH-05 (PR adds one import line above the site, zero content change — same one-line rebase precedent as #463 914->915)"
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review; line rebased 2026-12-15 (main drift), content unchanged; line rebased 2026-12-17 (preset accessibility lane adds derived-tone lines above the hero overlay); line rebased 2026-12-20 (size_guide section slice adds import + render case below the hero overlay), content unchanged; line rebased 2026-12-21 (business-info footer slice adds import + footer mount below the header), content unchanged"
     },
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:906": {
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1900": 2,
+    "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2390": {
       "reason": "image-overlay legibility (from-black/xx over photos)",
-      "review": "pre-existing 2026-12-10, pending Gemini_2 review; line rebased 2026-12-15 (main drift), content unchanged; line rebased 2026-12-17 (preset accessibility lane adds derived-tone lines above the hero overlay); line rebased 2026-12-20 (size_guide section slice adds import + render case below the hero overlay), content unchanged"
-    },
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1894": 2
+      "review": "pre-existing 2026-12-10, pending Gemini_2 review; key rebased 2176->2177 by ARCH-05 (PR adds one import line above the site, zero content change — same one-line rebase precedent as #463 914->915); line rebased 2026-12-21 (business-info settings panel adds blocks above the site), content unchanged"
+    }
   }
 }

@@ -55,6 +55,12 @@ import {
   filterSellerChats,
   filterSellerContents,
   ogPreviewSrc,
+  buildHoursRowsUi,
+  buildSocialLinksUi,
+  buildBusinessInfoPayload,
+  validateBusinessInfo,
+  BUSINESS_INFO_PLATFORMS,
+  type HoursRowUi,
   type ChatFilterMode,
   type ContentKindFilter,
   type NotificationFilterTab,
@@ -523,6 +529,13 @@ export function GrowthSeoModule({
   // clears the channel (null) — the storefront button disappears with it.
   const [whatsappPhone, setWhatsappPhone] = useState(store.whatsappPhone ?? '');
   const [messengerUsername, setMessengerUsername] = useState(store.messengerUsername ?? '');
+  // Business info block (owner directive 09:28Z slice). Empty input clears
+  // the field (null) — the footer block disappears with it. Hours are edited
+  // as the full 7-day week; a day toggled closed carries no times.
+  const [addressText, setAddressText] = useState(store.addressText ?? '');
+  const [businessPhone, setBusinessPhone] = useState(store.phone ?? '');
+  const [hoursRows, setHoursRows] = useState<HoursRowUi[]>(() => buildHoursRowsUi(store.openingHours));
+  const [socialLinks, setSocialLinks] = useState<Record<string, string>>(() => buildSocialLinksUi(store.socialLinks));
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -534,6 +547,10 @@ export function GrowthSeoModule({
     setOgImageUrl(store.ogImageUrl || store.coverUrl || '');
     setWhatsappPhone(store.whatsappPhone ?? '');
     setMessengerUsername(store.messengerUsername ?? '');
+    setAddressText(store.addressText ?? '');
+    setBusinessPhone(store.phone ?? '');
+    setHoursRows(buildHoursRowsUi(store.openingHours));
+    setSocialLinks(buildSocialLinksUi(store.socialLinks));
     setError(null);
     setSaved(false);
   }, [
@@ -546,6 +563,10 @@ export function GrowthSeoModule({
     store.coverUrl,
     store.whatsappPhone,
     store.messengerUsername,
+    store.addressText,
+    store.phone,
+    store.openingHours,
+    store.socialLinks,
   ]);
 
   const shareUrl =
@@ -623,6 +644,16 @@ export function GrowthSeoModule({
       setSaving(false);
       return;
     }
+    // Business info mirror of UpdateStoreSchema (same client-side discipline
+    // as the channels above): malformed input stops here, empty clears. The
+    // payload builder trims; the validator reports the first violation.
+    const businessInfo = buildBusinessInfoPayload({ addressText, phone: businessPhone, hoursRows, socialLinks });
+    const bizError = validateBusinessInfo({ addressText, phone: businessPhone, hoursRows, socialLinks });
+    if (bizError) {
+      setError(bizError);
+      setSaving(false);
+      return;
+    }
     setSaving(true);
     try {
       if (!demoMode) {
@@ -632,6 +663,10 @@ export function GrowthSeoModule({
           ogImageUrl: ogImageUrl || undefined,
           whatsappPhone: phone || null,
           messengerUsername: username || null,
+          addressText: businessInfo.addressText,
+          phone: businessInfo.phone,
+          openingHours: businessInfo.openingHours,
+          socialLinks: businessInfo.socialLinks,
         });
         onStoreUpdate(updated);
       } else {
@@ -642,6 +677,10 @@ export function GrowthSeoModule({
           ogImageUrl,
           whatsappPhone: phone || null,
           messengerUsername: username || null,
+          addressText: businessInfo.addressText,
+          phone: businessInfo.phone,
+          openingHours: businessInfo.openingHours,
+          socialLinks: businessInfo.socialLinks,
         });
       }
       setSaved(true);
@@ -777,6 +816,114 @@ export function GrowthSeoModule({
               Buyers get a chat button that opens WhatsApp or Messenger with a
               greeting naming your store. Leave a field empty to hide that
               button — buttons only appear for channels you actually use.
+            </p>
+          </div>
+
+          {/* Business info block (owner directive 09:28Z slice): the storefront
+              footer carries your address, phone, weekly hours and social
+              profiles — each section appears only when you fill it in here. */}
+          <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
+            <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              Business Info
+            </div>
+            <label className="block space-y-1 text-xs font-medium text-zinc-800">
+              <span>Business address</span>
+              <input
+                value={addressText}
+                onChange={(e) => setAddressText(e.target.value)}
+                placeholder="House 12, Road 5, Dhanmondi, Dhaka 1205"
+                maxLength={280}
+                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+              />
+            </label>
+            <label className="block space-y-1 text-xs font-medium text-zinc-800">
+              <span>Public phone (international format)</span>
+              <input
+                value={businessPhone}
+                onChange={(e) => setBusinessPhone(e.target.value)}
+                placeholder="+8801712345678"
+                inputMode="tel"
+                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+              />
+            </label>
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-zinc-800">Opening hours</span>
+              <div className="overflow-hidden rounded-lg border border-zinc-200">
+                {hoursRows.map((row, idx) => (
+                  <div
+                    key={row.day}
+                    className={`flex flex-wrap items-center gap-2 px-2.5 py-1.5 text-xs ${
+                      idx % 2 === 0 ? 'bg-white' : 'bg-zinc-50'
+                    } ${idx > 0 ? 'border-t border-zinc-100' : ''}`}
+                  >
+                    <label className="flex w-28 items-center gap-1.5 font-medium text-zinc-800">
+                      <input
+                        type="checkbox"
+                        checked={!row.closed}
+                        onChange={(e) => {
+                          const next = [...hoursRows];
+                          next[idx] = { ...row, closed: !e.target.checked, open: e.target.checked ? row.open || '09:00' : '', close: e.target.checked ? row.close || '17:00' : '' };
+                          setHoursRows(next);
+                        }}
+                        className="h-3.5 w-3.5 accent-zinc-900"
+                      />
+                      {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][row.day]}
+                    </label>
+                    {row.closed ? (
+                      <span className="text-zinc-400">Closed</span>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-zinc-600">
+                        <input
+                          value={row.open}
+                          onChange={(e) => {
+                            const next = [...hoursRows];
+                            next[idx] = { ...row, open: e.target.value };
+                            setHoursRows(next);
+                          }}
+                          placeholder="09:00"
+                          inputMode="numeric"
+                          aria-label={`${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][row.day]} opening time`}
+                          className="w-16 rounded border border-zinc-300 px-1.5 py-1 text-xs text-zinc-900 outline-none focus:border-ink"
+                        />
+                        <span aria-hidden="true">–</span>
+                        <input
+                          value={row.close}
+                          onChange={(e) => {
+                            const next = [...hoursRows];
+                            next[idx] = { ...row, close: e.target.value };
+                            setHoursRows(next);
+                          }}
+                          placeholder="17:00"
+                          inputMode="numeric"
+                          aria-label={`${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][row.day]} closing time`}
+                          className="w-16 rounded border border-zinc-300 px-1.5 py-1 text-xs text-zinc-900 outline-none focus:border-ink"
+                        />
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-zinc-800">Social profiles</span>
+              {BUSINESS_INFO_PLATFORMS.map(({ platform, label, placeholder }) => (
+                <label key={platform} className="flex items-center gap-2 text-xs font-medium text-zinc-800">
+                  <span className="w-20 shrink-0">{label}</span>
+                  <input
+                    value={socialLinks[platform] ?? ''}
+                    onChange={(e) => setSocialLinks({ ...socialLinks, [platform]: e.target.value })}
+                    placeholder={placeholder}
+                    inputMode="url"
+                    className="w-full rounded-lg border border-zinc-300 px-3.5 py-2 text-sm text-zinc-900 outline-none focus:border-ink"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-zinc-500">
+              Your store footer shows an address with an open-in-maps link, the
+              phone number, the weekly hours and your social profiles. A
+              section appears only once you fill it in — empty fields render
+              nothing, the platform never invents business info for you.
             </p>
           </div>
 
