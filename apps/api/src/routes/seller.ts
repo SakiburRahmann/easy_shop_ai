@@ -23,7 +23,7 @@ import {
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { restockPhysicalItems } from '../lib/order-restock.js';
-import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
+import { isAllowedMediaMimeType, isValidUuid, verifyMediaMagicBytes } from '../lib/security.js';
 import {
   aggregateStoreCustomers,
   isReturnTransitionAllowed,
@@ -1614,6 +1614,17 @@ sellerRoutes.post('/seller/stores/:storeId/media', requireAuth, async (c) => {
   const bytes = new Uint8Array(binStr.length);
   for (let i = 0; i < binStr.length; i++) {
     bytes[i] = binStr.charCodeAt(i);
+  }
+
+  // SEC-16: the MIME allowlist only validates the declared type — verify the
+  // payload actually carries that file's magic-byte signature before it can
+  // be stored and served from a public bucket URL.
+  if (!verifyMediaMagicBytes(body.mimeType, bytes)) {
+    throw new ApiError(
+      400,
+      'MEDIA_SIGNATURE_MISMATCH',
+      'Media payload does not match its declared MIME type.'
+    );
   }
 
   const safeName = body.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
