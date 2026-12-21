@@ -27,18 +27,18 @@ All validation, taxonomy, pricing rules, AI tool schemas, and storefront AST sch
 
 ---
 
-## 3. Database Schema & Multi-Tenant RLS (`supabase/migrations/0001_initial_schema.sql`)
+## 3. Database Schema & Multi-Tenant RLS (`supabase/migrations/`)
 
-28 tables with strict foreign keys, search/filter indexes, and RLS policies:
+**32 tables live** — 28 created by `0001_initial_schema.sql`, 4 added by later migrations (`order_status_events` @ 2005, `product_review_votes` @ 2006, `admin_action_log` @ 2016, `store_posts` @ 2026). No migration drops a table. Strict foreign keys, search/filter indexes, and RLS policies throughout:
 - **Identity**: `profiles` (synced via `on_auth_user_created`, `sakiburrahmannnn@gmail.com` assigned `super_admin`).
 - **Stores & Websites**: `stores`, `store_websites` (`draft_ast`, `published_ast`, `published_at`).
 - **Catalog**: `collections`, `collection_products`, `products` (`physical` | `digital` | `service`, `wholesale_tiers`, `service_slots`, `search_vector`), `product_variants`.
-- **Commerce**: `shipping_profiles`, `discounts`, `carts` (supports `user_id` or `guest_token`), `cart_items`, `orders` (idempotent via `(idempotency_key, store_id)`), `order_items`, `order_returns`, `quote_requests`.
-- **Engagement**: `product_reviews`, `store_reviews`, `product_qna`, `wishlists`, `store_follows`.
-- **AI, Chat & Operations**: `store_ai_configs`, `chat_conversations` (`mode: ai | human | escalated`), `chat_messages`, `lead_submissions`, `store_contents`, `notifications`, `store_analytics_events`, `device_tokens`.
+- **Commerce**: `shipping_profiles`, `discounts`, `carts` (supports `user_id` or `guest_token`), `cart_items`, `orders` (idempotent via `(idempotency_key, store_id)`), `order_items`, `order_returns`, `quote_requests`, `order_status_events` (@ 2005, per-order status timeline).
+- **Engagement**: `product_reviews`, `product_review_votes` (@ 2006, helpfulness), `store_reviews`, `product_qna`, `wishlists`, `store_follows`, `store_posts` (@ 2026, seller blog/news).
+- **AI, Chat & Operations**: `store_ai_configs`, `chat_conversations` (`mode: ai | human | escalated`), `chat_messages`, `lead_submissions`, `store_contents`, `notifications`, `store_analytics_events`, `device_tokens`, `admin_action_log` (@ 2016, append-only audit sink).
 
-**Migration timeline** (applied in order on top of `0001_initial_schema.sql`):
-`0002`–`0005` stock-restore & privacy grants → `2002` superseded RPCs → `2003` semantic-search filters (pgvector) → `2004` guest store chat + query-path indexes → `2005` order status events (timeline) → `2006` review helpfulness votes → `2007` exact `/admin/overview` aggregates → `2008` lock admin GMV function to `public` execute.
+**Migration timeline** (applied in order on top of `0001_initial_schema.sql`; filenames are the source of truth):
+`0002`–`0005` stock-restore RPC + pgvector + RLS hardening + privacy grants → `2001` atomic order-writes RPC → `2002` superseded RPCs → `2003` semantic-search filters (pgvector) → `2004` guest store chat + query-path indexes (two files share the prefix — tracked as ARCH-06) → `2005` order status events (timeline) → `2006` review helpfulness votes → `2007` exact `/admin/overview` aggregates → `2008` lock admin GMV function to `public` execute → `2009` chat autostop removal → `2010`+`2010b` verified-purchase review stamps + insert reconcile guard → `2011` create-order atomicity/RLS lock + suggest trgm fallback → `2012` migration-history RLS lock + full RLS coverage sweep → `2013` restore-drill schema drop → `2014` shipping-profiles RLS scoping → `2015` admin overview daily rollups → `2016` admin action audit sink → `2017` quote `converted` status → `2018` product size guide → `2019` variants RLS scoped to parent product visibility → `2020` semantic search scoped to parent store visibility → `2021` trigger `search_path` hardening → `2022` store contact channels → `2023` store business info (address/phone/hours/social) → `2024` store map coordinates → `2025` contact-click analytics event type → `2026` store blog posts (`store_posts`).
 
 ---
 
