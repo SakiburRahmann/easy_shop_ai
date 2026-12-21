@@ -45,3 +45,19 @@ test('buildRobotsTxt Disallows ONLY auth entry pages; private surfaces serve noi
     assert.ok(!txt.includes('Disallow: ' + allowed), 'must not disallow ' + allowed);
   }
 });
+
+test('buildSitemapXml emits blog post URLs under their store (migration 2026)', () => {
+  const xml = buildSitemapXml({
+    siteOrigin: 'https://easyshopai.pages.dev',
+    stores: [{ slug: 'atelier-kuro', updatedAt: '2026-12-01T00:00:00Z' }],
+    products: [],
+    posts: [
+      { storeSlug: 'atelier-kuro', postSlug: 'studio-notes', updatedAt: '2026-12-10T09:00:00Z' },
+      { storeSlug: null, postSlug: 'orphan' },
+    ],
+  });
+  assert.ok(xml.includes('<loc>https://easyshopai.pages.dev/store/atelier-kuro/blog/studio-notes</loc>'));
+  assert.ok(xml.includes('<lastmod>2026-12-10T09:00:00.000Z</lastmod>'));
+  assert.ok(xml.includes('<changefreq>monthly</changefreq>'));
+  assert.ok(!xml.includes('orphan'), 'rows without a store slug contribute nothing');
+});

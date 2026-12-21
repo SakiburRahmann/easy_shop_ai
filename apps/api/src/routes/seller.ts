@@ -7,18 +7,22 @@ import {
   CreateDiscountSchema,
   CreateProductSchema,
   CreateStoreContentSchema,
+  CreateStorePostSchema,
   CreateStoreSchema,
   ImportProductsSchema,
   RespondQuoteRequestSchema,
   ResolveReturnRequestSchema,
   UpdateOrderStatusSchema,
   UpdateProductSchema,
+  UpdateStorePostSchema,
   UpdateStoreSchema,
   UpsertShippingProfileSchema,
   UpdateDiscountSchema,
   createDefaultAst,
   isValidCategoryPair,
+  sanitizeText,
   SELLER_LEAD_STATUSES,
+  slugifyStorePostTitle,
   statusAfterReturnRejection,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
@@ -1052,6 +1056,168 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
     });
   }
   return jsonOk(c, quote);
+});
+
+sellerRoutes.get('/seller/stores/:storeId/posts', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  // Canonical seller pagination trio (PRD §5.3-3), the #448 pattern: capped
+  // default page + strict keyset cursor + limit+1 probe meta. The dashboard
+  // lists drafts and published posts together, newest-first by creation.
+  const { limit, cursor } = parseSellerListQuery(c, 50);
+  let query = admin
+    .from('store_posts')
+    .select('*')
+    .eq('store_id', storeId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit + 1);
+  if (cursor) {
+    query = query.or(sellerKeysetFilter(cursor));
+  }
+  const { data, error } = await query;
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  const { items, meta } = buildSellerListMeta(data ?? [], limit);
+  return jsonOk(c, items, 200, meta);
+});
+
+sellerRoutes.post('/seller/stores/:storeId/posts', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, CreateStorePostSchema);
+  const admin = createAdminClient(c.env);
+
+  // sanitizeText is the ARCH-02 boundary: posts render as plain-text
+  // paragraphs, so tags stripped here mean the storefront XSS surface is the
+  // empty set. A title sanitized to whitespace is a 400, not a silent row.
+  const title = sanitizeText(body.title, 120);
+  if (!title) throw new ApiError(400, 'VALIDATION_ERROR', 'Post title is required');
+  const excerpt = sanitizeText(body.excerpt ?? '', 300);
+  const postBody = sanitizeText(body.body, 20000);
+  if (!postBody) throw new ApiError(400, 'VALIDATION_ERROR', 'Post body is required');
+  const slug = body.slug ?? slugifyStorePostTitle(title);
+
+  const { data: existing } = await admin
+    .from('store_posts')
+    .select('id')
+    .eq('store_id', storeId)
+    .eq('slug', slug)
+    .maybeSingle();
+  if (existing) {
+    throw new ApiError(409, 'POST_SLUG_TAKEN', `Post slug "${slug}" is already used in this store`);
+  }
+
+  const { data, error } = await admin
+    .from('store_posts')
+    .insert({
+      store_id: storeId,
+      slug,
+      title,
+      excerpt,
+      body: postBody,
+      cover_url: body.coverUrl ?? null,
+      // published_at is set on the FIRST publish only (migration 2026):
+      // unpublish/republish never bumps the public feed date.
+      status: body.status,
+      published_at: body.status === 'published' ? new Date().toISOString() : null,
+    })
+    .select('*')
+    .single();
+  if (error) {
+    // 23505 = unique_violation: the maybeSingle check above is not atomic;
+    // the index is the true guard, same shape as the store-slug 409.
+    if ((error as { code?: string }).code === '23505') {
+      throw new ApiError(409, 'POST_SLUG_TAKEN', `Post slug "${slug}" is already used in this store`);
+    }
+    throw new ApiError(400, 'DB_ERROR', error.message);
+  }
+  return jsonOk(c, data, 201);
+});
+
+sellerRoutes.patch('/seller/stores/:storeId/posts/:postId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const postId = assertUuidParam(c.req.param('postId'), 'post');
+  await assertStoreOwner(c, storeId);
+  const body = await parseJsonBody(c, UpdateStorePostSchema);
+  const admin = createAdminClient(c.env);
+
+  const { data: current, error: readError } = await admin
+    .from('store_posts')
+    .select('id, slug, status, published_at')
+    .eq('id', postId)
+    .eq('store_id', storeId)
+    .maybeSingle();
+  if (readError) throw new ApiError(500, 'DB_ERROR', readError.message);
+  if (!current) throw new ApiError(404, 'POST_NOT_FOUND', 'Post not found');
+
+  const updates: Record<string, unknown> = {};
+  if (body.title !== undefined) {
+    const title = sanitizeText(body.title, 120);
+    if (!title) throw new ApiError(400, 'VALIDATION_ERROR', 'Post title is required');
+    updates.title = title;
+  }
+  if (body.slug !== undefined && body.slug !== current.slug) {
+    const { data: slugTaken } = await admin
+      .from('store_posts')
+      .select('id')
+      .eq('store_id', storeId)
+      .eq('slug', body.slug)
+      .neq('id', postId)
+      .maybeSingle();
+    if (slugTaken) {
+      throw new ApiError(409, 'POST_SLUG_TAKEN', `Post slug "${body.slug}" is already used in this store`);
+    }
+    updates.slug = body.slug;
+  }
+  if (body.excerpt !== undefined) updates.excerpt = sanitizeText(body.excerpt ?? '', 300);
+  if (body.body !== undefined) {
+    const postBody = sanitizeText(body.body, 20000);
+    if (!postBody) throw new ApiError(400, 'VALIDATION_ERROR', 'Post body is required');
+    updates.body = postBody;
+  }
+  if (body.coverUrl !== undefined) updates.cover_url = body.coverUrl;
+  if (body.status !== undefined) {
+    updates.status = body.status;
+    // First-publish stamp (migration 2026): published_at is set once and
+    // kept across unpublish/republish so datePublished never jumps.
+    if (body.status === 'published' && !current.published_at) {
+      updates.published_at = new Date().toISOString();
+    }
+  }
+
+  const { data, error } = await admin
+    .from('store_posts')
+    .update(updates)
+    .eq('id', postId)
+    .eq('store_id', storeId)
+    .select('*')
+    .maybeSingle();
+  if (error) {
+    if ((error as { code?: string }).code === '23505') {
+      throw new ApiError(409, 'POST_SLUG_TAKEN', 'Post slug is already used in this store');
+    }
+    throw new ApiError(400, 'DB_ERROR', error.message);
+  }
+  if (!data) throw new ApiError(404, 'POST_NOT_FOUND', 'Post not found');
+  return jsonOk(c, data);
+});
+
+sellerRoutes.delete('/seller/stores/:storeId/posts/:postId', requireAuth, async (c) => {
+  const storeId = c.req.param('storeId');
+  const postId = assertUuidParam(c.req.param('postId'), 'post');
+  await assertStoreOwner(c, storeId);
+  const admin = createAdminClient(c.env);
+  const { data: deleted, error } = await admin
+    .from('store_posts')
+    .delete()
+    .eq('id', postId)
+    .eq('store_id', storeId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  if (!deleted) throw new ApiError(404, 'POST_NOT_FOUND', 'Post not found');
+  return jsonOk(c, { deleted: true });
 });
 
 sellerRoutes.get('/seller/stores/:storeId/abandoned-carts', requireAuth, async (c) => {
