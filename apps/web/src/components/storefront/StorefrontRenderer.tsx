@@ -754,7 +754,7 @@ export function StorefrontRenderer({
           {/* Business info block (owner directive 09:28Z slice): renders only
               from fields the seller actually configured — the whole block
               returns null otherwise, so nothing fabricated can appear. */}
-          <StoreBusinessInfo store={store} paletteText={palette.text} />
+          <StoreBusinessInfo store={store} storeId={store.id} paletteText={palette.text} />
 
           <div
             className="mt-10 flex flex-col gap-3 border-t pt-6 text-xs opacity-65 sm:flex-row sm:items-center sm:justify-between"
