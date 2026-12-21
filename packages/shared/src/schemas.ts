@@ -694,8 +694,15 @@ export function slugifyStorePostTitle(title: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    // Two SINGLE-ANCHORED trims instead of one /^^-+|-+$/ alternation:
+    // the alternation form is a polynomial-ReDoS pattern (CodeQL
+    // js/polynomial-redos, high) — on a run of N hyphens the engine retries
+    // the $-anchored branch at every position, O(N^2). Each anchored trim
+    // here is O(N): '^-' matches once from the left, '-$' once from the
+    // right, no cross-position backtracking.
+    .replace(/^-+/, '')
+    .replace(/-+$/, '')
     .slice(0, 80)
-    .replace(/-+$/g, '');
+    .replace(/-+$/, '');
   return base || 'post';
 }
