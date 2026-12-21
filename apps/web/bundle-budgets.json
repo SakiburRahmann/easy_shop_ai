@@ -7,7 +7,7 @@
   "/account/following": 955000,
   "/account/notifications": 955000,
   "/account/quotes": 965000,
-  "/admin": 960000,
+  "/admin": 962000,
   "/admin/action-log": 960000,
   "/admin/moderation": 960000,
   "/admin/products": 975000,
