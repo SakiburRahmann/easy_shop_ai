@@ -133,15 +133,61 @@ export function resolveStorefrontNavAction(
     return { type: 'page', slug: href };
   }
 
+  // The system blog page class (migration 2026): the bare word 'blog' — the
+  // href the seller types for a Blog link and the href of the auto-injected
+  // nav item — navigates the storefront's blog feed. An AST page literally
+  // named 'blog' was already matched above and keeps winning (seller-defined
+  // page > system page).
+  if (href === 'blog') {
+    return { type: 'page', slug: 'blog' };
+  }
+
   return { type: 'scroll', sectionId: href };
 }
 
-export function buildStorefrontMobileNavItems(ast: PageBuilderAST): StorefrontNavItem[] {
+export const STORE_BLOG_PAGE_SLUG = 'blog';
+
+/** Clean blog URLs (09:28Z directive: "clean URLs, sitemap, share previews").
+ * Listing = /store/<slug>/blog; a post = /store/<slug>/blog/<post>. */
+export function buildStoreBlogHref(storeSlug: string, postSlug?: string | null): string {
+  const base = `/store/${encodeURIComponent(storeSlug)}/${STORE_BLOG_PAGE_SLUG}`;
+  return postSlug ? `${base}/${encodeURIComponent(postSlug)}` : base;
+}
+
+/**
+ * System Blog nav injection (migration 2026 honesty rule): a store with at
+ * least one published post gets ONE "Blog" entry appended to its header nav
+ * (desktop + mobile share this composer) — the WordPress/Shopify pattern of
+ * surfacing an existing content section — but ONLY when real content exists
+ * and no seller-configured nav item already resolves to the blog page. The
+ * label "Blog" is the standard name across every major platform (WordPress,
+ * Shopify, Wix, Squarespace); href 'blog' is the reserved system word.
+ */
+export function withStoreBlogNavItem(
+  navItems: Array<{ id: string; label: string; href: string }>,
+  pages: PageBuilderAST['pages'],
+  hasBlog: boolean
+): Array<{ id: string; label: string; href: string }> {
+  if (!hasBlog) return navItems;
+  const alreadyLinked = navItems.some((item) => {
+    const action = resolveStorefrontNavAction(item.href, pages);
+    return action.type === 'page' && action.slug === STORE_BLOG_PAGE_SLUG;
+  });
+  if (alreadyLinked) return navItems;
+  return [...navItems, { id: 'nav-blog', label: 'Blog', href: STORE_BLOG_PAGE_SLUG }];
+}
+
+export function buildStorefrontMobileNavItems(
+  ast: PageBuilderAST,
+  navItemsOverride?: Array<{ id: string; label: string; href: string }>
+): StorefrontNavItem[] {
   const items: StorefrontNavItem[] = [];
   const seenHrefs = new Set<string>();
   const seenPageSlugs = new Set<string>();
 
-  for (const item of ast.header.navItems) {
+  // navItemsOverride carries the blog-injected nav (withStoreBlogNavItem) so
+  // desktop and mobile headers always show the SAME entries.
+  for (const item of navItemsOverride ?? ast.header.navItems) {
     const action = resolveStorefrontNavAction(item.href, ast.pages);
     const normHref = item.href.trim();
     if (!normHref || seenHrefs.has(normHref)) continue;

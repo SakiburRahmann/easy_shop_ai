@@ -74,14 +74,34 @@ test('fetchSitemapCollections returns products+stores on success', async () => {
     calls += 1;
     const url = String((input as { url?: string }).url ?? input);
     const data =
-      url.includes('/products')
-        ? [{ slug: 'anc-headphones', createdAt: '2026-12-01T10:00:00Z' }]
-        : [{ slug: 'atelier-kuro' }];
+      url.includes('/stores/posts/sitemap')
+        ? [{ storeSlug: 'atelier-kuro', postSlug: 'studio-notes', updatedAt: '2026-12-10T09:00:00Z' }]
+        : url.includes('/products')
+          ? [{ slug: 'anc-headphones', createdAt: '2026-12-01T10:00:00Z' }]
+          : [{ slug: 'atelier-kuro' }];
     return new Response(JSON.stringify({ ok: true, data }), { status: 200 });
   }) as unknown as typeof fetch;
 
   const result = await fetchSitemapCollections(okFetch, 'https://api.example.com');
-  assert.equal(calls, 2);
+  assert.equal(calls, 3, 'stores + first product page + blog posts');
   assert.equal(result?.products[0]?.slug, 'anc-headphones');
   assert.equal(result?.stores[0]?.slug, 'atelier-kuro');
+  assert.deepEqual(result?.posts, [
+    { storeSlug: 'atelier-kuro', postSlug: 'studio-notes', updatedAt: '2026-12-10T09:00:00Z' },
+  ]);
+});
+
+test('fetchSitemapCollections degrades blog-post enrichment independently (fail-soft per endpoint)', async () => {
+  const postsFailing = (async (input: unknown) => {
+    const url = String((input as { url?: string }).url ?? input);
+    if (url.includes('/stores/posts/sitemap')) {
+      return new Response('offline', { status: 503 });
+    }
+    const data = url.includes('/products') ? [] : [{ slug: 'atelier-kuro' }];
+    return new Response(JSON.stringify({ ok: true, data }), { status: 200 });
+  }) as unknown as typeof fetch;
+
+  const result = await fetchSitemapCollections(postsFailing, 'https://api.example.com');
+  assert.ok(result, 'products/stores enrichment must survive a posts endpoint failure');
+  assert.deepEqual(result?.posts, [], 'a posts hiccup degrades to a post-free sitemap');
 });

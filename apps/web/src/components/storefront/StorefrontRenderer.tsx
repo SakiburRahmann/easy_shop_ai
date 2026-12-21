@@ -58,6 +58,7 @@ import {
   getCardHoverClass,
   resolveStorefrontNavAction,
   sanitizeStorefrontImageUrl,
+  withStoreBlogNavItem,
 } from '@/lib/storefront-helpers';
 import { accentLabelNeedsDarkInk, pickHeadingTone } from '@/lib/color-contrast';
 import { gridChildVariants, gridParentVariants, gridViewport } from '@/lib/storefront-motion';
@@ -71,6 +72,10 @@ export interface StorefrontRendererProps {
   contents?: StoreContentDTO[];
   activePageSlug: string;
   onChangePage: (slug: string) => void;
+  /** Blog page class (migration 2026): when set, the blog view REPLACES the
+   * AST sections for this render — the route owns the blog data + SEO, the
+   * renderer keeps providing header/footer chrome around it. */
+  blogSlot?: React.ReactNode;
   onOpenChat?: () => void;
   onAddToCart?: (product: ProductDTO) => Promise<void> | void;
   cartCount?: number;
@@ -200,6 +205,7 @@ export function StorefrontRenderer({
   contents = [],
   activePageSlug,
   onChangePage,
+  blogSlot,
   onOpenChat,
   onAddToCart,
   cartCount = 0,
@@ -233,6 +239,14 @@ export function StorefrontRenderer({
 
   const page = useMemo(() => getPageBySlug(ast, activePageSlug), [ast, activePageSlug]);
   const radius = RADIUS_CLASS[ast.theme.radius] ?? 'rounded-xl';
+
+  // Blog nav (migration 2026): ONE system "Blog" entry when the store has
+  // published posts and no seller nav item already leads there. Purely
+  // content-driven — a store without posts shows exactly the seller's nav.
+  const effectiveNavItems = useMemo(
+    () => withStoreBlogNavItem(ast.header.navItems, ast.pages, store.hasBlog ?? false),
+    [ast, store.hasBlog]
+  );
 
   useEffect(() => {
     const fonts = Array.from(
@@ -273,7 +287,10 @@ export function StorefrontRenderer({
     return list;
   }, [products, collections, selectedCollectionId, searchQuery]);
 
-  const mobileNavItems = useMemo(() => buildStorefrontMobileNavItems(ast), [ast]);
+  const mobileNavItems = useMemo(
+    () => buildStorefrontMobileNavItems(ast, effectiveNavItems),
+    [ast, effectiveNavItems]
+  );
 
   const handleNavClick = (href: string) => {
     const action = resolveStorefrontNavAction(href, ast.pages);
@@ -390,7 +407,7 @@ export function StorefrontRenderer({
           </div>
 
           <nav className={isMobilePreview ? 'hidden' : 'hidden md:flex items-center gap-6'} aria-label="Storefront navigation">
-            {ast.header.navItems.map((item) => {
+            {effectiveNavItems.map((item) => {
               const action = resolveStorefrontNavAction(item.href, ast.pages);
               const isActive = action.type === 'page' && action.slug === activePageSlug;
               return (
@@ -504,7 +521,8 @@ export function StorefrontRenderer({
 
       {/* Page Sections */}
       <main>
-        {page.sections.map((section, idx) => {
+        {blogSlot ??
+          page.sections.map((section, idx) => {
           if (!section.visible && !interactiveEditorMode) return null;
           const isSelected = interactiveEditorMode && selectedSectionId === section.id;
 
@@ -662,9 +680,10 @@ export function StorefrontRenderer({
               ) : null}
             </div>
           );
-        })}
+          })
+        }
 
-        {interactiveEditorMode && onRequestAddSection ? (
+        {interactiveEditorMode && !blogSlot && onRequestAddSection ? (
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <button
               type="button"

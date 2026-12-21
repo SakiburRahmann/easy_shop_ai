@@ -4,6 +4,7 @@ import {
   buildProductSeoMetadata,
   buildRouteSeoMetadata,
   buildStoresDirectoryJsonLd,
+  buildStorePostSeoMetadata,
   buildStoreSeoMetadata,
   canonicalizeSearchQueryParams,
   DEFAULT_OG_IMAGE_PRODUCT,
@@ -48,15 +49,34 @@ test('parseStorePath resolves both /store/:slug and optional /store/:slug/:pageS
   assert.deepEqual(parseStorePath('/store/atelier-kuro'), {
     slug: 'atelier-kuro',
     pageSlug: 'home',
+    postSlug: null,
   });
   assert.deepEqual(parseStorePath('/store/atelier-kuro/about'), {
     slug: 'atelier-kuro',
     pageSlug: 'about',
+    postSlug: null,
   });
   assert.deepEqual(parseStorePath('/store', 'sonic-labs', 'faq'), {
     slug: 'sonic-labs',
     pageSlug: 'faq',
+    postSlug: null,
   });
+});
+
+test('parseStorePath resolves the clean blog post URL /store/:slug/blog/:postSlug (migration 2026)', () => {
+  assert.deepEqual(parseStorePath('/store/atelier-kuro/blog/studio-notes-fall-release'), {
+    slug: 'atelier-kuro',
+    pageSlug: 'blog',
+    postSlug: 'studio-notes-fall-release',
+  });
+  // The blog LISTING keeps postSlug null so the feed renders.
+  assert.deepEqual(parseStorePath('/store/atelier-kuro/blog'), {
+    slug: 'atelier-kuro',
+    pageSlug: 'blog',
+    postSlug: null,
+  });
+  // Encoded slugs decode (a post slug with an escaped hyphen-word segment).
+  assert.equal(parseStorePath('/store/atelier-kuro/blog/care%20guide').postSlug, 'care guide');
 });
 
 test('resolvePagesApiOrigin strips trailing slashes and /api/v1', () => {
@@ -451,4 +471,60 @@ test('canonicalizeSearchQueryParams: encodes unsafe characters in q (XSS/protoco
   const roundTrip = new URLSearchParams(merged);
   assert.equal(roundTrip.get('q'), 'wireless "buds" <x>');
   assert.ok(!merged.includes('<x>') && !merged.includes('"buds"'));
+});
+
+test('buildStorePostSeoMetadata builds article share meta + BlogPosting JSON-LD (migration 2026)', () => {
+  const meta = buildStorePostSeoMetadata({
+    slug: 'atelier-kuro',
+    postSlug: 'studio-notes',
+    siteOrigin: 'https://easyshopai.pages.dev',
+    store: { name: 'Atelier Kuro', tagline: 'Quiet essentials', ogImageUrl: 'https://img.example/store.jpg' },
+    post: {
+      title: 'Studio Notes',
+      excerpt: 'How the release came together',
+      coverUrl: 'https://img.example/cover.jpg',
+      publishedAt: '2026-12-10T09:00:00+00:00',
+      updatedAt: '2026-12-11T09:00:00+00:00',
+    },
+  });
+  assert.equal(meta.title, 'Studio Notes — Atelier Kuro | EasyShop AI');
+  assert.equal(meta.description, 'How the release came together');
+  assert.equal(meta.ogImage, 'https://img.example/cover.jpg', 'post cover wins over store OG image');
+  assert.equal(meta.ogUrl, 'https://easyshopai.pages.dev/store/atelier-kuro/blog/studio-notes');
+  assert.equal(meta.ogType, 'article');
+  const ld = JSON.parse(meta.jsonLd) as Record<string, unknown>;
+  assert.equal(ld['@type'], 'BlogPosting');
+  assert.equal(ld.headline, 'Studio Notes');
+  assert.equal(ld.datePublished, '2026-12-10T09:00:00.000Z');
+  assert.equal(ld.dateModified, '2026-12-11T09:00:00.000Z');
+  const author = ld.author as { '@type': string; name: string };
+  assert.equal(author.name, 'Atelier Kuro');
+});
+
+test('buildStorePostSeoMetadata falls back to store meta and omits invalid dates (never invents)', () => {
+  const meta = buildStorePostSeoMetadata({
+    slug: 'atelier-kuro',
+    postSlug: 'untitled',
+    siteOrigin: 'https://easyshopai.pages.dev',
+    store: { name: 'Atelier Kuro', tagline: 'Quiet essentials' },
+    post: { title: null, excerpt: null, publishedAt: 'not-a-date', updatedAt: null },
+  });
+  assert.equal(meta.description, 'Quiet essentials', 'excerpt falls back to the store tagline');
+  assert.equal(meta.ogImage, DEFAULT_OG_IMAGE_STORE, 'missing covers fall back to the store OG default');
+  const ld = JSON.parse(meta.jsonLd) as Record<string, unknown>;
+  assert.equal(ld.datePublished, undefined, 'an unparseable date is omitted, never fabricated');
+  assert.equal(ld.dateModified, undefined);
+  assert.equal(ld.headline, 'Post by Atelier Kuro');
+});
+
+test('buildStorePostSeoMetadata escapes angle brackets so no </script> can break out', () => {
+  const meta = buildStorePostSeoMetadata({
+    slug: 'atelier-kuro',
+    postSlug: 'xss-attempt',
+    siteOrigin: 'https://easyshopai.pages.dev',
+    store: { name: 'Atelier Kuro' },
+    post: { title: '</script><script>alert(1)</script>', excerpt: 'x' },
+  });
+  assert.ok(!meta.jsonLd.includes('</script>'), 'closing script tags must be escaped in the JSON-LD payload');
+  assert.ok(meta.jsonLd.includes('\\u003c'));
 });

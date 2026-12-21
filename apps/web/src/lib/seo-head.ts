@@ -280,6 +280,17 @@ export interface SeoStorePageInput {
   addressLat?: number | null;
   addressLng?: number | null;
   openingHours?: Array<{ day: number; closed?: boolean; open?: string | null; close?: string | null }> | null;
+  /** Open blog post (migration 2026): when set, the graph gains a BlogPosting
+   * node and the breadcrumbs gain Blog -> Post — the structured-data face of
+   * the blog page class. Invalid dates are omitted, never invented. */
+  post?: {
+    slug: string;
+    title: string;
+    excerpt?: string | null;
+    coverUrl?: string | null;
+    publishedAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
 }
 
 /**
@@ -382,6 +393,10 @@ export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unkno
     { "@type": "ListItem", position: 2, name: "Stores", item: `${origin}/stores` },
     { "@type": "ListItem", position: 3, name: input.name.trim() || slug, item: storeUrl },
   ];
+  // Open blog post (migration 2026): the breadcrumb trail runs one level
+  // deeper (Store -> Blog -> Post) and the graph gains the BlogPosting node
+  // (assembled below, right after the base graph).
+  let blogPosting: Record<string, unknown> | null = null;
   if (pageSlug !== "home") {
     const label = (input.pageTitle || pageSlug).trim();
     breadcrumbs.push({
@@ -390,6 +405,41 @@ export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unkno
       name: label,
       item: pageUrl,
     });
+    const openPost = input.post;
+    if (pageSlug === "blog" && openPost && openPost.slug.trim()) {
+      const postUrl = `${storeUrl}/blog/${encodeURIComponent(openPost.slug.trim())}`;
+      breadcrumbs.push({
+        "@type": "ListItem",
+        position: 5,
+        name: openPost.title.trim() || openPost.slug.trim(),
+        item: postUrl,
+      });
+      const postImage = (openPost.coverUrl || "").trim();
+      const publishedMs = openPost.publishedAt ? Date.parse(openPost.publishedAt) : NaN;
+      const updatedMs = openPost.updatedAt ? Date.parse(openPost.updatedAt) : NaN;
+      const hasValidPublished = !Number.isNaN(publishedMs);
+      const posting: Record<string, unknown> = {
+        "@type": "BlogPosting",
+        "@id": `${postUrl}#blogposting`,
+        headline: openPost.title.trim() || openPost.slug.trim(),
+        url: postUrl,
+        ...(postImage ? { image: [postImage] } : {}),
+        ...(openPost.excerpt && openPost.excerpt.trim()
+          ? { description: openPost.excerpt.trim().slice(0, 500) }
+          : {}),
+        author: { "@type": "Organization", name: input.name.trim() || slug },
+        publisher: { "@type": "Organization", name: input.name.trim() || slug },
+        mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
+        isPartOf: { "@id": `${storeUrl}#store` },
+      };
+      if (hasValidPublished) {
+        posting.datePublished = new Date(publishedMs).toISOString();
+        posting.dateModified = new Date(
+          !Number.isNaN(updatedMs) ? updatedMs : publishedMs
+        ).toISOString();
+      }
+      blogPosting = posting;
+    }
   }
 
   const graph: Array<Record<string, unknown>> = [
@@ -399,6 +449,10 @@ export function buildStoreJsonLd(input: SeoStorePageInput): Record<string, unkno
       itemListElement: breadcrumbs,
     },
   ];
+
+  if (blogPosting) {
+    graph.push(blogPosting);
+  }
 
   const faqs = (input.faqItems ?? []).filter((f) => f.question.trim() && f.answer.trim());
   if (faqs.length > 0) {

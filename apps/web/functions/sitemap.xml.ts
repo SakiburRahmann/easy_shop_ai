@@ -1,6 +1,7 @@
 import { resolvePagesApiOrigin } from '../src/lib/pages-routing';
 import {
   buildSitemapXml,
+  type SitemapPostEntry,
   type SitemapProductEntry,
   type SitemapStoreEntry,
 } from '../src/lib/pages-sitemap';
@@ -41,11 +42,17 @@ export const onRequest = async (context: {
     slug: p.slug ?? null,
     updatedAt: p.createdAt ?? null,
   }));
+  const posts: SitemapPostEntry[] = (collections?.posts ?? []).map((p) => ({
+    storeSlug: p.storeSlug ?? null,
+    postSlug: p.postSlug ?? null,
+    updatedAt: p.updatedAt ?? null,
+  }));
 
   const xml = buildSitemapXml({
     siteOrigin: url.origin,
     stores,
     products,
+    posts,
   });
 
   const headers = new Headers({
