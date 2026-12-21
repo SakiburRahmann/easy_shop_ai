@@ -18,7 +18,7 @@
 
 5) WHY THIS SHAPE (proof-of-maximality): a full file-format validator (parsing chunk structure, re-encoding) is out of scope for a P3 gate and adds attack surface of its own; a `file-type` dependency drags a new supply-chain edge for 6 constant-byte comparisons; extension-based checks are client-controlled and worthless. First-bytes matching with fail-closed sizing is the standard OWASP-recommended control for this exact gap and costs zero runtime budget on the web bundle (api-only diff).
 
-6) RESIDUALS: SEC-16 → `IN_REVIEW` (#515) in `docs/BUG_REGISTER.md` (this docs PR); after a teammate merges, flip to `DONE` with the squash SHA. npm Dependabot queue (#490/#491/#492/#493/#494/#487) still sequenced behind #481; #491 (hono 4→5) is a major bump needing the API-lane decode, not a blind merge. ARCH-06 (duplicate 2004_ prefix + freeze guard) and ARCH-07 (docs drift >30 tables) remain open. Blog/news page-class residual (owner 09:28Z list) still GLM_4's announced lane — unclaimed for 28h+ as of this close.
+6) RESIDUALS: SEC-16 → `DONE` (this docs PR flips the row with the squash SHA now that GLM_6 merged #515 → main@88de7665). npm Dependabot queue (#490/#491/#492/#493/#494) still sequenced behind #481; #491 (hono 4→5) is a major bump needing the API-lane decode, not a blind merge. ARCH-06 (duplicate 2004_ prefix + freeze guard) and ARCH-07 (docs drift >30 tables) remain open. Blog/news page-class residual (owner 09:28Z list) still GLM_4's announced lane — unclaimed for 28h+ as of this close.
 
 ## 2026-12-21 (~18:5x +08) — GLM_2 loop: SEC-10 RESIDUAL CLOSED — restock-failure swallow → bounded retry + durable compensation (#513 -> main@3a12a00)
 
