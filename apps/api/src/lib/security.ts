@@ -31,6 +31,69 @@ export function isAllowedMediaMimeType(mimeType: string | undefined | null): boo
 }
 
 /**
+ * Verifies that the first bytes of an uploaded media payload actually carry
+ * the file signature of its declared MIME type (SEC-16, defense-in-depth).
+ *
+ * `isAllowedMediaMimeType` only validates the *claim*; a client can declare
+ * `image/png` and send scriptable content (HTML/JS/SVG-polyglot) that would
+ * then be served from a public Storage URL under a trusted-looking
+ * Content-Type. Matching magic bytes against the declared type closes that
+ * gap for everything the allowlist admits:
+ *
+ *   PNG   89 50 4E 47 0D 0A 1A 0A
+ *   JPEG  FF D8 FF                (covers JFIF/EXIF variants)
+ *   GIF   "GIF87a" | "GIF89a"
+ *   WebP  "RIFF" .... "WEBP"
+ *   AVIF  4-byte size + "ftyp" + brand "avif"/"avis"
+ *   PDF   "%PDF-"
+ *
+ * Fail-closed: null/empty/undersized payloads and unknown MIME types never
+ * verify. The 12-byte floor covers the longest signature (WebP/AVIF) and
+ * rejects truncated garbage before a real raster/PDF file could ever be
+ * misidentified.
+ */
+export function verifyMediaMagicBytes(
+  mimeType: string | undefined | null,
+  bytes: Uint8Array | null | undefined
+): boolean {
+  if (!bytes || bytes.length < 12) return false;
+  const normalized = (mimeType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  const ascii = (start: number, text: string): boolean => {
+    for (let i = 0; i < text.length; i++) {
+      if (bytes![start + i] !== text.charCodeAt(i)) return false;
+    }
+    return true;
+  };
+
+  switch (normalized) {
+    case 'image/png':
+      return (
+        bytes[0] === 0x89 &&
+        bytes[1] === 0x50 &&
+        bytes[2] === 0x4e &&
+        bytes[3] === 0x47 &&
+        bytes[4] === 0x0d &&
+        bytes[5] === 0x0a &&
+        bytes[6] === 0x1a &&
+        bytes[7] === 0x0a
+      );
+    case 'image/jpeg':
+    case 'image/jpg':
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    case 'image/gif':
+      return ascii(0, 'GIF87a') || ascii(0, 'GIF89a');
+    case 'image/webp':
+      return ascii(0, 'RIFF') && ascii(8, 'WEBP');
+    case 'image/avif':
+      return ascii(4, 'ftyp') && (ascii(8, 'avif') || ascii(8, 'avis'));
+    case 'application/pdf':
+      return ascii(0, '%PDF-');
+    default:
+      return false;
+  }
+}
+
+/**
  * CORS allowlist for browser clients.
  *
  * Defaults: the configured web origin (`easyshopai.pages.dev` and its preview
