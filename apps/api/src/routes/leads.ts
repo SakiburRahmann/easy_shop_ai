@@ -54,7 +54,12 @@ leadsRoutes.post('/stores/:slug/leads', leadsLimiter.middleware, async (c) => {
 const TrackEventSchema = z.object({
   storeId: z.string().uuid(),
   sessionId: z.string().trim().min(4).max(120),
-  eventType: z.enum(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']).default('page_view'),
+  // contact_click (2025): mobile storefront contact taps carry their channel
+  // in metadata JSONB ({channel}) — the same enum the web storefront sink
+  // POST /analytics/events (stores.ts) already admits, so a native tap is
+  // never 400-dropped at the sink while the identical web tap is accepted.
+  // The 2025 DB CHECK admits contact_click for both endpoints.
+  eventType: z.enum(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start', 'contact_click']).default('page_view'),
   path: z.string().max(240).default('/'),
   productId: z.string().uuid().optional(),
   metadata: z.record(z.string(), z.unknown()).default({}),
