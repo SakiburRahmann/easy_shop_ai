@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15 # guard: secrets job normally ~1m
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history: the scan must cover commits, not just the worktree
 
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30 # guard: verify job normally ~2m (historical max 2.3m); headroom for cold runners
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Conflict markers must never reach main: the #282 merge accidentally
       # committed <<<<<<< / >>>>>>> blocks into HANDOFF_LOG.md. A real git
