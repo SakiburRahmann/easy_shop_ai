@@ -10,11 +10,23 @@ import { createDefaultAst, getPageBySlug } from '@easyshop/shared';
 import { parseStorePath } from '@/lib/pages-routing';
 import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
-import { fetchStorefront, type StorefrontPayload } from '@/lib/studio-api';
+import { ApiClientError } from '@/lib/api-client';
+import { fetchStorefront, fetchStorePost, fetchStorePosts, type StorefrontPayload, type StorePostDTO } from '@/lib/studio-api';
 import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, isStoreChatLauncherVisible, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
+
+/**
+ * Blog/news page class (migration 2026): interactive-only, loaded after
+ * hydration exactly like the chat widget — none of the blog fetch/render
+ * code enters the storefront's First Load bundle, so /store's RFC-004
+ * budget does not move for a page most stores have not published yet.
+ */
+const StoreBlogView = dynamic(
+  () => import('@/components/storefront/StoreBlogView').then((m) => ({ default: m.StoreBlogView })),
+  { ssr: false },
+);
 
 /**
  * Seller-configured WhatsApp / Messenger contact float (owner directive
@@ -45,7 +57,7 @@ function StorefrontViewInner() {
   const searchParams = useSearchParams();
   const { totalItems, addItem } = useCart();
 
-  const { slug, pageSlug } = parseStorePath(
+  const { slug, pageSlug, postSlug } = parseStorePath(
     pathname,
     searchParams.get('slug'),
     searchParams.get('page')
@@ -56,13 +68,158 @@ function StorefrontViewInner() {
     demoMode ? buildDemoStorefront(slug) : null
   );
   const [activePageSlug, setActivePageSlug] = useState(pageSlug);
+  const [activePostSlug, setActivePostSlug] = useState<string | null>(postSlug);
+
+  // Blog data (migration 2026). The route owns every fetch so the SEO head
+  // stays single-source (one useSeoHead in this file governs the document);
+  // StoreBlogView is purely presentational. Demo mode reads the payload's
+  // posts synchronously — no network on ?demo=1.
+  const [blogPosts, setBlogPosts] = useState<StorePostDTO[]>([]);
+  const [blogCursor, setBlogCursor] = useState<string | null>(null);
+  const [blogLoading, setBlogLoading] = useState(false);
+  const [blogLoadingMore, setBlogLoadingMore] = useState(false);
+  const [blogPost, setBlogPost] = useState<StorePostDTO | null>(null);
+  const [blogPostNotFound, setBlogPostNotFound] = useState(false);
+  const [blogPostLoading, setBlogPostLoading] = useState(false);
 
   useEffect(() => {
     setActivePageSlug(pageSlug);
   }, [pageSlug]);
 
+  useEffect(() => {
+    setActivePostSlug(postSlug);
+    // Leaving the post view must not leave stale post data behind.
+    if (!postSlug) {
+      setBlogPost(null);
+      setBlogPostNotFound(false);
+    }
+  }, [postSlug]);
+
+  const isBlogPage = activePageSlug === 'blog';
+  const demoPosts = demoMode ? data?.posts ?? [] : null;
+
+  // Blog listing fetch: live stores hit the public posts feed; demo reads
+  // the payload. Runs only while the blog page is active (the lazily-loaded
+  // view mounts after hydration, so this never blocks the First Load path).
+  useEffect(() => {
+    if (!isBlogPage || activePostSlug) return;
+    if (demoMode) {
+      setBlogPosts(demoPosts ?? []);
+      setBlogCursor(null);
+      setBlogLoading(false);
+      return;
+    }
+    let active = true;
+    setBlogLoading(true);
+    fetchStorePosts(slug)
+      .then((res) => {
+        if (!active) return;
+        setBlogPosts(res.items);
+        setBlogCursor(res.nextCursor);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBlogPosts([]);
+        setBlogCursor(null);
+      })
+      .finally(() => {
+        if (active) setBlogLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- demoPosts is derived from data, stable per demo mount
+  }, [isBlogPage, activePostSlug, demoMode, slug]);
+
+  // Blog post fetch: an exact published row or the honest not-found state
+  // (which also noindexes — drafts must never render, not even soft-404).
+  useEffect(() => {
+    if (!isBlogPage || !activePostSlug) return;
+    if (demoMode) {
+      const found = (demoPosts ?? []).find((p) => p.slug === activePostSlug) ?? null;
+      setBlogPost(found);
+      setBlogPostNotFound(!found);
+      setBlogPostLoading(false);
+      return;
+    }
+    let active = true;
+    setBlogPostLoading(true);
+    setBlogPostNotFound(false);
+    setBlogPost(null);
+    fetchStorePost(slug, activePostSlug)
+      .then((p) => {
+        if (!active) return;
+        setBlogPost(p);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiClientError && err.status === 404) {
+          setBlogPostNotFound(true);
+        } else {
+          // Transient failure: keep the listing-shaped loading end state but
+          // surface it as not-found is WRONG (it would noindex a live post),
+          // so transient errors reset to the listing view with an empty feed.
+          setBlogPost(null);
+          setBlogPostNotFound(false);
+        }
+      })
+      .finally(() => {
+        if (active) setBlogPostLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- demoPosts is derived from data, stable per demo mount
+  }, [isBlogPage, activePostSlug, demoMode, slug]);
+
+  const handleLoadMorePosts = () => {
+    if (!blogCursor || blogLoadingMore || demoMode) return;
+    setBlogLoadingMore(true);
+    fetchStorePosts(slug, blogCursor)
+      .then((res) => {
+        setBlogPosts((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...res.items.filter((p) => !seen.has(p.id))];
+        });
+        setBlogCursor(res.nextCursor);
+      })
+      .catch(() => {
+        setBlogCursor(null);
+      })
+      .finally(() => {
+        setBlogLoadingMore(false);
+      });
+  };
+
+  const handleOpenPost = (nextPostSlug: string) => {
+    setActivePostSlug(nextPostSlug);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(
+        null,
+        '',
+        `/store/${encodeURIComponent(slug)}/blog/${encodeURIComponent(nextPostSlug)}${demoMode ? '?demo=1' : ''}`
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleClosePost = () => {
+    setActivePostSlug(null);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(
+        null,
+        '',
+        `/store/${encodeURIComponent(slug)}/blog${demoMode ? '?demo=1' : ''}`
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleChangePage = (nextPage: string) => {
     setActivePageSlug(nextPage);
+    if (nextPage !== 'blog') {
+      setActivePostSlug(null);
+    }
     if (typeof window !== 'undefined') {
       const nextPath = nextPage === 'home' ? `/store/${slug}` : `/store/${slug}/${nextPage}`;
       const qs = demoMode ? '?demo=1' : '';
@@ -128,26 +285,95 @@ function StorefrontViewInner() {
 
   const activeAstPage = ast ? getPageBySlug(ast, activePageSlug) : null;
   const isHomeSubpage = !activePageSlug || activePageSlug === 'home';
-  const seoTitle = data?.store
+
+  // Blog SEO (migration 2026): the blog page class owns the document head
+  // through the SAME single useSeoHead call — listing gets a Blog canonical
+  // + Store graph; an open post gets the post title/excerpt/canonical and
+  // the BlogPosting node. Empty listing and not-found posts noindex (the
+  // zombie-URL rule: fabricated or vanished content never ships index,follow).
+  const blogListing = isBlogPage && !activePostSlug;
+  const blogSeoTitle = data?.store
+    ? blogListing
+      ? `Blog — ${data.store.name} | EasyShop AI`
+      : blogPost
+        ? `${blogPost.title} — ${data.store.name} | EasyShop AI`
+        : blogPostNotFound
+          ? `Post not found — ${data.store.name} | EasyShop AI`
+          : undefined
+    : undefined;
+  const blogSeoDescription = data?.store
+    ? blogListing
+      ? data.store.seoDescription?.trim() || data.store.tagline?.trim() || undefined
+      : blogPost?.excerpt?.trim() || data.store.tagline?.trim() || undefined
+    : undefined;
+  const blogCanonicalPath = data?.store
+    ? activePostSlug
+      ? `/store/${encodeURIComponent(data.store.slug)}/blog/${encodeURIComponent(activePostSlug)}`
+      : `/store/${encodeURIComponent(data.store.slug)}/blog`
+    : undefined;
+  const blogRobots =
+    (blogListing && !blogLoading && blogPosts.length === 0) || blogPostNotFound
+      ? 'noindex, follow'
+      : undefined;
+  const blogJsonLd = data?.store
+    ? buildStoreJsonLd({
+        slug: data.store.slug,
+        name: data.store.name,
+        description: blogSeoDescription,
+        tagline: data.store.tagline,
+        ogImage: data.store.ogImageUrl || data.store.coverUrl,
+        coverUrl: data.store.coverUrl,
+        ratingAvg: data.store.ratingAvg,
+        ratingCount: data.store.ratingCount,
+        pageSlug: 'blog',
+        pageTitle: blogListing ? 'Blog' : blogPost?.title ?? undefined,
+        origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        faqItems: [],
+        phone: data.store.phone,
+        addressText: data.store.addressText,
+        addressLat: data.store.addressLat,
+        addressLng: data.store.addressLng,
+        openingHours: data.store.openingHours,
+        post:
+          blogPost && !blogListing
+            ? {
+                slug: blogPost.slug,
+                title: blogPost.title,
+                excerpt: blogPost.excerpt,
+                coverUrl: blogPost.coverUrl,
+                publishedAt: blogPost.publishedAt,
+                updatedAt: blogPost.updatedAt,
+              }
+            : null,
+      })
+    : null;
+
+  const isBlogSeo = isBlogPage && Boolean(data?.store);
+  const seoTitle = isBlogSeo ? blogSeoTitle : data?.store
     ? isHomeSubpage
       ? data.store.seoTitle?.trim() || `${data.store.name} — Storefront | EasyShop AI`
       : `${activeAstPage?.title || activePageSlug} — ${data.store.name} | EasyShop AI`
     : !loading && (error || !data)
       ? 'Storefront Unavailable — EasyShop AI'
       : undefined;
-  const seoDescription = data?.store
+  const seoDescription = isBlogSeo ? blogSeoDescription : data?.store
     ? (isHomeSubpage
         ? data.store.seoDescription?.trim() || data.store.tagline?.trim()
         : activeAstPage?.seo?.description?.trim() || data.store.seoDescription?.trim() || data.store.tagline?.trim()) ||
       'Explore products, live Store AI chat, and curated collections.'
     : undefined;
-  const canonicalPath = data?.store
+  const canonicalPath = isBlogSeo ? blogCanonicalPath : data?.store
     ? isHomeSubpage
       ? `/store/${encodeURIComponent(data.store.slug)}`
       : `/store/${encodeURIComponent(data.store.slug)}/${encodeURIComponent(activePageSlug)}`
     : undefined;
-  const storeFaqItems = ast ? extractStorefrontFaqItems(ast, activePageSlug) : [];
-  const storeJsonLd = data?.store
+  const seoRobots = isBlogSeo
+    ? blogRobots
+    : !loading && (error || !data)
+      ? 'noindex, follow'
+      : undefined;
+  const storeFaqItems = isBlogSeo ? [] : ast ? extractStorefrontFaqItems(ast, activePageSlug) : [];
+  const storeJsonLd = isBlogSeo ? blogJsonLd : data?.store
     ? buildStoreJsonLd({
         slug: data.store.slug,
         name: data.store.name,
@@ -176,7 +402,7 @@ function StorefrontViewInner() {
     title: seoTitle,
     description: seoDescription,
     canonicalPath,
-    robots: !loading && (error || !data) ? 'noindex, follow' : undefined,
+    robots: seoRobots,
     jsonLd: storeJsonLd,
     jsonLdId: 'easyshop-jsonld',
   });
@@ -304,6 +530,25 @@ function StorefrontViewInner() {
         onAddToCart={handleAddToCart}
         cartCount={demoMode ? demoCartCount : totalItems + demoCartCount}
         demoMode={demoMode}
+        blogSlot={
+          isBlogPage ? (
+            <StoreBlogView
+              store={data.store}
+              posts={blogPosts}
+              post={blogPost}
+              postNotFound={blogPostNotFound}
+              postLoading={blogPostLoading}
+              loading={blogLoading}
+              cursor={blogCursor}
+              loadingMore={blogLoadingMore}
+              accentColor={resolvedAst.theme.palette.accent}
+              displayFont={resolvedAst.theme.typography.displayFont}
+              onLoadMore={handleLoadMorePosts}
+              onOpenPost={handleOpenPost}
+              onClosePost={handleClosePost}
+            />
+          ) : undefined
+        }
       />
 
       {/* Owner directive 2026-12-20 15:26Z: exactly ONE chat affordance on the

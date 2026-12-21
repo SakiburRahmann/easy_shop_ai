@@ -1,4 +1,5 @@
 import {
+  buildStorePostSeoMetadata,
   buildStoreSeoMetadata,
   ENTITY_DEFAULT_ROBOTS_META,
   ENTITY_UNAVAILABLE_ROBOTS_META,
@@ -55,6 +56,10 @@ export const onRequest = async (context: {
   const seoFallbacks = resolveStorefrontSeoFallbacks(env);
   const slug = segments[0] || seoFallbacks.storePreviewSlug;
   const pageSlug = segments[1] || 'home';
+  // Blog post URL (/store/<slug>/blog/<post>) — the third segment is the post
+  // slug; the edge function fetches the published post for its share preview
+  // + BlogPosting JSON-LD (migration 2026).
+  const postSlug = segments[2] || '';
   const url = new URL(request.url);
   const assetRes = await fetchFirstAsset(env, url.origin, resolveStoreAssetCandidates(slug));
   const headers = new Headers(assetRes.headers);
@@ -94,19 +99,81 @@ export const onRequest = async (context: {
   } catch {
     // Graceful fallback to default store metadata
   }
-  const entityUnavailable = entityResolution === 'unavailable';
+
+  // Blog post share previews (migration 2026): fetch the published post and
+  // build post-specific meta — title/excerpt/cover, article OG type, the
+  // BlogPosting JSON-LD and the deep canonical. A 404 (draft/unpublished/
+  // deleted post) noindexes exactly like a missing store: a URL the API says
+  // does not exist publicly never ships index,follow SEO. Failures fail open
+  // to the store-level meta so a blip never deindexes the storefront.
+  let postMeta: ReturnType<typeof buildStorePostSeoMetadata> | null = null;
+  let postUnavailable = false;
+  if (pageSlug === 'blog' && postSlug) {
+    try {
+      const apiOrigin = resolvePagesApiOrigin(env);
+      const postRes = await fetch(
+        `${apiOrigin}/api/v1/stores/${encodeURIComponent(slug)}/posts/${encodeURIComponent(postSlug)}`
+      );
+      if (postRes.status === 404) {
+        postUnavailable = true;
+      } else if (postRes.ok) {
+        const payload = (await postRes.json()) as {
+          ok?: boolean;
+          data?: {
+            slug?: string;
+            title?: string;
+            excerpt?: string | null;
+            coverUrl?: string | null;
+            publishedAt?: string | null;
+            updatedAt?: string | null;
+          };
+        };
+        const post = payload?.data;
+        if (post?.slug) {
+          postMeta = buildStorePostSeoMetadata({
+            slug,
+            postSlug: post.slug,
+            siteOrigin: url.origin,
+            fallbackSlug: seoFallbacks.storePreviewSlug,
+            fallbackOgImage: seoFallbacks.ogImageStore,
+            store: storePayload,
+            post: {
+              title: post.title ?? null,
+              excerpt: post.excerpt ?? null,
+              coverUrl: post.coverUrl ?? null,
+              publishedAt: post.publishedAt ?? null,
+              updatedAt: post.updatedAt ?? null,
+            },
+          });
+        }
+      }
+    } catch {
+      // Fail open: store-level meta governs this response.
+    }
+  }
+
+  const entityUnavailable = entityResolution === 'unavailable' || postUnavailable;
   if (entityUnavailable) {
     headers.set('X-Robots-Tag', 'noindex, follow');
   }
 
-  const meta = buildStoreSeoMetadata({
-    slug,
-    pageSlug,
-    siteOrigin: url.origin,
-    fallbackSlug: seoFallbacks.storePreviewSlug,
-    fallbackOgImage: seoFallbacks.ogImageStore,
-    store: storePayload,
-  });
+  const meta = postMeta
+    ? {
+        title: postMeta.title,
+        description: postMeta.description,
+        ogImage: postMeta.ogImage,
+        ogUrl: postMeta.ogUrl,
+        ogType: postMeta.ogType,
+        jsonLd: postMeta.jsonLd,
+      }
+    : buildStoreSeoMetadata({
+        slug,
+        pageSlug,
+        siteOrigin: url.origin,
+        fallbackSlug: seoFallbacks.storePreviewSlug,
+        fallbackOgImage: seoFallbacks.ogImageStore,
+        store: storePayload,
+      });
 
   return new HTMLRewriter()
     .on('title', {

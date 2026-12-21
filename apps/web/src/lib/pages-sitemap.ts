@@ -24,6 +24,13 @@ export interface SitemapProductEntry {
   updatedAt?: string | null;
 }
 
+/** One published blog post: /store/<storeSlug>/blog/<postSlug> (migration 2026). */
+export interface SitemapPostEntry {
+  storeSlug?: string | null;
+  postSlug?: string | null;
+  updatedAt?: string | null;
+}
+
 const STATIC_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
   { path: '/', changefreq: 'daily', priority: '1.0' },
   { path: '/search', changefreq: 'daily', priority: '0.9' },
@@ -38,6 +45,7 @@ export function buildSitemapXml(input: {
   siteOrigin: string;
   stores?: SitemapStoreEntry[];
   products?: SitemapProductEntry[];
+  posts?: SitemapPostEntry[];
 }): string {
   const baseOrigin = input.siteOrigin.replace(/\/+$/, '');
   const seen = new Set<string>();
@@ -79,6 +87,21 @@ export function buildSitemapXml(input: {
     const slug = prod.slug?.trim();
     if (!slug) continue;
     pushEntry(`/product/${encodeURIComponent(slug)}`, 'daily', '0.8', prod.updatedAt);
+  }
+
+  // Blog posts (migration 2026): only stores with PUBLISHED posts contribute
+  // rows — the API sitemap endpoint already filters, so an empty/missing
+  // posts array simply means no blog URLs exist yet.
+  for (const post of input.posts ?? []) {
+    const storeSlug = post.storeSlug?.trim();
+    const postSlug = post.postSlug?.trim();
+    if (!storeSlug || !postSlug) continue;
+    pushEntry(
+      `/store/${encodeURIComponent(storeSlug)}/blog/${encodeURIComponent(postSlug)}`,
+      'monthly',
+      '0.6',
+      post.updatedAt
+    );
   }
 
   return [

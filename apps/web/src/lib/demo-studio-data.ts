@@ -21,6 +21,7 @@ import type {
   StoreAIConfigDTO,
   StoreContentDTO,
   StoreCustomerDTO,
+  StorePostDTO,
   StorefrontPayload,
 } from './studio-api';
 import { AGENCY_TEMPLATES, instantiateTemplateAst } from './templates';
@@ -296,6 +297,47 @@ export function buildDemoStorefront(slug: string): StorefrontPayload {
     AGENCY_TEMPLATES.find((t) => t.categoryId === store.categoryId) ?? AGENCY_TEMPLATES[0]!;
   const ast = instantiateTemplateAst(template, { storeName: store.name, tagline: store.tagline });
   const products = DEMO_PRODUCTS.filter((p) => p.storeId === store.id);
+  // Demo blog posts (migration 2026): the demo store exists precisely to
+  // preview the platform's surfaces, so the blog page class ships populated
+  // here — the same honesty rule does NOT apply to an explicitly-labeled demo
+  // payload (buildDemoSellerBundle established that convention).
+  const demoPosts: StorePostDTO[] = [
+    {
+      id: `post-${store.id}-1`,
+      storeId: store.id,
+      slug: 'studio-notes-fall-release',
+      title: 'Studio Notes: How the Fall Release Came Together',
+      excerpt: 'Materials, fits and the decisions behind the new collection — written the week it shipped.',
+      body: [
+        'Every collection starts with a constraint, not a mood board. For the fall release the constraint was simple: everything had to survive a real commute, a real wash cycle and a real resale.',
+        'We sampled twelve fabrics and kept three. The wool-cotton blend won on touch, the recycled twill won on durability, and the brushed knit made the cut because testers kept asking to borrow it.',
+        'The fits went through five rounds. The final block sits one step looser through the shoulder than last season, which sounds minor and took four prototypes to land.',
+        'As always, the full decision log is open — ask Store AI about any piece and it will tell you what we chose and why.',
+      ].join('\n\n'),
+      coverUrl: template.storyImageUrl,
+      status: 'published',
+      publishedAt: '2026-12-05T10:00:00Z',
+      createdAt: '2026-12-05T10:00:00Z',
+      updatedAt: '2026-12-05T10:00:00Z',
+    },
+    {
+      id: `post-${store.id}-2`,
+      storeId: store.id,
+      slug: 'care-guide-make-it-last',
+      title: 'Care Guide: Make the Favorites Last',
+      excerpt: 'Three habits that double garment life — none of them take more than a minute.',
+      body: [
+        'Cold wash, inside out, low spin. That is ninety percent of garment care and it costs nothing.',
+        'Dry flat for knits, hang everything else on proper shoulders. Wire hangers are the quiet enemy of a good silhouette.',
+        'Repair before replace: a loose button re-sewn today is a garment you keep for years. We stock spare buttons for every piece we sell — request one through chat and it ships free.',
+      ].join('\n\n'),
+      coverUrl: null,
+      status: 'published',
+      publishedAt: '2026-11-14T09:30:00Z',
+      createdAt: '2026-11-14T09:30:00Z',
+      updatedAt: '2026-11-14T09:30:00Z',
+    },
+  ];
   const collections: CollectionDTO[] = [
     {
       id: `col-${store.id}-1`,
@@ -319,7 +361,7 @@ export function buildDemoStorefront(slug: string): StorefrontPayload {
     },
   ];
   return {
-    store,
+    store: { ...store, hasBlog: true },
     website: {
       id: `web-${store.id}`,
       storeId: store.id,
@@ -350,6 +392,7 @@ export function buildDemoStorefront(slug: string): StorefrontPayload {
         createdAt: '2026-11-18T16:40:00Z',
       },
     ],
+    posts: demoPosts,
     ai: {
       enabled: true,
       personaName: `${store.name} Concierge`,
@@ -372,6 +415,7 @@ export interface DemoSellerBundle {
   discounts: DiscountDTO[];
   shipping: ShippingProfileDTO;
   contents: StoreContentDTO[];
+  posts: StorePostDTO[];
   aiConfig: StoreAIConfigDTO;
   analytics: AnalyticsPayload;
   notifications: SellerNotificationDTO[];
@@ -814,5 +858,6 @@ export function buildDemoSellerBundle(storeId: string): DemoSellerBundle {
         createdAt: '2026-12-04T08:15:02Z',
       },
     ],
+    posts: sf.posts ?? [],
   };
 }

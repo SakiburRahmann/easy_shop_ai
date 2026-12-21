@@ -249,3 +249,65 @@ test('buildStoreJsonLd carries seller-configured business info only (migrations 
   assert.equal('geo' in bareStore, false);
   assert.equal('openingHoursSpecification' in bareStore, false);
 });
+
+test('buildStoreJsonLd emits a BlogPosting node and deeper breadcrumbs for an open post (migration 2026)', () => {
+  const ld = node(
+    buildStoreJsonLd({
+      slug: 'atelier-kuro',
+      name: 'Atelier Kuro',
+      tagline: 'Quiet essentials',
+      pageSlug: 'blog',
+      pageTitle: 'Studio Notes',
+      origin: 'https://easyshopai.pages.dev',
+      post: {
+        slug: 'studio-notes',
+        title: 'Studio Notes',
+        excerpt: 'How the release came together',
+        coverUrl: 'https://img.example/cover.jpg',
+        publishedAt: '2026-12-10T09:00:00+00:00',
+        updatedAt: '2026-12-11T09:00:00+00:00',
+      },
+    })
+  );
+  const graph = nodes(ld['@graph']);
+  assert.equal(graph.length, 3, 'Store + BreadcrumbList + BlogPosting');
+  const crumbs = nodes(node(graph[1]).itemListElement);
+  assert.equal(crumbs.length, 5, 'Marketplace -> Stores -> Store -> Blog -> Post');
+  assert.equal(node(crumbs[3]).name, 'Studio Notes');
+  const posting = node(graph[2]);
+  assert.equal(posting['@type'], 'BlogPosting');
+  assert.equal(posting.headline, 'Studio Notes');
+  assert.equal(posting.datePublished, '2026-12-10T09:00:00.000Z');
+  assert.equal(posting.dateModified, '2026-12-11T09:00:00.000Z');
+  assert.equal(node(posting.mainEntityOfPage)['@id'], 'https://easyshopai.pages.dev/store/atelier-kuro/blog/studio-notes');
+});
+
+test('buildStoreJsonLd omits the BlogPosting node for the blog LISTING and for invalid dates', () => {
+  const listingLd = node(
+    buildStoreJsonLd({
+      slug: 'atelier-kuro',
+      name: 'Atelier Kuro',
+      pageSlug: 'blog',
+      pageTitle: 'Blog',
+      origin: 'https://easyshopai.pages.dev',
+    })
+  );
+  const listingGraph = nodes(listingLd['@graph']);
+  assert.equal(listingGraph.length, 2, 'listing ships Store + BreadcrumbList only');
+  assert.equal(nodes(node(listingGraph[1]).itemListElement).length, 4);
+
+  const badDateLd = node(
+    buildStoreJsonLd({
+      slug: 'atelier-kuro',
+      name: 'Atelier Kuro',
+      pageSlug: 'blog',
+      pageTitle: 'Ghost post',
+      origin: 'https://easyshopai.pages.dev',
+      post: { slug: 'ghost', title: 'Ghost', publishedAt: 'not-a-date', updatedAt: null },
+    })
+  );
+  const ghostGraph = nodes(badDateLd['@graph']);
+  const ghostPosting = node(ghostGraph[2]);
+  assert.equal(ghostPosting.datePublished, undefined, 'an unparseable date is omitted, never invented');
+  assert.equal(ghostPosting.dateModified, undefined);
+});

@@ -12,6 +12,7 @@ import {
   sanitizeStorefrontImageUrl,
   extractStorefrontFaqItems,
   isStoreChatLauncherVisible,
+  withStoreBlogNavItem,
 } from './storefront-helpers';
 
 const baseConversation: ChatConversationDTO = {
@@ -282,4 +283,45 @@ test('isStoreChatLauncherVisible gates the single storefront chat FAB (owner dir
   assert.equal(isStoreChatLauncherVisible({ aiEnabled: true, showChat: false, chatOpen: false }), false);
   // Store AI not configured -> honest absence, no affordance is fabricated.
   assert.equal(isStoreChatLauncherVisible({ aiEnabled: false, showChat: true, chatOpen: false }), false);
+});
+
+test('resolveStorefrontNavAction routes the system blog word to the blog page (migration 2026)', () => {
+  assert.deepEqual(resolveStorefrontNavAction('blog', []), { type: 'page', slug: 'blog' });
+  // A seller-defined AST page named blog keeps winning over the system page.
+  const pages = [{ slug: 'blog', title: 'Journal', seo: { title: '', description: '' }, sections: [] }];
+  assert.deepEqual(resolveStorefrontNavAction('blog', pages), { type: 'page', slug: 'blog' });
+});
+
+test('withStoreBlogNavItem injects exactly one Blog link only when content exists and none is linked', () => {
+  const nav = [
+    { id: 'nav-home', label: 'Home', href: '#home' },
+    { id: 'nav-about', label: 'About', href: '#about' },
+  ];
+  const noBlog = withStoreBlogNavItem(nav, [], false);
+  assert.equal(noBlog.length, 2, 'no posts = no Blog link (honesty rule)');
+
+  const injected = withStoreBlogNavItem(nav, [], true);
+  assert.equal(injected.length, 3);
+  assert.deepEqual(injected[2], { id: 'nav-blog', label: 'Blog', href: 'blog' });
+
+  // A seller nav item already leading to the blog suppresses the injection.
+  const sellerLinked = withStoreBlogNavItem(
+    [...nav, { id: 'nav-journal', label: 'Journal', href: 'blog' }],
+    [],
+    true
+  );
+  assert.equal(sellerLinked.length, 3, 'no duplicate Blog entries');
+
+  // Idempotent: injecting twice must not stack a second Blog entry.
+  const twice = withStoreBlogNavItem(withStoreBlogNavItem(nav, [], true), [], true);
+  assert.equal(twice.length, 3);
+});
+
+test('buildStorefrontMobileNavItems honors the blog-injected nav override', () => {
+  const ast = createDefaultAst({ storeName: 'Atelier Kuro' });
+  const navItems = withStoreBlogNavItem(ast.header.navItems, ast.pages, true);
+  const items = buildStorefrontMobileNavItems(ast, navItems);
+  const blogEntry = items.find((i) => i.label === 'Blog');
+  assert.ok(blogEntry, 'mobile nav shows the Blog entry');
+  assert.equal(blogEntry?.pageSlug, 'blog');
 });

@@ -81,6 +81,8 @@ export interface StoreDTO {
   addressLat?: number | null;
   /** WGS-84 longitude for the map embed + JSON-LD geo; the map renders only when lat AND lng are set (migration 2024). */
   addressLng?: number | null;
+  /** Storefront-payload-only flag (GET /stores/:slug): the store has at least one published blog post — the only condition under which a Blog nav link exists (migration 2026 honesty rule: no published post, no blog affordance). */
+  hasBlog?: boolean;
   createdAt: string;
 }
 

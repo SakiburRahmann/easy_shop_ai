@@ -10,6 +10,7 @@ import { sanitizeIlikeSearchTerm } from '../lib/search-query.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { embedQuery, inMemoryPaginate, vectorToText } from '../lib/semantic.js';
 import { analyticsTrackLimiter } from '../middleware/limiters.js';
+import { decodeSellerKeysetCursor, type SellerKeysetCursor } from './seller.js';
 import type { AppEnv } from '../lib/types.js';
 
 export const storesRoutes = new Hono<AppEnv>();
@@ -222,7 +223,7 @@ storesRoutes.get('/stores/:slug', async (c) => {
   if (!storeRow) throw new ApiError(404, 'STORE_NOT_FOUND', 'Storefront not found');
 
   const storeId = String(storeRow.id);
-  const [websiteRes, collectionsRes, productsRes, reviewsRes, aiRes, contentsRes] = await Promise.all([
+  const [websiteRes, collectionsRes, productsRes, reviewsRes, aiRes, contentsRes, postsProbeRes] = await Promise.all([
     admin.from('store_websites').select('*').eq('store_id', storeId).maybeSingle(),
     admin.from('collections').select('*').eq('store_id', storeId).eq('is_published', true).order('sort_order'),
     admin
@@ -249,13 +250,25 @@ storesRoutes.get('/stores/:slug', async (c) => {
       .in('kind', ['announcement', 'policy', 'page'])
       .order('created_at', { ascending: false })
       .limit(30),
+    // Blog presence probe (migration 2026): one id column, limit 1 — the
+    // payload flag that decides whether a Blog nav affordance exists at all.
+    // No published post = NO blog link anywhere (honesty rule: the platform
+    // never fabricates a content page).
+    admin
+      .from('store_posts')
+      .select('id')
+      .eq('store_id', storeId)
+      .eq('status', 'published')
+      .not('published_at', 'is', null)
+      .limit(1),
   ]);
 
   const website = websiteRes.data ? mapWebsiteRow(websiteRes.data) : null;
+  const hasBlog = (postsProbeRes.data ?? []).length > 0;
 
   c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
   return jsonOk(c, {
-    store: mapStoreRow(storeRow),
+    store: { ...mapStoreRow(storeRow), hasBlog },
     website: website
       ? {
           id: website.id,
@@ -284,6 +297,131 @@ storesRoutes.get('/stores/:slug', async (c) => {
       personaName: aiRes.data?.persona_name ?? `${storeRow.name} Concierge`,
     },
   });
+  });
+});
+
+/**
+ * Blog/news posts (migration 2026): the 09:28Z directive's last core-page
+ * class. The public feed orders by published_at DESC (what a blog reader
+ * expects — the seller dashboard list orders by created_at), with the SAME
+ * strict keyset discipline as the seller trio: the cursor is validated
+ * (ISO-8601 + UUID, decodeSellerKeysetCursor) before it is interpolated into
+ * a Postgrest or= string, and forged values degrade to page 1.
+ */
+function publishedPostsKeysetFilter(cursor: SellerKeysetCursor): string {
+  return `published_at.lt.${cursor.createdAt},and(published_at.eq.${cursor.createdAt},id.lt.${cursor.id})`;
+}
+
+function parsePublicPostsLimit(c: { req: { query: (name: string) => string | undefined } }): number {
+  const raw = Number(c.req.query('limit') ?? '');
+  return Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 100) : 12;
+}
+
+const POST_SITEMAP_MAX = 200;
+
+storesRoutes.get('/stores/posts/sitemap', async (c) => {
+  // Sitemap enrichment source (functions/sitemap.xml.ts): published posts
+  // across active stores, newest-published first, hard-capped so the global
+  // sitemap stays bounded no matter how many stores blog. Draft-only stores
+  // contribute nothing (the honesty rule: no published post, no blog URL).
+  const rawLimit = Number(c.req.query('limit') ?? '');
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), POST_SITEMAP_MAX) : POST_SITEMAP_MAX;
+  const admin = createAdminClient(c.env);
+  const { data, error } = await admin
+    .from('store_posts')
+    .select('slug, published_at, stores(slug, status)')
+    .eq('status', 'published')
+    .not('published_at', 'is', null)
+    .eq('stores.status', 'active')
+    .order('published_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(limit);
+  if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+  const items = (data ?? []).flatMap((row) => {
+    const store = row.stores as { slug?: string | null } | null;
+    const storeSlug = typeof store?.slug === 'string' ? store.slug : '';
+    const postSlug = typeof row.slug === 'string' ? row.slug : '';
+    if (!storeSlug || !postSlug) return [];
+    return [{ storeSlug, postSlug, updatedAt: row.published_at ?? null }];
+  });
+  return jsonOk(c, items, 200, { limit, hasMore: false, nextCursor: null });
+});
+
+storesRoutes.get('/stores/:slug/posts', async (c) => {
+  return withEdgeCache(c, async () => {
+    const slug = c.req.param('slug');
+    const admin = createAdminClient(c.env);
+
+    const { data: storeRow, error: storeError } = await admin
+      .from('stores')
+      .select('id')
+      .eq('slug', slug)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (storeError) throw new ApiError(500, 'DB_ERROR', storeError.message);
+    if (!storeRow) throw new ApiError(404, 'STORE_NOT_FOUND', 'Storefront not found');
+
+    const limit = parsePublicPostsLimit(c);
+    const cursor = decodeSellerKeysetCursor(c.req.query('cursor'));
+    let query = admin
+      .from('store_posts')
+      .select('id, store_id, slug, title, excerpt, cover_url, status, published_at, created_at, updated_at')
+      .eq('store_id', String(storeRow.id))
+      .eq('status', 'published')
+      .not('published_at', 'is', null)
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(limit + 1);
+    if (cursor) {
+      query = query.or(publishedPostsKeysetFilter(cursor));
+    }
+    const { data, error } = await query;
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+
+    const rows = data ?? [];
+    const hasMore = rows.length > limit;
+    const items = hasMore ? rows.slice(0, limit) : rows;
+    const last = items[items.length - 1];
+    const meta = {
+      limit,
+      hasMore,
+      nextCursor: hasMore && last ? btoa(JSON.stringify({ createdAt: last.published_at ?? '', id: last.id })) : null,
+    };
+    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    return jsonOk(c, items, 200, meta);
+  });
+});
+
+storesRoutes.get('/stores/:slug/posts/:postSlug', async (c) => {
+  return withEdgeCache(c, async () => {
+    const slug = c.req.param('slug');
+    const postSlug = c.req.param('postSlug');
+    const admin = createAdminClient(c.env);
+
+    const { data: storeRow, error: storeError } = await admin
+      .from('stores')
+      .select('id')
+      .eq('slug', slug)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (storeError) throw new ApiError(500, 'DB_ERROR', storeError.message);
+    if (!storeRow) throw new ApiError(404, 'STORE_NOT_FOUND', 'Storefront not found');
+
+    // Drafts are seller-private: an exact published+stamped row or a 404 the
+    // Pages Function turns into noindex (the 2026-12-09 zombie-URL rule).
+    const { data: postRow, error } = await admin
+      .from('store_posts')
+      .select('id, store_id, slug, title, excerpt, body, cover_url, status, published_at, created_at, updated_at')
+      .eq('store_id', String(storeRow.id))
+      .eq('slug', postSlug)
+      .eq('status', 'published')
+      .not('published_at', 'is', null)
+      .maybeSingle();
+    if (error) throw new ApiError(500, 'DB_ERROR', error.message);
+    if (!postRow) throw new ApiError(404, 'POST_NOT_FOUND', 'Post not found');
+
+    c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    return jsonOk(c, postRow);
   });
 });
 

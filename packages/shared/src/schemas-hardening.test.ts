@@ -10,6 +10,7 @@ import {
   UpdateDiscountSchema,
   UpdateProductSchema,
   UpdateStoreSchema,
+  slugifyStorePostTitle,
 } from "./schemas.js";
 
 test("text schemas reject whitespace-only strings and trim surrounding spaces", () => {
@@ -356,4 +357,14 @@ test("UpdateStoreSchema map coordinates are WGS-84 bounds-checked, nullable-opti
   assert.equal(UpdateStoreSchema.safeParse({ addressLat: 23, addressLng: -181 }).success, false);
   assert.equal(UpdateStoreSchema.safeParse({ addressLat: 23, addressLng: 181 }).success, false);
   assert.equal(UpdateStoreSchema.safeParse({ addressLat: "north", addressLng: 90 }).success, false);
+});
+
+test('slugifyStorePostTitle derives deterministic, charset-safe post slugs', () => {
+  assert.equal(slugifyStorePostTitle('Studio Notes: Fall Release!'), 'studio-notes-fall-release');
+  assert.equal(slugifyStorePostTitle('  --Weird   Spacing--  '), 'weird-spacing');
+  assert.equal(slugifyStorePostTitle('Café Résumé — 2026'), 'cafe-resume-2026', 'diacritics fold to ASCII');
+  assert.equal(slugifyStorePostTitle('***'), 'post', 'a title with no slug-able characters still yields a valid slug');
+  const long = slugifyStorePostTitle('a'.repeat(200));
+  assert.ok(long.length <= 80, 'slugs clamp to the 80-char schema cap');
+  assert.ok(!/^-|-$/.test(long), 'no leading/trailing hyphens survive the clamp');
 });
