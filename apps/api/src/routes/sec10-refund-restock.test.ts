@@ -239,3 +239,100 @@ test('PATCH /seller/stores/:storeId/returns/:returnId refund guards against doub
   assert.equal(orderTransitionCount, 2);
   assert.equal(restoredProducts.length, 1, 'duplicate refund must not call restore_stock_atomic again');
 });
+
+test('POST /orders/:orderId/cancel keeps the cancellation but records durable compensation when restock fails (SEC-10 residual)', async (t) => {
+  const rpcBodies: string[] = [];
+  const auditBodies: Array<Record<string, unknown>> = [];
+  const notificationTypes: string[] = [];
+
+  t.mock.method(globalThis, 'fetch', (async (input: unknown, init?: unknown): Promise<Response> => {
+    const url = String((input as { url?: string })?.url ?? input);
+    const p = new URL(url).pathname;
+    const method = String((init as { method?: string })?.method ?? 'GET').toUpperCase();
+    if (p.includes('/auth/v1/user')) return jsonResponse({ id: BUYER_ID, email: 'b@example.com', user_metadata: {} });
+    if (p.includes('/rest/v1/profiles')) return jsonResponse({ id: BUYER_ID, email: 'b@example.com', role: 'customer', full_name: 'Buyer', avatar_url: null });
+    if (p.includes('/rest/v1/orders') && method === 'GET') {
+      return jsonResponse({
+        id: ORDER_ID,
+        order_number: 'ORD-RESTOCK-FAIL',
+        customer_id: BUYER_ID,
+        store_id: STORE_ID,
+        status: 'confirmed',
+        payment_status: 'paid',
+        discount_code: null,
+        total_cents: 4000,
+        subtotal_cents: 4000,
+        discount_cents: 0,
+        shipping_cents: 0,
+        tax_cents: 0,
+        stores: { name: 'Mix Store', slug: 'mix-store', owner_id: SELLER_ID, currency: 'USD' },
+      });
+    }
+    if (p.includes('/rest/v1/orders') && method === 'PATCH') {
+      return jsonResponse({
+        id: ORDER_ID,
+        order_number: 'ORD-RESTOCK-FAIL',
+        customer_id: BUYER_ID,
+        store_id: STORE_ID,
+        status: 'cancelled',
+        payment_status: 'refunded',
+        total_cents: 4000,
+        subtotal_cents: 4000,
+        discount_cents: 0,
+        shipping_cents: 0,
+        tax_cents: 0,
+        stores: { name: 'Mix Store', slug: 'mix-store', owner_id: SELLER_ID, currency: 'USD' },
+      });
+    }
+    if (p.includes('/rest/v1/order_items')) return jsonResponse(MIXED_ORDER_ITEMS);
+    if (p.includes('/rest/v1/rpc/restore_stock_atomic')) {
+      rpcBodies.push(String((init as { body?: string })?.body ?? '{}'));
+      // PostgREST-level failure: supabase-js resolves this to { error } — the
+      // exact shape the swallowed catch never inspected before the fix.
+      return jsonResponse({ code: '40P01', details: null, hint: null, message: 'deadlock detected' }, 400);
+    }
+    if (p.includes('/rest/v1/admin_action_log') && method === 'POST') {
+      auditBodies.push(JSON.parse(String((init as { body?: string })?.body ?? '{}')));
+      return jsonResponse(null, 201);
+    }
+    if (p.includes('/rest/v1/notifications') && method === 'POST') {
+      const body = JSON.parse(String((init as { body?: string })?.body ?? '{}')) as { type: string };
+      notificationTypes.push(body.type);
+      return jsonResponse(null, 201);
+    }
+    return jsonResponse([]);
+  }) as FetchLike);
+
+  const res = await app.request(
+    `/api/v1/orders/${ORDER_ID}/cancel`,
+    { method: 'POST', headers: { Authorization: 'Bearer buyer-tok' } },
+    TEST_ENV
+  );
+
+  // The cancellation has already committed — the route must still succeed.
+  assert.equal(res.status, 200);
+
+  // One immediate retry per physical item before giving up.
+  assert.equal(rpcBodies.length, 2, 'failed restore_stock_atomic RPC is retried exactly once');
+
+  // The failure is durable: append-only audit row for incident review.
+  assert.equal(auditBodies.length, 1, 'admin_action_log compensation row is written');
+  const auditRow = auditBodies[0];
+  assert.ok(auditRow, 'audit row captured');
+  assert.equal(auditRow.action, 'order.restock_failure');
+  assert.equal(auditRow.entity_kind, 'order');
+  assert.equal(auditRow.entity_id, ORDER_ID);
+  const details = auditRow.details as { source: string; failures: Array<{ product_id: string; error: string }> };
+  assert.equal(details.source, 'customer_cancel');
+  const firstFailureDetail = details.failures[0];
+  assert.ok(firstFailureDetail, 'failure detail captured');
+  assert.equal(firstFailureDetail.product_id, 'prod-physical-1');
+  assert.equal(firstFailureDetail.error, 'deadlock detected');
+
+  // ...and the store owner is told to reconcile inventory.
+  assert.ok(
+    notificationTypes.includes('inventory_restock_failed'),
+    'store owner receives an inventory_restock_failed notification'
+  );
+  assert.ok(notificationTypes.includes('order_cancelled'), 'the normal cancellation notification still fires');
+});

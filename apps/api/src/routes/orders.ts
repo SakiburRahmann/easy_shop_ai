@@ -16,7 +16,7 @@ import {
   scopeCheckoutIdempotencyKey,
 } from '../lib/checkout-security.js';
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
-import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
+import { restockPhysicalItems } from '../lib/order-restock.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { clampRefundCents, isValidOrderStatusFilter } from '../lib/orders-policy.js';
@@ -161,13 +161,14 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
 
   // Give the reserved stock and the promo-code usage back to the store.
   const { data: items } = await admin.from('order_items').select('*, products(images)').eq('order_id', orderId);
-  for (const rpcArgs of selectPhysicalRestockArgs(items)) {
-    try {
-      await admin.rpc('restore_stock_atomic', rpcArgs);
-    } catch {
-      // The cancellation stands; the store can correct the count from its dashboard.
-    }
-  }
+  const store = order.stores as Record<string, unknown> | null;
+  await restockPhysicalItems(admin, items, {
+    source: 'customer_cancel',
+    orderId,
+    storeId: order.store_id,
+    actorId: userId,
+    storeOwnerUserId: typeof store?.owner_id === 'string' ? store.owner_id : null,
+  });
   if (order.discount_code) {
     const { data: discount } = await admin
       .from('discounts')
@@ -183,7 +184,6 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
     }
   }
 
-  const store = order.stores as Record<string, unknown> | null;
   if (store?.owner_id) {
     await admin
       .from('notifications')

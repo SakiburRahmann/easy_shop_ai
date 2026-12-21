@@ -22,7 +22,7 @@ import {
   statusAfterReturnRejection,
 } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
-import { selectPhysicalRestockArgs } from '../lib/order-restock.js';
+import { restockPhysicalItems } from '../lib/order-restock.js';
 import { isAllowedMediaMimeType, isValidUuid } from '../lib/security.js';
 import {
   aggregateStoreCustomers,
@@ -823,13 +823,13 @@ sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth
 
   if (body.status === 'cancelled') {
     const items = Array.isArray(order.order_items) ? order.order_items : [];
-    for (const rpcArgs of selectPhysicalRestockArgs(items)) {
-      try {
-        await admin.rpc('restore_stock_atomic', rpcArgs);
-      } catch {
-        // The cancellation stands; seller can reconcile stock manually if needed.
-      }
-    }
+    await restockPhysicalItems(admin, items, {
+      source: 'seller_cancel',
+      orderId,
+      storeId,
+      actorId: c.get('userId')!,
+      storeOwnerUserId: store.owner_id,
+    });
     if (existing.discount_code) {
       const { data: discount } = await admin
         .from('discounts')
@@ -875,7 +875,7 @@ sellerRoutes.get('/seller/stores/:storeId/returns', requireAuth, async (c) => {
 sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
   const returnId = assertUuidParam(c.req.param('returnId'), 'return');
-  await assertStoreOwner(c, storeId);
+  const returnStore = await assertStoreOwner(c, storeId);
   const body = await parseJsonBody(c, ResolveReturnRequestSchema);
   const admin = createAdminClient(c.env);
 
@@ -924,13 +924,13 @@ sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, asy
         .from('order_items')
         .select('product_id, variant_id, quantity, fulfillment_type')
         .eq('order_id', ret.order_id);
-      for (const rpcArgs of selectPhysicalRestockArgs(returnedItems)) {
-        try {
-          await admin.rpc('restore_stock_atomic', rpcArgs);
-        } catch {
-          // The refund stands; the seller can correct the count from the product form.
-        }
-      }
+      await restockPhysicalItems(admin, returnedItems, {
+        source: 'return_refund',
+        orderId: ret.order_id,
+        storeId,
+        actorId: c.get('userId')!,
+        storeOwnerUserId: returnStore.owner_id,
+      });
     }
   } else if (body.status === 'rejected') {
     // A rejected request leaves the order in "return requested"; put it back to
