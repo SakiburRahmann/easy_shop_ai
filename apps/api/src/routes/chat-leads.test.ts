@@ -103,3 +103,72 @@ test('guests can chat with Store AI but human handoff requires sign-in (owner 20
   const body2 = (await humanTextRes.json()) as { error: { code: string } };
   assert.equal(body2.error.code, 'CHAT_HUMAN_LOGIN_REQUIRED');
 });
+
+type FetchLike = (input: unknown, init?: unknown) => Promise<Response>;
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+test('POST /api/v1/analytics/track admits contact_click with its channel metadata (mobile sink parity with /analytics/events)', async (t) => {
+  let storedRow: unknown = null;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown, init?: { body?: string }): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      if (url.includes('/rest/v1/stores')) {
+        return jsonResponse([{ id: 'cccccccc-3333-4111-8111-111111111111' }]);
+      }
+      if (url.includes('/rest/v1/store_analytics_events')) {
+        const parsed = JSON.parse(init?.body ?? '{}') as Record<string, unknown>;
+        storedRow = Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
+        return jsonResponse([], 201);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  // A WhatsApp tap from the native storefront rides as contact_click + typed
+  // channel — never a chat_start masquerade, never a 400 from the mobile sink.
+  const res = await app.request(
+    '/api/v1/analytics/track',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storeId: 'cccccccc-3333-4111-8111-111111111111',
+        sessionId: 'sess-mobile-contact',
+        eventType: 'contact_click',
+        path: '/store/atelier-kuro',
+        metadata: { channel: 'whatsapp' },
+      }),
+    },
+    TEST_ENV
+  );
+  assert.equal(res.status, 201);
+  const row = storedRow as { event_type?: unknown; metadata?: Record<string, unknown> } | null;
+  assert.ok(row, 'insert row must have been captured');
+  assert.equal(row!.event_type, 'contact_click');
+  assert.deepEqual(row!.metadata, { channel: 'whatsapp' });
+
+  // The enum stays explicit: unknown event types are still rejected (400),
+  // so the 2025 extension cannot be abused as a free-form sink.
+  const bad = await app.request(
+    '/api/v1/analytics/track',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storeId: 'cccccccc-3333-4111-8111-111111111111',
+        sessionId: 'sess-mobile-contact',
+        eventType: 'chat_masquerade',
+      }),
+    },
+    TEST_ENV
+  );
+  assert.equal(bad.status, 400);
+});

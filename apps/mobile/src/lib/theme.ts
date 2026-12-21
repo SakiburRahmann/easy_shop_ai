@@ -74,6 +74,19 @@ export const DARK_COLORS: ThemePalette = {
 /** Default light palette export consumed across existing screens. */
 export const COLORS: ThemePalette = LIGHT_COLORS;
 
+/**
+ * Brand-true contact-channel fills (mobile contact-float parity with the web
+ * #485 float): the only vendor marks allowed in the product, defined here as
+ * tokens so screens carry no raw hex (RFC-005 TIER3 counts hex outside this
+ * token home). onMark is the glyph color on any channel fill.
+ */
+export const CONTACT_CHANNEL_COLORS = {
+  whatsapp: '#25D366',
+  messenger: '#0084FF',
+} as const;
+
+export const ON_BRAND_MARK = '#FFFFFF';
+
 export function getThemeColors(scheme: 'light' | 'dark' | null | undefined): ThemePalette {
   return scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
 }
