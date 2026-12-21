@@ -25,6 +25,19 @@ export function isDuplicateEmailErrorMessage(msg: string): boolean {
   return /already (been )?registered|already exists|duplicate|email_exists/i.test(msg);
 }
 
+/**
+ * Gate for the stuck-confirmation cohort: unconfirmed AND never signed in.
+ * These are the accounts that can never be reached by their owner through
+ * normal sign-in (client-side supabase.auth.signUp fallbacks and the
+ * pre-2026-12-05 legacy signups), so the duplicate-email branch of
+ * POST /auth/sign-up re-sends their signup confirmation link.
+ *
+ * SECURITY: this predicate must never be read as "we may set a new password
+ * for this account". Passwords for existing accounts are never written by the
+ * sign-up endpoint — recovery requires proof of mailbox ownership (the
+ * confirmation link GoTrue emails to the address), never caller-supplied
+ * credentials.
+ */
 export function canRecoverUnconfirmedUser(user: AuthUserSnapshot | null | undefined): user is AuthUserSnapshot {
   if (!user) return false;
   return !user.email_confirmed_at && !user.last_sign_in_at;
