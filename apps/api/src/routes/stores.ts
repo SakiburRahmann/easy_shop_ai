@@ -304,7 +304,9 @@ storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (
     throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid productId UUID');
   }
 
-  const allowed = new Set(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start']);
+  // contact_click (2025): storefront contact taps carry their channel in
+  // metadata JSONB ({channel, platform?}) — never a chat_start masquerade.
+  const allowed = new Set(['page_view', 'product_view', 'add_to_cart', 'checkout_start', 'purchase', 'chat_start', 'contact_click']);
   if (!allowed.has(eventType)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid eventType');
 
   const admin = createAdminClient(c.env);
