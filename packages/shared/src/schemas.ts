@@ -687,22 +687,45 @@ export const UpdateStorePostSchema = z
 /** Deterministic post slug from a (already sanitized) title — mirrors the
  * CreateStoreSchema slug charset exactly so the UNIQUE(store_id, slug) index
  * never sees anything the regex would reject. Pure + shared so the API and
- * the seller UI derive IDENTICAL slugs from the same title. */
+ * the seller UI derive IDENTICAL slugs from the same title.
+ *
+ * ReDoS history: the regex forms of the dash trims (`/^^-+|-+$/` and even the
+ * individually anchored `/$-+$/`) were flagged `js/polynomial-redos` (HIGH)
+ * by CodeQL on the #517/#518 merges — an end-anchored quantifier backtracks
+ * across every position of a hyphen run that is not at the string end. The
+ * implementation below scans with a single forward pass and keeps exactly ONE
+ * quantifier-free single-character class (the combining-mark strip), so no
+ * quantifier ever backtracks over attacker-controlled input. Output is
+ * byte-for-byte identical to the shipped pipeline
+ * fold -> "runs collapse to '-'" -> leading trim -> trailing trim ->
+ * slice(0, 80) -> trailing trim. */
 export function slugifyStorePostTitle(title: string): string {
-  const base = title
+  const folded = title
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    // Two SINGLE-ANCHORED trims instead of one /^^-+|-+$/ alternation:
-    // the alternation form is a polynomial-ReDoS pattern (CodeQL
-    // js/polynomial-redos, high) — on a run of N hyphens the engine retries
-    // the $-anchored branch at every position, O(N^2). Each anchored trim
-    // here is O(N): '^-' matches once from the left, '-$' once from the
-    // right, no cross-position backtracking.
-    .replace(/^-+/, '')
-    .replace(/-+$/, '')
-    .slice(0, 80)
-    .replace(/-+$/, '');
-  return base || 'post';
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const isPostSlugChar = (ch: string): boolean =>
+    (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+
+  // Fold: every run of non-[a-z0-9] characters becomes one '-'; leading runs
+  // are dropped outright and trailing runs are never emitted (the dash is
+  // only materialized when a following alnum character needs a separator).
+  let folded2 = '';
+  let pendingRun = false;
+  for (const ch of folded) {
+    if (isPostSlugChar(ch)) {
+      if (pendingRun && folded2.length > 0) folded2 += '-';
+      folded2 += ch;
+      pendingRun = false;
+    } else {
+      pendingRun = true;
+    }
+  }
+
+  // Clamp to the 80-char schema cap, then trim any trailing dash the clamp
+  // can expose — exactly what the shipped slice+trim did.
+  let clamped = folded2.slice(0, 80);
+  while (clamped.endsWith('-')) clamped = clamped.slice(0, -1);
+  return clamped || 'post';
 }
