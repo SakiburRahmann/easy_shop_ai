@@ -13,14 +13,14 @@
   },
   "dependencies": {
     "@easyshop/shared": "*",
-    "@google/genai": "^3.7.0",
-    "@supabase/supabase-js": "^2.120.0",
+    "@google/genai": "^3.11.1",
+    "@supabase/supabase-js": "^2.120.1",
     "hono": "^4.7.5",
     "zod": "^4.6.6"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250321.0",
     "typescript": "^5.8.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.176.0"
   }
 }
