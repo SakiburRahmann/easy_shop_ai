@@ -38,7 +38,7 @@ BEGIN
     FROM pg_constraint
     WHERE conrelid = 'public.store_analytics_events'::regclass
       AND contype = 'c'
-      AND pg_get_constraintdef(conid) LIKE '%event_type%'
+      AND pg_get_constraintdef(oid) LIKE '%event_type%'
   LOOP
     EXECUTE format('ALTER TABLE public.store_analytics_events DROP CONSTRAINT %I', r.conname);
   END LOOP;
@@ -60,7 +60,7 @@ BEGIN
   FROM pg_constraint
   WHERE conrelid = 'public.store_analytics_events'::regclass
     AND contype = 'c'
-    AND pg_get_constraintdef(conid) LIKE '%event_type%';
+    AND pg_get_constraintdef(oid) LIKE '%event_type%';
   IF n <> 1 THEN
     RAISE EXCEPTION '2025: expected exactly 1 event_type CHECK on store_analytics_events, found %', n;
   END IF;
@@ -69,7 +69,7 @@ BEGIN
     FROM pg_constraint
     WHERE conrelid = 'public.store_analytics_events'::regclass
       AND contype = 'c'
-      AND pg_get_constraintdef(conid) LIKE '%contact_click%'
+      AND pg_get_constraintdef(oid) LIKE '%contact_click%'
   ) THEN
     RAISE EXCEPTION '2025: store_analytics_events.event_type CHECK does not admit contact_click';
   END IF;
