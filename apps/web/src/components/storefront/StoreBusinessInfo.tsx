@@ -24,6 +24,7 @@ import {
   type SocialDisplayLink,
   type SocialPlatform,
 } from '@/lib/business-info';
+import { trackStorefrontEvent, type StorefrontContactChannel } from '@/lib/storefront-analytics';
 
 const SOCIAL_ICONS: Record<SocialPlatform, typeof Instagram> = {
   instagram: Instagram,
@@ -40,6 +41,7 @@ function SocialMark({ platform, className }: { platform: SocialPlatform; classNa
 
 export function StoreBusinessInfo({
   store,
+  storeId,
   paletteText,
 }: {
   store: {
@@ -50,6 +52,8 @@ export function StoreBusinessInfo({
     addressLat?: number | null;
     addressLng?: number | null;
   };
+  /** Store id for contact-click analytics; absent (e.g. preview data) = no event, never a fabricated one. */
+  storeId?: string | null;
   /** Footer palette text color — the block inherits the theme like every footer column. */
   paletteText: string;
 }) {
@@ -65,6 +69,14 @@ export function StoreBusinessInfo({
 
   const labelCls = 'text-xs font-semibold uppercase tracking-wider opacity-60';
   const itemCls = 'text-sm opacity-75';
+
+  /** Contact-click analytics (owner 09:28Z residual): typed channel dimension
+   * through the consent-gated sink; absent storeId emits nothing, never a
+   * fabricated event. */
+  const onContact = (channel: StorefrontContactChannel, platform?: string) => () => {
+    if (!storeId) return;
+    void trackStorefrontEvent({ storeId, eventType: 'contact_click', contact: { channel, platform } });
+  };
 
   return (
     <div
@@ -86,6 +98,7 @@ export function StoreBusinessInfo({
               href={directionsHref}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={onContact('directions')}
               className="inline-flex items-center gap-1.5 text-sm opacity-75 underline-offset-4 hover:underline hover:opacity-100"
             >
               <Navigation className="h-4 w-4" aria-hidden="true" />
@@ -103,6 +116,7 @@ export function StoreBusinessInfo({
             href={mapsHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={onContact('maps')}
             className="inline-flex items-center gap-1.5 text-sm opacity-75 underline-offset-4 hover:underline hover:opacity-100"
           >
             <MapPin className="h-4 w-4" aria-hidden="true" />
@@ -116,6 +130,7 @@ export function StoreBusinessInfo({
           <h4 className={labelCls}>Phone</h4>
           <a
             href={telHref}
+            onClick={onContact('phone')}
             className="inline-flex items-center gap-1.5 text-sm opacity-75 underline-offset-4 hover:underline hover:opacity-100"
           >
             <Phone className="h-4 w-4" aria-hidden="true" />
@@ -150,6 +165,7 @@ export function StoreBusinessInfo({
                   rel="noopener noreferrer"
                   aria-label={s.label}
                   title={s.label}
+                  onClick={onContact('social', s.platform)}
                   className="flex items-center opacity-75 hover:opacity-100"
                 >
                   <SocialMark platform={s.platform} className="h-5 w-5" />

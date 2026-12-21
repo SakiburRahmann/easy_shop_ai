@@ -164,3 +164,106 @@ test('POST /analytics/events drops oversized metadata payloads', async (t) => {
   assert.equal(stored!.dropped, true, 'oversized metadata must be replaced with the drop marker');
   assert.ok(Number(stored!.originalBytes) > 2048);
 });
+
+test('POST /analytics/events records contact_click with its typed channel metadata', async (t) => {
+  let storedRow: unknown = null;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown, init?: { body?: string }): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      if (url.includes('/rest/v1/store_analytics_events')) {
+        const parsed = JSON.parse(init?.body ?? '{}') as Record<string, unknown>;
+        storedRow = Array.isArray(parsed) ? (parsed[0] ?? {}) : parsed;
+        return jsonResponse([], 201);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  // Social tap: channel + platform tag both ride in metadata (2025 migration).
+  const social = await app.request(
+    '/api/v1/analytics/events',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storeId: 'cccccccc-2222-4111-8111-111111111111',
+        eventType: 'contact_click',
+        sessionId: 'sess-contact-1',
+        path: '/store/atelier-kuro',
+        metadata: { channel: 'social', platform: 'instagram' },
+      }),
+    },
+    TEST_ENV
+  );
+  assert.equal(social.status, 201);
+  const socialRow = storedRow as { event_type?: unknown; metadata?: Record<string, unknown> } | null;
+  assert.ok(socialRow, 'insert row must have been captured');
+  assert.equal(socialRow!.event_type, 'contact_click');
+  assert.deepEqual(socialRow!.metadata, { channel: 'social', platform: 'instagram' });
+
+  // WhatsApp tap: channel-only metadata (no fabricated platform key).
+  let whatsappMetadata: unknown = null;
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown, init?: { body?: string }): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      if (url.includes('/rest/v1/store_analytics_events')) {
+        const parsed = JSON.parse(init?.body ?? '{}') as { metadata?: unknown };
+        whatsappMetadata = (Array.isArray(parsed) ? parsed[0] : parsed).metadata ?? null;
+        return jsonResponse([], 201);
+      }
+      return jsonResponse([], 404);
+    }) as FetchLike
+  );
+  const whatsapp = await app.request(
+    '/api/v1/analytics/events',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        storeId: 'cccccccc-2222-4111-8111-111111111111',
+        eventType: 'contact_click',
+        sessionId: 'sess-contact-2',
+        metadata: { channel: 'whatsapp' },
+      }),
+    },
+    TEST_ENV
+  );
+  assert.equal(whatsapp.status, 201);
+  assert.deepEqual(whatsappMetadata, { channel: 'whatsapp' });
+});
+
+test('POST /analytics/events keeps the event enum explicit (unknown types still 400)', async (t) => {
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (async (input: unknown): Promise<Response> => {
+      const url = String((input as { url?: string })?.url ?? input);
+      return url.includes('/rest/v1/store_analytics_events')
+        ? jsonResponse([], 201)
+        : jsonResponse([], 404);
+    }) as FetchLike
+  );
+
+  for (const bad of ['contact', 'whatsapp_click', 'CONTACT_CLICK', 'chat', '']) {
+    const res = await app.request(
+      '/api/v1/analytics/events',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          storeId: 'cccccccc-2222-4111-8111-111111111111',
+          eventType: bad,
+          sessionId: 'sess-contact-bad',
+        }),
+      },
+      TEST_ENV
+    );
+    assert.equal(res.status, 400, `eventType=${JSON.stringify(bad)} must be rejected`);
+    const json = (await res.json()) as { error?: { code?: string } };
+    assert.equal(json.error?.code, 'VALIDATION_ERROR');
+  }
+});

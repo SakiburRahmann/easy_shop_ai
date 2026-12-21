@@ -15,6 +15,7 @@
  * method the seller did not configure (same anti-slop class as #463/#471).
  */
 import { buildStoreContactLinks, type StoreContactLink } from '@/lib/store-contact-links';
+import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 
 /** Brand-true contact marks (lucide ships no vendor logos): minimal inline
  * SVGs, recognizable at a glance, no dependency, no CSS gradients. */
@@ -41,9 +42,12 @@ const LINK_STYLES: Record<StoreContactLink['kind'], string> = {
 
 export function StoreContactFloat({
   store,
+  storeId,
   chatPillVisible,
 }: {
   store: { name: string; whatsappPhone?: string | null; messengerUsername?: string | null };
+  /** Store id for contact-click analytics; absent (e.g. preview data) = no event, never a fabricated one. */
+  storeId?: string | null;
   /** The storefront chat FAB is currently rendered (stack the channels above it). */
   chatPillVisible: boolean;
 }) {
@@ -58,6 +62,14 @@ export function StoreContactFloat({
           href={link.href}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => {
+            if (!storeId) return;
+            void trackStorefrontEvent({
+              storeId,
+              eventType: 'contact_click',
+              contact: { channel: link.kind },
+            });
+          }}
           aria-label={
             link.kind === 'whatsapp'
               ? `Chat with ${store.name} on WhatsApp`

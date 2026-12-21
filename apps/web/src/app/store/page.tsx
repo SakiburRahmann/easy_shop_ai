@@ -329,6 +329,7 @@ function StorefrontViewInner() {
           nothing renders when the seller configured no channel. */}
       <StoreContactFloat
         store={data.store}
+        storeId={data.store.id}
         chatPillVisible={chatPillVisible}
       />
 
