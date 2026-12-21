@@ -175,6 +175,10 @@ export interface StorefrontPayload {
   collections: CollectionDTO[];
   products: ProductDTO[];
   reviews: StoreReviewDTO[];
+  /** Storefront blog feed for the demo store (migration 2026). Live
+   * storefronts fetch posts separately (fetchStorePosts) — this field only
+   * carries the demo payload so ?demo=1 renders the same page class. */
+  posts?: StorePostDTO[];
   ai?: {
     enabled: boolean;
     personaName: string;
@@ -229,6 +233,23 @@ export interface QuoteRequestDTO {
   notes: string;
   sellerResponse: string | null;
   createdAt: string;
+}
+
+/** Seller-authored blog/news post (migration 2026, the 09:28Z directive's
+ * last core-page class). Plain text by contract: the storefront renders
+ * paragraphs, never raw HTML — the API sanitizeText's every field. */
+export interface StorePostDTO {
+  id: string;
+  storeId: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  coverUrl: string | null;
+  status: 'draft' | 'published';
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AbandonedCartDTO {
@@ -412,6 +433,22 @@ function mapQuoteRow(q: AnyRecord): QuoteRequestDTO {
   };
 }
 
+function mapPostRow(p: AnyRecord): StorePostDTO {
+  return {
+    id: String(p.id),
+    storeId: String(p.storeId ?? p.store_id ?? ''),
+    slug: String(p.slug ?? ''),
+    title: String(p.title ?? ''),
+    excerpt: String(p.excerpt ?? ''),
+    body: String(p.body ?? ''),
+    coverUrl: (p.coverUrl ?? p.cover_url ?? null) as string | null,
+    status: (p.status as StorePostDTO['status']) ?? 'draft',
+    publishedAt: (p.publishedAt ?? p.published_at ?? null) as string | null,
+    createdAt: String(p.createdAt ?? p.created_at ?? ''),
+    updatedAt: String(p.updatedAt ?? p.updated_at ?? ''),
+  };
+}
+
 function mapLeadRow(l: AnyRecord): LeadSubmissionDTO {
   return {
     id: String(l.id),
@@ -485,6 +522,24 @@ function mapCollectionRow(row: AnyRecord, fallbackProductIds?: string[]): Collec
 export async function fetchStorefront(slug: string): Promise<StorefrontPayload> {
   const { data } = await apiGet<StorefrontPayload>(`/stores/${encodeURIComponent(slug)}`);
   return data;
+}
+
+/** Public published-posts feed for the storefront blog page (migration
+ * 2026). Same keyset envelope as the seller lists; drafts never appear. */
+export async function fetchStorePosts(slug: string, cursor?: string): Promise<{ items: StorePostDTO[]; nextCursor: string | null }> {
+  const { data, meta } = await apiGet<AnyRecord[], SellerListPageMeta>(
+    withQuery(`/stores/${encodeURIComponent(slug)}/posts`, cursor ? { cursor } : undefined)
+  );
+  return { items: (data ?? []).map(mapPostRow), nextCursor: meta?.nextCursor ?? null };
+}
+
+/** One published post by slug; 404 POST_NOT_FOUND for drafts/missing rows —
+ * the storefront renders its honest "post not found" state for both. */
+export async function fetchStorePost(slug: string, postSlug: string): Promise<StorePostDTO> {
+  const { data } = await apiGet<AnyRecord>(
+    `/stores/${encodeURIComponent(slug)}/posts/${encodeURIComponent(postSlug)}`
+  );
+  return mapPostRow(data);
 }
 
 export async function submitStoreLead(
@@ -862,6 +917,41 @@ export const sellerApi = {
   ): Promise<QuoteRequestDTO> {
     const { data } = await apiPatch<AnyRecord>(`/seller/stores/${storeId}/quotes/${quoteId}`, payload);
     return mapQuoteRow(data);
+  },
+
+  async listPosts(storeId: string): Promise<StorePostDTO[]> {
+    const page = await this.listPostsPage(storeId);
+    return page.items;
+  },
+
+  /** First page (or `cursor` continuation) of the paginated seller posts
+   * list — same keyset envelope as products/orders/quotes (#448 pattern). */
+  async listPostsPage(storeId: string, cursor?: string): Promise<SellerPage<StorePostDTO>> {
+    const { data, meta } = await apiGet<AnyRecord[], SellerListPageMeta>(
+      withQuery(`/seller/stores/${storeId}/posts`, cursor ? { cursor } : undefined)
+    );
+    return { items: (data ?? []).map(mapPostRow), nextCursor: meta?.nextCursor ?? null };
+  },
+
+  async createPost(
+    storeId: string,
+    payload: { title: string; slug?: string; excerpt?: string; body: string; coverUrl?: string; status?: 'draft' | 'published' }
+  ): Promise<StorePostDTO> {
+    const { data } = await apiPost<AnyRecord>(`/seller/stores/${storeId}/posts`, payload);
+    return mapPostRow(data);
+  },
+
+  async updatePost(
+    storeId: string,
+    postId: string,
+    payload: Partial<{ title: string; slug: string; excerpt: string | null; body: string; coverUrl: string | null; status: 'draft' | 'published' }>
+  ): Promise<StorePostDTO> {
+    const { data } = await apiPatch<AnyRecord>(`/seller/stores/${storeId}/posts/${postId}`, payload);
+    return mapPostRow(data);
+  },
+
+  async deletePost(storeId: string, postId: string): Promise<void> {
+    await apiDelete(`/seller/stores/${storeId}/posts/${postId}`);
   },
 
   async listAbandonedCarts(storeId: string): Promise<AbandonedCartDTO[]> {

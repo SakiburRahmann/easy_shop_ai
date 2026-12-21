@@ -115,11 +115,15 @@ export function parseStorePath(
   pathname: string | null | undefined,
   searchSlug?: string | null,
   searchPage?: string | null
-): { slug: string; pageSlug: string } {
-  const match = pathname?.match(/^\/store\/([^/?#]+)(?:\/([^/?#]+))?/);
+): { slug: string; pageSlug: string; postSlug: string | null } {
+  // Three segments after /store = a blog post URL (/store/<slug>/blog/<post>),
+  // the clean-URL shape the 09:28Z directive requires for the blog page class
+  // (migration 2026). One optional extra group, everything else unchanged.
+  const match = pathname?.match(/^\/store\/([^/?#]+)(?:\/([^/?#]+))?(?:\/([^/?#]+))?/);
   const slug = match?.[1] ? decodeURIComponent(match[1]) : searchSlug || 'atelier-kuro';
   const pageSlug = match?.[2] ? decodeURIComponent(match[2]) : searchPage || 'home';
-  return { slug, pageSlug };
+  const postSlug = match?.[3] ? decodeURIComponent(match[3]) : null;
+  return { slug, pageSlug, postSlug };
 }
 
 export function resolvePagesApiOrigin(env?: {
@@ -323,6 +327,84 @@ export function buildStoreSeoMetadata(input: {
   }
 
   return { title, description, ogImage, ogUrl, ogType: 'website', jsonLd };
+}
+
+export interface StorePostSeoMetadata {
+  title: string;
+  description: string;
+  ogImage: string;
+  ogUrl: string;
+  ogType: 'article';
+  jsonLd: string;
+}
+
+/**
+ * SEO metadata for a storefront blog post URL (/store/<slug>/blog/<post>) —
+ * the share-preview + structured-data face of the blog page class (migration
+ * 2026). Mirrors buildStoreSeoMetadata's conventions: excerpt-backed
+ * description with store fallbacks, cover image with OG fallbacks, canonical
+ * post URL, and a schema.org/BlogPosting node built from the SAME API payload
+ * the edge function already fetched (no extra upstream load). Angles are
+ * escaped exactly like the Store/Product builders so no `</script>` break-out
+ * is possible through seller-supplied strings.
+ */
+export function buildStorePostSeoMetadata(input: {
+  slug: string;
+  postSlug: string;
+  siteOrigin: string;
+  fallbackSlug?: string;
+  fallbackOgImage?: string;
+  store?: { name?: string | null; tagline?: string | null; ogImageUrl?: string | null; coverUrl?: string | null } | null;
+  post?: {
+    title?: string | null;
+    excerpt?: string | null;
+    coverUrl?: string | null;
+    publishedAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
+}): StorePostSeoMetadata {
+  const slug = input.slug || input.fallbackSlug || DEFAULT_STORE_PREVIEW_SLUG;
+  const storeName = input.store?.name?.trim() || slug;
+  const postTitle = input.post?.title?.trim();
+  const baseOrigin = input.siteOrigin.replace(/\/+$/, '');
+  const ogUrl = `${baseOrigin}/store/${encodeURIComponent(slug)}/blog/${encodeURIComponent(input.postSlug)}`;
+  const title = postTitle
+    ? `${postTitle} — ${storeName} | EasyShop AI`
+    : `${storeName} — EasyShop AI`;
+  const description =
+    input.post?.excerpt?.trim() ||
+    input.store?.tagline?.trim() ||
+    'Explore products, live Store AI chat, and curated collections.';
+  const ogImage =
+    input.post?.coverUrl?.trim() ||
+    input.store?.ogImageUrl?.trim() ||
+    input.store?.coverUrl?.trim() ||
+    input.fallbackOgImage ||
+    DEFAULT_OG_IMAGE_STORE;
+
+  const ld: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: postTitle || `Post by ${storeName}`,
+    description,
+    url: ogUrl,
+    image: [ogImage],
+    author: { '@type': 'Organization', name: storeName },
+    publisher: { '@type': 'Organization', name: storeName },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': ogUrl },
+  };
+  const publishedAt = input.post?.publishedAt;
+  if (publishedAt && !Number.isNaN(Date.parse(publishedAt))) {
+    ld.datePublished = new Date(publishedAt).toISOString();
+    const updatedAt = input.post?.updatedAt;
+    ld.dateModified =
+      updatedAt && !Number.isNaN(Date.parse(updatedAt))
+        ? new Date(updatedAt).toISOString()
+        : ld.datePublished;
+  }
+  const jsonLd = JSON.stringify(ld).replace(/</g, '\\u003c');
+
+  return { title, description, ogImage, ogUrl, ogType: 'article', jsonLd };
 }
 
 export interface ProductSeoMetadata {

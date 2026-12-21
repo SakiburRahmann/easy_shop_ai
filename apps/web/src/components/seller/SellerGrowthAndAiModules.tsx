@@ -16,8 +16,10 @@ import {
   FileText,
   Globe,
   LayoutTemplate,
+  Loader2,
   MessageSquare,
   Monitor,
+  Newspaper,
   Paintbrush,
   Plus,
   Search,
@@ -80,10 +82,14 @@ import {
   uploadMediaAsset,
   type AnalyticsPayload,
   type DiscountDTO,
+  type LoadMoreHandle,
   type SellerNotificationDTO,
   type StoreAIConfigDTO,
   type StoreContentDTO,
+  type StorePostDTO,
 } from '@/lib/studio-api';
+import { LoadMoreButton } from '@/components/seller/LoadMoreButton';
+import { slugifyStorePostTitle } from '@easyshop/shared';
 import { AGENCY_TEMPLATES, instantiateTemplateAst, type AgencyTemplate } from '@/lib/templates';
 
 const QUICK_SELLER_REPLIES = [
@@ -2637,6 +2643,469 @@ export function OnlineStoreModule({
           </motion.div>
         ) : null}
       </AnimatePresence>
+    </div>
+  );
+}
+
+// ============================================================================
+// Blog Posts module (migration 2026 — the 09:28Z directive's last core-page
+// class). Sellers draft, publish, edit and delete plain-text posts; the
+// storefront renders them at /store/<slug>/blog with Article structured data
+// only once at least one post is live (no posts = no blog anywhere — the
+// platform never fabricates a content page).
+// ============================================================================
+
+interface PostsModuleProps {
+  store: StoreDTO;
+  posts: StorePostDTO[];
+  demoMode: boolean;
+  postsLoadMore?: LoadMoreHandle;
+  onPostsChange: (next: StorePostDTO[]) => void;
+}
+
+interface PostFormState {
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  coverUrl: string;
+  status: 'draft' | 'published';
+}
+
+const EMPTY_POST_FORM: PostFormState = {
+  title: '',
+  slug: '',
+  excerpt: '',
+  body: '',
+  coverUrl: '',
+  status: 'draft',
+};
+
+export function PostsModule({ store, posts, demoMode, postsLoadMore, onPostsChange }: PostsModuleProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<PostFormState>(EMPTY_POST_FORM);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  const publishedCount = posts.filter((p) => p.status === 'published').length;
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(EMPTY_POST_FORM);
+    setError(null);
+    setFormOpen(true);
+    topRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const openEdit = (post: StorePostDTO) => {
+    setEditingId(post.id);
+    setForm({
+      title: post.title,
+      slug: post.slug,
+      excerpt: post.excerpt ?? '',
+      body: post.body ?? '',
+      coverUrl: post.coverUrl ?? '',
+      status: post.status,
+    });
+    setError(null);
+    setFormOpen(true);
+    topRef.current?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingId(null);
+    setForm(EMPTY_POST_FORM);
+    setError(null);
+  };
+
+  const handleUploadCover = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (demoMode) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setForm((f) => ({ ...f, coverUrl: reader.result as string }));
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    try {
+      const url = await uploadMediaAsset('store-assets', store.id, file);
+      setForm((f) => ({ ...f, coverUrl: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to upload cover image.');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim() || !form.body.trim()) return;
+    setError(null);
+    setBusy(true);
+    const payload = {
+      title: form.title.trim(),
+      slug: form.slug.trim() || undefined,
+      excerpt: form.excerpt.trim(),
+      body: form.body.trim(),
+      coverUrl: form.coverUrl.trim() || undefined,
+      status: form.status,
+    };
+    try {
+      if (demoMode) {
+        if (editingId) {
+          onPostsChange(
+            posts.map((p) =>
+              p.id === editingId
+                ? {
+                    ...p,
+                    ...payload,
+                    slug: payload.slug ?? p.slug,
+                    excerpt: payload.excerpt ?? '',
+                    coverUrl: payload.coverUrl ?? null,
+                    updatedAt: new Date().toISOString(),
+                  }
+                : p,
+            ),
+          );
+        } else {
+          onPostsChange([
+            {
+              id: `post-${Date.now()}`,
+              storeId: store.id,
+              slug: payload.slug || slugifyStorePostTitle(payload.title),
+              title: payload.title,
+              excerpt: payload.excerpt ?? '',
+              body: payload.body ?? '',
+              coverUrl: payload.coverUrl ?? null,
+              status: payload.status ?? 'draft',
+              publishedAt: payload.status === 'published' ? new Date().toISOString() : null,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+            ...posts,
+          ]);
+        }
+        closeForm();
+      } else if (editingId) {
+        const updated = await sellerApi.updatePost(store.id, editingId, {
+          title: payload.title,
+          slug: payload.slug,
+          excerpt: payload.excerpt ?? '',
+          body: payload.body,
+          coverUrl: payload.coverUrl ?? null,
+          status: payload.status,
+        });
+        onPostsChange(posts.map((p) => (p.id === updated.id ? updated : p)));
+        closeForm();
+      } else {
+        const created = await sellerApi.createPost(store.id, payload);
+        onPostsChange([created, ...posts]);
+        closeForm();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save the post.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTogglePublish = async (post: StorePostDTO) => {
+    const nextStatus = post.status === 'published' ? 'draft' : 'published';
+    setError(null);
+    setBusy(true);
+    try {
+      if (demoMode) {
+        onPostsChange(
+          posts.map((p) =>
+            p.id === post.id
+              ? {
+                  ...p,
+                  status: nextStatus,
+                  publishedAt:
+                    nextStatus === 'published' ? p.publishedAt ?? new Date().toISOString() : p.publishedAt,
+                  updatedAt: new Date().toISOString(),
+                }
+              : p,
+          ),
+        );
+      } else {
+        const updated = await sellerApi.updatePost(store.id, post.id, { status: nextStatus });
+        onPostsChange(posts.map((p) => (p.id === updated.id ? updated : p)));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update the post status.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async (post: StorePostDTO) => {
+    if (confirmDeleteId !== post.id) {
+      setConfirmDeleteId(post.id);
+      return;
+    }
+    setConfirmDeleteId(null);
+    setError(null);
+    setBusy(true);
+    try {
+      if (demoMode) {
+        onPostsChange(posts.filter((p) => p.id !== post.id));
+      } else {
+        await sellerApi.deletePost(store.id, post.id);
+        onPostsChange(posts.filter((p) => p.id !== post.id));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to delete the post.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div ref={topRef} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
+            <Newspaper className="h-5 w-5 text-zinc-700" />
+            Blog Posts
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            {posts.length === 0
+              ? 'Draft your first story — the storefront Blog page and sitemap entry appear the moment one post is live.'
+              : `${posts.length} post${posts.length === 1 ? '' : 's'} · ${publishedCount} published · live at /store/${store.slug}/blog`}
+          </p>
+        </div>
+        {!formOpen ? (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-strong cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New post
+          </button>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+          {error}
+        </div>
+      ) : null}
+
+      <AnimatePresence initial={false}>
+        {formOpen ? (
+          <motion.form
+            key={editingId ?? 'create'}
+            initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            onSubmit={handleSubmit}
+            className="overflow-hidden rounded-xl border border-zinc-200 bg-white"
+          >
+            <div className="space-y-4 p-4 sm:p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-zinc-900">
+                  {editingId ? 'Edit post' : 'New post'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={closeForm}
+                  aria-label="Close post form"
+                  className="rounded p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <label className="block">
+                <span className="text-xs font-medium text-zinc-700">Title</span>
+                <input
+                  value={form.title}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                  maxLength={120}
+                  required
+                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  placeholder="Studio notes: how the new collection came together"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-zinc-700">
+                  Slug <span className="font-normal text-zinc-500">(optional — derived from the title when left blank)</span>
+                </span>
+                <input
+                  value={form.slug}
+                  onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))}
+                  maxLength={80}
+                  className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  placeholder={form.title ? slugifyStorePostTitle(form.title) : 'studio-notes-fall-release'}
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-zinc-700">
+                  Excerpt <span className="font-normal text-zinc-500">(optional, shown on cards and share previews)</span>
+                </span>
+                <textarea
+                  value={form.excerpt}
+                  onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
+                  maxLength={300}
+                  rows={2}
+                  className="mt-1 w-full resize-y rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  placeholder="One honest sentence about what the reader will get."
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-zinc-700">Body (plain text — paragraphs render as written)</span>
+                <textarea
+                  value={form.body}
+                  onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
+                  maxLength={20000}
+                  rows={10}
+                  required
+                  className="mt-1 w-full resize-y rounded-lg border border-zinc-300 px-3 py-2 text-sm leading-6 text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  placeholder={'Write the post. Blank lines separate paragraphs.'}
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-xs font-medium text-zinc-700">Cover image URL (optional)</span>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    value={form.coverUrl}
+                    onChange={(e) => setForm((f) => ({ ...f, coverUrl: e.target.value }))}
+                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                    placeholder="https://…"
+                  />
+                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => void handleUploadCover(e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
+                  Status
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as PostFormState['status'] }))}
+                    className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-900 focus:border-zinc-500 focus:outline-none"
+                  >
+                    <option value="draft">Draft — only you can see it</option>
+                    <option value="published">Published — live on your storefront</option>
+                  </select>
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy || !form.title.trim() || !form.body.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  {editingId ? 'Save changes' : 'Create post'}
+                </button>
+              </div>
+            </div>
+          </motion.form>
+        ) : null}
+      </AnimatePresence>
+
+      {posts.length === 0 && !formOpen ? (
+        <div className="rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-10 text-center">
+          <p className="text-sm text-zinc-600">No posts yet.</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            A published post is what turns the blog on: the storefront gains a Blog link, the blog
+            page, and search-engine entries with Article structured data.
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {posts.map((post) => {
+            const dateLabel = post.publishedAt
+              ? new Date(post.publishedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+              : null;
+            const isDeleting = confirmDeleteId === post.id;
+            return (
+              <li
+                key={post.id}
+                className="rounded-xl border border-zinc-200 bg-white p-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          post.status === 'published'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-zinc-100 text-zinc-600'
+                        }`}
+                      >
+                        {post.status === 'published' ? 'Published' : 'Draft'}
+                      </span>
+                      {dateLabel ? <span className="text-xs text-zinc-500">{dateLabel}</span> : null}
+                      <span className="truncate text-xs text-zinc-400">/{post.slug}</span>
+                    </div>
+                    <h3 className="mt-1.5 truncate text-sm font-semibold text-zinc-900">{post.title}</h3>
+                    {post.excerpt ? (
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-zinc-600">{post.excerpt}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(post)}
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleTogglePublish(post)}
+                      className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer"
+                    >
+                      {post.status === 'published' ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleDelete(post)}
+                      aria-label={isDeleting ? 'Confirm delete post' : 'Delete post'}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-50 ${
+                        isDeleting
+                          ? 'border-rose-300 bg-rose-50 text-rose-700'
+                          : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50'
+                      }`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {isDeleting ? 'Confirm' : ''}
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {postsLoadMore ? <LoadMoreButton handle={postsLoadMore} label="blog posts" /> : null}
     </div>
   );
 }

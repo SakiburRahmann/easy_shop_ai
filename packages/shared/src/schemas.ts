@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isValidCategoryPair } from './taxonomy.js';
-import { PageBuilderASTSchema, SafeUrlSchema } from './ast.js';
+import { PageBuilderASTSchema, SafeImageUrlSchema, SafeUrlSchema } from './ast.js';
 import { sanitizeText } from './sanitize.js';
 import { STORE_CONTENT_KINDS } from './store-content.js';
 
@@ -634,3 +634,68 @@ export const AdminModerateSchema = z.object({
   status: z.enum(['active', 'suspended', 'published', 'flagged', 'hidden']),
   isFeatured: z.boolean().optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Store blog/news posts (owner directive 2026-12-20 09:28Z residual — the
+// "blog or news" core page class, the last unclaimed OWNER-BIZSITE-PARITY
+// lane). Posts are plain-text content: every seller-authored string is
+// sanitizeText'd at the API boundary and the storefront renders paragraphs,
+// never raw HTML — so the XSS surface is the empty set by construction
+// (ARCH-02 rule: the validation boundary is the sanitization boundary).
+// ---------------------------------------------------------------------------
+
+export const STORE_POST_STATUSES = ['draft', 'published'] as const;
+export type StorePostStatus = (typeof STORE_POST_STATUSES)[number];
+
+export const STORE_POST_SLUG_REGEX = /^[a-z0-9-]+$/;
+
+export const CreateStorePostSchema = z.object({
+  title: z.string().min(1).max(120),
+  /** Per-store unique, lowercase alphanumeric + hyphens. Omitted = the API
+   * derives a deterministic slug from the sanitized title (WordPress
+   * post-name convention); conflicting slugs surface as 409 POST_SLUG_TAKEN. */
+  slug: z
+    .string()
+    .min(1)
+    .max(80)
+    .regex(STORE_POST_SLUG_REGEX, 'Slug must be lowercase alphanumeric and hyphens')
+    .optional(),
+  /** Optional standfirst used for cards + meta descriptions; the storefront
+   * never auto-truncates the body to fake one (honesty rule). */
+  excerpt: z.string().max(300).default(''),
+  body: z.string().min(1).max(20000),
+  coverUrl: SafeImageUrlSchema.optional(),
+  status: z.enum(STORE_POST_STATUSES).default('draft'),
+});
+
+export const UpdateStorePostSchema = z
+  .object({
+    title: z.string().min(1).max(120).optional(),
+    slug: z
+      .string()
+      .min(1)
+      .max(80)
+      .regex(STORE_POST_SLUG_REGEX, 'Slug must be lowercase alphanumeric and hyphens')
+      .optional(),
+    excerpt: z.string().max(300).nullable().optional(),
+    body: z.string().min(1).max(20000).optional(),
+    coverUrl: SafeImageUrlSchema.nullable().optional(),
+    status: z.enum(STORE_POST_STATUSES).optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, { message: 'Empty update' });
+
+/** Deterministic post slug from a (already sanitized) title — mirrors the
+ * CreateStoreSchema slug charset exactly so the UNIQUE(store_id, slug) index
+ * never sees anything the regex would reject. Pure + shared so the API and
+ * the seller UI derive IDENTICAL slugs from the same title. */
+export function slugifyStorePostTitle(title: string): string {
+  const base = title
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/g, '');
+  return base || 'post';
+}

@@ -19,6 +19,7 @@ import {
   Lock,
   Menu,
   MessageSquare,
+  Newspaper,
   Paintbrush,
   Percent,
   Plus,
@@ -49,6 +50,7 @@ import {
   sellerApi,
   type LoadMoreHandle,
   type QuoteRequestDTO,
+  type StorePostDTO,
 } from '@/lib/studio-api';
 import { CreateStoreWizard } from './CreateStoreWizard';
 import { SellerOverviewPanel } from './SellerOverviewPanel';
@@ -90,6 +92,11 @@ const ChatsModule = lazy(() =>
 const ContentsModule = lazy(() =>
   import('./SellerGrowthAndAiModules').then((m) => ({ default: m.ContentsModule })),
 );
+
+const PostsModule = lazy(
+  () =>
+    import('./SellerGrowthAndAiModules').then((m) => ({ default: m.PostsModule })),
+);
 const GrowthSeoModule = lazy(() =>
   import('./SellerGrowthAndAiModules').then((m) => ({ default: m.GrowthSeoModule })),
 );
@@ -109,6 +116,7 @@ export type SellerTab =
   | 'growth'
   | 'discounts'
   | 'contents'
+  | 'posts'
   | 'analytics'
   | 'notifications'
   | 'markets'
@@ -134,6 +142,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { id: 'discounts', label: 'Discounts', group: 'growth', keywords: 'coupons promos codes', icon: Percent },
   { id: 'growth', label: 'Growth & SEO', group: 'growth', keywords: 'meta tags search visibility', icon: TrendingUp },
   { id: 'contents', label: 'Contents', group: 'growth', keywords: 'policies announcements media', icon: FileText },
+  { id: 'posts', label: 'Blog Posts', group: 'growth', keywords: 'blog news articles posts publish draft', icon: Newspaper },
   { id: 'online-store', label: 'Online Store', group: 'channels', keywords: 'theme template storefront', icon: Paintbrush },
   { id: 'agentic', label: 'Agentic AI', group: 'channels', keywords: 'concierge persona rules faq', icon: Bot },
   { id: 'markets', label: 'Markets & Shipping', group: 'channels', keywords: 'tax shipping region delivery', icon: Globe },
@@ -195,13 +204,14 @@ export function SellerStudioShell({
     abandoned: string | null;
     customers: string | null;
     leads: string | null;
-  }>({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null });
+    posts: string | null;
+  }>({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null, posts: null });
   // Raw abandoned-cart rows are accumulated here (not in the bundle) so a cart
   // whose items span a page boundary still groups into a single card.
   // RFC-001 gate: only the setter is used — accumulation happens inside the updater.
   const [, setAbandonedRawRows] = useState<Array<Record<string, unknown> & { id: string }>>([]);
   const [loadingMoreKey, setLoadingMoreKey] = useState<
-    'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | null
+    'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | 'posts' | null
   >(null);
   // Unsaved-changes protection (audit S2-C/S2-E): the Products module reports
   // whether its form has drifted from its opening baseline; the shell uses
@@ -237,7 +247,7 @@ export function SellerStudioShell({
       if (demoMode && !user) {
         setBundle(buildDemoSellerBundle(storeId));
         setAbandonedRawRows([]);
-        setPageCursors({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null });
+        setPageCursors({ products: null, orders: null, quotes: null, abandoned: null, customers: null, leads: null, posts: null });
         return;
       }
       setLoadingStudio(true);
@@ -258,6 +268,7 @@ export function SellerStudioShell({
           sellerApi.listDiscounts(storeId),
           sellerApi.getShipping(storeId),
           sellerApi.listContents(storeId),
+          sellerApi.listPostsPage(storeId),
           sellerApi.getAiConfig(storeId),
           sellerApi.getAnalytics(storeId),
           sellerApi.listNotifications(),
@@ -322,7 +333,9 @@ export function SellerStudioShell({
           taxRateBps: 0,
         });
         const contents = take(12, 'Contents', []);
-        const aiConfig = take(13, 'AI Config', {
+        const postsPage = take(13, 'Blog Posts', { items: [] as StorePostDTO[] | never[], nextCursor: null as string | null });
+        const posts = postsPage.items;
+        const aiConfig = take(14, 'AI Config', {
           enabled: true,
           personaName: 'Store Concierge',
           tone: 'warm, helpful, concise',
@@ -336,7 +349,7 @@ export function SellerStudioShell({
           },
           autoEscalateOnUncertainty: true,
         });
-        const analytics = take(14, 'Analytics', {
+        const analytics = take(15, 'Analytics', {
           liveVisitorsCount: 0,
           conversionRatePct: 0,
           revenueCents30d: 0,
@@ -346,7 +359,7 @@ export function SellerStudioShell({
           timeseries: [],
           topProducts: [],
         });
-        const notifications = take(15, 'Notifications', []);
+        const notifications = take(16, 'Notifications', []);
 
         const chatResults = await Promise.allSettled(
           chatList.slice(0, 12).map((conv) => sellerApi.getChatMessages(storeId, conv.id)),
@@ -382,6 +395,7 @@ export function SellerStudioShell({
             discounts,
             shipping,
             contents,
+            posts,
             aiConfig,
             analytics,
             notifications,
@@ -394,6 +408,7 @@ export function SellerStudioShell({
             abandoned: abandonedPage.nextCursor,
             customers: custLeadsPage.customers.nextCursor,
             leads: custLeadsPage.leads.nextCursor,
+            posts: postsPage.nextCursor,
           });
         }
       } catch (err) {
@@ -407,7 +422,7 @@ export function SellerStudioShell({
 
   /** Fetch the next page of a paginated dashboard feed and append it. */
   const loadMoreFeed = useCallback(
-    async (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads') => {
+    async (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | 'posts') => {
       if (!activeStoreId || (demoMode && !user)) return;
       const cursor = pageCursors[kind];
       if (!cursor || loadingMoreKey) return;
@@ -432,6 +447,12 @@ export function SellerStudioShell({
             prev ? { ...prev, quotes: mergeUniqueById(prev.quotes, page.items) } : prev,
           );
           setPageCursors((prev) => ({ ...prev, quotes: page.nextCursor }));
+        } else if (kind === 'posts') {
+          const page = await sellerApi.listPostsPage(storeId, cursor);
+          setBundle((prev) =>
+            prev ? { ...prev, posts: mergeUniqueById(prev.posts, page.items) } : prev,
+          );
+          setPageCursors((prev) => ({ ...prev, posts: page.nextCursor }));
         } else if (kind === 'abandoned') {
           const page = await sellerApi.listAbandonedCartsPage(storeId, cursor);
           setAbandonedRawRows((prev) => {
@@ -472,7 +493,7 @@ export function SellerStudioShell({
   );
 
   const makeLoadMoreHandle = useCallback(
-    (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads'): LoadMoreHandle => ({
+    (kind: 'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | 'posts'): LoadMoreHandle => ({
       available: pageCursors[kind] !== null,
       loading: loadingMoreKey === kind,
       onLoadMore: () => void loadMoreFeed(kind),
@@ -1271,6 +1292,17 @@ export function SellerStudioShell({
                       contents={bundle.contents}
                       demoMode={demoMode && !user}
                       onContentsChange={(contents) => setBundle((prev) => (prev ? { ...prev, contents } : prev))}
+                    />
+                  ) : null}
+
+                  {activeTab === 'posts' ? (
+                    <PostsModule
+                      key={activeStore.id}
+                      store={activeStore}
+                      posts={bundle.posts}
+                      demoMode={demoMode && !user}
+                      postsLoadMore={makeLoadMoreHandle('posts')}
+                      onPostsChange={(posts) => setBundle((prev) => (prev ? { ...prev, posts } : prev))}
                     />
                   ) : null}
 
