@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "policy": "Freeze of applied migrations. Every *.sql in supabase/migrations/ is applied to production and tracked by exact basename in public._migration_history (see .github/workflows/db-migrate.yml). RENAMING or EDITING an applied file is forbidden: renames re-execute the file on production (the runner has no checksum), edits silently diverge fresh scratch replays from production. New migrations must be APPENDED to this list: numeric prefix >= max applied prefix; extending the newest prefix family requires the next b/c letter suffix (2010b precedent); anything sorting before an applied file fails apps/api/src/lib/migrations_freeze.test.ts in CI.",
+  "applied": [
+    {
+      "file": "0001_initial_schema.sql",
+      "sha256": "e972f92c8ec3677b14b3df88ae0dda8edaa9fe60622cfcf1224389b61df968c6"
+    },
+    {
+      "file": "0002_semantic_search_pgvector.sql",
+      "sha256": "62f0779403fc8ef737b14755c452cf397c973bc06f0936c81018ce501e9a9dfc"
+    },
+    {
+      "file": "0003_rls_hardening.sql",
+      "sha256": "26d4e9e4ca45ad1a342e86b2e9c4ece65c5cdab0f58c89cb1ee9243f5414b7b0"
+    },
+    {
+      "file": "0004_stock_restore.sql",
+      "sha256": "72c2b5408e1ea4e47cf910ff83f331f36b9fd86596205303190176a465b1c32d"
+    },
+    {
+      "file": "0005_privacy_grants.sql",
+      "sha256": "12780a9f22a15c6ea66e4579fff275936ac527ee1b7c0870a9316da030c931fc"
+    },
+    {
+      "file": "2001_atomic_order_writes.sql",
+      "sha256": "4e5934732d0343905b10b14c895f437bc587f6a384974ea2eec2861d011f7089"
+    },
+    {
+      "file": "2002_superseded_rpcs.sql",
+      "sha256": "e432210dd26ddb55091d9356431d186db64a3b8ee71e30476192aaf2221af329"
+    },
+    {
+      "file": "2003_semantic_search_filters.sql",
+      "sha256": "0e9fecd79a77825a1aca2e26d7d9d4d1dbb9b670c4dc9eb121230704aaca6810"
+    },
+    {
+      "file": "2004_guest_store_chat.sql",
+      "sha256": "ffcc5dbd64e72515281b4b74129601e6fe04bbc18bc4e4a27ec540bceac7d384"
+    },
+    {
+      "file": "2004_query_path_indexes.sql",
+      "sha256": "2012f4b1628cb7fbf5e4b66e8199c4b163930dd336878765a51c1a14d1068ee0"
+    },
+    {
+      "file": "2005_order_status_events.sql",
+      "sha256": "91b114a7f55233189b57e8f5547d329d42613b2a61fc0635f23ae63683bab2c8"
+    },
+    {
+      "file": "2006_review_helpful_votes.sql",
+      "sha256": "0045cddbb91da37e4a0d603b551408b3032b4a99b9da3a9f58d589c38357f8db"
+    },
+    {
+      "file": "2007_admin_overview_aggregates.sql",
+      "sha256": "465eb61ea5783218020dea944f8bdcad60b5a9ce0364af9a81320fd54ad0c3db"
+    },
+    {
+      "file": "2008_lock_admin_gmv_public_execute.sql",
+      "sha256": "9562afae9ce4bff2a8a734375fd7a70ad692c3d9fe32629239e313d6d37b76b3"
+    },
+    {
+      "file": "2009_chat_no_autostop.sql",
+      "sha256": "33bc7be9efdcf51c968832f2d341750a75f4fc1d2b8566c8b88a3067f7c59bcb"
+    },
+    {
+      "file": "2010_verified_purchase_reviews.sql",
+      "sha256": "101304d328d01ba5a594776b22738466570fdbc06f4d95adc94c42f24e4fb87e"
+    },
+    {
+      "file": "2010b_reconcile_guard_review_insert.sql",
+      "sha256": "de0dc185ab9ae8ec5a9b7f47ef45e5fe26073a9123df5cc029f72c65d83d2336"
+    },
+    {
+      "file": "2011_lock_create_order_atomic_and_rls.sql",
+      "sha256": "bd50eaaeec46312b2160e5f28163dfe69fb7dbac250cf3b0ffb4eb71adce01db"
+    },
+    {
+      "file": "2011_suggest_trgm_fallback.sql",
+      "sha256": "a1900065c259e75c344a256905941f50b0f8b0a7d96677c80970d5eb4ed7a9bc"
+    },
+    {
+      "file": "2012_lock_migration_history_rls.sql",
+      "sha256": "281010c8df8a47c641d32c2f8245a9e1554e1edd5867399a1f6654078bb19985"
+    },
+    {
+      "file": "2012_rls_full_coverage.sql",
+      "sha256": "e3e2f1b4a877a65d719166a6cd13031ff878a7c4790f67af6356f71a7a341b52"
+    },
+    {
+      "file": "2013_drop_restore_drill_schema.sql",
+      "sha256": "bbd5be2575599f9283af16a98dd2c74d17310503ce0980cb97fed80fa9d211f6"
+    },
+    {
+      "file": "2014_scope_shipping_profiles_rls.sql",
+      "sha256": "78daebe13d2fc2661af750b80794655aa2e586af9065228d286e0b6860c369fa"
+    },
+    {
+      "file": "2015_admin_overview_daily.sql",
+      "sha256": "da704f29cc67645f0d30aa86c0275da9e4d2b002adaecb43d56756c3eaddc8de"
+    },
+    {
+      "file": "2016_admin_action_audit.sql",
+      "sha256": "23c4c45cd8621bffd178741be0840b55fca35ad45d7e2e2c8d9bcd1ace441021"
+    },
+    {
+      "file": "2017_quote_converted_status.sql",
+      "sha256": "6d19a9058e4a7e434a4d6b9b3a9d574cf559ee5f2327645c37457daab34afb5e"
+    },
+    {
+      "file": "2018_product_size_guide.sql",
+      "sha256": "90c9f8caddc32d88d4b72e1a57626f9dbadf1542f02145ff2b21d9147b1e8415"
+    },
+    {
+      "file": "2019_scope_variants_rls.sql",
+      "sha256": "fff536d93da06e7aa5cdf8a4f9ce14b6ce5581750ff3dadace510528d1bebfbf"
+    },
+    {
+      "file": "2020_scope_semantic_search_store_visibility.sql",
+      "sha256": "1b20bb29e71003285afcf2f1db9b47e1bac71caf905ddd434b36f083af52da2e"
+    },
+    {
+      "file": "2021_trigger_search_path_hardening.sql",
+      "sha256": "af5d38d8fb3232d8b4cf17d61e25d59af1322256951aec142b5bf9f2d4d60833"
+    },
+    {
+      "file": "2022_store_contact_channels.sql",
+      "sha256": "e008fc8f57be165cfc223ba3e80c9b830e008df96eb0b17d12dbe1e181d08cc0"
+    },
+    {
+      "file": "2023_store_business_info.sql",
+      "sha256": "34941899368a630447435c95013b42b020652c294bf33c3781b5257e3a0a0afc"
+    },
+    {
+      "file": "2024_store_map_coordinates.sql",
+      "sha256": "41ac252e9caee244104fe3bf1bce4fba3f16d6cb7c3e914ec4c889682622694f"
+    },
+    {
+      "file": "2025_contact_click_event_type.sql",
+      "sha256": "eba66eb6f20235771edaed68c179ddace0224fcd2fbda192cd3bb59e92cb19a7"
+    },
+    {
+      "file": "2026_store_blog_posts.sql",
+      "sha256": "f10773129ddf86862d208be0778845953fb637fd4895dc682a2d0e0a58a8df14"
+    }
+  ]
+}
