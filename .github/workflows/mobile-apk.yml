@@ -65,7 +65,7 @@ jobs:
 
       - name: Cache Gradle dependencies
         if: steps.check_expo.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.gradle/caches
           # Exact key only — NO restore-keys fallback. After the Expo 53→58
