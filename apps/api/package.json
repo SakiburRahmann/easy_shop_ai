@@ -19,7 +19,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250321.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "typescript": "^5.8.2",
     "wrangler": "^4.171.0"
   }
