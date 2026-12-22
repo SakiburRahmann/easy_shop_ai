@@ -25,6 +25,7 @@ import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
 import { AstStorefrontRenderer } from '../components/AstStorefrontRenderer';
 import { StoreChatModal } from '../components/StoreChatModal';
+import { StoreContactFloat } from '../components/StoreContactFloat';
 import { ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
 
 type Props = NativeStackScreenProps<MarketplaceStackParamList, 'Storefront'>;
@@ -244,6 +245,11 @@ export function StorefrontScreen({ route, navigation }: Props) {
         <MessageCircle size={20} color="#FFFFFF" />
         <Text style={styles.chatFabText}>Store AI Chat</Text>
       </TouchableOpacity>
+
+      {/* Off-platform contact channels (WhatsApp/Messenger) stacked above the
+          chat FAB — the web storefront's #485 float, now at feature parity on
+          native. Renders nothing unless the seller configured a channel. */}
+      <StoreContactFloat store={store} storeId={store.id} chatFabVisible />
 
       <StoreChatModal
         visible={chatOpen}
