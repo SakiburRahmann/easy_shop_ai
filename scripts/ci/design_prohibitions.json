@@ -9,8 +9,8 @@
     "apps/web/src/components/store-card.tsx:88",
     "apps/web/src/components/templates/TemplatePreview.tsx:214",
     "apps/web/src/components/ui.tsx:270",
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:931",
-    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1919",
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:942",
+    "apps/web/src/components/storefront/StorefrontRenderer.tsx:1930",
     "apps/web/src/components/seller/SellerGrowthAndAiModules.tsx:2440"
   ]
 }

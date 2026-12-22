@@ -30,6 +30,8 @@ import { createRateLimiter, type RateLimiter } from '../lib/rate-limit.js';
  * - engagement-write: authenticated engagement writes (reviews/votes/QnA/
  *   wishlist/follow) — content + notification spam brake (SEC-21).
  * - checkout: authenticated order creation — order/stock flood brake (SEC-22).
+ * - order-lookup: public order tracking lookup (order number + billing
+ *   email pair) — PII-adjacent read, probe brake.
  */
 export const authSignupLimiter: RateLimiter = createRateLimiter({
   bucket: 'auth-signup',
@@ -172,5 +174,25 @@ export const checkoutLimiter: RateLimiter = createRateLimiter({
   max: 6,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_CHECKOUT',
+  doEnvKey: 'RATE_LIMIT_DO',
+});
+
+/**
+ * Public order tracking lookup — 2026-12-23 (GLM_4).
+ *
+ * POST /stores/:slug/orders/lookup matches an (order number, billing email)
+ * pair and returns a minimal status view. Both values are lookup credentials:
+ * neither alone yields data (constant 404 for any miss), but the endpoint is
+ * unauthenticated and PII-adjacent, so a slow probe over guessed pairs gets a
+ * real brake. Sizing: a shopper checks one order a couple of times per minute
+ * at most (the page is reached from the footer or the confirmation screen);
+ * 10/min/IP is 5x the heaviest legitimate cadence while capping pair-guessing
+ * at 10 tries/min/IP. No client polls it.
+ */
+export const orderLookupLimiter: RateLimiter = createRateLimiter({
+  bucket: 'order-lookup',
+  max: 10,
+  windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_ORDER_LOOKUP',
   doEnvKey: 'RATE_LIMIT_DO',
 });
