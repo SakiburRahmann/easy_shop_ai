@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildContactClickMetadata,
   buildStoreEventPayload,
   trackStoreEvent,
   type StoreEventPayload,
@@ -66,6 +67,65 @@ test('trackStoreEvent posts the built payload with the guest session id', async 
   assert.equal(first.body.sessionId, 'guest_1234567890abcdef');
 });
 
+test('buildContactClickMetadata sends only the closed channel set (drop, never repair)', () => {
+  assert.deepEqual(buildContactClickMetadata({ channel: 'whatsapp' }), { channel: 'whatsapp' });
+  assert.deepEqual(buildContactClickMetadata({ channel: 'messenger' }), { channel: 'messenger' });
+  // Social taps may carry a truncated platform tag.
+  assert.deepEqual(buildContactClickMetadata({ channel: 'social', platform: '  instagram  ' }), {
+    channel: 'social',
+    platform: 'instagram',
+  });
+  assert.equal(buildContactClickMetadata({ channel: 'social', platform: 'x'.repeat(40) })!.platform!.length, 24);
+  // Unknown channel and missing details are dropped, never repaired.
+  assert.equal(buildContactClickMetadata({ channel: 'sms' as never }), undefined);
+  assert.equal(buildContactClickMetadata(undefined), undefined);
+});
+
+test('buildStoreEventPayload carries the contact-click channel in metadata', () => {
+  const payload = buildStoreEventPayload(
+    {
+      storeId: STORE_ID,
+      eventType: 'contact_click',
+      metadata: buildContactClickMetadata({ channel: 'whatsapp' }),
+    },
+    'session-1'
+  ) as StoreEventPayload;
+  assert.equal(payload.eventType, 'contact_click');
+  assert.deepEqual(payload.metadata, { channel: 'whatsapp' });
+});
+
+test('trackStoreEvent posts contact_click with the shaped metadata and keeps other events untouched', async () => {
+  const posted: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const capturePoster = (async (path: string, body: unknown) => {
+    posted.push({ path, body: body as Record<string, unknown> });
+  }) as unknown as Parameters<typeof trackStoreEvent>[1];
+  await trackStoreEvent(
+    { storeId: STORE_ID, eventType: 'contact_click', contact: { channel: 'messenger' } },
+    capturePoster,
+    async () => 'guest_1234567890abcdef'
+  );
+  await trackStoreEvent(
+    { storeId: STORE_ID, eventType: 'contact_click', contact: { channel: 'sms' as never } },
+    capturePoster,
+    async () => 'guest_1234567890abcdef'
+  );
+  await trackStoreEvent(
+    { storeId: STORE_ID, eventType: 'page_view', metadata: { source: 'probe' } },
+    capturePoster,
+    async () => 'guest_1234567890abcdef'
+  );
+  assert.equal(posted.length, 3);
+  // A WhatsApp/Messenger tap rides as contact_click + typed channel...
+  const tap = posted[0]!;
+  assert.equal(tap.body.eventType, 'contact_click');
+  assert.deepEqual(tap.body.metadata, { channel: 'messenger' });
+  // ...never as chat_start, and an unknown channel ships an empty metadata object
+  // (same final state as the web emitter: event recorded, dimension dropped).
+  assert.equal(posted[1]!.body.eventType, 'contact_click');
+  assert.deepEqual(posted[1]!.body.metadata, {});
+  // Non-contact events keep their own metadata untouched.
+  assert.deepEqual(posted[2]!.body.metadata, { source: 'probe' });
+});
 test('trackStoreEvent never throws — analytics cannot break the journey', async () => {
   await trackStoreEvent(
     { storeId: STORE_ID, eventType: 'page_view' },
