@@ -10,7 +10,7 @@ import {
   SignUpPayloadSchema,
 } from '../lib/auth-signup.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
-import { createAdminClient } from '../lib/supabase.js';
+import { createAdminClient, createAnonClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authSignupLimiter } from '../middleware/limiters.js';
@@ -30,6 +30,10 @@ export const authRoutes = new Hono<AppEnv>();
  * true` yields an instantly usable account with zero SMTP dependency. The
  * client signs in immediately afterwards. The `handle_new_user` DB trigger
  * still fires, so the profile row is created as usual.
+ *
+ * Duplicate emails: accounts stuck in the confirmation queue (unconfirmed and
+ * never signed in) get a re-sent signup confirmation link — mailbox-proof
+ * recovery only. No password is ever written for an existing account here.
  */
 authRoutes.post('/auth/sign-up', authSignupLimiter.middleware, async (c) => {
   let raw: unknown;
@@ -54,36 +58,43 @@ authRoutes.post('/auth/sign-up', authSignupLimiter.middleware, async (c) => {
   if (error) {
     const msg = error.message ?? 'Sign-up failed';
     if (isDuplicateEmailErrorMessage(msg)) {
-      // Unblock accounts that were created before email confirmation was bypassed
-      // and left unconfirmed with zero successful sign-ins.
+      // The account already exists. The ONLY duplicate case we act on is the
+      // stuck-confirmation cohort (unconfirmed AND never signed in): accounts
+      // created by the client-side supabase.auth.signUp fallbacks (web
+      // API-unreachable path, mobile sign-up) or before the 2026-12-05
+      // email_confirm bypass. For those we re-send GoTrue's signup
+      // confirmation link, so ONLY the mailbox owner can activate the
+      // account. We deliberately NEVER set a password on an account the
+      // caller has not proven ownership of: the old recovery path
+      // (updateUserById with a new password + email_confirm) let anyone who
+      // knew the email take the account over in one unauthenticated request.
       const existing = await findAuthUserByEmail(admin, body.email);
       if (canRecoverUnconfirmedUser(existing)) {
-        const { data: updated, error: updateErr } = await admin.auth.admin.updateUserById(existing.id, {
-          password: body.password,
-          email_confirm: true,
-          user_metadata: { ...(existing.user_metadata ?? {}), full_name: body.fullName },
+        // Mailbox-proof recovery: GoTrue's canonical resend endpoint emails
+        // the signup confirmation link to the address ON FILE. The caller
+        // cannot choose a destination, cannot extract a token, and no
+        // credential is ever written — possession of the email address alone
+        // grants nothing beyond a fresh email to the real owner. This flow is
+        // rare by construction (it only fires for stuck accounts), so the
+        // free-plan SMTP budget applies to a handful of resends, not to
+        // normal signups — those bypass SMTP via email_confirm: true above.
+        // GoTrue itself refuses resends for already-confirmed users; any
+        // failure is swallowed into the same constant 409 below.
+        const anon = createAnonClient(c.env);
+        const { error: resendError } = await anon.auth.resend({
+          type: 'signup',
+          email: body.email,
         });
-        if (!updateErr && updated.user) {
-          await admin.from('profiles').upsert(
-            { id: existing.id, email: body.email, full_name: body.fullName },
-            { onConflict: 'id' }
-          );
-          return jsonOk(
-            c,
-            {
-              user: {
-                id: updated.user.id,
-                email: updated.user.email ?? body.email,
-                fullName: body.fullName,
-              },
-              confirmed: true,
-              recovered: true,
-            },
-            201
-          );
+        if (resendError) {
+          console.warn('auth-signup confirmation resend failed', {
+            reason: resendError.message,
+          });
         }
       }
     }
+    // Constant response for every duplicate-email case — whether or not a
+    // resend fired, the caller learns nothing beyond "account exists" (which
+    // the duplicate error already told them). No oracle, no takeover.
     throw mapAdminCreateUserError(msg);
   }
   return jsonOk(
