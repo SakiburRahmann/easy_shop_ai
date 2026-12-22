@@ -54,8 +54,8 @@ export const DEFAULT_AI_SPEND_SOFT_RATIO = 0.8;
 const MAX_TOKENS_PER_RECORD = 10_000_000;
 /** Rough BPE-style chars-per-token for the estimation fallback. */
 const ESTIMATE_CHARS_PER_TOKEN = 4;
-/** Ledger route tags are short slugs (see routeTag on AIGenerateInput). */
-const MAX_ROUTE_TAG_LENGTH = 32;
+/** Ledger route tags are short slugs (see routeTag on AIGenerateInput); the
+ * pattern bounds both length and charset, so no separate length constant. */
 const ROUTE_TAG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 /** Keep a week of day-ledgers for observability; purge older ones lazily. */
 const LEDGER_RETENTION_DAYS = 7;
@@ -171,11 +171,6 @@ export class MemoryAISpendLedger implements AISpendLedger {
 /** Test hook: wipe the shared memory ledger. */
 export function resetMemoryAISpendLedger(): void {
   memoryLedgers.clear();
-}
-
-interface SpendDoRecordResponse {
-  day?: string;
-  used?: number;
 }
 
 interface SpendDoSnapshotResponse {
