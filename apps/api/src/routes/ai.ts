@@ -164,6 +164,7 @@ aiRoutes.post('/ai/platform', aiLimiter.middleware, async (c) => {
       imageBase64: body.imageBase64,
       imageMimeType: body.imageMimeType,
       responseSchema: PlatformPlannerSchema,
+      routeTag: 'platform-ai',
     });
 
     // Fallback models wrap JSON in prose/fences or emit single-quoted

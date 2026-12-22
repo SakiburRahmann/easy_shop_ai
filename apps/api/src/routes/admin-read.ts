@@ -10,6 +10,7 @@ import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { serializeCsv } from '../lib/csv.js';
 import { ApiError, jsonOk, parseQuery } from '../lib/errors.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
+import { aiSpendModeFor, createAISpendLedger, resolveAISpendConfig, utcDayKey } from '../lib/ai/spend.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { requireSuperAdmin } from '../middleware/auth.js';
 import type { AppEnv } from '../lib/types.js';
@@ -311,4 +312,41 @@ adminReadRoutes.get('/admin/action-log', requireSuperAdmin, async (c) => {
   }));
 
   return jsonOk(c, entries, 200, buildPaginatedMeta(q.page, q.limit, count ?? entries.length));
+});
+
+// ---------------------------------------------------------------------------
+// GET /admin/ai-usage — AI-04 (Charter 9.8/9.7): the founder-facing half of
+// the daily AI-spend ledger. Read-only view over the same ledger the
+// AiSpendBreaker enforces: today's UTC-day token total, the budget ladder
+// (normal / economy / exhausted), and the per-surface split
+// (platform-ai | store-chat | seller-ai | unattributed). No user-facing
+// caps here (9.8: invisible) — this endpoint exists so real usage can be
+// compared against free-tier limits before any limit decision (9.7).
+// ---------------------------------------------------------------------------
+adminReadRoutes.get('/admin/ai-usage', requireSuperAdmin, async (c) => {
+  const config = resolveAISpendConfig(c.env);
+  const ledger = createAISpendLedger(c.env);
+  let state;
+  let ledgerDegraded = false;
+  try {
+    state = await ledger.snapshot();
+  } catch (err) {
+    // Ledger outage: report a degraded zero-spend view instead of 500ing —
+    // the dashboard must stay readable while the ledger is down.
+    console.warn(
+      '[admin/ai-usage] ledger snapshot failed:',
+      err instanceof Error ? err.message : String(err)
+    );
+    ledgerDegraded = true;
+    state = { day: utcDayKey(Date.now()), used: 0, byRoute: {} };
+  }
+  return jsonOk(c, {
+    day: state.day,
+    tokensUsed: state.used,
+    budget: config.budget,
+    softBudget: config.softBudget,
+    breakerState: aiSpendModeFor(state.used, config),
+    ledgerDegraded,
+    byRoute: state.byRoute,
+  });
 });

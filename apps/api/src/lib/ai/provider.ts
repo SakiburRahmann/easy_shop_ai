@@ -8,6 +8,7 @@ import {
   cooldownMsForGoogleError,
   schemaShapeInstruction,
 } from './google-models.js';
+import { AiSpendBreaker, createAISpendLedger, resolveAISpendConfig } from './spend.js';
 
 export class AIUnavailableError extends Error {
   readonly code: string;
@@ -27,12 +28,22 @@ export interface AIGenerateInput {
   imageMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
   responseSchema?: Schema;
   tools?: FunctionDeclaration[];
+  /** Short slug for spend-ledger attribution ('platform-ai' | 'store-chat' | 'seller-ai'). */
+  routeTag?: string;
+  /**
+   * Internal hint set by the AI-spend breaker (lib/ai/spend.ts) when the
+   * platform-wide daily token spend crosses the soft threshold: prefer the
+   * cheapest capable model first. Routes never set this themselves.
+   */
+  economy?: boolean;
 }
 
 export interface AIGenerateResult {
   text: string;
   functionCalls: Array<{ id?: string; name: string; args: Record<string, unknown> }>;
   model: string;
+  /** Actual billed tokens when the provider reports usage metadata. */
+  usageTokens?: number;
 }
 
 export interface AIProvider {
@@ -51,6 +62,7 @@ export interface GeminiProviderOptions {
   }) => Promise<{
     text?: string;
     functionCalls?: Array<{ id?: string; name?: string; args?: unknown }>;
+    usage?: { totalTokenCount?: number };
   }>;
 }
 
@@ -138,16 +150,37 @@ export class GeminiProvider implements AIProvider {
         ? (extractJsonText(rawText) ?? rawText)
         : rawText;
 
+    // Token usage for the spend ledger (AI-04): the real SDK response
+    // carries `usageMetadata.totalTokenCount`; the injectable test/config
+    // path exposes the same number as `usage.totalTokenCount`. Accept both.
+    const usageShape = response as {
+      usage?: { totalTokenCount?: number };
+      usageMetadata?: { totalTokenCount?: number };
+    };
+    const reportedUsage = usageShape.usage?.totalTokenCount ?? usageShape.usageMetadata?.totalTokenCount;
+    const usageTokens =
+      typeof reportedUsage === 'number' && Number.isFinite(reportedUsage) && reportedUsage > 0
+        ? Math.round(reportedUsage)
+        : undefined;
+
     return {
       text: cleanedText,
       functionCalls: calls,
       model,
+      ...(usageTokens !== undefined ? { usageTokens } : {}),
     };
   }
 
   private async invoke(input: AIGenerateInput): Promise<AIGenerateResult> {
     const ai = this.generateContentFn ? null : this.getClient();
-    const candidates = this.cooldownTracker.pickCandidates(this.modelChain);
+    const picked = this.cooldownTracker.pickCandidates(this.modelChain);
+    // Economy hint (AI-spend breaker): try the LAST (cheapest configured)
+    // model first, then fall through the rest in normal order so quality
+    // recovers if the cheap model fails. Cooldown state still applies.
+    const candidates =
+      input.economy && picked.length > 1
+        ? [picked[picked.length - 1]!, ...picked.slice(0, -1)]
+        : picked;
 
     let lastErr: unknown;
     for (const model of candidates) {
@@ -198,7 +231,16 @@ export function createAIProvider(env: Env): AIProvider {
   // Google "User location is not supported" region block that hits Gemini
   // from many edge colos. When the binding exists, use it as fallback.
   const workers = env.AI ? new WorkersAIProvider(env) : null;
-  return workers ? new ResilientAIProvider(gemini, workers) : gemini;
+  const inner: AIProvider = workers ? new ResilientAIProvider(gemini, workers) : gemini;
+  // AI-04 (Charter 9.8): the global daily spend breaker wraps EVERY provider
+  // composition — normal -> economy (lighter model first) -> exhausted
+  // (constant AI-busy error). Ledger is DO-backed in production,
+  // per-process memory in dev/test; a ledger outage fails OPEN.
+  return new AiSpendBreaker(
+    inner,
+    createAISpendLedger(env),
+    resolveAISpendConfig(env)
+  );
 }
 
 const DEFAULT_WORKERS_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -233,6 +275,8 @@ export class WorkersAIProvider implements AIProvider {
 
   async generateStructured(input: AIGenerateInput): Promise<AIGenerateResult> {
     const binding = this.binding();
+    // (input.economy is accepted for interface parity — Workers AI is already
+    // the light model, there is nothing to demote.)
 
     // Schema instruction shows the ANSWER shape (a concrete example derived
     // from the schema), never the raw schema JSON: at temperature 0.2 the
@@ -278,7 +322,20 @@ export class WorkersAIProvider implements AIProvider {
         if (!text) {
           throw new AIUnavailableError('Workers AI returned no usable JSON payload');
         }
-        return { text, functionCalls: [], model: this.model };
+        const usage = result.usage;
+        const usageTokens =
+          usage &&
+          typeof usage.prompt_tokens === 'number' &&
+          typeof usage.completion_tokens === 'number' &&
+          usage.prompt_tokens + usage.completion_tokens > 0
+            ? usage.prompt_tokens + usage.completion_tokens
+            : undefined;
+        return {
+          text,
+          functionCalls: [],
+          model: this.model,
+          ...(usageTokens !== undefined ? { usageTokens } : {}),
+        };
       } catch (err) {
         lastErr = err;
         if (err instanceof AIUnavailableError && attempt < 1) continue;
@@ -356,6 +413,7 @@ export class WorkersAIProvider implements AIProvider {
 interface WorkersAiChatResponse {
   response?: unknown;
   choices?: Array<{ message?: { content?: string } }>;
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
 export function extractResponseText(result: WorkersAiChatResponse | null | undefined): string | null {

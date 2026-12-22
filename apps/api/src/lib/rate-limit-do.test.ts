@@ -224,3 +224,113 @@ test('middleware: missing DO namespace (wrangler dev / tests) keeps in-memory be
   const res2 = await testApp.request('/ping');
   assert.equal(res2.status, 429);
 });
+
+// ---------------------------------------------------------------------------
+// /spend route — the AI-04 (Charter 9.8) token-spend ledger surface.
+// Separate accounting from /limit: UTC-day token buckets + per-route splits,
+// lazy 7-day purge, strict input validation, zero interference with the
+// limiter's own storage keys.
+// ---------------------------------------------------------------------------
+
+function spendUrl(): string {
+  return 'https://ai-spend.do/spend';
+}
+
+test('DO spend: accumulates tokens per UTC day with per-route splits', async () => {
+  const nowMs = Date.UTC(2026, 11, 23, 12, 0, 0);
+  const { limiter } = makeDo(() => nowMs);
+
+  const post = (tokens: number, route?: string) =>
+    limiter.fetch(new Request(spendUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(route ? { tokens, route } : { tokens }),
+    }));
+
+  const r1 = await post(100, 'platform-ai');
+  assert.equal(r1.status, 200);
+  assert.deepEqual(await r1.json(), { day: '2026-12-23', used: 100 });
+
+  await post(50, 'store-chat');
+  const r3 = await post(25, 'platform-ai');
+  assert.equal((await r3.json() as { used: number }).used, 175);
+
+  const snap = await limiter.fetch(new Request(spendUrl()));
+  assert.equal(snap.status, 200);
+  const body = await snap.json() as { day: string; used: number; byRoute: Record<string, number> };
+  assert.equal(body.day, '2026-12-23');
+  assert.equal(body.used, 175);
+  assert.deepEqual(body.byRoute, { 'platform-ai': 125, 'store-chat': 50 });
+
+  // Unattributed records (no/invalid route) still count.
+  await post(10);
+  const snap2 = await limiter.fetch(new Request(spendUrl()));
+  const body2 = await snap2.json() as { used: number; byRoute: Record<string, number> };
+  assert.equal(body2.used, 185);
+  assert.equal(body2.byRoute['unattributed'], 10);
+});
+
+test('DO spend: crosses midnight into a fresh day bucket', async () => {
+  let nowMs = Date.UTC(2026, 11, 23, 23, 59, 0);
+  const { limiter } = makeDo(() => nowMs);
+  await limiter.fetch(new Request(spendUrl(), {
+    method: 'POST',
+    body: JSON.stringify({ tokens: 500, route: 'seller-ai' }),
+  }));
+  nowMs = Date.UTC(2026, 11, 24, 0, 1, 0);
+  const snap = await limiter.fetch(new Request(spendUrl()));
+  const body = await snap.json() as { day: string; used: number };
+  assert.equal(body.day, '2026-12-24');
+  assert.equal(body.used, 0);
+});
+
+test('DO spend: validates the record payload', async () => {
+  const { limiter } = makeDo(() => Date.UTC(2026, 11, 23, 9, 0, 0));
+  const bad = await limiter.fetch(new Request(spendUrl(), {
+    method: 'POST',
+    body: JSON.stringify({ tokens: -5, route: 'platform-ai' }),
+  }));
+  assert.equal(bad.status, 400);
+  const huge = await limiter.fetch(new Request(spendUrl(), {
+    method: 'POST',
+    body: JSON.stringify({ tokens: 10_000_001 }),
+  }));
+  assert.equal(huge.status, 400);
+  const notJson = await limiter.fetch(new Request(spendUrl(), { method: 'POST', body: 'oops' }));
+  assert.equal(notJson.status, 400);
+  const wrongMethod = await limiter.fetch(new Request(spendUrl(), { method: 'DELETE' }));
+  assert.equal(wrongMethod.status, 405);
+});
+
+test('DO spend: lazy purge drops ledgers older than the retention window', async () => {
+  let nowMs = Date.UTC(2026, 11, 1, 8, 0, 0);
+  const { limiter, storage } = makeDo(() => nowMs);
+  await limiter.fetch(new Request(spendUrl(), {
+    method: 'POST',
+    body: JSON.stringify({ tokens: 77, route: 'platform-ai' }),
+  }));
+  // Jump 10 days ahead: the 12-01 ledger is past the 7-day retention.
+  nowMs = Date.UTC(2026, 11, 11, 8, 0, 0);
+  const snap = await limiter.fetch(new Request(spendUrl()));
+  const body = await snap.json() as { day: string; used: number };
+  assert.equal(body.day, '2026-12-11');
+  assert.equal(body.used, 0);
+  const spendKeys = [...(await storage.list()).keys()].filter((k) => k.startsWith('spend:'));
+  assert.ok(spendKeys.every((k) => k.startsWith('spend:2026-12-11')), 'old day-ledgers purged on access');
+});
+
+test('DO spend and DO limit share one DO class without key interference', async () => {
+  const nowMs = Date.UTC(2026, 11, 23, 14, 0, 0);
+  const { limiter } = makeDo(() => nowMs);
+  assert.equal(await limiter.limit('ip:9.9.9.9', 2, 60_000), true);
+  await limiter.fetch(new Request(spendUrl(), {
+    method: 'POST',
+    body: JSON.stringify({ tokens: 30, route: 'store-chat' }),
+  }));
+  const snap = await limiter.fetch(new Request(spendUrl()));
+  const body = await snap.json() as { used: number };
+  assert.equal(body.used, 30);
+  // The limiter counter is untouched by spend traffic (still 1 of 2 used).
+  assert.equal(await limiter.limit('ip:9.9.9.9', 2, 60_000), true);
+  assert.equal(await limiter.limit('ip:9.9.9.9', 2, 60_000), false);
+});
