@@ -6,6 +6,7 @@ import { isValidUuid } from '../lib/security.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { engagementWriteLimiter } from '../middleware/limiters.js';
 import type { AppEnv } from '../lib/types.js';
 
 export const engagementRoutes = new Hono<AppEnv>();
@@ -41,7 +42,7 @@ async function hasPaidPurchase(
   return Boolean(data && data.length > 0);
 }
 
-engagementRoutes.post('/products/:productId/reviews', requireAuth, async (c) => {
+engagementRoutes.post('/products/:productId/reviews', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
@@ -93,7 +94,7 @@ const ReviewVoteSchema = z.object({
  * index): re-voting upserts, so switching helpfulness is a single call.
  * Aggregated counts are surfaced in the PDP payload (marketplace.ts).
  */
-engagementRoutes.post('/products/:productId/reviews/:reviewId/votes', requireAuth, async (c) => {
+engagementRoutes.post('/products/:productId/reviews/:reviewId/votes', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
   const reviewId = c.req.param('reviewId');
@@ -120,7 +121,7 @@ engagementRoutes.post('/products/:productId/reviews/:reviewId/votes', requireAut
   return jsonOk(c, { saved: true, vote: body.vote }, 201);
 });
 
-engagementRoutes.delete('/products/:productId/reviews/:reviewId/votes', requireAuth, async (c) => {
+engagementRoutes.delete('/products/:productId/reviews/:reviewId/votes', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const productId = c.req.param('productId');
   const reviewId = c.req.param('reviewId');
   if (!isValidUuid(productId) || !isValidUuid(reviewId)) {
@@ -137,7 +138,7 @@ engagementRoutes.delete('/products/:productId/reviews/:reviewId/votes', requireA
   return jsonOk(c, { saved: false });
 });
 
-engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
+engagementRoutes.post('/stores/:storeId/reviews', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
@@ -177,7 +178,7 @@ engagementRoutes.post('/stores/:storeId/reviews', requireAuth, async (c) => {
   return jsonOk(c, { review }, 201);
 });
 
-engagementRoutes.post('/products/:productId/qna', requireAuth, async (c) => {
+engagementRoutes.post('/products/:productId/qna', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
@@ -253,7 +254,7 @@ engagementRoutes.get('/me/wishlist', requireAuth, async (c) => {
   return jsonOk(c, { products });
 });
 
-engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
+engagementRoutes.post('/me/wishlist/:productId', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
@@ -274,7 +275,7 @@ engagementRoutes.post('/me/wishlist/:productId', requireAuth, async (c) => {
   return jsonOk(c, { saved: true }, 201);
 });
 
-engagementRoutes.delete('/me/wishlist/:productId', requireAuth, async (c) => {
+engagementRoutes.delete('/me/wishlist/:productId', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const productId = c.req.param('productId');
   if (!isValidUuid(productId)) throw new ApiError(400, 'INVALID_ID', 'Invalid product id');
@@ -362,7 +363,7 @@ engagementRoutes.get('/me/following', requireAuth, async (c) => {
   return jsonOk(c, { stores });
 });
 
-engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
+engagementRoutes.post('/stores/:storeId/follow', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');
@@ -382,7 +383,7 @@ engagementRoutes.post('/stores/:storeId/follow', requireAuth, async (c) => {
   return jsonOk(c, { following: true }, 201);
 });
 
-engagementRoutes.delete('/stores/:storeId/follow', requireAuth, async (c) => {
+engagementRoutes.delete('/stores/:storeId/follow', requireAuth, engagementWriteLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_ID', 'Invalid store id');

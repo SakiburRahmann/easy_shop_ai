@@ -59,6 +59,22 @@ type = "ratelimit"
 namespace_id = "1006"
 simple = { limit = 20, period = 60 }
 
+[[unsafe.bindings]]
+name = "RATE_LIMITER_ENGAGEMENT"
+type = "ratelimit"
+namespace_id = "1009"
+simple = { limit = 30, period = 60 }
+
+[[unsafe.bindings]]
+name = "RATE_LIMITER_CHECKOUT"
+type = "ratelimit"
+namespace_id = "1010"
+simple = { limit = 6, period = 60 }
+
+# NOTE: namespaces 1007/1008 are RESERVED for the pending SEC-19/SEC-20 PR
+# (#529: chat-view + cart-write buckets) so the two PRs never fuse a bucket
+# regardless of merge order. Next free id is 1011.
+
 # ============================================================================
 
 # ============================================================================
