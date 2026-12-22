@@ -29,23 +29,27 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # Expo SDK majors + react-native majors move as one coordinated lane.
+      # THE EXPO-PINNED SET IS NOT DEPENDABOT'S LANE AT ANY VERSION.
+      # History: #171 (2026-12-07) — an expo majors jump half-upgraded the
+      # native matrix and broke the APK build (Kotlin metadata mismatch);
+      # the original ignores below blocked MAJORS only. #533 (2026-12-23)
+      # proved the gap: a MINOR "minor-and-patch" group bump moved
+      # react-native-screens ~4.23.0 -> ~4.31.0 off the Expo SDK 55 pairing
+      # and broke the release pipeline again — screens 4.31's codegen
+      # command `showColumn` declares a first argument that is not
+      # React.ElementRef<>, and RN 0.83's codegen TypeScript parser rejects
+      # it (`generateCodegenSchemaFromJavaScript` exit 1, build dead).
+      # The Expo SDK + react + react-native + every native expo-* and
+      # react-native-* module move TOGETHER inside the SDK upgrade lane,
+      # gated by mobile-apk.yml (full prebuild + assembleRelease). Dependabot
+      # must not offer ANY version bump for them — majors AND minors AND
+      # patches. Globs below intentionally have no `versions:` filter.
       - dependency-name: "expo"
-        versions: [">= 54.a.0"]
-      - dependency-name: "expo-constants"
-        versions: [">= 18.a.0"]
-      - dependency-name: "expo-linking"
-        versions: [">= 8.a.0"]
-      - dependency-name: "expo-notifications"
-        versions: [">= 0.32.a"]
-      - dependency-name: "expo-image-picker"
-        versions: [">= 17.a.0"]
-      - dependency-name: "expo-secure-store"
-        versions: [">= 15.a.0"]
-      - dependency-name: "expo-status-bar"
-        versions: [">= 3.a.0"]
+      - dependency-name: "expo-*"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
       - dependency-name: "react-native"
-        versions: [">= 0.80.a"]
+      - dependency-name: "react-native-*"
       # Next.js majors (e.g. 15 -> 16) need a runtime smoke pass, not a
       # dependabot drive-by — coordinate in a lane (see #176 precedent).
       - dependency-name: "next"
