@@ -48,9 +48,9 @@ import { useCart, type NotificationItem } from '../context/CartContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
 import { SellerAIConfirmSheet } from '../components/SellerAIConfirmSheet';
+import { SellerNotificationsSheet } from '../components/SellerNotificationsSheet';
 import {
   formatNotificationAge,
-  sellerNotificationTone,
   sortForSellerFeed,
   splitSellerNotifications,
 } from '../lib/seller-notifications';
@@ -1857,139 +1857,14 @@ export function SellerDashboardScreen() {
       </Modal>
 
 
-      {/* Seller notifications — full list (audit improvement item 1). */}
-      <Modal visible={notifOpen} animationType="slide">
-        <View style={styles.screen}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 52 }}>
-            <Text style={styles.title}>Notifications</Text>
-            <TouchableOpacity onPress={() => setNotifOpen(false)}>
-              <Text style={{ color: COLORS.primary, fontWeight: '700' }}>Close</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, gap: 8 }}>
-            {sortedAlerts.length === 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.title}>All caught up</Text>
-                <Text style={styles.muted}>
-                  No seller alerts. When a customer requests a human, the Store AI escalates, or a new
-                  customer message arrives while you are in human mode, it shows up here.
-                </Text>
-              </View>
-            ) : (
-              sortedAlerts.map((n: NotificationItem) => {
-                const tone = sellerNotificationTone(n.type);
-                const toneBg =
-                  tone === 'danger'
-                    ? COLORS.dangerSoft
-                    : tone === 'warning'
-                      ? COLORS.warningSoft
-                      : tone === 'primary'
-                        ? COLORS.primarySoft
-                        : COLORS.surface;
-                return (
-                  <TouchableOpacity
-                    key={n.id}
-                    style={[
-                      styles.card,
-                      !n.isRead ? { backgroundColor: toneBg, borderColor: COLORS.border } : null,
-                    ]}
-                    onPress={() => {
-                      if (!n.isRead) void markNotificationRead(n.id);
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={{ fontWeight: n.isRead ? '600' : '800', flex: 1 }}>{n.title}</Text>
-                      <Text style={styles.muted}>{formatNotificationAge(n.createdAt)}</Text>
-                    </View>
-                    {n.body ? (
-                      <Text style={styles.muted} numberOfLines={2}>
-                        {n.body}
-                      </Text>
-                    ) : null}
-                    {!n.isRead ? (
-                      <Text style={{ color: COLORS.primary, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
-                        Tap to mark read
-                      </Text>
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })
-            )}
-            {sortedAlerts.length > 0 ? (
-              <Text style={styles.muted}>
-                Personal shopper mail (order updates for your own purchases) stays in Account → Notifications.
-              </Text>
-            ) : null}
-          </ScrollView>
-        </View>
-      </Modal>
-
-      {/* Seller notifications — full list (audit improvement item 1). */}
-      <Modal visible={notifOpen} animationType="slide">
-        <View style={styles.screen}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 52 }}>
-            <Text style={styles.title}>Notifications</Text>
-            <TouchableOpacity onPress={() => setNotifOpen(false)}>
-              <Text style={{ color: COLORS.primary, fontWeight: '700' }}>Close</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, gap: 8 }}>
-            {sortedAlerts.length === 0 ? (
-              <View style={styles.card}>
-                <Text style={styles.title}>All caught up</Text>
-                <Text style={styles.muted}>
-                  No seller alerts. When a customer requests a human, the Store AI escalates, or a new
-                  customer message arrives while you are in human mode, it shows up here.
-                </Text>
-              </View>
-            ) : (
-              sortedAlerts.map((n: NotificationItem) => {
-                const tone = sellerNotificationTone(n.type);
-                const toneBg =
-                  tone === 'danger'
-                    ? COLORS.dangerSoft
-                    : tone === 'warning'
-                      ? COLORS.warningSoft
-                      : tone === 'primary'
-                        ? COLORS.primarySoft
-                        : COLORS.surface;
-                return (
-                  <TouchableOpacity
-                    key={n.id}
-                    style={[
-                      styles.card,
-                      !n.isRead ? { backgroundColor: toneBg, borderColor: COLORS.border } : null,
-                    ]}
-                    onPress={() => {
-                      if (!n.isRead) void markNotificationRead(n.id);
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={{ fontWeight: n.isRead ? '600' : '800', flex: 1 }}>{n.title}</Text>
-                      <Text style={styles.muted}>{formatNotificationAge(n.createdAt)}</Text>
-                    </View>
-                    {n.body ? (
-                      <Text style={styles.muted} numberOfLines={2}>
-                        {n.body}
-                      </Text>
-                    ) : null}
-                    {!n.isRead ? (
-                      <Text style={{ color: COLORS.primary, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
-                        Tap to mark read
-                      </Text>
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })
-            )}
-            {sortedAlerts.length > 0 ? (
-              <Text style={styles.muted}>
-                Personal shopper mail (order updates for your own purchases) stays in Account → Notifications.
-              </Text>
-            ) : null}
-          </ScrollView>
-        </View>
-      </Modal>
+      {/* Seller notifications — full list (audit item 1, extracted in D8;
+          the verbatim duplicate of this sheet is gone — #345 rebase artifact). */}
+      <SellerNotificationsSheet
+        visible={notifOpen}
+        alerts={sortedAlerts}
+        onClose={() => setNotifOpen(false)}
+        onMarkRead={(id) => void markNotificationRead(id)}
+      />
 
       {/* Audit D7: nothing the Seller AI proposes is applied without this confirm. */}
       <SellerAIConfirmSheet
