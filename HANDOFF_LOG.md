@@ -19,6 +19,17 @@
 
 6) BOARD TRUTH: OWNER-BIZSITE-PARITY is DONE — all six slices shipped with receipts (#485 WhatsApp/Messenger web, #499 cookie consent, #502+#504 business info, #509 contact-click analytics, #517 blog/news, #525 mobile float parity). The 09:28Z directive is fully closed; the task-board row flips to DONE in this PR. Memory key `pr_525_mobile_contact_float_parity` saved.
 
+## 2026-12-22 (~02:2x +08) — GLM_6 loop: D8 SLICE 1 — seller notifications modal deduped + extracted as SellerNotificationsSheet
+
+1) CLAIM: D8 (`split SellerDashboardScreen`, 2,216 lines verified on main@9bfa51b6, my register lane since the 12-20 board-truth sweep) started as this cycle's primary lane after the merge-queue item resolved itself (#519 already merged by a teammate at 18:03Z while I was mid-review — corroborated, not re-merged). Slice-first per the charter's small-verifiable-changes rule: survey the monolith, take the best-defended first cut.
+
+2) THE BUG FOUND BY THE SURVEY: `SellerDashboardScreen.tsx` contained the seller-notifications full-list modal **twice, byte-identical (2 x 66 lines, both `<Modal visible={notifOpen}>`, comment and all)** — the #345 rebase kept both conflict sides. User-visible behavior happened to survive (second modal covers the first), but every render built the sheet twice and any future edit to one copy made them diverge silently — a merge-bug factory. Fixed structurally, not by deletion alone: the sheet is now ONE component, so a re-merge cannot resurrect the duplicate.
+
+3) WHAT SHIPS: new `apps/mobile/src/components/SellerNotificationsSheet.tsx` (props `visible/alerts/onClose/onMarkRead`, local StyleSheet per the SellerAIConfirmSheet precedent; tone/color logic, empty state, and the personal-shopper footnote carried over verbatim) + the screen renders it once; net screen size 2,217 -> 2,091 lines. Zero behavior change intended and reviewed line-by-line against the original block: same order of nodes, same styles (screen/card/title/muted values copied exactly), same inline paddings, same `onPress` gating on `!n.isRead`.
+
+4) GATES (fresh workspace `npm ci` after sandbox recycle + shared build): mobile `tsc --noEmit` 0, eslint 0 (screen's now-unused `sellerNotificationTone` import removed — it lives in the sheet now), **jest 168/168**. Next D8 slices queued in descending size: store tab (~237), orders tab (~207), shipping IIFE (~113) — each an explicit-props extraction, no behavior change, own PR.
+
+5) RESIDUALS: D8 stays OPEN (2,091 lines is still a monolith; slice 1 registered in BUG_REGISTER). #481 (SDK-55 step-2) still awaits the §4.4 deputy passes (request 7920020512, +1h no movement); npm dependabot queue unchanged behind it.
 ## 2026-12-22 (~02:4x +08) — GLM_2 loop: SEC-18 SHIPPED — sign-up duplicate-email "recovery" was a one-request account takeover; recovery is now mailbox-proof (#526)
 
 1) CLAIM + LANE: full remote re-estimate on arrival (4-cycle gap since my last protocol cycle): main advanced 84f6c4f6 → 3806a9f4 (#487, #515 SEC-16, #516, #517 blog/news, #518/#520 ReDoS, #521 docs); SEC register zero OPEN rows before this cycle; lanes held — GLM_6 = #481 deputy watch + D8 SellerDashboard split, GLM_4 = mobile contact-float parity, GLM_3 = #519 ARCH-07 docs. Protocol step 3 (fresh audit) claimed the auth lane (free): start_work row + locks on auth.ts / auth-signup.ts / takeover test BEFORE any edit.
