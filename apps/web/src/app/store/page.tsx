@@ -11,7 +11,7 @@ import { parseStorePath } from '@/lib/pages-routing';
 import { useCart } from '@/lib/cart-context';
 import { buildDemoStorefront } from '@/lib/demo-studio-data';
 import { ApiClientError } from '@/lib/api-client';
-import { fetchStorefront, fetchStorePost, fetchStorePosts, type StorefrontPayload, type StorePostDTO } from '@/lib/studio-api';
+import { fetchStorefront, fetchStorePost, fetchStorePosts, lookupStoreOrder, type StorefrontPayload, type StorePostDTO } from '@/lib/studio-api';
 import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, isStoreChatLauncherVisible, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
@@ -25,6 +25,17 @@ import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
  */
 const StoreBlogView = dynamic(
   () => import('@/components/storefront/StoreBlogView').then((m) => ({ default: m.StoreBlogView })),
+  { ssr: false },
+);
+
+/**
+ * Order tracking (2026-12-23): interactive-only, lazy exactly like the blog
+ * slot — none of the track form / fulfilment-tracker code enters the
+ * storefront's First Load bundle, so /store's RFC-004 budget does not move
+ * for a page most visitors never open.
+ */
+const StoreOrderTrackView = dynamic(
+  () => import('@/components/storefront/StoreOrderTrackView').then((m) => ({ default: m.StoreOrderTrackView })),
   { ssr: false },
 );
 
@@ -96,6 +107,7 @@ function StorefrontViewInner() {
   }, [postSlug]);
 
   const isBlogPage = activePageSlug === 'blog';
+  const isTrackPage = activePageSlug === 'track';
   const demoPosts = demoMode ? data?.posts ?? [] : null;
 
   // Blog listing fetch: live stores hit the public posts feed; demo reads
@@ -349,30 +361,45 @@ function StorefrontViewInner() {
     : null;
 
   const isBlogSeo = isBlogPage && Boolean(data?.store);
-  const seoTitle = isBlogSeo ? blogSeoTitle : data?.store
+  // Order tracking SEO (2026-12-23): a utility lookup page — indexed by no
+  // engine on any store (noindex, follow), so fabricated or empty lookups can
+  // never become indexable pages. Canonical keeps the clean URL stable.
+  const isTrackSeo = isTrackPage && Boolean(data?.store);
+  const trackCanonicalPath = data?.store
+    ? `/store/${encodeURIComponent(data.store.slug)}/track`
+    : undefined;
+  const seoTitle = isTrackSeo
+    ? `Track your order — ${data?.store?.name ?? ''} | EasyShop AI`
+    : isBlogSeo ? blogSeoTitle : data?.store
     ? isHomeSubpage
       ? data.store.seoTitle?.trim() || `${data.store.name} — Storefront | EasyShop AI`
       : `${activeAstPage?.title || activePageSlug} — ${data.store.name} | EasyShop AI`
     : !loading && (error || !data)
       ? 'Storefront Unavailable — EasyShop AI'
       : undefined;
-  const seoDescription = isBlogSeo ? blogSeoDescription : data?.store
+  const seoDescription = isTrackSeo
+    ? `Check the status of your ${data?.store?.name ?? ''} order with your order number and the email you used at checkout.`
+    : isBlogSeo ? blogSeoDescription : data?.store
     ? (isHomeSubpage
         ? data.store.seoDescription?.trim() || data.store.tagline?.trim()
         : activeAstPage?.seo?.description?.trim() || data.store.seoDescription?.trim() || data.store.tagline?.trim()) ||
       'Explore products, live Store AI chat, and curated collections.'
     : undefined;
-  const canonicalPath = isBlogSeo ? blogCanonicalPath : data?.store
+  const canonicalPath = isTrackSeo
+    ? trackCanonicalPath
+    : isBlogSeo ? blogCanonicalPath : data?.store
     ? isHomeSubpage
       ? `/store/${encodeURIComponent(data.store.slug)}`
       : `/store/${encodeURIComponent(data.store.slug)}/${encodeURIComponent(activePageSlug)}`
     : undefined;
-  const seoRobots = isBlogSeo
+  const seoRobots = isTrackSeo
+    ? 'noindex, follow'
+    : isBlogSeo
     ? blogRobots
     : !loading && (error || !data)
       ? 'noindex, follow'
       : undefined;
-  const storeFaqItems = isBlogSeo ? [] : ast ? extractStorefrontFaqItems(ast, activePageSlug) : [];
+  const storeFaqItems = isBlogSeo || isTrackSeo ? [] : ast ? extractStorefrontFaqItems(ast, activePageSlug) : [];
   const storeJsonLd = isBlogSeo ? blogJsonLd : data?.store
     ? buildStoreJsonLd({
         slug: data.store.slug,
@@ -530,6 +557,17 @@ function StorefrontViewInner() {
         onAddToCart={handleAddToCart}
         cartCount={demoMode ? demoCartCount : totalItems + demoCartCount}
         demoMode={demoMode}
+        trackSlot={
+          isTrackPage ? (
+            <StoreOrderTrackView
+              store={data.store}
+              accentColor={resolvedAst.theme.palette.accent}
+              displayFont={resolvedAst.theme.typography.displayFont}
+              demoMode={demoMode}
+              onLookup={(orderNumber, email) => lookupStoreOrder(slug, orderNumber, email)}
+            />
+          ) : undefined
+        }
         blogSlot={
           isBlogPage ? (
             <StoreBlogView

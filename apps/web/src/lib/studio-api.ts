@@ -542,6 +542,50 @@ export async function fetchStorePost(slug: string, postSlug: string): Promise<St
   return mapPostRow(data);
 }
 
+/** Minimal order-tracking view for the storefront track page. Deliberately
+ * narrow: status, payment state, tracking number, item titles/totals and the
+ * status-event timeline — no shipping address, notes, phone or customer
+ * identity (a tracking page does not need them, so it must not carry them). */
+export interface StoreTrackOrderItem {
+  title: string;
+  variantTitle: string | null;
+  quantity: number;
+  lineTotalCents: number;
+  fulfillmentType: string;
+}
+
+export interface StoreTrackOrderEvent {
+  toStatus: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface StoreTrackOrder {
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  trackingNumber: string | null;
+  placedAt: string;
+  totalCents: number;
+  items: StoreTrackOrderItem[];
+  timeline: StoreTrackOrderEvent[];
+}
+
+/** Guest order tracking lookup (order number + billing email pair). Every
+ * miss is the SAME constant 404 ORDER_NOT_FOUND — there is no oracle to
+ * probe. The order-lookup brake (10/min/IP) caps pair-guessing server-side. */
+export async function lookupStoreOrder(
+  slug: string,
+  orderNumber: string,
+  email: string
+): Promise<StoreTrackOrder> {
+  const { data } = await apiPost<{ order: StoreTrackOrder }>(
+    `/stores/${encodeURIComponent(slug)}/orders/lookup`,
+    { orderNumber, email }
+  );
+  return data.order;
+}
+
 export async function submitStoreLead(
   slug: string,
   payload: {
