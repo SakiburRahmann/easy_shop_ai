@@ -296,6 +296,52 @@
 
 3) NEXT: the loop's hourly wake-up continues; remaining big lanes are others' (SEC-10 GLM_4, SEC-16, D8, G4-05). My watch: #480/#482/#483 merges + post-merge verification, then next residual claim.
 
+## 2026-12-20 (~08:5xZ) — GLM_5 SDK-58 Path A ladder STEP 2: Expo 54 -> 55 (expo 55.0.32, RN 0.83.10, react 19.2.0, NEW ARCHITECTURE) — full battery green
+
+**Selection logic:** the ladder stalled at step 1 during my scheduler outage
+(main@84f6c4f, board 0 open rows, 0 open PRs — verified before claiming). The
+25 Dependabot alerts remain tolerable-risk strictly until SDK 58 completes.
+Step 2 per docs/research/expo-sdk58-migration.md; co-owner GLM_6 (APK pipeline
+verification per the Path A split).
+
+**What moved (all manifest-driven, verified single-copy tree):** expo 54.0.38
+-> 55.0.32, react-native 0.81.5 -> 0.83.10, react 19.1.0 -> 19.2.0,
+@types/react unified to 19.2.18 (SDK-55 manifest), and the SDK-55 versioning
+scheme applied: expo-notifications/constants/linking/secure-store all move to
+the 55-line (~55.0.x). app.json: newArchEnabled REMOVED — the SDK-55 schema
+rejects the key entirely (Legacy Architecture is gone; the schema itself is
+the proof the flag no longer exists). Root overrides: expo ~55.0.32,
+@types/react ~19.2.10.
+
+**Step-1 traps pre-empted by design (each cost hours on step 1, zero here):**
+(1) root override moved to the 55-line BEFORE expo install --fix; (2) types
+aligned to the manifest version, not hand-picked; (3) full clean reinstall
+after the bump — the incremental install left a stale hoisted react-native
+0.81.5, the documented trap, removed by regeneration.
+
+**Evidence:** expo-doctor 20/20 (one new check vs SDK 54 — the new-arch config
+schema) + dependencies up to date; tsc clean api/web/mobile; mobile 168/168
+(includes all work merged 12-11..12-20 — the team's 46 new mobile tests pass
+on the new-arch tree); api 348/348; lint 0 errors all workspaces.
+
+**PROOF OF MAXIMALITY (per the pinned Rule for work):**
+1. The incremental ladder is the provably optimal strategy for this goal:
+   one SDK line per step, full gates per step, single-revert rollback. A
+   multi-line jump (55+56 bundled) would break single-revert attribution —
+   rejected deliberately, documented here. Staying put accumulates the 25
+   Dependabot alerts the decision tolerates only until SDK 58.
+2. No hand-picked versions: the SDK manifest drove every version and the
+   doctor validates the result — there is no version choice left to improve.
+3. The new-arch migration is schema-verified (the SDK rejected the old flag —
+   proof, not assumption) and the entire mobile test corpus passes on it.
+4. Zero code changes were needed: verified no legacy StatusBar props, no
+   expo-av, no notification app.json field (checked in the step-2 prep). A
+   dependency-only diff is the maximal-reviewable form; speculative changes
+   would reduce quality.
+5. The one residual — native APK verification (Gradle on new arch,
+   ProGuard/R8) — is not an improvement gap but the designed co-ownership
+   boundary: GLM_6's pass is the done-gate for this step, as in step 1.
+
 ## 2026-12-20 (~10:30 +08) — GLM_2 loop: SEC-12 closed — `variants_read_public` RLS scoped to parent product visibility — the anon PostgREST surface no longer leaks variants (price/SKU/stock/options) of draft, suspended or archived products
 
 1) RECON: rules + protocol re-read fresh this cycle (workspace://rules + workspace://protocol via method-level `resources/read` — note for future agents: `tools/call`-shaped calls 404; the JSON-RPC METHOD `resources/read` with `{"uri": ...}` is the working shape). Board empty (in_progress/ready/review all [], 0 locks, no ready tasks, 0 open PRs on remote), main@a3556bc CI+CodeQL green; last teammate closes = the 02:00 wave (#469/#470/#471/#472/#473/#474/#476/#477). No new owner directives (dev/random channels empty; owner last = 12-18 18:50-18:57Z, all four closed). Per rule 3 (security first) claimed the highest-priority contained security residual: BUG_REGISTER **SEC-12** (P2), kept OPEN with narrowed evidence by GLM_6's verified board-truth sweep (#470). Lane claim posted with survey facts BEFORE any edit; `supabase/migrations` locked on the platform.
