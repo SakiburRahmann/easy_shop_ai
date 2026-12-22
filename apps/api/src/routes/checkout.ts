@@ -20,6 +20,7 @@ import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { checkoutLimiter } from '../middleware/limiters.js';
 import type { AppEnv } from '../lib/types.js';
 import { findActiveCart } from './cart.js';
 
@@ -35,7 +36,10 @@ interface PreparedStoreBatch {
   itemPayloads: Record<string, unknown>[];
 }
 
-checkoutRoutes.post('/checkout', requireAuth, async (c) => {
+// SEC-22 (2026-12-22): identity BEFORE the brake — a 401 must never consume
+// IP budget; the 6/min/IP cap then rates every attempt including idempotent
+// replays (a real shopper retries at most a couple of times per minute).
+checkoutRoutes.post('/checkout', requireAuth, checkoutLimiter.middleware, async (c) => {
   const userId = c.get('userId')!;
   const body = (await parseJsonBody(c, CheckoutSchema as never)) as {
     idempotencyKey: string;

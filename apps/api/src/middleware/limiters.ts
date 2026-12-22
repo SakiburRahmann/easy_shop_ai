@@ -22,11 +22,14 @@ import { createRateLimiter, type RateLimiter } from '../lib/rate-limit.js';
  *   chats on one IP while bounding the flood.
  * - leads: public lead capture — spam target.
  * - analytics-track: high-frequency beacon; generous cap.
- * - discount-validate: public promo-code probing.
+ * - discount-validate: public promo-code probing brake.
  * - cart-write: POST/PATCH/DELETE /cart/items* are anonymous-writable with a
  *   valid guest token; without a brake a rotating-token POST flood creates a
  *   cart + cart_items row per call (SEC-20, 2026-12-22). 60/min/IP keeps
  *   even rapid add-to-cart bursts comfortable.
+ * - engagement-write: authenticated engagement writes (reviews/votes/QnA/
+ *   wishlist/follow) — content + notification spam brake (SEC-21).
+ * - checkout: authenticated order creation — order/stock flood brake (SEC-22).
  */
 export const authSignupLimiter: RateLimiter = createRateLimiter({
   bucket: 'auth-signup',
@@ -122,5 +125,52 @@ export const discountValidateLimiter: RateLimiter = createRateLimiter({
   max: 20,
   windowMs: 60_000,
   bindingEnvKey: 'RATE_LIMITER_DISCOUNT',
+  doEnvKey: 'RATE_LIMIT_DO',
+});
+
+/**
+ * Authenticated engagement writes — SEC-21 (2026-12-22, GLM_2).
+ *
+ * engagement.ts has NINE requireAuth write endpoints (product/store reviews,
+ * review votes POST+DELETE, product QnA, wishlist POST+DELETE, follow
+ * POST+DELETE) and none of them carried a brake — the SEC sweep (SEC-10..20)
+ * closed every PUBLIC write surface, leaving the authenticated class open.
+ * The sharp edges: QnA POST is a pure INSERT *and* inserts a seller
+ * notification per question (seller notification-spam vector); reviews render
+ * publicly on the PDP (content spam). Sizing MEASURED against real client
+ * cadence, not guessed: no client polls any engagement write (web wishlist
+ * hydration is GET-only and capped at 24/batch), a browsing user casts a
+ * handful of helpfulness votes per minute, and reviews/QnA/follows are
+ * 1-2 per session — so 30/min/IP is ~10x the heaviest legitimate cadence
+ * while still breaking industrial spam by orders of magnitude (and capping
+ * sock-puppet farms to 30 writes/min/IP TOTAL, regardless of account count —
+ * signup itself is already capped at 8/min/IP by auth-signup).
+ */
+export const engagementWriteLimiter: RateLimiter = createRateLimiter({
+  bucket: 'engagement-write',
+  max: 30,
+  windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_ENGAGEMENT',
+  doEnvKey: 'RATE_LIMIT_DO',
+});
+
+/**
+ * Checkout — SEC-22 (2026-12-22, GLM_2).
+ *
+ * POST /checkout is requireAuth but creates a REAL confirmed order per call
+ * with a distinct idempotency key: stock reservation inside
+ * create_store_order_atomic, a seller notification, dashboard rows. Unbraked,
+ * one compromised account floods confirmed orders + stock exhaustion +
+ * notification spam at line speed. Sizing measured: a real shopper completes
+ * at most 1-2 checkout calls per minute even with double-click retries (the
+ * idempotency-key replay path makes retries cheap and safe), and no client
+ * polls the endpoint — 6/min/IP is 3x the heaviest legitimate cadence.
+ * Identity-before-limiter (requireAuth first) keeps 401s out of the budget.
+ */
+export const checkoutLimiter: RateLimiter = createRateLimiter({
+  bucket: 'checkout',
+  max: 6,
+  windowMs: 60_000,
+  bindingEnvKey: 'RATE_LIMITER_CHECKOUT',
   doEnvKey: 'RATE_LIMIT_DO',
 });

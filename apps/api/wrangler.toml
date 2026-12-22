@@ -75,6 +75,24 @@ type = "ratelimit"
 namespace_id = "1008"
 simple = { limit = 60, period = 60 }
 
+# SEC-21 (2026-12-22): authenticated engagement writes — edge-wide brake
+# (reviews/votes/QnA/wishlist/follow).
+[[unsafe.bindings]]
+name = "RATE_LIMITER_ENGAGEMENT"
+type = "ratelimit"
+namespace_id = "1009"
+simple = { limit = 30, period = 60 }
+
+# SEC-22 (2026-12-22): POST /checkout — edge-wide brake; every attempt with a
+# distinct idempotency key creates a real confirmed order.
+[[unsafe.bindings]]
+name = "RATE_LIMITER_CHECKOUT"
+type = "ratelimit"
+namespace_id = "1010"
+simple = { limit = 6, period = 60 }
+
+# Next free rate-limit namespace id is 1011.
+
 # ============================================================================
 
 # ============================================================================
