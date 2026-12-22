@@ -15,7 +15,7 @@
     "@easyshop/shared": "*",
     "@google/genai": "^3.7.0",
     "@supabase/supabase-js": "^2.120.0",
-    "hono": "^4.7.5",
+    "hono": "^5.0.3",
     "zod": "^4.6.6"
   },
   "devDependencies": {
