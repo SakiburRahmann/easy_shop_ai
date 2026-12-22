@@ -76,6 +76,9 @@ export interface StorefrontRendererProps {
    * AST sections for this render — the route owns the blog data + SEO, the
    * renderer keeps providing header/footer chrome around it. */
   blogSlot?: React.ReactNode;
+  /** Order tracking page slot (2026-12-23): rendered INSTEAD of the AST page
+   * sections exactly like blogSlot — a utility page the route owns. */
+  trackSlot?: React.ReactNode;
   onOpenChat?: () => void;
   onAddToCart?: (product: ProductDTO) => Promise<void> | void;
   cartCount?: number;
@@ -206,6 +209,7 @@ export function StorefrontRenderer({
   activePageSlug,
   onChangePage,
   blogSlot,
+  trackSlot,
   onOpenChat,
   onAddToCart,
   cartCount = 0,
@@ -521,7 +525,7 @@ export function StorefrontRenderer({
 
       {/* Page Sections */}
       <main>
-        {blogSlot ??
+        {blogSlot ?? trackSlot ??
           page.sections.map((section, idx) => {
           if (!section.visible && !interactiveEditorMode) return null;
           const isSelected = interactiveEditorMode && selectedSectionId === section.id;
@@ -790,6 +794,13 @@ export function StorefrontRenderer({
               <span>{ast.footer.copyrightText || `© ${store.name}`}</span>
             )}
             <div className="flex items-center gap-4">
+              {/* Order tracking (2026-12-23): the standard storefront utility
+                  link (WooCommerce/Shopify both ship one) — always honest, the
+                  lookup answers with the constant no-match state when the pair
+                  is wrong. */}
+              <a href={`/store/${encodeURIComponent(store.slug)}/track`} className="hover:underline">
+                Track Order
+              </a>
               <a href="/stores" className="hover:underline">
                 Browse All Stores
               </a>

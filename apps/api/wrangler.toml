@@ -91,7 +91,16 @@ type = "ratelimit"
 namespace_id = "1010"
 simple = { limit = 6, period = 60 }
 
-# Next free rate-limit namespace id is 1011.
+# Order tracking (2026-12-23): POST /stores/:slug/orders/lookup returns order
+# status for an (order number, billing email) pair — a PII-adjacent public
+# lookup, so it carries its own probe brake.
+[[unsafe.bindings]]
+name = "RATE_LIMITER_ORDER_LOOKUP"
+type = "ratelimit"
+namespace_id = "1011"
+simple = { limit = 10, period = 60 }
+
+# Next free rate-limit namespace id is 1012.
 
 # ============================================================================
 
