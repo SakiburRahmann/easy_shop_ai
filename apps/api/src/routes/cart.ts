@@ -23,7 +23,7 @@ import {
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
-import { discountValidateLimiter } from '../middleware/limiters.js';
+import { cartWriteLimiter, discountValidateLimiter } from '../middleware/limiters.js';
 import type { AppEnv, Env } from '../lib/types.js';
 import { findUnavailableCartItem } from '../lib/cart-checkout-policy.js';
 
@@ -302,7 +302,7 @@ cartRoutes.get('/cart', async (c) => {
   return jsonOk(c, await buildCartDTO(c.env, cart?.id ?? null));
 });
 
-cartRoutes.post('/cart/items', async (c) => {
+cartRoutes.post('/cart/items', cartWriteLimiter.middleware, async (c) => {
   const body = (await parseJsonBody(c, AddCartItemSchema as never)) as {
     productId: string;
     variantId?: string | null;
@@ -389,7 +389,7 @@ cartRoutes.post('/cart/items', async (c) => {
   return jsonOk(c, await buildCartDTO(c.env, cart.id), 201);
 });
 
-cartRoutes.patch('/cart/items/:itemId', async (c) => {
+cartRoutes.patch('/cart/items/:itemId', cartWriteLimiter.middleware, async (c) => {
   const itemId = c.req.param('itemId');
   if (!isValidUuid(itemId)) {
     throw new ApiError(400, 'INVALID_CART_ITEM_ID', 'Invalid cart item ID');
@@ -451,7 +451,7 @@ cartRoutes.patch('/cart/items/:itemId', async (c) => {
   return jsonOk(c, await buildCartDTO(c.env, cart.id));
 });
 
-cartRoutes.delete('/cart/items/:itemId', async (c) => {
+cartRoutes.delete('/cart/items/:itemId', cartWriteLimiter.middleware, async (c) => {
   const itemId = c.req.param('itemId');
   if (!isValidUuid(itemId)) {
     throw new ApiError(400, 'INVALID_CART_ITEM_ID', 'Invalid cart item ID');

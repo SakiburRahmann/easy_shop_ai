@@ -29,7 +29,7 @@ import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { chatIdentity } from '../lib/chat-identity.js';
-import { storeChatLimiter } from '../middleware/limiters.js';
+import { chatViewLimiter, storeChatLimiter } from '../middleware/limiters.js';
 
 export const chatRoutes = new Hono<AppEnv>();
 
@@ -86,7 +86,7 @@ async function getOrCreateConversation(admin: ReturnType<typeof createAdminClien
   return created;
 }
 
-chatRoutes.get('/stores/:storeId/chat', chatIdentity, async (c) => {
+chatRoutes.get('/stores/:storeId/chat', chatIdentity, chatViewLimiter.middleware, async (c) => {
   const storeId = c.req.param('storeId');
   if (!isValidUuid(storeId)) throw new ApiError(400, 'INVALID_STORE_ID', 'Invalid store ID');
   const identity: ChatIdentity = { userId: c.get('userId') ?? null, guestToken: c.get('guestToken') ?? null };

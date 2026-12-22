@@ -59,6 +59,22 @@ type = "ratelimit"
 namespace_id = "1006"
 simple = { limit = 20, period = 60 }
 
+# SEC-19 (2026-12-22): GET /stores/:id/chat creates a conversation + welcome
+# message for every new guest token — edge-wide brake for the chat-view bucket.
+[[unsafe.bindings]]
+name = "RATE_LIMITER_CHAT_VIEW"
+type = "ratelimit"
+namespace_id = "1007"
+simple = { limit = 60, period = 60 }
+
+# SEC-20 (2026-12-22): POST/PATCH/DELETE /cart/items* are anonymous-writable
+# with a valid guest token — edge-wide brake for the cart-write bucket.
+[[unsafe.bindings]]
+name = "RATE_LIMITER_CART"
+type = "ratelimit"
+namespace_id = "1008"
+simple = { limit = 60, period = 60 }
+
 # ============================================================================
 
 # ============================================================================
