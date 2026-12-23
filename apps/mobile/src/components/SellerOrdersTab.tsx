@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   dangerChip: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: COLORS.dangerSoft,
   },
   actionChipTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
 });
