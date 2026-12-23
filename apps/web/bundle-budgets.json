@@ -9,6 +9,7 @@
   "/account/quotes": 965000,
   "/admin": 962000,
   "/admin/action-log": 960000,
+  "/admin/ai-usage": 945000,
   "/admin/moderation": 960000,
   "/admin/products": 975000,
   "/admin/stores": 960000,
