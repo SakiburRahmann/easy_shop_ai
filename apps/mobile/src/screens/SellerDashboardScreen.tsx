@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   ScrollView,
   Share,
   StyleSheet,
@@ -49,6 +48,8 @@ import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { Badge, EmptyView, LoadingView, PrimaryButton } from '../components/UIKit';
 import { SellerAIConfirmSheet } from '../components/SellerAIConfirmSheet';
 import { SellerNotificationsSheet } from '../components/SellerNotificationsSheet';
+import { SellerStoreTab } from '../components/SellerStoreTab';
+import { SellerCreateStoreModal } from '../components/SellerCreateStoreModal';
 import {
   formatNotificationAge,
   sortForSellerFeed,
@@ -810,7 +811,6 @@ export function SellerDashboardScreen() {
     }
   }
 
-  const selCat = BUSINESS_TAXONOMY[newCatIdx] ?? BUSINESS_TAXONOMY[0];
 
   return (
     <View style={styles.screen}>
@@ -1767,94 +1767,35 @@ export function SellerDashboardScreen() {
           )}
 
           {tab === 'store' && (
-            <View style={styles.card}>
-              <Text style={styles.title}>Online Storefront &amp; Templates</Text>
-              <Text style={styles.muted}>
-                Shareable URL: {WEB_APP_URL}/store/{activeStore.slug}
-              </Text>
-              <Text style={{ fontWeight: '700', marginTop: 4 }}>Choose Storefront Template</Text>
-              <View style={{ gap: 8 }}>
-                {templatesForStore.map((tpl) => {
-                  const active = selectedTemplateId === tpl.id;
-                  return (
-                    <TouchableOpacity
-                      key={tpl.id}
-                      style={[styles.tplCard, active ? styles.tplCardActive : null]}
-                      onPress={() => setSelectedTemplateId(tpl.id)}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <View style={[styles.swatch, { backgroundColor: tpl.primaryColor }]} />
-                        <View style={[styles.swatch, { backgroundColor: tpl.accentColor }]} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontWeight: '700', color: COLORS.ink }}>{tpl.name}</Text>
-                          <Text style={{ fontSize: 11, color: COLORS.inkMuted }}>{tpl.badge}</Text>
-                        </View>
-                        {active ? <Badge label="Selected" tone="primary" /> : null}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <PrimaryButton
-                label="Publish Storefront Template"
-                onPress={() => void publishTemplateAst()}
-              />
-            </View>
+            <SellerStoreTab
+              store={activeStore}
+              templates={templatesForStore}
+              selectedTemplateId={selectedTemplateId}
+              onSelectTemplate={setSelectedTemplateId}
+              onPublish={() => void publishTemplateAst()}
+            />
           )}
         </ScrollView>
       )}
 
-      <Modal visible={createStoreOpen} animationType="slide">
-        <ScrollView style={styles.screen} contentContainerStyle={{ padding: 20, paddingTop: 52, gap: 12 }}>
-          <Text style={styles.title}>Create New Store</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Store Name"
-            value={newStoreName}
-            onChangeText={setNewStoreName}
-          />
-          <TextInput
-            style={styles.input}
-            placeholder="URL Slug (e.g. urban-thread)"
-            autoCapitalize="none"
-            value={newStoreSlug}
-            onChangeText={setNewStoreSlug}
-          />
-          <Text style={{ fontWeight: '700' }}>Category</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {BUSINESS_TAXONOMY.map((c, idx) => (
-              <TouchableOpacity
-                key={c.id}
-                style={[styles.tabPill, newCatIdx === idx ? styles.pillActive : null]}
-                onPress={() => {
-                  setNewCatIdx(idx);
-                  setNewSubIdx(0);
-                }}
-              >
-                <Text style={[styles.tabTxt, newCatIdx === idx ? { color: '#FFFFFF' } : null]}>
-                  {c.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={{ fontWeight: '700' }}>Subcategory</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {(selCat?.subcategories ?? []).map((sc, idx) => (
-              <TouchableOpacity
-                key={sc.id}
-                style={[styles.tabPill, newSubIdx === idx ? styles.pillActive : null]}
-                onPress={() => setNewSubIdx(idx)}
-              >
-                <Text style={[styles.tabTxt, newSubIdx === idx ? { color: '#FFFFFF' } : null]}>
-                  {sc.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <PrimaryButton label="Launch Store" variant="secondary" onPress={() => void handleCreateStore()} />
-          <PrimaryButton label="Cancel" variant="outline" onPress={() => setCreateStoreOpen(false)} />
-        </ScrollView>
-      </Modal>
+      {/* Create-store onboarding modal — extracted in D8 slice 2 (all state
+          stays here; category taps reset the subcategory via onCategorySelect). */}
+      <SellerCreateStoreModal
+        visible={createStoreOpen}
+        storeName={newStoreName}
+        onStoreNameChange={setNewStoreName}
+        storeSlug={newStoreSlug}
+        onStoreSlugChange={setNewStoreSlug}
+        categoryIndex={newCatIdx}
+        onCategorySelect={(idx) => {
+          setNewCatIdx(idx);
+          setNewSubIdx(0);
+        }}
+        subcategoryIndex={newSubIdx}
+        onSubcategorySelect={setNewSubIdx}
+        onLaunch={() => void handleCreateStore()}
+        onCancel={() => setCreateStoreOpen(false)}
+      />
 
 
       {/* Seller notifications — full list (audit item 1, extracted in D8;
@@ -2035,22 +1976,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
   },
   shareTxt: { color: COLORS.primary, fontWeight: '700', fontSize: 12 },
-  tplCard: {
-    padding: 10,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.bg,
-  },
-  tplCardActive: {
-    borderColor: COLORS.ink,
-    backgroundColor: COLORS.surface,
-  },
-  swatch: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-  },
   clRow: {
     flexDirection: 'row',
     alignItems: 'center',
