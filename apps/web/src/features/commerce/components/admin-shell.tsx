@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
-import { LayoutDashboard, MessageSquareWarning, Package, ScrollText, Store, Users } from 'lucide-react';
+import { Gauge, LayoutDashboard, MessageSquareWarning, Package, ScrollText, Store, Users } from 'lucide-react';
 import { useBrowserLocation } from '../hooks';
 import { RequireSuperAdmin } from './commerce-page';
 import { PageHeader } from './primitives';
@@ -15,6 +15,7 @@ const TABS = [
   { href: '/admin/moderation', label: 'Moderation', icon: MessageSquareWarning },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/action-log', label: 'Audit log', icon: ScrollText },
+  { href: '/admin/ai-usage', label: 'AI usage', icon: Gauge },
 ];
 
 export function AdminShell({
