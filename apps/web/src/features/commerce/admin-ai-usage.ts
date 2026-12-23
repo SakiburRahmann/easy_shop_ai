@@ -4,7 +4,10 @@
 // the budget ladder (normal → economy → exhausted) and the per-surface split.
 // No user-facing caps surface here (§9.8: invisible to shoppers/sellers).
 
-import { apiGet } from '@/lib/api-client';
+// Relative import, matching the feature-module convention (admin-action-log
+// et al.): CI runs tsx from the repo root, where the '@/…' tsconfig paths of
+// apps/web do not resolve — the Next build is unaffected either way.
+import { apiGet } from '../../lib/api-client';
 
 /** The breaker ladder the API computes server-side (lib/ai/spend.ts). */
 export type AISpendMode = 'normal' | 'economy' | 'exhausted';
