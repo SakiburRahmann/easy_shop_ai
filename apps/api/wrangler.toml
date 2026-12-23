@@ -10,6 +10,15 @@ compatibility_flags = ["nodejs_compat"]
 CORS_ORIGIN = "https://easyshopai.pages.dev"
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
+# AI-04 (Charter 9.8): platform-wide daily AI token budget + the fraction of
+# it where the breaker starts preferring the cheapest capable model. Both are
+# plain deploy-time vars — tune them here without a code change. When the
+# UTC-day ledger crosses budget, AI routes degrade to their non-AI fallbacks
+# (constant "AI is busy" path); between soft and hard the Gemini chain tries
+# its cheapest model first.
+AI_DAILY_TOKEN_BUDGET = "2000000"
+AI_SPEND_SOFT_RATIO = "0.8"
+
 # In-region fallback AI provider: Workers AI runs inside Cloudflare's
 # network and is unaffected by the Google region block that makes Gemini
 # unavailable from some edge colos (e.g. HKG).

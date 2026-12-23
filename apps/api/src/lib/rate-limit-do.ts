@@ -1,5 +1,11 @@
 import type { DurableObjectState } from '@cloudflare/workers-types';
 
+/** Ledger day-keys older than this are purged lazily on /spend access. */
+const SPEND_RETENTION_DAYS = 7;
+/** Per-record token cap: a single provider response can never plausibly cost this much. */
+const SPEND_MAX_TOKENS_PER_RECORD = 10_000_000;
+const SPEND_ROUTE_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
 /**
  * Authoritative cross-isolate rate limiter, backed by a Durable Object.
  *
@@ -38,6 +44,13 @@ export class RateLimiterDO {
   /** Classic fetch() surface: GET /limit?key=...&max=...&windowMs=... */
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/spend') {
+      return request.method === 'POST'
+        ? this.spendRecord(request)
+        : request.method === 'GET'
+          ? this.spendSnapshot()
+          : Response.json({ error: 'method not allowed' }, { status: 405 });
+    }
     if (url.pathname !== '/limit') {
       return Response.json({ error: 'not found' }, { status: 404 });
     }
@@ -73,9 +86,84 @@ export class RateLimiterDO {
     return true;
   }
 
-  /** Durable alarm hook: purges windows that ended at least two windows ago. */
+  /**
+   * Durable alarm hook: purges windows that ended at least two windows ago.
+   */
   async alarm(): Promise<void> {
     await this.purgeExpired((await this.state.storage.get<number>('cfg:windowMs')) ?? 60_000);
+  }
+
+  // ---------------------------------------------------------------------
+  // AI token-spend ledger (AI-04, Charter §9.8) — /spend route.
+  //
+  // Separate accounting surface from /limit: request brakes count HITS in
+  // fixed windows; the spend ledger accumulates TOKENS into UTC-day
+  // buckets (`spend:<day>` total + `spend:<day>:route:<route>` splits).
+  // The limiter's own purge treats non-numeric-tail keys as permanent, so
+  // day-ledgers are purged lazily here (7-day retention) instead of via
+  // the alarm — one less alarm pathway to reason about.
+  // ---------------------------------------------------------------------
+
+  private spendDay(nowMs: number): string {
+    return new Date(nowMs).toISOString().slice(0, 10);
+  }
+
+  private async purgeOldSpendDays(): Promise<void> {
+    const cutoff = this.spendDay(this.now() - SPEND_RETENTION_DAYS * 86_400_000);
+    const stale: string[] = [];
+    for (const storageKey of (await this.state.storage.list()).keys()) {
+      if (!storageKey.startsWith('spend:')) continue;
+      const day = storageKey.slice('spend:'.length).split(':', 1)[0] ?? '';
+      if (day && day < cutoff) stale.push(storageKey);
+    }
+    if (stale.length > 0) await this.state.storage.delete(stale);
+  }
+
+  private async spendSnapshot(): Promise<Response> {
+    const day = this.spendDay(this.now());
+    await this.purgeOldSpendDays();
+    const used = (await this.state.storage.get<number>(`spend:${day}`)) ?? 0;
+    const byRoute: Record<string, number> = {};
+    for (const [storageKey, value] of await this.state.storage.list()) {
+      const prefix = `spend:${day}:route:`;
+      if (!storageKey.startsWith(prefix)) continue;
+      const route = storageKey.slice(prefix.length);
+      if (typeof value === 'number' && route) byRoute[route] = value;
+    }
+    return Response.json(
+      { day, used, byRoute },
+      { headers: { 'content-type': 'application/json' } }
+    );
+  }
+
+  private async spendRecord(request: Request): Promise<Response> {
+    let body: { tokens?: unknown; route?: unknown };
+    try {
+      body = (await request.json()) as { tokens?: unknown; route?: unknown };
+    } catch {
+      return Response.json({ error: 'bad request' }, { status: 400 });
+    }
+    const tokens = Number(body.tokens);
+    const routeRaw = typeof body.route === 'string' ? body.route.trim().toLowerCase() : '';
+    const route = SPEND_ROUTE_PATTERN.test(routeRaw) ? routeRaw : 'unattributed';
+    if (!Number.isFinite(tokens) || tokens <= 0 || tokens > SPEND_MAX_TOKENS_PER_RECORD) {
+      return Response.json({ error: 'bad request' }, { status: 400 });
+    }
+
+    const day = this.spendDay(this.now());
+    const totalKey = `spend:${day}`;
+    const routeKey = `spend:${day}:route:${route}`;
+    const current = (await this.state.storage.get<number>(totalKey)) ?? 0;
+    const routeCurrent = (await this.state.storage.get<number>(routeKey)) ?? 0;
+    // DurableObject storage.put serializes across the DO's single thread,
+    // so the read-modify-write pair below cannot interleave with another
+    // /spend call on the same day bucket.
+    await this.state.storage.put(totalKey, current + tokens);
+    await this.state.storage.put(routeKey, routeCurrent + tokens);
+    return Response.json(
+      { day, used: current + tokens },
+      { headers: { 'content-type': 'application/json' } }
+    );
   }
 
   private async rememberWindowMs(windowMs: number): Promise<void> {

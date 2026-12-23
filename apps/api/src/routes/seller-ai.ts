@@ -296,6 +296,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
         prompt: body.message,
         history: body.history,
         responseSchema: SellerPlannerSchema,
+        routeTag: 'seller-ai',
       });
       let parsedObj = parseStructuredAiJson(aiRes.text);
       if (!parsedObj) {

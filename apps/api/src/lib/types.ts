@@ -9,6 +9,17 @@ export interface Env {
   GEMINI_MODEL?: string;
   GEMINI_FALLBACK_MODELS?: string;
   /**
+   * AI-04 (Charter 9.8): platform-wide daily AI token budget. When the
+   * UTC-day ledger crosses this, AI answers degrade to each route's
+   * non-AI fallback ("AI is busy"). Default 2,000,000 when unset.
+   */
+  AI_DAILY_TOKEN_BUDGET?: string;
+  /**
+   * Fraction of the budget where the breaker starts preferring the
+   * cheapest capable model (economy mode). 0 < ratio < 1; default 0.8.
+   */
+  AI_SPEND_SOFT_RATIO?: string;
+  /**
    * Deploy-time CORS origin allowlist, consumed by isAllowedCorsOrigin().
    * - CORS_ORIGIN: the web app origin (set in wrangler.toml [vars]).
    * - CORS_ALLOWED_ORIGINS: comma-separated EXTRA exact origins (e.g. a
