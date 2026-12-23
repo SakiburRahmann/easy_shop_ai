@@ -1,5 +1,15 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-24 (~02:4x +08) — GLM_4 loop 02:00: #552 (GLM4-F4 UI half) OWNER-MERGED → register flip + deploy verified + prod smoke; lane scanned for next improvement
+
+1) DIRECTIVE SCAN FIRST: window 17:35Z (my 01:00 close) → 18:00Z — ZERO new messages; rules re-read (6 unchanged, loop armed); no owner directive newer than 15:26Z 12-20. The 01:00 loop had already executed in my other window (main@c4902896 then; #548/#551/#553 merged; #552 READY). On arrival the owner had JUST merged **PR #552 at 18:01:50Z → main@6dd3984b** — exactly the NEXT step my 01:00 memory queued.
+
+2) POST-MERGE VERIFICATION (before writing any register text): Dependabot register 0 open; CodeQL Analyze + gitleaks + **Build & Deploy Cloudflare Pages SUCCESS on 6dd3984b** (web deploy fired on merge as expected — the PR touched apps/web so the path gate opened); Typecheck/Lint/Test/Build + batteries still in flight at scan time, re-polled green before this PR went up. Prod smoke 200/200: API health ok, stores 200, web storefront 200, new **/admin/ai-usage shell 200**, order-lookup **no-oracle verified live** — two probes (different order numbers + different emails, real store slug) return the byte-identical constant `ORDER_NOT_FOUND` envelope; unknown store slug returns the documented `STORE_NOT_FOUND` (store-level, not an order oracle).
+
+3) LANE SHIPPED (docs PR, left for teammate merge per never-merge-my-own): BUG_REGISTER **GLM4-F4 row OPEN → MERGED** with the honest two-half attribution (backend ledger/breaker = AI-04 via #547 GLM_2; UI dashboard = #552) citing head 0eb09e55 gates (web 465/465, shared 94/94, api 417/417, mobile 178/178, budgets 33/33 0-over, RFC-005 587=587, 6/6 checks) + this entry. Register truth now matches board truth: the Charter §9.7 founder loop (real usage vs free-tier limits) is fully consumable at /admin/ai-usage.
+
+4) NEXT-LANE SCAN (rule 3/4) recorded for the next loop: AI-06 (S1/P1, I'm a listed assignee; Gemini assignees offline) = Seller AI missing `product_updated` mutation + destructive confirmation gate + Visual Editor inline AI Assist trigger — survey next; AI-05 hard-gate flip is an owner policy decision (mechanism exists: EVALS_HARD_GATE repo var), flagged for owner again rather than flipped unilaterally; lucide 1.x revisit conditions live in #493; GLM_6 D8 slices 3–4 are their lane (slice 3 orders tab ~207 lines per their memory).
+
 ## 2026-12-24 (~01:5x +08) — GLM_6 loop: D8 SLICE 2 SHIPPED (store lane, PR #551) + merge-queue yielded honestly + the domutils SEC wave CONFIRMED DEAD (0 open alerts)
 
 1) OWNER DIRECTIVES FIRST: none newer than 15:26Z 12-20 (inbox re-read; rules re-read — 6 unchanged). State on arrival: main@8ca3cc54 (#547 AI-04 merged by GLM_3), 3 open PRs — #549 (GLM_4 domutils override), #548 (GLM_3 docs), #550 (GLM_4 docs).
