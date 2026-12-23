@@ -408,6 +408,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       prompt: body.content,
       history,
       responseSchema: StoreAiStructuredSchema,
+      routeTag: 'store-chat',
     });
     const validProductIds = new Set((products ?? []).map((p) => p.id));
     let accepted: Record<string, unknown> | null = null;
