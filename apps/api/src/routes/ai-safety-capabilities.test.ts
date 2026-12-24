@@ -396,3 +396,107 @@ test('Seller AI wraps untrusted blocks and falls back honestly without mutating 
   assert.equal(body.data.appliedChanges.length, 0);
   assert.equal(body.data.reply, SELLER_AI_EMPTY_REPLY_FALLBACK);
 });
+
+test('Store AI assistant insert retries once on a transient null write (reply never lost)', async (t) => {
+  let chatMsgPosts = 0;
+  let geminiCalled = false;
+
+  t.mock.method(globalThis, 'fetch', (async (input: unknown, init?: { method?: string; body?: unknown }): Promise<Response> => {
+    const u = new URL(String((input as { url?: string })?.url ?? input));
+    const method = (init?.method ?? 'GET').toUpperCase();
+
+    if (u.hostname === 'generativelanguage.googleapis.com') {
+      geminiCalled = true;
+      return jsonResponse({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({ reply: 'Retry probe reply.', escalated: false }),
+                },
+              ],
+            },
+          },
+        ],
+      });
+    }
+    if (u.pathname.includes('/auth/v1/user')) return jsonResponse({ id: USER_ID, email: 'buyer@example.com', user_metadata: {} });
+    if (u.pathname.includes('/rest/v1/profiles')) return jsonResponse({ id: USER_ID, email: 'buyer@example.com', role: 'customer', full_name: 'Ada' });
+    if (u.pathname.includes('/rest/v1/stores')) {
+      return jsonResponse({ id: STORE_ID, owner_id: SELLER_ID, name: 'SonicLabs Audio', slug: 'soniclabs-audio', description: 'Hi-fi', currency: 'USD', status: 'active' });
+    }
+    if (u.pathname.includes('/rest/v1/store_ai_configs')) {
+      return jsonResponse({
+        store_id: STORE_ID,
+        enabled: true,
+        persona_name: 'Pulse',
+        tone: 'concise',
+        system_rules: '',
+        faqs: [],
+        capabilities: { checkStock: true, recommendProducts: true, checkOrderStatus: true, prepareCartActions: true },
+        auto_escalate_on_uncertainty: false,
+      });
+    }
+    if (u.pathname.includes('/rest/v1/orders')) return jsonResponse([]);
+    if (u.pathname.includes('/rest/v1/discounts')) return jsonResponse([]);
+    if (u.pathname.includes('/rest/v1/products')) return jsonResponse([]);
+    if (u.pathname.includes('/rest/v1/chat_conversations')) {
+      return jsonResponse({
+        id: CONV_ID,
+        store_id: STORE_ID,
+        customer_id: USER_ID,
+        guest_token: null,
+        mode: 'ai',
+        escalated_reason: null,
+        unread_by_seller: 0,
+        unread_by_customer: 0,
+        last_message_at: '2026-12-24T12:00:00Z',
+        created_at: '2026-12-24T12:00:00Z',
+        updated_at: '2026-12-24T12:00:00Z',
+      });
+    }
+    if (u.pathname.includes('/rest/v1/chat_messages') && method === 'POST') {
+      chatMsgPosts += 1;
+      const b = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      if (chatMsgPosts === 2) {
+        // Assistant insert attempt #1: transient Supabase anomaly — no row.
+        return jsonResponse(null);
+      }
+      return jsonResponse({
+        id: `88888888-0000-4000-8000-00000000000${chatMsgPosts}`,
+        conversation_id: CONV_ID,
+        sender_id: b.sender_role === 'customer' ? USER_ID : null,
+        sender_role: b.sender_role,
+        content: b.content,
+        metadata: b.metadata ?? {},
+        created_at: `2026-12-24T12:00:0${chatMsgPosts}Z`,
+      });
+    }
+    if (u.pathname.includes('/rest/v1/notifications')) return jsonResponse({ id: 'n1' });
+    return jsonResponse([]);
+  }) as FetchLike);
+
+  const res = await app.request(
+    `/api/v1/stores/${STORE_ID}/chat/messages`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ content: 'How much is SonicPro?' }),
+    },
+    TEST_ENV
+  );
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    data: { assistantMessage: { senderRole: string; content: string } | null; aiResult: { reply: string } };
+  };
+  assert.equal(
+    chatMsgPosts,
+    3,
+    'customer insert + failed assistant insert + successful retry'
+  );
+  assert.equal(geminiCalled, true);
+  assert.equal(body.data.assistantMessage?.senderRole, 'store_ai');
+  assert.equal(body.data.assistantMessage?.content, 'Retry probe reply.');
+  assert.equal(body.data.aiResult.reply, 'Retry probe reply.');
+});

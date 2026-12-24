@@ -512,20 +512,30 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
         : prevEscalatedReason ?? 'AI escalated to seller'
       : null;
 
-  const { data: assistantMsg } = await admin
-    .from('chat_messages')
-    .insert({
-      conversation_id: conv.id,
-      sender_role: 'store_ai',
-      content: aiParsed.reply,
-      metadata: {
-        escalated: aiParsed.escalated,
-        citedProductIds: aiParsed.citedProductIds,
-        suggestedActions: aiParsed.suggestedActions,
-      },
-    })
-    .select('*')
-    .single();
+  const insertAssistantMsg = () =>
+    admin
+      .from('chat_messages')
+      .insert({
+        conversation_id: conv.id,
+        sender_role: 'store_ai',
+        content: aiParsed.reply,
+        metadata: {
+          escalated: aiParsed.escalated,
+          citedProductIds: aiParsed.citedProductIds,
+          suggestedActions: aiParsed.suggestedActions,
+        },
+      })
+      .select('*')
+      .single();
+
+  let { data: assistantMsg } = await insertAssistantMsg();
+  if (!assistantMsg) {
+    // Transient Supabase anomaly: the insert returned no row, so the reply was
+    // never persisted (history hole + every client surface shows silence).
+    // One immediate retry keeps the reply in history; if even the retry fails,
+    // aiResult.reply below still carries the full text for client fallbacks.
+    ({ data: assistantMsg } = await insertAssistantMsg());
+  }
 
   const { data: updatedConv } = await admin
     .from('chat_conversations')
