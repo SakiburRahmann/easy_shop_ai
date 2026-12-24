@@ -7,6 +7,7 @@ import type {
   SellerAIResponse,
   SellerLeadStatus,
   ShippingProfileDTO,
+  StoreAIResponse,
   StoreContentKind,
   StoreDTO,
   StoreWebsiteDTO,
@@ -625,6 +626,8 @@ export async function sendCustomerStoreChatMessage(
   userMessage?: ChatMessageDTO | null;
   assistantMessage?: ChatMessageDTO | null;
   escalated?: boolean;
+  /** Present only on AI-answer turns; reply is always non-empty there. */
+  aiResult?: StoreAIResponse;
 }> {
   const { data } = await apiPost<{
     conversation: ChatConversationDTO;
@@ -632,6 +635,7 @@ export async function sendCustomerStoreChatMessage(
     userMessage?: ChatMessageDTO | null;
     assistantMessage?: ChatMessageDTO | null;
     escalated?: boolean;
+    aiResult?: StoreAIResponse;
   }>(
     `/stores/${encodeURIComponent(storeId)}/chat/messages`,
     { content: payload.content, requestHuman: Boolean(payload.requestHuman) }

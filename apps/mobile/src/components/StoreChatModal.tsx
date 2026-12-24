@@ -18,7 +18,9 @@ import type {
   ChatConversationDTO,
   ChatMessageDTO,
   StoreAISuggestedAction,
+  StoreAIResponse,
 } from '@easyshop/shared';
+import { buildStoreAiFallbackTurn } from '@easyshop/shared';
 import { apiGet, apiPost } from '../lib/api';
 import {
   formatChatRoleLabel,
@@ -68,7 +70,7 @@ interface SendMessagePayload {
   userMessage?: ChatMessageDTO | null;
   assistantMessage?: ChatMessageDTO | null;
   messages?: ChatMessageDTO[];
-  aiResult?: { suggestedActions?: StoreAISuggestedAction[] };
+  aiResult?: StoreAIResponse;
   aiResponse?: { suggestedActions?: StoreAISuggestedAction[] };
 }
 
@@ -278,10 +280,14 @@ export function StoreChatModal({
         requestHuman,
       });
       setConversation(data.conversation);
+      // Silent assistant-insert failure path: assistantMessage is null while
+      // aiResult.reply still carries the full AI reply (takeover / AI-disabled
+      // turns return NO aiResult, so the fallback never misfires there).
+      const fallbackTurn = buildStoreAiFallbackTurn(data, data.conversation.id);
       const returnedMsgs = [
         ...(data.messages ?? []),
         data.userMessage,
-        data.assistantMessage,
+        data.assistantMessage ?? fallbackTurn,
       ];
       if (returnedMsgs.some(Boolean)) {
         setMessages((prev) => {
