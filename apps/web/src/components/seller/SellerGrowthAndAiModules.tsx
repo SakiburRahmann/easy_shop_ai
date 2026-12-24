@@ -43,6 +43,12 @@ import {
   type StoreDTO,
   type StoreWebsiteDTO,
 } from '@easyshop/shared';
+import {
+  PLANNED_KIND_LABEL,
+  buildSellerAiApplyPayload,
+  pluralizePlannedChanges,
+  type SellerAiPendingPlan,
+} from './seller-ai-confirm-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 import { buildTemplatePreviewPayload } from '@/lib/template-preview';
 import {
@@ -1818,6 +1824,7 @@ export function AgenticAiModule({
   onAiConfigChange,
   onAstUpdatedFromAi,
   onProductCreatedFromAi,
+  onProductUpdatedFromAi,
   onDiscountCreatedFromAi,
 }: {
   store: StoreDTO;
@@ -1826,6 +1833,7 @@ export function AgenticAiModule({
   onAiConfigChange: (next: StoreAIConfigDTO) => void;
   onAstUpdatedFromAi?: (nextAst: PageBuilderAST) => void;
   onProductCreatedFromAi?: (prod: ProductDTO) => void;
+  onProductUpdatedFromAi?: (prod: ProductDTO) => void;
   onDiscountCreatedFromAi?: (disc: DiscountDTO) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
@@ -1843,6 +1851,12 @@ export function AgenticAiModule({
   ]);
   const [prompt, setPrompt] = useState('');
   const [runningAi, setRunningAi] = useState(false);
+  // AI-06 slice 2 (charter: state-changing AI tools require explicit user
+  // confirmation): the seller-side assistant dry-runs first and holds the
+  // returned plan here until the seller reviews and confirms it, mirroring
+  // the mobile SellerAIConfirmSheet flow. Cancel discards — no hidden state.
+  const [pendingPlan, setPendingPlan] = useState<SellerAiPendingPlan | null>(null);
+  const [applyingPlan, setApplyingPlan] = useState(false);
 
   useEffect(() => {
     setConfig(aiConfig);
@@ -1897,28 +1911,21 @@ export function AgenticAiModule({
           },
         ]);
       } else {
+        // AI-06 slice 2: dry-run first — mutations are only PLANNED here,
+        // never applied. If the assistant proposes changes, the plan is held
+        // for explicit review above the input; pure Q&A skips the gate.
+        const history = aiMessages.map((m) => ({ role: m.role, content: m.content }));
         const res = await sellerApi.runSellerAi(store.id, {
           message: text,
-          applyMutations: true,
-          history: aiMessages.map((m) => ({ role: m.role, content: m.content })),
+          applyMutations: false,
+          history,
         });
-        if (res.updatedDraftAst) {
-          onAstUpdatedFromAi?.(res.updatedDraftAst as PageBuilderAST);
-        }
-        for (const change of res.appliedChanges ?? []) {
-          if (change.kind === 'product_created' && change.data) {
-            onProductCreatedFromAi?.(change.data as unknown as ProductDTO);
-          } else if (change.kind === 'discount_created' && change.data) {
-            onDiscountCreatedFromAi?.(change.data as unknown as DiscountDTO);
-          }
+        if (res.plannedMutations && res.plannedMutations.length > 0) {
+          setPendingPlan({ message: text, planned: res.plannedMutations, history });
         }
         setAiMessages((prev) => [
           ...prev,
-          {
-            role: 'assistant',
-            content: res.reply,
-            changes: res.appliedChanges.map((c) => c.summary),
-          },
+          { role: 'assistant', content: res.reply },
         ]);
       }
     } catch (err) {
@@ -1932,6 +1939,59 @@ export function AgenticAiModule({
     } finally {
       setRunningAi(false);
     }
+  };
+
+  // Apply step of the confirm gate: re-sends the EXACT reviewed message and
+  // history with applyMutations:true (buildSellerAiApplyPayload), then syncs
+  // the studio bundle with whatever actually applied. On failure the plan is
+  // KEPT for retry — the seller never loses their reviewed batch.
+  const confirmApplySellerAi = async () => {
+    if (!pendingPlan || applyingPlan) return;
+    setApplyingPlan(true);
+    try {
+      const res = await sellerApi.runSellerAi(store.id, buildSellerAiApplyPayload(pendingPlan));
+      if (res.updatedDraftAst) {
+        onAstUpdatedFromAi?.(res.updatedDraftAst as PageBuilderAST);
+      }
+      for (const change of res.appliedChanges ?? []) {
+        if (change.kind === 'product_created' && change.data) {
+          onProductCreatedFromAi?.(change.data as unknown as ProductDTO);
+        } else if (change.kind === 'product_updated' && change.data) {
+          onProductUpdatedFromAi?.(change.data as unknown as ProductDTO);
+        } else if (change.kind === 'discount_created' && change.data) {
+          onDiscountCreatedFromAi?.(change.data as unknown as DiscountDTO);
+        }
+      }
+      setAiMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: res.reply,
+          changes: res.appliedChanges.map((c) => c.summary),
+        },
+      ]);
+      setPendingPlan(null);
+    } catch (err) {
+      setAiMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: err instanceof Error
+            ? `${err.message} — the plan is kept below; retry when ready.`
+            : 'Seller AI could not apply the plan — it is kept below; retry when ready.',
+        },
+      ]);
+    } finally {
+      setApplyingPlan(false);
+    }
+  };
+
+  const cancelPendingSellerAi = () => {
+    setPendingPlan(null);
+    setAiMessages((prev) => [
+      ...prev,
+      { role: 'assistant', content: 'Cancelled — no changes applied.' },
+    ]);
   };
 
   const handleRunSellerAi = (e: React.FormEvent) => {
@@ -2011,13 +2071,67 @@ export function AgenticAiModule({
             </AnimatePresence>
           </div>
 
+          {pendingPlan ? (
+            <section
+              aria-label="Review AI changes"
+              className="space-y-2 border-t border-amber-200 bg-amber-50 px-4 py-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-zinc-900">Review AI changes</div>
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-amber-800">
+                  {pluralizePlannedChanges(pendingPlan.planned.length)} proposed
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-zinc-600">
+                Nothing is applied yet — confirm before these touch your store.
+              </p>
+              <ul className="space-y-1.5">
+                {pendingPlan.planned.map((m, i) => (
+                  <li
+                    key={`${m.kind}-${i}`}
+                    className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                  >
+                    <span className="mt-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-700">
+                      {PLANNED_KIND_LABEL[m.kind] ?? m.kind}
+                    </span>
+                    <span className="flex-1 text-[11px] leading-relaxed text-zinc-700">{m.summary}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[10px] leading-relaxed text-zinc-500">
+                Website edits land in your site draft; promo codes, products, and product edits apply
+                immediately on confirm.
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={cancelPendingSellerAi}
+                  disabled={applyingPlan}
+                  className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 disabled:opacity-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmApplySellerAi()}
+                  disabled={applyingPlan}
+                  className="press rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
+                >
+                  {applyingPlan
+                    ? 'Applying...'
+                    : `Apply ${pluralizePlannedChanges(pendingPlan.planned.length)}`}
+                </button>
+              </div>
+            </section>
+          ) : null}
+
           <div className="border-t border-zinc-200 bg-white px-3 pt-2.5 pb-3 space-y-2">
             <div className="flex flex-wrap gap-1.5">
               {SIDEKICK_QUICK_PROMPTS.map((qp) => (
                 <button
                   key={qp.label}
                   type="button"
-                  disabled={runningAi}
+                  disabled={runningAi || !!pendingPlan}
                   onClick={() => void submitPrompt(qp.prompt)}
                   className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-accent hover:text-accent cursor-pointer disabled:opacity-50"
                 >
@@ -2034,7 +2148,7 @@ export function AgenticAiModule({
               />
               <button
                 type="submit"
-                disabled={runningAi || !prompt.trim()}
+                disabled={runningAi || !!pendingPlan || !prompt.trim()}
                 className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
               >
                 {runningAi ? 'Running...' : 'Ask AI'}
