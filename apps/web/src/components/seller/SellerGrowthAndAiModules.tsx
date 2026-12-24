@@ -1896,7 +1896,12 @@ export function AgenticAiModule({
 
   const submitPrompt = async (rawText: string) => {
     const text = rawText.trim();
-    if (!text || runningAi) return;
+    // pendingPlan guard: Enter-key implicit submission bypasses a disabled
+    // submit button in Chrome, and a second dry-run would silently overwrite
+    // an unreviewed plan — the gate's whole point is that nothing replaces
+    // what the seller has not reviewed. Belt-and-braces beyond the disabled
+    // props on the button and quick prompts.
+    if (!text || runningAi || pendingPlan) return;
     setPrompt('');
     setAiMessages((prev) => [...prev, { role: 'user', content: text }]);
     setRunningAi(true);
