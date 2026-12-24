@@ -25,7 +25,6 @@ import { WEB_APP_URL, apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../li
 import {
   buildMobileTemplateAst,
   getMobileTemplatesForCategory,
-  getSellerNextOrderStatuses,
   groupAbandonedCarts,
   type RawAbandonedCartItemRow,
 } from '../lib/commerce-helpers';
@@ -50,6 +49,11 @@ import { SellerAIConfirmSheet } from '../components/SellerAIConfirmSheet';
 import { SellerNotificationsSheet } from '../components/SellerNotificationsSheet';
 import { SellerStoreTab } from '../components/SellerStoreTab';
 import { SellerCreateStoreModal } from '../components/SellerCreateStoreModal';
+import {
+  SellerOrdersTab,
+  type SellerReturnRow,
+  type SellerQuoteRow,
+} from '../components/SellerOrdersTab';
 import {
   formatNotificationAge,
   sortForSellerFeed,
@@ -84,28 +88,6 @@ import {
 } from '../lib/seller-shipping';
 
 type SellerTab = 'home' | 'analytics' | 'products' | 'orders' | 'customers' | 'chats' | 'discounts' | 'shipping' | 'contents' | 'ai' | 'store';
-
-interface SellerReturnRow {
-  id: string;
-  order_id: string;
-  status: string;
-  reason: string;
-  refund_cents?: number | null;
-  orders?: { order_number?: string; total_cents?: number } | null;
-}
-
-interface SellerQuoteRow {
-  id: string;
-  status: string;
-  customer_name: string;
-  customer_email: string;
-  quantity: number;
-  target_price_cents?: number | null;
-  quoted_unit_cents?: number | null;
-  notes?: string | null;
-  seller_response?: string | null;
-  products?: { title?: string; slug?: string } | null;
-}
 
 /** Fields the discounts tab renders (GET /seller/stores/:id/discounts rows). */
 interface SellerDiscountRow {
@@ -1035,210 +1017,32 @@ export function SellerDashboardScreen() {
           )}
 
           {tab === 'orders' && (
-            <View style={{ gap: 12 }}>
-              {orders.length === 0 && (
-                <View style={styles.card}>
-                  <Text style={styles.muted}>No store orders yet.</Text>
-                </View>
-              )}
-              {orders.map((o) => {
-                const nextActions = getSellerNextOrderStatuses(o.status);
-                const canShip = nextActions.some((a) => a.status === 'shipped');
-                return (
-                  <View key={o.id} style={styles.card}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={{ fontWeight: '700' }}>#{o.orderNumber}</Text>
-                      <Badge label={o.status} tone="primary" />
-                    </View>
-                    <Text style={styles.muted}>
-                      {formatMoney(o.totalCents)} · {o.paymentMethod} ({o.paymentStatus})
-                    </Text>
-                    {o.trackingNumber ? (
-                      <Text style={styles.muted}>Tracking: {o.trackingNumber}</Text>
-                    ) : null}
-                    {canShip && (
-                      <TextInput
-                        style={styles.input}
-                        placeholder="Optional tracking number before shipping"
-                        value={trackingByOrder[o.id] || ''}
-                        onChangeText={(txt) =>
-                          setTrackingByOrder((prev) => ({ ...prev, [o.id]: txt }))
-                        }
-                      />
-                    )}
-                    {nextActions.length > 0 && (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {nextActions.map((act) => (
-                          <TouchableOpacity
-                            key={act.status}
-                            style={[
-                              styles.actionChip,
-                              act.status === 'cancelled' ? styles.dangerChip : null,
-                            ]}
-                            onPress={() => void handleUpdateOrderStatus(o.id, act.status)}
-                          >
-                            <Text
-                              style={[
-                                styles.actionChipTxt,
-                                act.status === 'cancelled' ? { color: COLORS.danger } : null,
-                              ]}
-                            >
-                              {act.label}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-
-              {returnsList.length > 0 && (
-                <View style={styles.card}>
-                  <Text style={styles.title}>Returns &amp; Refunds ({returnsList.length})</Text>
-                  {returnsList.map((ret) => (
-                    <View key={ret.id} style={styles.nestedRow}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontWeight: '700' }}>
-                          #{ret.orders?.order_number || ret.order_id.slice(0, 8)}
-                        </Text>
-                        <Badge
-                          label={ret.status}
-                          tone={
-                            ret.status === 'refunded' || ret.status === 'approved'
-                              ? 'success'
-                              : ret.status === 'rejected'
-                                ? 'danger'
-                                : 'primary'
-                          }
-                        />
-                      </View>
-                      <Text style={styles.muted}>{ret.reason}</Text>
-                      {(ret.status === 'requested' || ret.status === 'approved') && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                          {ret.status === 'requested' && (
-                            <TouchableOpacity
-                              style={styles.actionChip}
-                              onPress={() => void handleResolveReturn(ret.id, 'approved')}
-                            >
-                              <Text style={styles.actionChipTxt}>Approve</Text>
-                            </TouchableOpacity>
-                          )}
-                          <TouchableOpacity
-                            style={styles.actionChip}
-                            onPress={() => void handleResolveReturn(ret.id, 'refunded')}
-                          >
-                            <Text style={styles.actionChipTxt}>Refund &amp; Restock</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={[styles.actionChip, styles.dangerChip]}
-                            onPress={() => void handleResolveReturn(ret.id, 'rejected')}
-                          >
-                            <Text style={[styles.actionChipTxt, { color: COLORS.danger }]}>Reject</Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
-                    </View>
-                  ))}
-                </View>
-              )}
-
-              {quotesList.length > 0 && (
-                <View style={styles.card}>
-                  <Text style={styles.title}>B2B Quote Requests ({quotesList.length})</Text>
-                  {quotesList.map((q) => (
-                    <View key={q.id} style={styles.nestedRow}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontWeight: '700' }}>
-                          {q.products?.title || 'Wholesale Inquiry'} ({q.quantity}x)
-                        </Text>
-                        <Badge label={q.status} tone="primary" />
-                      </View>
-                      <Text style={styles.muted}>
-                        {q.customer_name} ({q.customer_email})
-                        {typeof q.target_price_cents === 'number'
-                          ? ` · Target ${formatMoney(q.target_price_cents)}/unit`
-                          : ''}
-                      </Text>
-                      {q.notes ? <Text style={styles.muted}>{q.notes}</Text> : null}
-                      {q.status === 'open' || q.status === 'pending' ? (
-                        <View style={{ gap: 6 }}>
-                          <TextInput
-                            style={styles.input}
-                            placeholder="Quoted unit price (USD)"
-                            keyboardType="decimal-pad"
-                            value={quotePriceById[q.id] || ''}
-                            onChangeText={(txt) =>
-                              setQuotePriceById((prev) => ({ ...prev, [q.id]: txt }))
-                            }
-                          />
-                          <TextInput
-                            style={styles.input}
-                            placeholder="Seller response note"
-                            value={quoteNoteById[q.id] || ''}
-                            onChangeText={(txt) =>
-                              setQuoteNoteById((prev) => ({ ...prev, [q.id]: txt }))
-                            }
-                          />
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
-                            <TouchableOpacity
-                              style={styles.actionChip}
-                              onPress={() => void handleRespondQuote(q, 'quoted')}
-                            >
-                              <Text style={styles.actionChipTxt}>Send Quote</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.actionChip, styles.dangerChip]}
-                              onPress={() => void handleRespondQuote(q, 'declined')}
-                            >
-                              <Text style={[styles.actionChipTxt, { color: COLORS.danger }]}>
-                                Decline
-                              </Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                      ) : null}
-                    </View>
-                  ))}
-                </View>
-              )}
-
-              {groupedAbandoned.length > 0 && (
-                <View style={styles.card}>
-                  <Text style={styles.title}>Abandoned Carts ({groupedAbandoned.length})</Text>
-                  {groupedAbandoned.map((ac) => (
-                    <View key={ac.cartId} style={styles.nestedRow}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ fontWeight: '700' }}>{ac.customerName}</Text>
-                        <Text style={styles.muted}>
-                          {ac.itemCount} items · {formatMoney(ac.totalCents)}
-                        </Text>
-                      </View>
-                      <Text style={styles.muted} numberOfLines={2}>
-                        {ac.items.map((it) => `${it.title} ×${it.quantity}`).join(', ')}
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                        <TextInput
-                          style={[styles.input, { flex: 1 }]}
-                          placeholder="Optional promo code (e.g. SAVE10)"
-                          autoCapitalize="characters"
-                          value={nudgeCodeByCart[ac.cartId] ?? ac.nudgeDiscountCode ?? ''}
-                          onChangeText={(txt) =>
-                            setNudgeCodeByCart((prev) => ({ ...prev, [ac.cartId]: txt }))
-                          }
-                        />
-                        <TouchableOpacity
-                          style={styles.actionChip}
-                          onPress={() => void handleNudgeCart(ac.cartId)}
-                        >
-                          <Text style={styles.actionChipTxt}>Send Nudge</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
+            <SellerOrdersTab
+              orders={orders}
+              trackingByOrder={trackingByOrder}
+              onTrackingChange={(orderId, txt) =>
+                setTrackingByOrder((prev) => ({ ...prev, [orderId]: txt }))
+              }
+              onUpdateOrderStatus={(orderId, status) => void handleUpdateOrderStatus(orderId, status)}
+              returnsList={returnsList}
+              onResolveReturn={(returnId, status) => void handleResolveReturn(returnId, status)}
+              quotesList={quotesList}
+              quotePriceById={quotePriceById}
+              onQuotePriceChange={(quoteId, txt) =>
+                setQuotePriceById((prev) => ({ ...prev, [quoteId]: txt }))
+              }
+              quoteNoteById={quoteNoteById}
+              onQuoteNoteChange={(quoteId, txt) =>
+                setQuoteNoteById((prev) => ({ ...prev, [quoteId]: txt }))
+              }
+              onRespondQuote={(quote, status) => void handleRespondQuote(quote, status)}
+              abandoned={groupedAbandoned}
+              nudgeCodeByCart={nudgeCodeByCart}
+              onNudgeCodeChange={(cartId, txt) =>
+                setNudgeCodeByCart((prev) => ({ ...prev, [cartId]: txt }))
+              }
+              onNudgeCart={(cartId) => void handleNudgeCart(cartId)}
+            />
           )}
 
           {tab === 'chats' && (
@@ -1931,12 +1735,6 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 14,
     gap: 8,
-  },
-  nestedRow: {
-    borderTopWidth: 1,
-    borderColor: COLORS.border,
-    paddingTop: 10,
-    gap: 6,
   },
   title: { fontSize: 16, fontWeight: '800', color: COLORS.ink },
   muted: { fontSize: 13, color: COLORS.inkSoft },
