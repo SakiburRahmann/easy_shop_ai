@@ -123,7 +123,7 @@ export const SellerAIAppliedChangeSchema = z.object({
  * (charter requirement: state-changing AI tools require user confirmation).
  */
 export const SellerAIPlannedMutationSchema = z.object({
-  kind: z.enum(['ast_update', 'discount_create', 'product_create']),
+  kind: z.enum(['ast_update', 'discount_create', 'product_create', 'product_update']),
   summary: z.string(),
   data: z.record(z.string(), z.unknown()).optional(),
 });
