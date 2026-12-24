@@ -84,6 +84,7 @@ const PLANNED_KIND_LABEL: Record<SellerAIPlannedMutation['kind'], string> = {
   ast_update: 'SITE',
   discount_create: 'PROMO',
   product_create: 'PRODUCT',
+  product_update: 'PRODUCT',
 };
 
 const styles = StyleSheet.create({
