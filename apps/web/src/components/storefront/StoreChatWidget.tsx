@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ChatConversationDTO, ChatMessageDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
+import { buildStoreAiFallbackTurn } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import Link from 'next/link';
 import { ApiClientError } from '@/lib/api-client';
@@ -194,7 +195,22 @@ export function StoreChatWidget({
       void fetchCustomerStoreChat(store.id)
         .then((d) => {
           setConversation(d.conversation);
-          setMessages(d.messages);
+          setMessages((prev) => {
+            // Full-list refresh from the server, EXCEPT client-synthesized
+            // fallback rows (aiResult.reply rendered when the assistant insert
+            // silently failed) — those never exist server-side and would
+            // otherwise flash-vanish on the next 5s tick. Server rows always
+            // win on id collisions; stable sort keeps chronological order.
+            const fallbacks = prev.filter(
+              (m) =>
+                m.metadata?.synthesizedFallback === true &&
+                !d.messages.some((s) => s.id === m.id)
+            );
+            if (fallbacks.length === 0) return d.messages;
+            return [...d.messages, ...fallbacks].sort((a, b) =>
+              a.createdAt.localeCompare(b.createdAt)
+            );
+          });
         })
         .catch(() => {});
     }, 5000);
@@ -270,6 +286,14 @@ export function StoreChatWidget({
         setConversation(data.conversation);
       }
       setMessages((prev) => mergeStoreChatTurn(prev, data));
+      // Silent assistant-insert failure path: the API could not persist the AI
+      // reply, but aiResult.reply still carries the full text. Takeover /
+      // AI-disabled turns return NO aiResult, so this never misfires there.
+      const fallbackTurn = buildStoreAiFallbackTurn(
+        data,
+        data.conversation?.id ?? conversation?.id ?? ''
+      );
+      if (fallbackTurn) setMessages((prev) => [...prev, fallbackTurn]);
     } catch (err) {
       // Owner directive 2026-12-07: human handoff requires a signed-in
       // account (guests keep AI chat). Surface a sign-in CTA for that case.

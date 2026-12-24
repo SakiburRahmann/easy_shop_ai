@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   PlatformAINavigationActionSchema,
   PlatformAIResponseSchema,
+  StoreAIResponseSchema,
+  buildStoreAiFallbackTurn,
 } from "./ai.js";
 import type { PlatformAINavigationAction, PlatformAIResponse } from "./ai.js";
+import type { ChatMessageDTO } from "./types.js";
 
 /**
  * Platform AI wire-contract tests (G1-SHARED ARCH-03, GLM_2 — 2026-12-19).
@@ -113,4 +116,80 @@ test("open_compare is bounded to the compare-tray capacity (2..4 ids)", () => {
     productIds: ["p-1", "p-2", "p-3", "p-4"],
   });
   assert.equal(edge.productIds.length, 4);
+});
+
+// ============================================================================
+// Store AI chat-turn fallback (GLM_2 — 2026-12-24): when the assistant row
+// insert silently fails, the route still returns aiResult.reply with the full
+// text. The client surfaces (web StoreChatWidget / mobile StoreChatModal)
+// synthesize the bubble from buildStoreAiFallbackTurn. These tests pin the
+// contract: synthesize ONLY on (null assistantMessage + non-empty aiResult)
+// and never on takeover / AI-disabled turns, which carry no aiResult at all.
+// ============================================================================
+
+const persistedAssistant: ChatMessageDTO = {
+  id: "m-1",
+  conversationId: "conv-1",
+  senderId: null,
+  senderRole: "store_ai",
+  content: "Persisted reply",
+  metadata: {},
+  createdAt: "2026-12-24T00:00:00Z",
+};
+
+test("buildStoreAiFallbackTurn synthesizes the reply bubble when assistantMessage silently failed", () => {
+  const aiResult = StoreAIResponseSchema.parse({
+    reply: "SonicPro costs $48.00.",
+    escalated: false,
+    citedProductIds: ["p-1"],
+    suggestedActions: [
+      {
+        type: "prepare_add_to_cart",
+        label: "Add SonicPro",
+        payload: { productId: "p-1" },
+      },
+    ],
+  });
+  const turn = buildStoreAiFallbackTurn(
+    { assistantMessage: null, aiResult },
+    "conv-1"
+  );
+  assert.ok(turn, "fallback turn must be built");
+  assert.equal(turn.conversationId, "conv-1");
+  assert.equal(turn.senderRole, "store_ai");
+  assert.equal(turn.senderId, null);
+  assert.equal(turn.content, "SonicPro costs $48.00.");
+  assert.ok(turn.id.startsWith("local-ai-fallback-conv-1-"));
+  assert.equal(turn.metadata.synthesizedFallback, true);
+  assert.equal(turn.metadata.escalated, false);
+  assert.deepEqual(turn.metadata.citedProductIds, ["p-1"]);
+  assert.equal(
+    (turn.metadata.suggestedActions as unknown[]).length,
+    1,
+    "suggestedActions ride on the synthesized bubble's metadata"
+  );
+});
+
+test("buildStoreAiFallbackTurn returns null when a real assistantMessage exists", () => {
+  const aiResult = StoreAIResponseSchema.parse({ reply: "Persisted reply" });
+  assert.equal(
+    buildStoreAiFallbackTurn({ assistantMessage: persistedAssistant, aiResult }, "conv-1"),
+    null
+  );
+});
+
+test("buildStoreAiFallbackTurn returns null on takeover / AI-disabled turns (no aiResult)", () => {
+  assert.equal(
+    buildStoreAiFallbackTurn({ assistantMessage: null }, "conv-1"),
+    null,
+    "null assistantMessage WITHOUT aiResult is by design (waiting for the owner) — never synthesize"
+  );
+});
+
+test("buildStoreAiFallbackTurn refuses to synthesize a blank bubble", () => {
+  const blank = StoreAIResponseSchema.parse({ reply: "   " });
+  assert.equal(
+    buildStoreAiFallbackTurn({ assistantMessage: null, aiResult: blank }, "conv-1"),
+    null
+  );
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ChatMessageDTO } from './types.js';
 
 // ============================================================================
 // PLATFORM AI (Customer Marketplace Assistant + Multimodal + Direct Nav)
@@ -143,3 +144,61 @@ export type StoreAIResponse = z.infer<typeof StoreAIResponseSchema>;
 export type SellerAIRequest = z.infer<typeof SellerAIRequestSchema>;
 export type SellerAIResponse = z.infer<typeof SellerAIResponseSchema>;
 export type SellerAIPlannedMutation = z.infer<typeof SellerAIPlannedMutationSchema>;
+
+// ============================================================================
+// STORE AI CHAT TURN — client-side fallback for the silent assistant-insert
+// failure path (both customer surfaces render the reply from aiResult).
+// ============================================================================
+
+/**
+ * Shape of `POST /stores/:id/chat/messages` responses consumed by the web
+ * StoreChatWidget and the mobile StoreChatModal. `aiResult` is present only
+ * on the AI-answer path (takeover / AI-disabled turns return no aiResult),
+ * and its `reply` is always a usable non-empty string — the route swaps in
+ * STORE_AI_EMPTY_REPLY_FALLBACK / STORE_AI_ERROR_REPLY when generation fails.
+ */
+export interface StoreAiChatTurnResult {
+  conversation: { id: string };
+  messages?: ChatMessageDTO[];
+  userMessage?: ChatMessageDTO | null;
+  assistantMessage?: ChatMessageDTO | null;
+  aiResult?: StoreAIResponse;
+}
+
+/**
+ * Builds a client-local assistant bubble from `aiResult.reply` when the API
+ * returned the turn WITHOUT a persisted assistantMessage. This happens when
+ * the assistant row insert silently fails (transient Supabase anomaly): the
+ * reply text still travels in `aiResult.reply`, but nothing was written to
+ * `chat_messages`, so without this bubble the customer sees their own message
+ * and silence — on web the 5s poll cannot recover it and on mobile realtime
+ * never fires for a row that does not exist.
+ *
+ * Returns null whenever a real assistantMessage exists (nothing to synthesize)
+ * or when there is no aiResult (takeover / AI-disabled turns must stay silent —
+ * their `assistantMessage: null` is by design, e.g. "waiting for the owner").
+ */
+export function buildStoreAiFallbackTurn(
+  response: Pick<StoreAiChatTurnResult, 'assistantMessage' | 'aiResult'>,
+  conversationId: string
+): ChatMessageDTO | null {
+  const ai = response.aiResult;
+  const reply = typeof ai?.reply === 'string' ? ai.reply.trim() : '';
+  if (!reply || response.assistantMessage) return null;
+  return {
+    id: `local-ai-fallback-${conversationId}-${Date.now()}`,
+    conversationId,
+    senderId: null,
+    senderRole: 'store_ai',
+    content: reply,
+    metadata: {
+      // Marker lets the web poll preserve the synthesized row across full-list
+      // refreshes without altering union semantics for server rows.
+      synthesizedFallback: true,
+      escalated: ai?.escalated ?? false,
+      citedProductIds: ai?.citedProductIds ?? [],
+      suggestedActions: ai?.suggestedActions ?? [],
+    },
+    createdAt: new Date().toISOString(),
+  };
+}
