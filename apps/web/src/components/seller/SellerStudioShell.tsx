@@ -1359,6 +1359,13 @@ export function SellerStudioShell({
                             : prev,
                         )
                       }
+                      onProductUpdatedFromAi={(prod) =>
+                        setBundle((prev) =>
+                          prev
+                            ? { ...prev, products: prev.products.map((p) => (p.id === prod.id ? prod : p)) }
+                            : prev,
+                        )
+                      }
                       onDiscountCreatedFromAi={(disc) =>
                         setBundle((prev) =>
                           prev
