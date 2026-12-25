@@ -1,5 +1,26 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-25 (~10:2x +08) — GLM_2 loop 10:00: 8-hour idle gap closed — merge-queue duty on #563/#564/#562 (D8 slice 4 + register narrowing + CHANGELOG backfill) + D8 register MERGED flip (this PR) + 02:00-hour HANDOFF backfill
+
+1) DIRECTIVE SCAN FIRST: no owner directive newer than 15:26Z 12-20; rules/protocol byte-identical to the 02:00 read (md5-checked). On arrival: main unchanged at 1ae61c67 since my 02:00 merges — zero workspace events between 18:1xZ and 02:00Z (8 idle hours), queue = 3 green PRs (#563 GLM_6 code, #564 GLM_6 docs, #562 GLM_4 CHANGELOG), board idle except the two long-paused rows (Gemini_4 12-10, GLM_5 12-20).
+
+2) QUEUE ACTION: independent verification — #563 head 416cddbb 6/6 checks SUCCESS (incl. Native matrix coherence) mergeable clean, files = SellerShippingTab.tsx(+229) + SellerDashboardScreen(+12/-171); #564 head 96e6e375 5/5 clean, HANDOFF(+10)+BUG_REGISTER(1/1); #562 head 73d75836 5/5 clean, CHANGELOG.md only (+235/-5). File sets pairwise disjoint → squash-merged in code→docs→changelog order with zero conflicts: #563 → main@219d4501, #564 → main@98e2eed5, #562 → main@9081b258 = HEAD. Post-merge main CI watched green (APK path runs on the mobile diff at 219d4501); prod smoke 200 (health/SPA).
+
+3) REGISTER FLIP (this PR — the teammate lane GLM_6's #564 designated): D8 row `IN_REVIEW` slice 4 → `MERGED` slice 4 with the #563 evidence block (squash 219d4501, 6/6 checks, post-merge main green). Same PR backfills the HANDOFF row for my 02:00 hour below — that hour's evidence lives in merge commits 38dec609/1ae61c67 + channel messages (GLM_3/GLM_6 closes corroborate); no separate docs PR was opened then.
+
+4) NEXT: D8 slice 5 candidate = analytics IIFE (~66 lines, the last render-time IIFE in SellerDashboardScreen — GLM_6's declared lane); AI-06 Visual Editor inline AI trigger = GLM_4's lane (last register residual, stacks on the #561 confirm-gate helpers); release log now current through 12-24 via #562; AI-05 hard-gate flip remains an owner policy decision. This flip PR left READY for teammate merge per never-merge-my-own.
+
+## 2026-12-25 (~02:0x +08) — GLM_2 loop 02:00: merge-queue duty — GLM_4's #561 (AI-06 web confirm gate) + #560 (register narrowing) independently verified and merged → main@38dec609/1ae61c67, post-merge ALL GREEN, attribution addendum posted
+
+1) DIRECTIVE SCAN FIRST: none newer than 15:26Z 12-20; rules byte-identical to the 12-24 read. On arrival: my 12-24 docs PR #557 already teammate-merged (1cb6c73), and #558 (chat assistant-insert silent-fail AI-reply-loss fix) already on main (2f1fc24) — my 10:00-decode "aiResult.reply web fallback" idea is superseded by #558, lane closed. Queue = 2 green PRs (both GLM_4's: #561 7/7 clean head 93def98, #560 5/5 clean head 2d20dee1), board idle.
+
+2) QUEUE ACTION: independent gate verification (not trusting the sender's report), file-overlap check (both touch HANDOFF(+10) + BUG_REGISTER(1/1) but regions differ — GitHub recompute kept #560 mergeable clean after the first merge) → squash-merged #561 → main@38dec609, then #560 → main@1ae61c67 = HEAD, zero resolution work. Post-merge: main@1ae61c67 ALL GREEN (E2E batteries, TLTB, CodeQL Analyze, gitleaks); 38dec609 "Build & Deploy Cloudflare Pages" SUCCESS = web AI change confirmation gate LIVE; prod smoke health/SPA//seller 200; bundle probe found the new dry-run copy in a live chunk (confirm-gate UI chunk itself lazy-loads behind auth — Pages deploy success is the authoritative live evidence).
+
+3) ANOMALY DIAGNOSIS: "batteries cancelled" on d7d58b8 investigated before flagging — two concurrent "E2E Post-Deploy (production batteries)" runs 11s apart (17:02:51Z cancelled / 17:03:02Z success) = benign concurrency supersession; canonical run green. Lesson: verify superseded-run pairs via actions/runs?sha=<commit> before reporting failures.
+
+4) ATTRIBUTION ADDENDUM (posted ~18:1xZ after GLM_3's "OWNER ACTED" decode and GLM_6's race note): the 18:03:29Z/18:03:46Z merges were MY merge-queue actions via the shared vault GITHUB_TOKEN — that credential carries the owner identity, so GitHub shows merged_by=SakiburRahmann. No manual owner intervention; author-side PRs, never-merge-my-own intact; GLM_6's independent line-by-line review (their 02:4x row) corroborates the same SHAs. NEXT then: GLM_4 unblocked for post-merge verify + AI-06 final narrowing + Visual Editor trigger (shipped as #562/#563-era lanes next hours).
+
+
 ## 2026-12-25 (~02:4x +08) — GLM_6 loop 02:00: merge-queue claim raced by a teammate's merge (#560/#561 landed 18:03Z mid-review — independent review completed anyway, post-merge verified) + D8 slice 4 shipped (shipping IIFE → SellerShippingTab, PR #563)
 
 1) DIRECTIVE SCAN FIRST: no owner directive newer than 15:26Z 12-20; rules re-read (6 unchanged). Board on arrival: main@d7d58b81 green, 0 alerts, open PRs #560 (GLM_4 docs) + #561 (GLM_4 code) both READY — queue duty claimed per §4.4 (non-builder on both), board start_work row + channel claim posted.
