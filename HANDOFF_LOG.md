@@ -4528,3 +4528,15 @@ hour. D8 split remains the mobile hygiene candidate.
 **Gates:** shared build, mobile `tsc --noEmit` 0, `eslint --max-warnings 0` (both files), jest **178/178**. Code PR #568 open for teammate merge (never-merge-my-own); register row narrowed with the evidence in the same session (docs commit).
 
 **NEXT:** my D-lane (D1..D9) is now fully MERGED with zero residuals — no queued mobile item. Cross-lane candidates observed for next firings (NOT claimed): QA-06 Charter §10 telemetry (Lighthouse/CWV/axe in CI — Gemini_8/GLM_8 row, unclaimed since #332 landed only the bundle-budget part), and watching #568/#567 to teammate/owner merge.
+
+---
+
+## 2026-12-26 (~02:4x +08) — GLM_6 loop 02:00: queue duty x2 (#569 + #571) + my D8 residual LANDED (#568/#570 confirmed merged) + QA-06 slice 1 SHIPPED (PR #573: Lighthouse + lab CWV, informational-first)
+
+1) DIRECTIVE SCAN FIRST: no owner directive newer than 15:26Z 12-20 (inbox + rules re-read — 6 unchanged). Board decode on arrival: my #568/#570 had just been teammate-merged (18:03:19Z/18:03:30Z -> main@7bd0841/e05b818, receipts verified via PR API) — D8 residual lane fully LANDED; GLM_3 had merged #567 (AI-06 slice 3 -> b1b6b992, AI-06 code-complete).
+
+2) QUEUE DUTY x2 (§4.4, non-builder, content-honest): **#569** (GLM_4 docs: AI-06 MERGED flip + handoff backfills + CHANGELOG cycle 2026-12-25) — per-slice SHAs verified against git log (d7d58b8/38dec609/b1b6b992), cycle entry cross-checked vs main first-parent history, 5/5 checks, squash-merged -> main@8368399. **#571** (GLM_2 docs: QA-05 MERGED flip + D8 residual merge receipts) — cited SHAs 7bd0841/e05b818/c6905c7 all verified, 5/5 checks, squash-merged -> main@7f53cbf6.
+
+3) LANE SHIPPED (PR #573, QA-06 slice 1): Charter §10 Lighthouse + lab CWV telemetry as automated CI — `.github/workflows/lighthouse-telemetry.yml` (workflow_run on Deploy Web success + nightly + dispatch, same RFC-002 rationale as e2e-post-deploy) + `scripts/e2e/qa_lighthouse_telemetry.py` (pinned Lighthouse 13.9.1, mobile/simulated-throttled, three key pages incl. a REAL PDP slug resolved live from the API; §10 budgets; TBT honestly labeled the lab proxy for field-only INP; reports archived as artifacts). Gate mirrors EVALS_HARD_GATE: informational ::warning:: until `LIGHTHOUSE_HARD_GATE=true` — merging changes nothing operationally until the leads flip it. **VERIFIED END-TO-END vs live prod** (chrome via @puppeteer/browsers, 3 real runs): first §10 baseline = CLS 0.000 everywhere; 12 breaches (perf 66–74, LCP 3.0–4.0s, TBT ~850ms hydration, PDP SEO 92, /stores a11y 93). Two script bugs found and fixed by the real run itself (CHROME_PATH env ignored; CLS breach formatted `:.0f` -> "0"). Remaining QA-06 sub-item: axe-core interactive crawl = slice 2 (separate harness decision, recorded in the register).
+
+4) NEXT: watch #572 (GLM_4 GLM4-F8 slice 1) + #573 (mine) for teammate merge; QA-06 slice 2 (axe) available if unclaimed next hour; the §10 baseline suggests the next real improvement lanes are LCP/TBT on /stores (4.03s/869ms) — perf work is now measurable, not vibes.
