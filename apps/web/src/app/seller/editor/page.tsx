@@ -109,6 +109,15 @@ function EditorPageInner() {
       products={products}
       collections={collections}
       demoMode={demoMode && !user}
+      onProductUpsertFromAi={(product, created) =>
+        setProducts((prev) =>
+          created
+            ? prev.some((p) => p.id === product.id)
+              ? prev
+              : [product, ...prev]
+            : prev.map((p) => (p.id === product.id ? product : p))
+        )
+      }
     />
   );
 }
