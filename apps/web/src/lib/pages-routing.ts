@@ -630,3 +630,21 @@ export function buildRouteSeoMetadata(input: {
     ogType: 'website',
   };
 }
+
+/**
+ * QA-05: map a plural `/products/...` pathname onto the canonical singular
+ * `/product/...` web route. The API namespace is plural (`/api/v1/products`),
+ * so external links, crawls, and integrations that copy the API convention
+ * produce plural web URLs; the static export only ships the singular route,
+ * and Cloudflare Pages returned 404 for the plural form (verified live on
+ * easyshopai.pages.dev with three real product slugs, 2026-12-25). Returns
+ * the redirect target with the original segments, trailing slash, and
+ * percent-encoding preserved byte-for-byte (no decode/encode round-trip), or
+ * null when the pathname is not a plural-products route.
+ */
+export function canonicalProductRoutePath(pathname: string): string | null {
+  if (!/^\/products(\/|$)/.test(pathname)) {
+    return null;
+  }
+  return pathname.replace(/^\/products(?=\/|$)/, '/product');
+}

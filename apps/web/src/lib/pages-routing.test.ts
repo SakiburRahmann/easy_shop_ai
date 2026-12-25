@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildProductSeoMetadata,
+  canonicalProductRoutePath,
   buildRouteSeoMetadata,
   buildStoresDirectoryJsonLd,
   buildStorePostSeoMetadata,
@@ -527,4 +528,24 @@ test('buildStorePostSeoMetadata escapes angle brackets so no </script> can break
   });
   assert.ok(!meta.jsonLd.includes('</script>'), 'closing script tags must be escaped in the JSON-LD payload');
   assert.ok(meta.jsonLd.includes('\\u003c'));
+});
+
+test('canonicalProductRoutePath maps plural API-style product URLs onto the canonical singular route (QA-05)', () => {
+  assert.equal(canonicalProductRoutePath('/products'), '/product');
+  assert.equal(
+    canonicalProductRoutePath('/products/anc-studio-wireless-headphones'),
+    '/product/anc-studio-wireless-headphones',
+  );
+  assert.equal(
+    canonicalProductRoutePath('/products/agency-commerce-design-system/'),
+    '/product/agency-commerce-design-system/',
+  );
+  assert.equal(canonicalProductRoutePath('/products/a/b'), '/product/a/b');
+  // The helper's contract is pathname-only: callers pass url.pathname, which can never
+  // carry a query string (the Function preserves search separately).
+  assert.equal(canonicalProductRoutePath('/products?x=1'), null, 'query chars are not a segment boundary — pathname-only contract');
+  assert.equal(canonicalProductRoutePath('/productsfoo'), null, 'prefix without segment boundary must not match');
+  assert.equal(canonicalProductRoutePath('/product/foo'), null, 'canonical singular route is not rewritten');
+  assert.equal(canonicalProductRoutePath('/'), null);
+  assert.equal(canonicalProductRoutePath('/stores'), null);
 });
