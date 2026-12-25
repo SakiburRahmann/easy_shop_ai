@@ -1,5 +1,5 @@
 import { type PageBuilderAST } from '@easyshop/shared';
-import { validateAst } from '@/lib/editor-history';
+import { validateAst } from '../../lib/editor-history';
 
 /**
  * Editor-side pure helpers for the Seller AI confirm gate (register AI-06,
