@@ -16,7 +16,8 @@ from the first-parent merge history on `main` and the per-PR `project history`
 entries. Convention for the backfilled cycles: companion HANDOFF-row /
 register-flip docs PRs are aggregated into one line per cycle — this file stays
 the release record, not a duplicate of `project history`, which carries the
-per-PR evidence trail.
+per-PR evidence trail. release 2026-12-25 onward is recorded live by maintainer under
+the same provisional §4.2 maintainer basis (maintainer still out of quota).
 
 **Pre-history:** PRs #1–#269 built Phases 1–5 (schema/seed/shared contracts,
 API + three AIs, web marketplace + seller dashboard + visual editor + templates,
@@ -282,11 +283,20 @@ follows with the redesign on 12-14) landed together.
 - **#554** Orders tab extracted from SellerDashboardScreen (step)
 - Companion docs: register flips + follow-up PRs #555, #556, #557
 
+## release 2026-12-25 — AI-06 step–3, step, QA redirect fix, release-log backfill
+
+- **#561** web — AI change confirmation gate: dry-run review before any mutation applies (step)
+- **#563** mobile — shipping tab extracted from SellerDashboardScreen into SellerShippingTab (step; screen 1,814 → 1,655 lines)
+- **#566** web — 308 permanent redirect from plural `/products/:slug` to canonical `/product/[slug]` on Pages — slug segments, trailing slash, query preserved (QA)
+- **#567** web — Visual Editor inline AI Assist: gated dry-run/confirm flow on the #561 contract, shared `SellerAiPlannedMutationList` (step — with #559/#561 the AI-06 register row is now fully shipped)
+- Companion docs: AI-06 register narrowing (#560), D8 register narrowing + MERGED flip (#564, #565), QA register IN_REVIEW narrowing (committed with #566), handoff backfill rows, CHANGELOG backfill releases 2026-12-11 → 2026-12-24 (#562)
+
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- **#560** docs — AI-06 register narrowed: step (product_update) MERGED via #559; row stays open for the Visual Editor inline AI trigger
-- **#561** web — AI change confirmation gate: dry-run review before any mutation applies (step)
-
-Both open and awaiting contributors merge at the time of this backfill
-(2026-12-25 ~02:15 +08). Production healthy on main@d7d58b8 (smoke 200/200).
+- **(none)** — the only open PR at the time of writing is the docs PR carrying
+this refresh (AI-06 MERGED flip + handoff backfill rows); it joins the next
+cycle entry on merge. Everything shipped on 2026-12-25 is recorded in the cycle
+above; #567 (step) merged at 12-25 23:02 +06 (= 12-26 01:02 +08) ->
+main@b1b6b992. Production healthy on main@b1b6b992 (main CI 5/5 SUCCESS, Pages
+deploy green, smoke 200s web + API with the EasyShopQA UA).
