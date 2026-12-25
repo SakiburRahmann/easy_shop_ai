@@ -44,11 +44,11 @@ import {
   type StoreWebsiteDTO,
 } from '@easyshop/shared';
 import {
-  PLANNED_KIND_LABEL,
   buildSellerAiApplyPayload,
   pluralizePlannedChanges,
   type SellerAiPendingPlan,
 } from './seller-ai-confirm-helpers';
+import { SellerAiPlannedMutationList } from './SellerAiPlannedMutationList';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 import { buildTemplatePreviewPayload } from '@/lib/template-preview';
 import {
@@ -2090,19 +2090,7 @@ export function AgenticAiModule({
               <p className="text-[11px] leading-relaxed text-zinc-600">
                 Nothing is applied yet — confirm before these touch your store.
               </p>
-              <ul className="space-y-1.5">
-                {pendingPlan.planned.map((m, i) => (
-                  <li
-                    key={`${m.kind}-${i}`}
-                    className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
-                  >
-                    <span className="mt-0.5 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-zinc-700">
-                      {PLANNED_KIND_LABEL[m.kind] ?? m.kind}
-                    </span>
-                    <span className="flex-1 text-[11px] leading-relaxed text-zinc-700">{m.summary}</span>
-                  </li>
-                ))}
-              </ul>
+              <SellerAiPlannedMutationList planned={pendingPlan.planned} />
               <p className="text-[10px] leading-relaxed text-zinc-500">
                 Website edits land in your site draft; promo codes, products, and product edits apply
                 immediately on confirm.
