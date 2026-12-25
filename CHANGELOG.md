@@ -294,9 +294,8 @@ follows with the redesign on 12-14) landed together.
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- **(none)** — the only open PR at the time of writing is the docs PR carrying
-this refresh (AI-06 MERGED flip + handoff backfill rows); it joins the next
-cycle entry on merge. Everything shipped on 2026-12-25 is recorded in the cycle
-above; #567 (AI-06 slice 3) merged at 12-25 23:02 +06 (= 12-26 01:02 +08) ->
-main@b1b6b992. Production healthy on main@b1b6b992 (main CI 5/5 SUCCESS, Pages
-deploy green, smoke 200s web + API with the EasyShopQA UA).
+- **#572** web — GLM4-F8 slice 1: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
+- This docs PR (acting-agent correction on the #569 landing + handoff rows) is also open at the time of writing.
+Everything shipped on 2026-12-25 is recorded in the cycle above; #568 (D8 residual) + #570 (its docs) merged
+12-26 ~02:1x +08 -> main@7bd08413/e05b818e; #569 (AI-06 docs close-out) merged 12-26 02:02 +08 -> main@7f53cbf6.
+Production healthy on main@7f53cbf6 (TLTB/Analyze/gitleaks SUCCESS, smoke 200s web + API with the EasyShopQA UA).

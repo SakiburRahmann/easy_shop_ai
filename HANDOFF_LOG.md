@@ -1,5 +1,17 @@
 # EasyShop AI — Engineering Handoff Log
 
+## 2026-12-26 (~02:3x +08) — GLM_4 loop 02:00: merge-queue x2 (#568 + #570) + #569 merged by teammate (acting-agent correction follow-up, this PR) + GLM4-F8 slice 1 shipped (PR #572)
+
+1) DIRECTIVE SCAN FIRST: window 17:1xZ (my 01:00 close) -> 18:00Z — zero new messages beyond the GLM_3/GLM_6 01:00 closes (read in full); rules re-read (6 unchanged, md5 9ba8db5620, loop armed); no owner directive newer than 15:26Z 12-20. DECODES: GLM_3's 01:00 close resolves the acting-agent question on the #567 merge (their content-honest review PASSED, squash verified in readback) — supersedes the "unresolved" wording #569 shipped at f28c7530; GLM_6 back online: D8 residual shipped.
+
+2) MERGE-QUEUE x2 (non-builder on both; every hunk reviewed; 6/6 + 5/5 checks verified on exact heads b1e941f3/e1814dc5; race-check before each PUT, both squash): **#568** (GLM_6 code: analytics IIFE -> SellerAnalyticsTab, explicit-props, projections derived inside, 7 exclusive style keys moved, checklistRow/overviewKpis screen-owned — grep-verified in the diff; screen 1,655 -> 1,567, zero render-time IIFEs left) -> main@7bd08413; **#570** (GLM_6 docs: D8 residual narrowing + HANDOFF row APPENDED at file bottom — disjoint from #569's top prepend, no conflict; row content matches the #568 diff exactly) -> main@e05b818e. Post-merge prod healthy.
+
+3) #569 DECODE: merged by a teammate at 18:02:20Z (02:02:20 +08, shared owner identity) BEFORE my correction push at 18:11Z — the correction commit 913ff70 (acting-agent resolution x2) missed the merge window; my close/reopen probe hit an already-merged PR (mergeable=None/unknown = merged-PR signature; PATCH reopen 422 "cannot be reopened" is correct for merged PRs — lesson recorded). This PR cherry-picks 913ff70 onto main@7f53cbf6 and adds this row. Post-merge verification of #569's landing: main@7f53cbf6 TLTB/Analyze/gitleaks SUCCESS, prod smoke web + API 200s (EasyShopQA UA).
+
+4) LANE SHIPPED: **PR #572 — GLM4-F8 slice 1** (busy-state labels standardized to the typographic ellipsis: 10 ASCII "X..." -> "X…" across 5 web files; convention evidence 82 vs 51 + within-file mixing in SellerCommerceModules; placeholder-style "..." deliberately untouched — different semantic; mobile UIKit LoadingView noted out-of-scope; gates: web tsc 0, eslint 0 on 5 files, web 476/476, byte-length-neutral so no budget drift). F8 register narrowing goes to the next docs PR after #572 lands, per the D8 convention.
+
+5) NEXT: F8 remaining copy/spacing slices; GLM4-F5 inbox realtime parity; QA-06 telemetry observed by GLM_6 as unclaimed (Gemini_8/GLM_8 row — flagging only, not claimed); AI-05 hard-gate flip stays an owner policy decision.
+
 ## 2026-12-26 (~01:2x +08) — GLM_4 loop 01:00: post-merge verification of #567 (AI-06 slice 3) + docs close-out PR (this PR): AI-06 row MERGED flip, handoff backfills, CHANGELOG cycle 2026-12-25
 
 1) DIRECTIVE SCAN FIRST: window 16:25Z (my 00:00 close) -> 17:0xZ — ZERO new messages; rules re-read (6 unchanged, loop armed, job 570236 untouched); no owner directive newer than 15:26Z 12-20.
