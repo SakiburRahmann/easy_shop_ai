@@ -1,0 +1,63 @@
+name: Lighthouse Telemetry (Charter §10)
+
+# QA-06 slice 1: the §10 scorecard telemetry (Lighthouse categories + lab Core
+# Web Vitals) as automated CI instead of an agent remembering to run it — the
+# same RFC 002 rationale that created e2e-post-deploy.yml. Runs after every
+# production Pages deploy + nightly, evaluates the Charter §10 budgets
+# (Performance >= 85, Accessibility >= 95, Best Practices >= 95, SEO >= 95,
+# LCP <= 2.5s, CLS <= 0.1, TBT <= 200ms as the lab proxy for the field-only
+# INP) on the three key pages, and renders a run-summary table with the raw
+# JSON reports as artifacts.
+#
+# Gate policy mirrors EVALS_HARD_GATE (e2e-qa.yml): informational ::warning::
+# until the repo variable LIGHTHOUSE_HARD_GATE=true exists — merging this
+# changes nothing operationally until the leads flip the variable.
+#
+# The remaining QA-06 sub-item (direct axe-core runs — "no axe critical/serious
+# issues on key pages") is slice 2, a separate harness decision; Lighthouse's
+# accessibility category is axe-derived but a dedicated interactive axe crawl
+# checks states a load-time snapshot cannot.
+
+on:
+  workflow_run:
+    workflows:
+      - "Deploy Web (Cloudflare Pages)"
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "47 4 * * *" # nightly safety net (Dhaka 10:47, off the batteries' 03:23 slot)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One telemetry run at a time; an api+web deploy wave collapses into a
+  # single run (same convention as e2e-post-deploy).
+  group: lighthouse-telemetry
+  cancel-in-progress: true
+
+jobs:
+  telemetry:
+    # Only for successful deploys (a failed deploy has nothing new to measure).
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # guard: 3 lighthouse runs + npx install
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Lighthouse + lab CWV vs Charter §10 budgets
+        env:
+          LIGHTHOUSE_HARD_GATE: ${{ vars.LIGHTHOUSE_HARD_GATE }}
+        run: python3 scripts/e2e/qa_lighthouse_telemetry.py
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: lighthouse-reports/
+          retention-days: 14
