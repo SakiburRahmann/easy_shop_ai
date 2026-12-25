@@ -189,7 +189,7 @@ export function ImagePickerModal({
               className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium rounded-lg bg-[#141413] text-white hover:bg-[#2C2C2A] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>{isUploading ? 'Uploading...' : 'Upload Image'}</span>
+              <span>{isUploading ? 'Uploading…' : 'Upload Image'}</span>
             </button>
           </div>
 

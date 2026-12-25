@@ -2237,7 +2237,7 @@ function LeadContactSection({
                   style={{ backgroundColor: palette.primary }}
                 >
                   <Mail className="h-4 w-4" />
-                  <span>{submitting ? 'Sending...' : String(props.submitLabel ?? 'Send Inquiry')}</span>
+                  <span>{submitting ? 'Sending…' : String(props.submitLabel ?? 'Send Inquiry')}</span>
                 </button>
               </div>
             </form>
