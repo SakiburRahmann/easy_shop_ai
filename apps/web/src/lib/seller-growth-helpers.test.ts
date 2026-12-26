@@ -11,7 +11,6 @@ import {
   filterNotificationsByTab,
   filterSellerChats,
   filterSellerContents,
-  getStoreInitials,
   ogPreviewSrc,
   buildHoursRowsUi,
   buildBusinessInfoPayload,
@@ -179,13 +178,12 @@ test('computeAnalyticsSummary computes AOV, peak day, and windowed series', () =
   assert.equal(computeProductSharePct(0, 100000), 0);
 });
 
-test('filterAgencyTemplates, buildStorefrontShareLink, and getStoreInitials work across presets', () => {
+test('filterAgencyTemplates and buildStorefrontShareLink work across presets', () => {
   assert.ok(AGENCY_TEMPLATES.length >= 20);
   const fashion = filterAgencyTemplates(AGENCY_TEMPLATES, 'fashion-apparel', '');
   assert.ok(fashion.length >= 1);
   assert.equal(fashion.every((t) => t.categoryId === 'fashion-apparel'), true);
   assert.equal(buildStorefrontShareLink('https://easyshopai.pages.dev/', '/atelier-kuro'), 'https://easyshopai.pages.dev/store/atelier-kuro');
-  assert.equal(getStoreInitials({ name: 'Atelier Kuro' }), 'AK');
 });
 
 test('computeChatDeflectionPct is honest for zero conversations and clamps bad inputs', () => {
