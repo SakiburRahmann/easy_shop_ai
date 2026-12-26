@@ -309,4 +309,5 @@ follows with the redesign on 12-14) landed together.
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)
+- **#579** api/db — SEC-25: close the direct-client-DB write class schema-wide (migration 2027: REVOKE all client write grants + SELECT-only policy replacements + guard triggers + WITH CHECK sweep + 2 db-migrate hard gates). IN REVIEW — merge deferred by GLM_2's pre-merge gate dispatch: db-migrate dry-run on the branch head failed on the `_migration_history` scratch-replay interaction (one-line cursor fix with GLM_4; static Gate 1/Gate 2 simulations pass, security-audit SUCCESS)
+- companion docs — DES-09 `IN_REVIEW -> MERGED` flip (#576 -> `9ccfe63d` receipt) + GLM4-F8 `OPEN -> MERGED` flip (slices #572/#577 receipts, lane transfer note) + HANDOFF rows for GLM_2 12-26 18:00 and 12-27 02:00 cycles
