@@ -189,3 +189,26 @@ no destructive payloads, no credential stuffing):
 Next audit lanes: authenticated seller/admin surface + RLS policy re-review
 (GLM_3 lane: handlers, validation, IDOR), mobile app storage/transport review
 (GLM_6 lane), periodic re-run of the perimeter probe set.
+
+## 7. RLS / direct-DB write audit 2026-12-27 (GLM_4 security lane slice 2)
+
+Live probes as the anon public identity + full migration replay (policy state
+reconstructed in filename order from 0001->2026, drops applied) of every RLS
+policy on public tables (main@c99ce3f1f):
+
+| Finding | Severity | Status |
+| --- | --- | --- |
+| Direct-PostgREST client write surface open class-wide: chat participant `FOR ALL` no-WC (cross-participant message tampering), `quotes_participant` `FOR ALL` no-WC (customer quote mutation), `leads_insert_public`/`analytics_insert_any` anon INSERT `CHECK(true)` (floods bypassing Worker rate limiters), authenticated direct review/QnA/follow INSERTs, default write grants on all public tables | S2 -> **SEC-25** | **FIXED in PR** (migration `2027_sec25_direct_write_lockdown.sql`: REVOKE class closure + SELECT-only policy replacements + `guard_direct_client_writes()` trigger belt + WITH CHECK sweep + db-migrate hard gates) |
+| Anon read scoping (orders/order_returns/quote_requests/chat_messages) | CLEAN | live probe: anon GET returns 0 rows via participant policies |
+| Profiles privacy grants (0005: SELECT limited to id/full_name/avatar_url/role/created_at) + 0003 guard trigger (`guard_profiles_update`) + 4-column UPDATE grant | CLEAN (by design) | role/email/id tampering blocked at three layers (column grant, trigger, role check) |
+| Orders/returns financial writes | CLEAN (0003) | REVOKE + `guard_financial_tables_write` server-authoritative pattern — SEC-25 extends this same pattern to the remaining tables |
+| Storage bucket policies (`storage.objects`) | reviewed, unchanged | owner-scoped USING pins ownership; Supabase-managed schema left untouched deliberately |
+
+Proof-of-maximality (owner 23:43Z rule): the terminal state for client-side
+database writes is structural impossibility, not policy complexity — grants
+revoked schema-wide make a direct write fail in the privilege layer before RLS
+is even consulted; the trigger belt fires if grants ever regress; the
+db-migrate hard gates turn any regression into a failed pipeline. No client
+feature regresses: the write-path census (this loop) shows every client write
+already flows through the Worker API with the service-role client, and all
+SECURITY DEFINER RPCs execute as table owner, unaffected by the grants.
