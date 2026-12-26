@@ -218,3 +218,20 @@ test('missing binding (wrangler dev / tests) keeps pure in-memory behavior', asy
   const blocked = await testApp.request('/ping');
   assert.equal(blocked.status, 429);
 });
+
+test('SEC-24: no X-RateLimit-Debug header on any response (write path included)', async () => {
+  let nowMs = 4_000_000;
+  const limiter = createRateLimiter({ bucket: 't4', max: 1, windowMs: 60_000, now: () => nowMs });
+  const testApp = new Hono();
+  testApp.use('*', limiter.middleware as never);
+  testApp.post('/ping', (c) => c.json({ ok: true }));
+
+  const ok = await testApp.request('/ping', { method: 'POST' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('X-RateLimit-Debug'), null, 'limiter internals must not leak on 2xx');
+
+  nowMs += 1_000;
+  const blocked = await testApp.request('/ping', { method: 'POST' });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('X-RateLimit-Debug'), null, 'limiter internals must not leak on 429');
+});

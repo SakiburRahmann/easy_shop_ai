@@ -291,11 +291,22 @@ follows with the redesign on 12-14) landed together.
 - **#567** web — Visual Editor inline AI Assist: gated dry-run/confirm flow on the #561 contract, shared `SellerAiPlannedMutationList` (step — with #559/#561 the AI-06 register row is now fully shipped)
 - Companion docs: AI-06 register narrowing (#560), D8 register narrowing + MERGED flip (#564, #565), QA register IN_REVIEW narrowing (committed with #566), handoff backfill rows, CHANGELOG backfill releases 2026-12-11 → 2026-12-24 (#562)
 
+## release 2026-12-26 — UI/UX work opened (requirement), queue x4, step
+
+- **#573** api — step: Lighthouse + lab CWV telemetry CI (pinned Lighthouse 13.9.1, §10 budgets, informational until LIGHTHOUSE_HARD_GATE; first §10 baseline captured live)
+- **#572** web — busy-state step: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
+- **#575** docs — maintainer correction on the #569 landing + 02:00 follow-up PRs + status refresh
+- **#574** docs — QA register narrowing
+- Companion: #568 (mobile D8 residual) + #570 (its docs) + #569 (AI-06 docs close-out) merged early 12-26 +08 (release 2026-12-25 batches, recorded above)
+
+## release 2026-12-27 — owner work-distribution directives land; F8 done app-wide; security work opens with SEC-24 fix
+
+- **#576** web — dead `gradientFor` deleted from `lib/utils.ts` (DES-09 anti-slop row completed; maintainer UI/UX work step)
+- **#577** web — last ASCII busy-state residual fixed + dead `getStoreInitials` deleted (busy-state step / UI/UX work step; owner proof-of-maximality argument in PR body)
+- **this PR** api — SEC-24: rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh; register SEC-24 row
+- requirement recorded: 23:43Z proof-of-maximality required on all shipped work; 23:48Z lane assignment (maintainer web UI/UX, maintainer backend/code/features, maintainer security, maintainer mobile)
+
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- **#572** web — busy-state step: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
-- This docs PR (maintainer correction on the #569 landing + follow-up PRs) is also open at the time of writing.
-Everything shipped on 2026-12-25 is recorded in the cycle above; #568 (D8 residual) + #570 (its docs) merged
-12-26 ~02:1x +08 -> main@7bd08413/e05b818e; #569 (AI-06 docs close-out) merged 12-26 02:02 +08 -> main@7f53cbf6.
-Production healthy on main@7f53cbf6 (TLTB/Analyze/gitleaks SUCCESS, smoke 200s web + API with the EasyShopQA UA).
+- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)
