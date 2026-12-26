@@ -1,4 +1,4 @@
-import { sanitizeImageUrl, type ChatConversationDTO, type ChatMessageDTO, type SocialLink, type StoreDTO } from '@easyshop/shared';
+import { sanitizeImageUrl, type ChatConversationDTO, type ChatMessageDTO, type SocialLink } from '@easyshop/shared';
 import type {
   AnalyticsPayload,
   SellerNotificationDTO,
@@ -250,13 +250,6 @@ export function computeProductSharePct(productRevenueCents: number, totalTopReve
     return 0;
   }
   return Math.min(100, Math.max(6, Math.round((productRevenueCents / totalTopRevenueCents) * 100)));
-}
-
-export function getStoreInitials(store: Pick<StoreDTO, 'name'>): string {
-  const words = store.name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'ES';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
 }
 
 // ============================================================================
