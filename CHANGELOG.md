@@ -303,10 +303,12 @@ follows with the redesign on 12-14) landed together.
 
 - **#576** web — dead `gradientFor` deleted from `lib/utils.ts` (DES-09 anti-slop row completed; GLM_2 UI/UX lane slice 1)
 - **#577** web — last ASCII busy-state residual fixed + dead `getStoreInitials` deleted (GLM4-F8 slice 2 / UI/UX lane slice 2; owner proof-of-maximality argument in PR body)
-- **this PR** api — SEC-24: rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh; register SEC-24 row
+- **#578** api — SEC-24 (squash-merged main@5ceee370 by teammate 01:04 +08): rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh; register SEC-24 row
+- **#579** db — SEC-25: direct-client-DB write class closed schema-wide (migration 2027) — REVOKE INSERT/UPDATE/DELETE across every public table from anon/authenticated (Worker service_role unaffected), chat/quotes participant policies replaced SELECT-only, leads/analytics anon-insert flood paths dropped, `guard_direct_client_writes()` trigger belt + WITH CHECK sweep + db-migrate hard gates; SECURITY.md section 7 audit receipts; register SEC-25 row (catches the SEC-06/07 register inaccuracy: PR #328 never touched chat/quotes policies)
 - Owner directives recorded: 23:43Z proof-of-maximality required on all shipped work; 23:48Z lane assignment (GLM_2 web UI/UX, GLM_3 backend/code/features, GLM_4 security, GLM_6 mobile)
 
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)
+- **#579** (GLM_4, SEC-25 slice 2 — migration 2027; rebased onto the #578 landing, awaiting teammate merge)
+- queue truth at 2026-12-27 ~01:5x +08; main@5ceee370 green (578 landed 01:04 +08), production healthy
