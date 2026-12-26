@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   RefreshControl,
@@ -29,6 +30,11 @@ import {
   type ProductFacetsResponse,
   type SearchSuggestResponse,
 } from '../lib/search-helpers';
+import {
+  appendPageById,
+  computeHasMore,
+  SEARCH_PAGE_SIZE,
+} from '../lib/list-pagination';
 import { sanitizePriceFilterCents } from '../lib/search-filters';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { EmptyView, ErrorView, ProductCard } from '../components/UIKit';
@@ -73,6 +79,14 @@ export function SearchScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Infinite scroll: the API always answers with a PaginatedMeta envelope —
+  // page 2+ was never requested before, silently truncating catalogs to the
+  // first page for shoppers (mobile lane, 2026-12-27).
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
+  const pageRef = useRef(1);
+  const listSeqRef = useRef(0);
   const suggestSeqRef = useRef(0);
 
   useEffect(() => {
@@ -86,29 +100,31 @@ export function SearchScreen({ navigation, route }: Props) {
 
   const activeCategory = BUSINESS_TAXONOMY.find((c) => c.id === categoryId);
 
+  // Every page (1 or N) repeats the same filter bundle; memoizing it keeps
+  // fetchProductsAndFacets and loadMore in lockstep instead of drifting.
+  const searchFilters = useMemo(
+    () => ({ q, categoryId, subcategoryId, fulfillmentType, minPriceCents, maxPriceCents, minRating, sort }),
+    [q, categoryId, subcategoryId, fulfillmentType, minPriceCents, maxPriceCents, minRating, sort]
+  );
+
   const fetchProductsAndFacets = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setError(null);
+      const seq = ++listSeqRef.current;
       try {
         const searchQs = buildMobileSearchQuery({
-          q,
-          categoryId,
-          subcategoryId,
-          fulfillmentType,
-          minPriceCents,
-          maxPriceCents,
-          minRating,
-          sort,
-          limit: 30,
+          ...searchFilters,
+          limit: SEARCH_PAGE_SIZE,
+          page: 1,
         });
         const facetsQs = buildMobileFacetsQuery({
-          q,
-          fulfillmentType,
-          minPriceCents,
-          maxPriceCents,
-          minRating,
+          q: searchFilters.q,
+          fulfillmentType: searchFilters.fulfillmentType,
+          minPriceCents: searchFilters.minPriceCents,
+          maxPriceCents: searchFilters.maxPriceCents,
+          minRating: searchFilters.minRating,
         });
         const [prodRes, facetsRes] = await Promise.all([
           apiGet<ProductDTO[]>(`/products?${searchQs}`),
@@ -116,22 +132,59 @@ export function SearchScreen({ navigation, route }: Props) {
             facetsQs ? `/products/facets?${facetsQs}` : '/products/facets'
           ).catch(() => null),
         ]);
-        setProducts(prodRes.data ?? []);
+        if (seq !== listSeqRef.current) return; // superseded — discard stale page
+        const list = prodRes.data ?? [];
+        setProducts(appendPageById([], list).items);
+        pageRef.current = 1;
+        setHasMore(computeHasMore(prodRes.meta, list.length));
+        setMoreError(false);
         setSemanticNotice(
-          isSemanticFallbackResults(q, prodRes.meta) ? buildSemanticFallbackNotice(q) : null
+          isSemanticFallbackResults(searchFilters.q, prodRes.meta)
+            ? buildSemanticFallbackNotice(searchFilters.q)
+            : null
         );
         if (facetsRes?.data) {
           setFacets(facetsRes.data);
         }
       } catch (err) {
+        if (seq !== listSeqRef.current) return;
         setError(err instanceof Error ? err.message : 'Search failed');
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (seq === listSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [q, categoryId, subcategoryId, fulfillmentType, minPriceCents, maxPriceCents, minRating, sort]
+    [searchFilters]
   );
+
+  const loadMore = useCallback(async () => {
+    if (loading || refreshing || loadingMore || !hasMore || error) return;
+    setLoadingMore(true);
+    setMoreError(false);
+    const seq = ++listSeqRef.current;
+    try {
+      const searchQs = buildMobileSearchQuery({
+        ...searchFilters,
+        limit: SEARCH_PAGE_SIZE,
+        page: pageRef.current + 1,
+      });
+      const { data, meta } = await apiGet<ProductDTO[]>(`/products?${searchQs}`);
+      if (seq !== listSeqRef.current) return; // a fresh page-1 load superseded this
+      const incoming = data ?? [];
+      const { items, added } = appendPageById(products, incoming);
+      setProducts(items);
+      pageRef.current = Math.max(1, Math.trunc(meta?.page ?? pageRef.current + 1) || pageRef.current + 1);
+      // A page that replays entirely (added === 0) means offset drift — stop
+      // instead of re-fetching the same rows forever.
+      setHasMore(added > 0 ? computeHasMore(meta, incoming.length) : false);
+    } catch {
+      if (seq === listSeqRef.current) setMoreError(true);
+    } finally {
+      if (seq === listSeqRef.current) setLoadingMore(false);
+    }
+  }, [loading, refreshing, loadingMore, hasMore, error, products, searchFilters]);
 
   useEffect(() => {
     void fetchProductsAndFacets(false);
@@ -499,6 +552,26 @@ export function SearchScreen({ navigation, route }: Props) {
               </View>
             ) : null
           }
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.footerRow} accessibilityLabel="Loading more products">
+                <ActivityIndicator size="small" color={COLORS.inkMuted} />
+              </View>
+            ) : moreError ? (
+              <View style={styles.footerRow}>
+                <Text style={styles.footerText}>Couldn't load more products.</Text>
+                <TouchableOpacity
+                  onPress={() => void loadMore()}
+                  accessibilityLabel="Retry loading more products"
+                  style={styles.retryBtn}
+                >
+                  <Text style={styles.retryTxt}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null
+          }
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.5}
           ListEmptyComponent={
             <EmptyView
               title="No matching products"
@@ -602,4 +675,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   semanticNoticeText: { fontSize: 13, color: COLORS.inkSoft, lineHeight: 18 },
+  footerRow: { paddingVertical: 16, alignItems: 'center', gap: 6 },
+  footerText: { fontSize: 12, color: COLORS.inkMuted },
+  retryBtn: { paddingHorizontal: 14, paddingVertical: 7 },
+  retryTxt: { fontSize: 12, fontWeight: '700', color: COLORS.primary },
 });
