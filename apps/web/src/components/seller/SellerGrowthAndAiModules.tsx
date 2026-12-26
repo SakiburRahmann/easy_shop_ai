@@ -1009,7 +1009,7 @@ export function GrowthSeoModule({
               disabled={saving}
               className="press rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
-              {saving ? 'Saving...' : 'Save Store Settings'}
+              {saving ? 'Saving…' : 'Save Store Settings'}
             </button>
           </div>
         </form>
@@ -1234,7 +1234,7 @@ export function ContentsModule({
             disabled={busy}
             className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
           >
-            {busy ? 'Adding...' : 'Add Content'}
+            {busy ? 'Adding…' : 'Add Content'}
           </button>
         </div>
       </form>
@@ -2318,7 +2318,7 @@ export function AgenticAiModule({
               disabled={savingConfig}
               className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
-              {savingConfig ? 'Saving...' : 'Save Store AI Rules'}
+              {savingConfig ? 'Saving…' : 'Save Store AI Rules'}
             </button>
           </div>
         </form>

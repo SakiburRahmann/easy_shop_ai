@@ -643,7 +643,7 @@ export function VisualWebsiteEditor({
             <Rocket className="h-3.5 w-3.5" />
             <span className="sm:hidden">{savingState === 'saving' ? '...' : 'Publish'}</span>
             <span className="hidden sm:inline">
-              {savingState === 'saving' ? 'Publishing...' : 'Publish Live'}
+              {savingState === 'saving' ? 'Publishing…' : 'Publish Live'}
             </span>
           </button>
 
