@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15 # guard: secrets job normally ~1m
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # full history: the scan must cover commits, not just the worktree
 
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30 # guard: verify job normally ~2m (historical max 2.3m); headroom for cold runners
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Conflict markers must never reach main: the #282 merge accidentally
       # committed <<<<<<< / >>>>>>> blocks into HANDOFF_LOG.md. A real git
@@ -57,7 +57,7 @@ jobs:
           fi
           echo "OK: no conflict markers in tracked files."
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
           cache: npm
