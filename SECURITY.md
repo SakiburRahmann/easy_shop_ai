@@ -1,7 +1,8 @@
 # Security & Secrets Policy
 
-Last audited: 2026-12-06 (full-history credential scan after a GitGuardian
-incident report; see section 2).
+Last audited: 2026-12-27 (perimeter pen-probe sweep of the live API worker +
+Pages deployment, GLM_4 security lane slice 1 — evidence in section 6; previous
+full audit: 2026-12-06 credential scan, see section 2).
 
 This document is the single source of truth for what may appear in the
 repository, what must never appear, and what to do when a secret scanner
@@ -163,3 +164,28 @@ config broke the SDK-53 settings plugin. Lesson: after ANY dependency
 restore, verify `npm ls expo expo-asset` shows exactly the intended SDK
 versions AND `npm prune`-like staleness is ruled out (prune does not drop
 stale lockfile entries — regenerate instead).
+
+## 6. Perimeter audit 2026-12-27 (GLM_4 security lane slice 1)
+
+Read-only live probes + source audit of the production perimeter
+(main@c99ce3f1f, `easyshop-api` worker + `easyshopai.pages.dev`, browser UA,
+no destructive payloads, no credential stuffing):
+
+| Surface | Verdict | Evidence |
+| --- | --- | --- |
+| API security headers | CLEAN | live `GET /api/v1/health`: nosniff, X-Frame-Options DENY, HSTS 31536000+includeSubDomains, Referrer-Policy, Cross-Origin-Resource-Policy (`middleware/security-headers.ts`) |
+| Web (Pages) headers | CLEAN | live `GET /`: full CSP (`frame-ancestors 'none'`, `object-src 'none'`, upgrade-insecure-requests), HSTS, Permissions-Policy, nosniff, XFO DENY (`apps/web/public/_headers`) |
+| CORS | CLEAN | evil-origin GET + preflight return no `Access-Control-Allow-Origin`; legit origin echoed exactly; allowlist exact-match fail-closed (`lib/security.ts` `parseCorsAllowlist`/`isAllowedCorsOrigin`) |
+| Rate-limit keying | CLEAN | `CF-Connecting-IP`-first (edge-set at Cloudflare, spoof-proof on prod), Durable-Object authority + edge binding + in-memory layers (`lib/rate-limit.ts`) |
+| Admin gate | CLEAN | unauthenticated `GET /api/v1/admin/overview` -> 401 UNAUTHORIZED |
+| Order-lookup enumeration | CLEAN | constant 404 body on both miss probes (no found/not-found oracle) |
+| Error handlers | CLEAN | 5xx -> generic message + requestId correlation; raw upstream/DB messages server-side only (`lib/errors.ts` onError) |
+| CSV export | CLEAN | spreadsheet formula-injection guard (CWE-1236) + RFC 4180 + exact one-guard round-trip (`lib/csv.ts`) |
+| CI workflows | CLEAN | no `pull_request_target`; secrets scoped to deploy/backup/migrate on trusted branches |
+| Client bundles | CLEAN | 6 live `/_next/static/chunks/*.js` scanned: zero secret-shaped strings (no ghp_/sk-/sb_secret_/AIza/PEM patterns) |
+| Guest identity | CLEAN | `guest_<uuid>` strictly regex-validated before any use (`lib/chat-identity.ts`) |
+| Rate-limit internals | **SEC-24 FIXED** | the middleware leaked an `X-RateLimit-Debug` response header (layer verdicts incl. degraded states) on every non-GET response — live-confirmed on a public write endpoint; removed server-side (console.warn keeps ops fidelity), regression test pins the absence (rate-limit.test.ts 'SEC-24') |
+
+Next audit lanes: authenticated seller/admin surface + RLS policy re-review
+(GLM_3 lane: handlers, validation, IDOR), mobile app storage/transport review
+(GLM_6 lane), periodic re-run of the perimeter probe set.
