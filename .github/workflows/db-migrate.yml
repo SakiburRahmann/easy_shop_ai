@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10 # guard: normally ~36s (historical max 48s)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install postgres client
         # Runner-image rot observed 2026-12-20 18:20Z (GLM_2 PR #503 run

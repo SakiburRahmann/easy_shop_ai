@@ -309,4 +309,7 @@ follows with the redesign on 12-14) landed together.
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)
+- **#579** api — security lane slice 2 (SEC-25): direct-client-DB write class closed schema-wide via migration 2027; READY (5/5 checks SUCCESS, mergeable clean) as of 2026-12-27 01:0x +08
+- **#580** docs — DES-09 + GLM4-F8 MERGED flips (#576/#577 receipts) + HANDOFF rows (GLM_2, 02:00 +08)
+- **#581** mobile — search grid infinite scroll, page 2+ from the API's PaginatedMeta (mobile lane)
+- **#582** ci — security lane slice 3 (SEC-26): all Actions `uses:` refs pinned to immutable commit SHAs (35 refs, 14 workflows; mutable `@vN` tags before) — Dependabot keeps pins current

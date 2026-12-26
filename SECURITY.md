@@ -185,6 +185,7 @@ no destructive payloads, no credential stuffing):
 | Client bundles | CLEAN | 6 live `/_next/static/chunks/*.js` scanned: zero secret-shaped strings (no ghp_/sk-/sb_secret_/AIza/PEM patterns) |
 | Guest identity | CLEAN | `guest_<uuid>` strictly regex-validated before any use (`lib/chat-identity.ts`) |
 | Rate-limit internals | **SEC-24 FIXED** | the middleware leaked an `X-RateLimit-Debug` response header (layer verdicts incl. degraded states) on every non-GET response — live-confirmed on a public write endpoint; removed server-side (console.warn keeps ops fidelity), regression test pins the absence (rate-limit.test.ts 'SEC-24') |
+| Actions version pinning | **SEC-26 FIXED** | all 35 `uses:` refs across the 14 workflows that call actions were pinned to immutable commit SHAs (mutable `@vN` major tags before) — a moved/compromised tag could otherwise swap code into CI jobs that hold production deploy secrets (CLOUDFLARE_API_TOKEN, SUPABASE_SECRET_KEY, GOOGLE_SERVICES_JSON_B64); Dependabot's `github-actions` ecosystem keeps pins current (bumps SHA + version comment together); pins resolved from the exact tags running at audit time, so behavior is unchanged |
 
 Next audit lanes: authenticated seller/admin surface + RLS policy re-review
 (GLM_3 lane: handlers, validation, IDOR), mobile app storage/transport review
