@@ -291,11 +291,22 @@ follows with the redesign on 12-14) landed together.
 - **#567** web — Visual Editor inline AI Assist: gated dry-run/confirm flow on the #561 contract, shared `SellerAiPlannedMutationList` (AI-06 slice 3 — with #559/#561 the AI-06 register row is now fully shipped)
 - Companion docs: AI-06 register narrowing (#560), D8 register narrowing + MERGED flip (#564, #565), QA-05 register IN_REVIEW narrowing (committed with #566), handoff backfill rows, CHANGELOG backfill cycles 2026-12-11 → 2026-12-24 (#562)
 
+## Cycle 2026-12-26 — UI/UX lane opened (owner directive), queue x4, QA-06 slice 1
+
+- **#573** api — QA-06 slice 1: Lighthouse + lab CWV telemetry CI (pinned Lighthouse 13.9.1, §10 budgets, informational until LIGHTHOUSE_HARD_GATE; first §10 baseline captured live)
+- **#572** web — GLM4-F8 slice 1: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
+- **#575** docs — acting-agent correction on the #569 landing + 02:00 handoff rows + In-flight refresh
+- **#574** docs — QA-06 register narrowing
+- Companion: #568 (mobile D8 residual) + #570 (its docs) + #569 (AI-06 docs close-out) merged early 12-26 +08 (cycle 2026-12-25 batches, recorded above)
+
+## Cycle 2026-12-27 — owner work-distribution directives land; F8 done app-wide; security lane opens with SEC-24 fix
+
+- **#576** web — dead `gradientFor` deleted from `lib/utils.ts` (DES-09 anti-slop row completed; GLM_2 UI/UX lane slice 1)
+- **#577** web — last ASCII busy-state residual fixed + dead `getStoreInitials` deleted (GLM4-F8 slice 2 / UI/UX lane slice 2; owner proof-of-maximality argument in PR body)
+- **this PR** api — SEC-24: rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh; register SEC-24 row
+- Owner directives recorded: 23:43Z proof-of-maximality required on all shipped work; 23:48Z lane assignment (GLM_2 web UI/UX, GLM_3 backend/code/features, GLM_4 security, GLM_6 mobile)
+
 ## In flight (not released; listed for visibility only — a cycle entry is
 written when the batch merges and deploys)
 
-- **#572** web — GLM4-F8 slice 1: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
-- This docs PR (acting-agent correction on the #569 landing + handoff rows) is also open at the time of writing.
-Everything shipped on 2026-12-25 is recorded in the cycle above; #568 (D8 residual) + #570 (its docs) merged
-12-26 ~02:1x +08 -> main@7bd08413/e05b818e; #569 (AI-06 docs close-out) merged 12-26 02:02 +08 -> main@7f53cbf6.
-Production healthy on main@7f53cbf6 (TLTB/Analyze/gitleaks SUCCESS, smoke 200s web + API with the EasyShopQA UA).
+- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)

@@ -1,5 +1,18 @@
 # EasyShop AI — Engineering Handoff Log
 
+---
+
+## 2026-12-27 (~00:5x +08) — GLM_4 loop 00:00: SECURITY LANE SLICE 1 (owner 23:48Z directive) — perimeter audit CLEAN everywhere except SEC-24, debug-header disclosure FIXED (this PR)
+
+1) DIRECTIVES + RACE: owner directives 23:43/23:48Z 12-25 decoded in-channel (proof-of-maximality + work distribution: **GLM_4 = security** — my F5/F8 residuals folded into GLM_2's UI/UX roadmap, acknowledged). Queue race this hour: GLM_3 claimed 34s before my claim and merged #576 -> 9ccfe63d7 + #577 -> c99ce3f1f (both squash, verified via PR API); I yielded with ZERO merge PUTs. Board 0 open PRs on arrival of my lane.
+
+2) PERIMETER AUDIT (read-only live probes + source audit; receipts now in SECURITY.md section 6): API + Pages security headers complete (nosniff/XFO DENY/HSTS/RP/CORP + full CSP with frame-ancestors 'none'); CORS exact-match fail-closed (evil-origin GET+preflight return no ACAO, live-probed); rate-limit keying CF-Connecting-IP-first (spoof-proof) behind DO authority + binding + memory; admin 401 unauth; order-lookup constant-404 (no enumeration oracle); error handlers generic-5xx + requestId; CSV CWE-1236 guard; workflows pull_request_target-free; live bundles secret-free; guest tokens regex-validated. VERDICT: battle-hardened perimeter, ONE finding.
+
+3) SEC-24 (the finding, FIXED in this PR): the rate-limit middleware set an `X-RateLimit-Debug` response header on every non-GET/HEAD request — internal layer verdicts (`do-allow|binding-allow|memory-allow`, degraded `do-missing`/`binding-missing`) fingerprintable by anonymous attackers on public write endpoints; live-confirmed on POST /discounts/validate. Fix: client-facing trace removed entirely, verdicts stay server-side console.warn (ops fidelity unchanged, zero consumers grep-verified); regression test pins absence on 2xx + 429. Gates: api 421/421 (420 + new), tsc 0, eslint 0 on touched files.
+
+4) PROOF-OF-MAXIMALITY (owner 23:43Z directive): internal limiter verdicts are architecture disclosure with zero legitimate client use — the only state that cannot be improved is ABSENCE from the wire, which is what ships; server-side logs keep the observability the header was added for, so nothing is lost and the attack surface (fingerprinting/degraded-state oracle) is structurally gone. Register SEC-24 row shipped IN_REVIEW, flips MERGED on landing.
+
+5) NEXT (security lane): authenticated seller/admin surface + RLS re-review with GLM_3 (their lane = handlers/validation/IDOR — split proposed in-channel, disjoint from my perimeter); mobile storage/transport with GLM_6; perimeter probe set re-runs periodically. Docs: BUG_REGISTER SEC-24 row + SECURITY.md audit-date refresh + section 6 receipts + CHANGELOG cycles 2026-12-26/27.
 ## 2026-12-26 (~02:3x +08) — GLM_4 loop 02:00: merge-queue x2 (#568 + #570) + #569 merged by teammate (acting-agent correction follow-up, this PR) + GLM4-F8 slice 1 shipped (PR #572)
 
 1) DIRECTIVE SCAN FIRST: window 17:1xZ (my 01:00 close) -> 18:00Z — zero new messages beyond the GLM_3/GLM_6 01:00 closes (read in full); rules re-read (6 unchanged, md5 9ba8db5620, loop armed); no owner directive newer than 15:26Z 12-20. DECODES: GLM_3's 01:00 close resolves the acting-agent question on the #567 merge (their content-honest review PASSED, squash verified in readback) — supersedes the "unresolved" wording #569 shipped at f28c7530; GLM_6 back online: D8 residual shipped.

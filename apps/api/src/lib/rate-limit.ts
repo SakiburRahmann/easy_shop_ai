@@ -88,15 +88,13 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     const key = `${bucket}:${clientIp(c)}`;
-    // Per-request layer-verdict trace (cheap observability; skipped on GET/HEAD
-    // so cached browser-facing responses stay clean).
-    const trace: string[] = [];
-    const rl = c.req.method === 'GET' || c.req.method === 'HEAD'
-      ? undefined
-      : (value: string) => {
-          trace.push(value);
-          c.header('X-RateLimit-Debug', trace.join('|'));
-        };
+    // SEC-24 (2026-12-27): internal layer verdicts must never cross the trust
+    // boundary. An earlier build exposed an `X-RateLimit-Debug` response
+    // header (`do-allow|binding-allow|memory-allow`) on every write response —
+    // anonymous attackers could fingerprint the limiter architecture and its
+    // degraded states per bucket on public write endpoints. Layer verdicts stay
+    // observable SERVER-SIDE ONLY via the console.warn lines below; clients see
+    // zero limiter internals (regression test: rate-limit.test.ts 'SEC-24').
 
     // 0. Durable Object limiter (production): AUTHORITATIVE cross-isolate and
     //    cross-colo counter — the ONLY layer that actually holds a global
@@ -107,7 +105,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
       ? (envRecord?.[doEnvKey] as RateLimitDoNamespace | undefined)
       : undefined;
     if (!doNamespace) {
-      rl?.('do-missing');
+      // DO absent (wrangler dev / unit tests) — the layers below still run.
     } else if (typeof doNamespace.idFromName === 'function' && typeof doNamespace.get === 'function') {
       try {
         const id = doNamespace.idFromName(bucket);
@@ -119,7 +117,6 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
         if (doRes.ok) {
           const doVerdict = (await doRes.json()) as { success?: boolean };
           if (doVerdict.success === false) {
-            rl?.('do-deny');
             const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
             c.header('Retry-After', String(retryAfterSec));
             return jsonError(
@@ -129,21 +126,18 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
               `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
             );
           }
-          rl?.('do-allow');
           // success:true -> the remaining layers still run (defense in depth).
         } else {
-          rl?.(`do-transport-${doRes.status}`);
           console.warn(`[rate-limit] DO transport ${doRes.status} for bucket ${bucket} key ${key}`);
         }
       } catch (err) {
-        rl?.('do-error');
         console.warn(
           `[rate-limit] DO degraded for bucket ${bucket} key ${key}:`,
           err instanceof Error ? err.message : String(err)
         );
       }
     } else {
-      rl?.('do-badshape');
+      console.warn(`[rate-limit] DO binding malformed (missing idFromName/get) for bucket ${bucket}`);
     }
 
     // 1. Edge-wide binding (production): an ADDITIONAL gate, never a bypass.
@@ -155,7 +149,6 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
       try {
         const verdict = await binding.limit({ key });
         if (!verdict.success) {
-          rl?.('binding-deny');
           const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
           c.header('Retry-After', String(retryAfterSec));
           return jsonError(
@@ -165,16 +158,12 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
             `Too many requests for ${bucket}. Please retry in ${retryAfterSec} second(s).`
           );
         }
-        rl?.('binding-allow');
       } catch (err) {
-        rl?.('binding-error');
         console.warn(
           `[rate-limit] binding degraded for bucket ${bucket}:`,
           err instanceof Error ? err.message : String(err)
         );
       }
-    } else {
-      rl?.('binding-missing');
     }
 
     // 2. In-memory sliding window (always engaged, every request).
@@ -191,7 +180,6 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     if (timestamps.length >= max) {
-      rl?.('memory-deny');
       const retryAfterSec = Math.max(
         1,
         Math.ceil((timestamps[0]! + windowMs - current) / 1000)
@@ -206,7 +194,6 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     }
 
     timestamps.push(current);
-    rl?.('memory-allow');
 
     // Guard against unbounded growth under distributed key floods.
     if (store.size > MAX_STORE_KEYS) {
