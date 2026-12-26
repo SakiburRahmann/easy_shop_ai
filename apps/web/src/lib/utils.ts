@@ -47,23 +47,6 @@ export function surfaceToneFor(seed: string): string {
   return tones[hash % tones.length] ?? 'bg-zinc-800';
 }
 
-export function gradientFor(seed: string): string {
-  // "Ink & Teal" system: quiet studio-neutral tones with white overlay text kept
-  // readable — replaces the loud random purple/orange/cyan gradients that read
-  // as AI slop. Still deterministic per seed so lists stay visually varied.
-  const palettes = [
-    'from-zinc-700 to-zinc-800',
-    'from-slate-600 to-slate-700',
-    'from-teal-800 to-teal-900',
-    'from-zinc-600 to-zinc-700',
-    'from-slate-700 to-slate-800',
-    'from-teal-700 to-teal-800',
-  ];
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  return palettes[hash % palettes.length] ?? 'from-zinc-700 to-zinc-800';
-}
-
 export function initialsFor(name: string): string {
   return name
     .split(/\s+/)
