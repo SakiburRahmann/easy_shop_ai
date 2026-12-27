@@ -1,4 +1,4 @@
-"""Visual harness: confirmation receipt breakdown (maintainer 12-18 00:00).
+"""Visual harness: confirmation receipt breakdown.
 
 Route-mocks GET /orders/:id with two orders (physical w/ address + COD,
 digital w/ download + card paid) and captures the confirmation page.
@@ -13,7 +13,7 @@ from _serve_helpers import serve_out  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 BASE = "http://127.0.0.1:4193"
-SHOTS = Path("/tmp/confirm_shots")
+SHOTS = Path("/tmp/confirm_receipt_shots")
 
 ORDER_PHYSICAL = {
     "id": "ord-1",

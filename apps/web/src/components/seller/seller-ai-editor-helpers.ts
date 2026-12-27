@@ -2,8 +2,8 @@ import { type PageBuilderAST } from '@easyshop/shared';
 import { validateAst } from '../../lib/editor-history';
 
 /**
- * Editor-side pure helpers for the Seller AI confirm gate (register AI-06,
- * step — the Visual Website Editor inline AI Assist trigger).
+ * Editor-side pure helpers for the Seller AI confirm gate (AI-06 — the
+ * Visual Website Editor inline AI Assist trigger).
  *
  * The editor is the AST's owner: when an AI plan applies an `ast_update`,
  * the returned draft AST may only enter the canvas (and its undo history)

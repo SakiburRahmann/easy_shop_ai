@@ -21,7 +21,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 const STORE_ID = '33333333-3333-4111-8111-111111111111';
 const PROD_ID = '44444444-4444-4111-8111-111111111111';
 
-test('POST /api/v1/ai/platform omits 0 price bounds and grounds descriptive searchQuery (maintainer F1)', async (t) => {
+test('POST /api/v1/ai/platform omits 0 price bounds and grounds descriptive searchQuery', async (t) => {
   t.mock.method(globalThis, 'fetch', (async (input: unknown): Promise<Response> => {
     const u = new URL(String((input as { url?: string })?.url ?? input));
     if (u.hostname === 'generativelanguage.googleapis.com') {

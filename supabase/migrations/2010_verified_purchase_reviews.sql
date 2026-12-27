@@ -1,5 +1,5 @@
--- Verified-purchase badges (owner quality directive 2026-12-07: reviews must
--- be trustworthy, not AI slop). A review is a "verified purchase" when the
+-- Verified-purchase badges (2026-12-07 review-quality requirement: reviews
+-- must be trustworthy, not AI slop). A review is a "verified purchase" when the
 -- reviewer has a PAID order containing the product (product reviews) or at
 -- the store (store reviews). The flag is computed at submission time by the
 -- engagement API and stored, so read paths need no extra joins and the badge

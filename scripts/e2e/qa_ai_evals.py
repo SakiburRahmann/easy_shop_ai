@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-EasyShopAI — AI evals battery (requirement, "quality and growth" list).
+EasyShopAI — AI evals battery (fixed prompt sets per AI surface).
 
 "A small fixed set of test prompts per AI (Platform, Store, Seller) that you
 rerun after every change to catch regressions."

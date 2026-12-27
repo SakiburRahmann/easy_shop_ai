@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Per-route JS bundle budget gate (RFC 004; scorecard section 10:
-"Per-route JS bundle — budget set per route by maintainer; may not grow
-without justification").
+"""Per-route JS bundle budget gate (RFC 004):
+"Per-route JS bundle — a fixed budget per route that may not grow
+without justification".
 
 Measures each emitted static page's first-load JS the way Next's
 "First Load JS" does: every <script src="/_next/static/chunks/*.js">
@@ -87,7 +87,7 @@ def main():
                 print(f"  {route}: {actual} bytes — add an entry to {budgets_path}")
             else:
                 print(f"  {route}: {actual} > {budget} bytes (+{actual - budget})")
-        print("Budgets may not grow without justification (project 6.4). "
+        print("Budgets may not grow without justification. "
               "If a growth is genuinely required, record why in the PR and raise the number ONCE in the same PR.")
         sys.exit(1)
     print(f"\nAll {len(routes)} routes within budget.")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-EasyShopAI — cross-tenant security battery (requirement, 2026-12-10 14:41Z).
+EasyShopAI — cross-tenant security battery.
 
 "Cross-tenant security tests. You have 28 tables with RLS. Add automated tests
 proving seller A can't read or edit seller B's store, orders, or chats, and
@@ -31,7 +31,7 @@ Probes (expect 401/403/404 — never 2xx):
       403, cancel 403, return 403) — with a post-probe integrity check that
       B's order was NOT actually cancelled
   A1  anonymous/guest callers get 401 on customer and seller surfaces
-  AI  Store AI tool scoping (requirement item): the customer id used for
+  AI  Store AI tool scoping: the customer id used for
       the order context comes from the verified JWT — a signed-in customer
       cannot talk another customer's orders out of the Store AI, and a
       caller-supplied customerId field in the chat body cannot change scope.
@@ -508,7 +508,7 @@ record("A1 anon", "guest token cannot read /orders", st in (401, 400, 403), f"st
 st, d = req(f"{BASE}/seller/stores/{store_b_id}", "PATCH", {"tagline": "ANON"}, guest=guest_tok)
 record("A1 anon", "guest token cannot PATCH a seller store", st in (401, 400, 403), f"status={st}")
 
-# ================================================================ AI: tool scoping (requirement #2)
+# ================================================================ AI: tool scoping
 print("\n--- AI: Store AI order-context scoping (customer id from JWT, never the model/argument)")
 AI_LEAK = "ORDER CONTEXT LEAK"  # synthetic canary appended to nothing
 

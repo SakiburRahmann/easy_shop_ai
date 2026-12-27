@@ -3,7 +3,7 @@
  * screen (route params from Platform AI navigation actions, deep links, or
  * push links).
  *
- * Root-cause note (baseline, maintainer): the API planner once shipped zero price
+ * Root-cause note: the API planner once shipped zero price
  * bounds as hard filters, which web fixed at the source (PR #307). The mobile
  * search screen takes `route.params.maxPriceCents` at face value, so a zero
  * bound (regression, third-party action producer, or crafted deep link) would

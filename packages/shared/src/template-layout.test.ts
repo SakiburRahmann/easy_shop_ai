@@ -113,7 +113,7 @@ test('family mapping is pinned per template (drift is visible, not silent)', () 
   assert.equal(layoutFamilyForTemplate('unknown-tpl', 'unknown-category'), 'catalog', 'unknown falls back to the control group');
 });
 
-test('composed homes differ structurally per family (the owner complaint, closed)', () => {
+test('composed homes differ structurally per family', () => {
   const signatures = new Set<string>();
   for (const tpl of MOBILE_TEMPLATES) {
     signatures.add(homeTypes(composedFor(tpl)).join('->'));

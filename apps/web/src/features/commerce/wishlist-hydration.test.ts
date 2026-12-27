@@ -80,7 +80,7 @@ test('collectWishlistResults splits resolved products from confirmed-absent ids'
   assert.deepEqual(outcome.failedIds, ['c']);
 });
 
-// The P1 from the maintainer review on PR #361: `setHydrating` runs synchronously
+// Per the PR #361 review: `setHydrating` runs synchronously
 // in the effect body and `hydrating` is in the deps, so React tears the
 // effect down before the network resolves. A `cancelled` flag therefore
 // discarded every result and left id-only rows skeleton-stuck forever.

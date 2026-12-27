@@ -343,7 +343,7 @@ function CheckoutView() {
     // One key per checkout attempt: a retry after a lost response returns the
     // same orders instead of charging the shopper twice.
     if (!idempotencyKeyRef.current) idempotencyKeyRef.current = createIdempotencyKey();
-    // Funnel analytics (G0-2): checkout_start fires exactly once per real
+    // Funnel analytics: checkout_start fires exactly once per real
     // checkout attempt (all validation passed), once per store group. A retry
     // on the same attempt reuses the idempotency key and does not re-emit.
     if (!checkoutStartRef.current) {

@@ -4,7 +4,7 @@
 Verifies the motion system (globals.css motion layer) is actually present in
 the PRODUCTION CSS bundle and that key surfaces expose it. Informational for
 now: exits 0 with WARN lines unless MOTION_QA_STRICT=1, so it can run in CI
-without gating merges while the design lanes catch up.
+without gating merges while design work is in progress.
 
 Checks:
   1. Bundle contains .btn-motion, .motion-stagger, .reveal, and a

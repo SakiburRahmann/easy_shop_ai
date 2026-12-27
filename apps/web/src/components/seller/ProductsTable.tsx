@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * S3-B: dense sortable products table for md+ screens — the audit's
- * "single highest seller-time reducer" (audit-notes S3-B). The mobile card
+ * Dense sortable products table for md+ screens — the
+ * "single highest seller-time reducer". The mobile card
  * list stays untouched below the md breakpoint; this component owns only
  * view state (column sort + one inline edit at a time) and delegates every
  * mutation to the parent through two callbacks:

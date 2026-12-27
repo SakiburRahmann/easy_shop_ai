@@ -232,7 +232,7 @@ export function createAIProvider(env: Env): AIProvider {
   // from many edge colos. When the binding exists, use it as fallback.
   const workers = env.AI ? new WorkersAIProvider(env) : null;
   const inner: AIProvider = workers ? new ResilientAIProvider(gemini, workers) : gemini;
-  // AI-04 (project 9.8): the global daily spend breaker wraps EVERY provider
+  // AI-04: the global daily spend breaker wraps EVERY provider
   // composition — normal -> economy (lighter model first) -> exhausted
   // (constant AI-busy error). Ledger is DO-backed in production,
   // per-process memory in dev/test; a ledger outage fails OPEN.
@@ -283,7 +283,7 @@ export class WorkersAIProvider implements AIProvider {
     // fallback model sometimes completes a pasted schema TEMPLATE verbatim
     // ({"type":"OBJECT","properties":{"reply":"<grounded answer>"},...}) — the
     // content is correct but the wrapper defeats parseStructuredAiJson's reply
-    // extraction (maintainer production RCA 2026-12-10, soniclabs-audio
+    // extraction (production RCA 2026-12-10, soniclabs-audio
     // [price-grounding]). Mimicking an example that IS the answer shape yields
     // a usable object directly.
     const schemaNote =

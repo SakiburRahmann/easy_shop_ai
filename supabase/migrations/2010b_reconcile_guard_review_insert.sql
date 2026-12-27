@@ -16,8 +16,8 @@
 -- Behavior (unchanged from the live objects): a review insert that does not
 -- come from the service_role gets verified_purchase forced to false and
 -- status forced to 'published' — client-supplied verified_purchase spoofing
--- is dead on arrival (verified-purchase badges stay trustworthy, the owner
--- quality directive 2026-12-07).
+-- is dead on arrival (verified-purchase badges stay trustworthy, per the
+-- 2026-12-07 review-quality requirement).
 
 CREATE OR REPLACE FUNCTION public.guard_review_insert_fields()
 RETURNS trigger

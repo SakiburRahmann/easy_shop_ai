@@ -148,7 +148,7 @@ export default function AdminAIUsagePage() {
   return (
     <AdminShell
       title="AI usage"
-      description="Daily AI token spend against the platform budget — the §9.7 founder view behind the AI-spend breaker."
+      description="Daily AI token spend against the platform budget — the admin view behind the AI-spend breaker."
     >
       {loading && !data ? (
         <LoadingBlock rows={4} />

@@ -147,7 +147,7 @@ export function resolveStorefrontNavAction(
 
 export const STORE_BLOG_PAGE_SLUG = 'blog';
 
-/** Clean blog URLs (09:28Z directive: "clean URLs, sitemap, share previews").
+/** Clean blog URLs ("clean URLs, sitemap, share previews").
  * Listing = /store/<slug>/blog; a post = /store/<slug>/blog/<post>. */
 export function buildStoreBlogHref(storeSlug: string, postSlug?: string | null): string {
   const base = `/store/${encodeURIComponent(storeSlug)}/${STORE_BLOG_PAGE_SLUG}`;
@@ -278,7 +278,7 @@ export function buildStorefrontAddToCartPlan(product: ProductDTO): StorefrontAdd
 const SAFE_RASTER_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i;
 
 /**
- * Defense-in-depth image URL sanitizer for storefront rendering (project §2.2 / §5.4).
+ * Defense-in-depth image URL sanitizer for storefront rendering.
  * Allows https:, http:, safe root-relative paths (not //), and base64 raster data URIs;
  * blocks javascript:, vbscript:, data:text/html, and data:image/svg+xml (XSS vector).
  */
@@ -338,8 +338,8 @@ export function extractStorefrontFaqItems(
 }
 
 /**
- * Single source of truth for when the storefront chat FAB renders (owner
- * directive 2026-12-20 15:26Z: exactly ONE chat affordance — a viewport-fixed
+ * Single source of truth for when the storefront chat FAB renders
+ * (2026-12-20: exactly ONE chat affordance — a viewport-fixed
  * icon at the bottom-right, gated on the editor's "Show Store AI Button"
  * toggle). StoreContactFloat stacks above it only when this returns true, so
  * the launcher condition and the float offset can never drift apart.

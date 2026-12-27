@@ -315,13 +315,13 @@ adminReadRoutes.get('/admin/action-log', requireSuperAdmin, async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// GET /admin/ai-usage — AI-04 (project 9.8/9.7): the founder-facing half of
+// GET /admin/ai-usage — AI-04: the admin-facing half of
 // the daily AI-spend ledger. Read-only view over the same ledger the
 // AiSpendBreaker enforces: today's UTC-day token total, the budget ladder
 // (normal / economy / exhausted), and the per-surface split
 // (platform-ai | store-chat | seller-ai | unattributed). No user-facing
-// caps here (9.8: invisible) — this endpoint exists so real usage can be
-// compared against free-tier limits before any limit decision (9.7).
+// caps here (invisible) — this endpoint exists so real usage can be
+// compared against free-tier limits before any limit decision.
 // ---------------------------------------------------------------------------
 adminReadRoutes.get('/admin/ai-usage', requireSuperAdmin, async (c) => {
   const config = resolveAISpendConfig(c.env);

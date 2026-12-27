@@ -24,8 +24,8 @@ import type { PdpShippingEstimateDTO, ProductDTO } from '@easyshop/shared';
 
 // Presentational view-models for the PDP sections. The TRANSPORT contract
 // (what the API actually emits) lives in @easyshop/shared as PdpPayloadDTO /
-// PdpReviewDTO / PdpQnaDTO (promoted from duplicated local copies in baseline
-// F3, maintainer — see audit-notes/audit-notes.md); these local shapes are only
+// PdpReviewDTO / PdpQnaDTO (promoted from duplicated local copies); these
+// local shapes are only
 // what this component renders (e.g. customerName instead of authorName).
 // Keep field names consistent with the mapper in app/product/[slug]/client.tsx.
 export interface PdpReview {

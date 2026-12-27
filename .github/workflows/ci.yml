@@ -6,9 +6,8 @@ on:
   pull_request:
     branches: [main]
   # Manual trigger: GitHub silently dropped the pull_request synchronize
-  # events for some PRs (seen on feature/seller-safe-delete — zero CI runs
-  # on any head). workflow_dispatch lets an agent re-run CI without a dummy
-  # push when the event pipeline eats a trigger.
+  # events for some PRs (zero CI runs on any head). workflow_dispatch lets
+  # CI be re-run without a dummy push when the event pipeline eats a trigger.
   workflow_dispatch: {}
 
 jobs:
@@ -44,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # Conflict markers must never reach main: the #282 merge accidentally
-      # committed <<<<<<< / >>>>>>> blocks into project history. A real git
+      # committed <<<<<<< / >>>>>>> blocks into tracked docs. A real git
       # conflict always emits BOTH a start marker (`<<<<<<< <label>`) and an
       # end marker (`>>>>>>> <label>`); bare `=======` lines are legitimate
       # markdown content, so they are deliberately not checked here. This
@@ -95,7 +94,7 @@ jobs:
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || 'https://easyshopai.pages.dev' }}
         run: npm run build --workspace=@easyshop/web
 
-      # RFC 004 / scorecard §10: per-route first-load JS may not grow past its
+      # RFC 004: per-route first-load JS may not grow past its
       # budget without a justified one-time bump in the same PR.
       - name: Per-route JS bundle budget gate (RFC 004)
         run: python3 scripts/ci/check_bundle_budgets.py

@@ -110,7 +110,7 @@ test('shouldShowStickyBuyBar only on mobile with the buy box fully scrolled past
 
 // ---------------------------------------------------------------------------
 // normalizeSearchSort — /search must never render a lying zero-result page
-// for a hostile or stale ?sort= value (lane sweep S1 finding, 2026-12-11).
+// for a hostile or stale ?sort= value (2026-12-11).
 // ---------------------------------------------------------------------------
 
 test('normalizeSearchSort passes every canonical API sort through', () => {
@@ -149,7 +149,7 @@ test('SEARCH_SORTS labels are unique and values match the API enum set', () => {
 
 // ---------------------------------------------------------------------------
 // normalizeStoreSort + normalizePageParam — /stores hostile-param hardening
-// (lane sweep cycle-2 findings, 2026-12-11).
+// (2026-12-11).
 // ---------------------------------------------------------------------------
 
 test('normalizeStoreSort passes canonical sorts and falls back to featured', () => {

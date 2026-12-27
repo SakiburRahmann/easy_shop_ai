@@ -16,7 +16,7 @@ const GUEST_TOKEN_KEY = 'easyshop_mobile_guest_token';
 /**
  * Stable per-install guest identity. Existing tokens are returned unchanged
  * (server-side conversations/carts key on this string — rotation would orphan
- * them); fresh tokens are minted with expo-crypto entropy (audit, PR #295).
+ * them); fresh tokens are minted with expo-crypto entropy (PR #295).
  */
 export async function getOrCreateGuestToken(): Promise<string> {
   const existing = await AsyncStorage.getItem(GUEST_TOKEN_KEY);

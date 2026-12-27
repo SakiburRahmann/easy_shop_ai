@@ -321,7 +321,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
         storeId: store.id,
         productId: product.id,
         customerName: profile?.fullName || 'Shopper',
-        customerEmail: profile?.email || user?.email || 'buyer@easyshop.local',
+        customerEmail: profile?.email || user?.email || 'buyer@example.com',
         quantity: Math.max(1, parseInt(quoteQty, 10) || 10),
         notes: quoteNotes.trim(),
       });

@@ -7,7 +7,7 @@ import ConsentBannerMount from '@/components/consent/ConsentBannerMount';
 import { API_ORIGIN, SITE_ORIGIN, SUPABASE_ORIGIN } from '@/lib/site-config';
 import './globals.css';
 
-// Storefront type system (owner 12-09 reference pack: Shopify storefront +
+// Storefront type system (12-09 reference pack: Shopify storefront +
 // Theme Store screenshots + the uploaded Clothing_Store_website.zip, which
 // sets Poppins for UI/body and a serif display face for editorial headings).
 // CSS variable names are kept from the previous Ink & Teal pass so the token
@@ -94,7 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           <MarketplaceShell>{children}</MarketplaceShell>
         </AppProviders>
-        {/* Cookie/analytics consent banner (owner 09:28Z residual): lazy
+        {/* Cookie/analytics consent banner: lazy
             client-only chunk, undecided visitors only; sits z-30 below the
             chat FAB (z-50) and contact float (z-40) so floats stay reachable. */}
         <ConsentBannerMount />

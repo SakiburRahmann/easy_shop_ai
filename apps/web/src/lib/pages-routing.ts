@@ -72,7 +72,7 @@ export function isFacetedSearchQuery(params: URLSearchParams): boolean {
 }
 
 /**
- * Canonicalizes the legacy `?query=` alias on /search (baseline audit, maintainer).
+ * Canonicalizes the legacy `?query=` alias on /search.
  *
  * Every internal link generator uses `q=` (Platform AI navigate_to_search,
  * clearSearchFiltersPath, header forms), but external/legacy traffic can still
@@ -117,7 +117,7 @@ export function parseStorePath(
   searchPage?: string | null
 ): { slug: string; pageSlug: string; postSlug: string | null } {
   // Three segments after /store = a blog post URL (/store/<slug>/blog/<post>),
-  // the clean-URL shape the 09:28Z directive requires for the blog page class
+  // the clean-URL shape required for the blog page class
   // (migration 2026). One optional extra group, everything else unchanged.
   const match = pathname?.match(/^\/store\/([^/?#]+)(?:\/([^/?#]+))?(?:\/([^/?#]+))?/);
   const slug = match?.[1] ? decodeURIComponent(match[1]) : searchSlug || 'atelier-kuro';
@@ -140,7 +140,7 @@ export function resolvePagesApiOrigin(env?: {
 /**
  * Request-time SEO fallbacks for the Pages Functions, resolved from the Pages
  * project env so a custom-domain deployment changes env vars, never code
- * (owner no-hardcoding directive — extends #118's API_ORIGIN sweep to the
+ * (extends #118's API_ORIGIN sweep to the
  * remaining display fallbacks).
  */
 export interface PagesSeoFallbackEnv {
@@ -558,11 +558,11 @@ export function buildStoresDirectoryJsonLd(input: {
 }
 
 /**
- * Public Lane 3 surfaces whose static shells bake correct per-route
+ * Public marketplace surfaces whose static shells bake correct per-route
  * `<title>` / `<meta name="description">` but still bleed the ROOT LAYOUT's
  * homepage og and twitter meta tags (generic title/description + og:url of the
  * bare origin) into the raw HTML every non-JS social/preview crawler sees.
- * Verified on production 2026-12-08 (maintainer cycle 8): /search /stores
+ * Verified on production 2026-12-08: /search /stores
  * /compare /app all served the homepage's og block; the PDP got per-slug
  * social meta in #224, these four routes did not.
  *
@@ -609,7 +609,7 @@ const PUBLIC_ROUTE_SEO_CONTENT: Record<PublicLane3Route, { title: string; descri
 export const ROUTE_OG_IMAGE_PATH = '/images/marketplace-hero.jpg';
 
 /**
- * Pure, function-safe social metadata for a public Lane 3 route.
+ * Pure, function-safe social metadata for a public marketplace route.
  * Throws on an unknown route (a programming error, never a runtime condition)
  * so a typo fails loudly in tests instead of shipping homepage tags again.
  */
@@ -632,7 +632,7 @@ export function buildRouteSeoMetadata(input: {
 }
 
 /**
- * QA: map a plural `/products/...` pathname onto the canonical singular
+ * Map a plural `/products/...` pathname onto the canonical singular
  * `/product/...` web route. The API namespace is plural (`/api/v1/products`),
  * so external links, crawls, and integrations that copy the API convention
  * produce plural web URLs; the static export only ships the singular route,

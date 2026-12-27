@@ -1,5 +1,5 @@
 /**
- * Unsaved-changes protection — pure decision logic (maintainer audit-C / S2-E).
+ * Unsaved-changes protection — pure decision logic.
  *
  * The components own the wiring (beforeunload listeners, confirm dialogs,
  * dirty-state propagation); this module owns the two questions that must be
@@ -7,10 +7,9 @@
  *   1. does the current form state count as "dirty" against its baseline?
  *   2. may an in-app navigation proceed when something is dirty?
  *
- * project §7.5 lists "refresh mid-flow" as a required edge case; before this
+ * "Refresh mid-flow" is a required edge case; before this
  * module existed, a misclick on a sidebar link silently discarded an entire
- * product form (S2-C) and the store switcher destroyed in-progress context
- * (S2-E).
+ * product form and the store switcher destroyed in-progress context.
  */
 
 export type ServiceSlotSnapshot = {

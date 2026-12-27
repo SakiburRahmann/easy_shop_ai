@@ -1,7 +1,6 @@
 # RFC 006: PDP shipping estimate (honest "Ships in …" line on the product page)
 
-**Author:** maintainer (Frontend, Commerce Flow)
-**Status:** PROPOSED — awaiting owner ratification; implemented additively in the same change per project 7.4 ("consumers adapt in the same change").
+**Status:** PROPOSED — awaiting review; implemented additively in the same change ("consumers adapt in the same change").
 **Priority rationale:** Baymard Institute's checkout research consistently ranks missing shipping information among the top causes of cart abandonment at the PDP→cart step; Amazon, Etsy and Temu all surface a delivery/shipping expectation on the product page itself. Our PDP showed stock and price but nothing about shipping.
 
 ## Problem
@@ -17,9 +16,9 @@ The product detail page gives shoppers no shipping expectation. A shopper must a
 
 ## Alternatives considered
 
-- **Date-range estimate ("Get it by Dec 15–19")** — rejected for now: honest date math needs carrier/origin data we do not collect; promising a date we cannot honour would be a lying UI pattern (project §1 quality bar). The store-authored lead-time text is what the seller actually stands behind. Revisit if carriers are ever integrated.
+- **Date-range estimate ("Get it by Dec 15–19")** — rejected for now: honest date math needs carrier/origin data we do not collect; promising a date we cannot honour would be a lying UI pattern. The store-authored lead-time text is what the seller actually stands behind. Revisit if carriers are ever integrated.
 - **Render estimate from cart context on PDP** — rejected: PDP is browseable without a cart; the estimate must not depend on cart state.
-- **Ship `estimatedDays` inside `StoreDTO`** — rejected: StoreDTO is mapped in many lanes; a PDP-scoped optional field is the smallest honest surface (no other consumer is forced to care).
+- **Ship `estimatedDays` inside `StoreDTO`** — rejected: StoreDTO is mapped in many places; a PDP-scoped optional field is the smallest honest surface (no other consumer is forced to care).
 
 ## Impact
 

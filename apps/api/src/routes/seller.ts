@@ -94,7 +94,7 @@ export function decodeSellerKeysetCursor(raw: string | undefined): SellerKeysetC
     if (typeof parsed.createdAt !== 'string' || typeof parsed.id !== 'string' || !parsed.createdAt || !parsed.id) {
       return null;
     }
-    // Defense-in-depth (maintainer review P2 on PR #356): the cursor is unsigned
+    // Defense-in-depth (PR #356 review): the cursor is unsigned
     // client-controlled input that sellerKeysetFilter() interpolates into a
     // PostgREST or= string. Only an ISO-8601 timestamp and a UUID can ever
     // legitimately appear there (both are emitted by encodeSellerKeysetCursor
@@ -584,7 +584,7 @@ sellerRoutes.patch('/seller/stores/:storeId/products/:productId', requireAuth, a
   return jsonOk(c, mapProductRow(product, { variants: variants ?? [] }));
 });
 
-// Safe delete (audit archive-first): the default DELETE ARCHIVES the product
+// Safe delete: the default DELETE ARCHIVES the product
 // (status='archived') instead of destroying it — restore is a PATCH of
 // status; permanent removal is a deliberate second call with ?purge=true
 // that only works on an already-archived product. Two steps means one click
@@ -636,7 +636,7 @@ sellerRoutes.delete('/seller/stores/:storeId/products/:productId', requireAuth, 
   return jsonOk(c, { archived: true, id: productId });
 });
 
-// Bulk status changes (audit-B). One store-scoped UPDATE + per-item report:
+// Bulk status changes. One store-scoped UPDATE + per-item report:
 // ids that belong to another store (or do not exist) simply do not match the
 // WHERE clause and are reported as notFound — cross-tenant ids can never be
 // touched. Rows already in the target status are re-set to the same value and
@@ -1296,8 +1296,7 @@ sellerRoutes.get('/seller/stores/:storeId/customers', requireAuth, async (c) => 
   // offset cursor is honest for that aggregate window. Leads are a plain
   // table dump and take the standard keyset cursor like the other lists.
   // NOTE: a SQL-side aggregate RPC (customers + leads paged at the DB level)
-  // is the follow-up for very large stores — tracked in the maintainer audit
-  // fix list on the task board.
+  // is the follow-up for very large stores.
   const customersOffset = (() => {
     const raw = c.req.query('customersCursor');
     if (!raw) return 0;
@@ -1904,7 +1903,7 @@ sellerRoutes.get('/seller/stores/:storeId/analytics', requireAuth, async (c) => 
  * meta.count is the WHOLE-STORE match count (exact PostgREST count riding the
  * same single query via content-range; rows are capped separately by `limit`)
  * — the badge must stay honest when the store has more low-stock products
- * than one page can show (PR review P2 by maintainer on #369).
+ * than one page can show.
  */
 sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => {
   const storeId = c.req.param('storeId');
@@ -1956,7 +1955,7 @@ sellerRoutes.get('/seller/stores/:storeId/low-stock', requireAuth, async (c) => 
 });
 
 // ============================================================================
-// PRODUCT CSV IMPORT / EXPORT (maintainer audit-A)
+// PRODUCT CSV IMPORT / EXPORT
 // Round-trip: GET .../products/export.csv emits exactly the header the
 // importer accepts. Commit is all-or-nothing: a single bulk insert request
 // (PostgREST wraps it in one transaction), and ANY validation error first

@@ -1,6 +1,6 @@
 /**
- * First-party cookie/analytics consent (owner 09:28Z directive residual —
- * "Cookie consent and accessible design", decoded zero-match by maintainer).
+ * First-party cookie/analytics consent ("Cookie consent and
+ * accessible design").
  *
  * Honest by construction:
  * - Absent or junk value = UNDECIDED, and undecided is fail-closed for

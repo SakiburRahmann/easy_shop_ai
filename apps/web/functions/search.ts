@@ -24,7 +24,7 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
  * Exact-route Pages Function for /search (file-based routing: functions/search.ts
  * intercepts ONLY /search, never /search/<other>).
  *
- * Social meta (2026-12-08 SEO audit, maintainer cycle 8): the static shell baked
+ * Social meta (2026-12-08 SEO audit): the static shell baked
  * correct per-route <title>/<meta description> but still carried the root
  * layout's HOMEPAGE og and twitter meta tags (generic title + og:url of the bare
  * origin) — what every non-JS social/preview crawler saw. Both the clean URL
@@ -34,7 +34,7 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
  * Query-param variants of the search page are infinite URL space (q, category,
  * price, rating, sort, page...): they ship `robots: noindex, follow` while the
  * canonical stays /search, so crawlers keep following result links without
- * indexing one URL per filter combination (2026-12-08 SEO audit, maintainer).
+ * indexing one URL per filter combination (2026-12-08 SEO audit).
  */
 export const onRequest = async (context: {
   request: Request;
@@ -49,7 +49,7 @@ export const onRequest = async (context: {
 
   const url = new URL(request.url);
 
-  // Legacy `?query=` alias (baseline F4): every internal generator uses `q=`,
+  // Legacy `?query=` alias: every internal generator uses `q=`,
   // but external links can still arrive with `query=`. 308 them onto the
   // canonical form (all other facets preserved, `q` wins when both exist)
   // instead of silently rendering the unfiltered catalog. GET and HEAD both

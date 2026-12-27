@@ -1,11 +1,11 @@
-# RUNBOOK — Database Backup & Restore (maintainer)
+# RUNBOOK — Database Backup & Restore
 
 ## Why
 
 The Supabase free tier has **no point-in-time recovery**: a bad migration, an
 accidental bulk delete, or a compromised key can lose production data with no
-vendor-side undo. project §3.9 forbids destructive changes without a verified
-export and rollback plan; this runbook is that plan.
+vendor-side undo. Destructive changes require a verified export and rollback
+plan; this runbook is that plan.
 
 ## What exists
 
@@ -24,8 +24,8 @@ Secrets required (already in the repo's Actions secret store — the same names
 
 - **Snapshot-consistent**: the table list, per-table counts and dumps all run
   in ONE `REPEATABLE READ` transaction, so the manifest and the dump agree by
-  construction even while agents are mutating rows. (Found the hard way: a
-  naive count-then-copy drifted 2 rows during a live QA wave.)
+  construction even while writes are landing. (Found the hard way: a
+  naive count-then-copy drifted 2 rows during a live QA run.)
 - **Row-faithful**: values are dumped via `COPY ... FORMAT csv` — quoting,
   embedded newlines and unicode round-trip.
 - **Self-verifying**: a dump that loads with different row counts than its own
@@ -44,7 +44,7 @@ dump file instead (grep the CSV block for the row).
    `easyshop-db-<stamp>.csv` + `easyshop-db-<stamp>.manifest.json`.
 2. **Stop the writers.** Set the Worker's deploy to a maintenance posture or
    at minimum stop e2e/QA workflows (`e2e-qa.yml`, `db-migrate.yml`) so no
-   new rows land mid-restore. Announce in the team channel.
+   new rows land mid-restore.
 3. **Rehearse first (always).** Run `scripts/backups/restore_drill.py <manifest>`
    against a scratch schema — confirm `RESTORE DRILL PASS` before touching
    anything real. If it fails, DO NOT proceed; use the next-oldest artifact.
@@ -72,9 +72,8 @@ dump file instead (grep the CSV block for the row).
 5. **Verify.** Compare `SELECT count(*)` against the manifest row counts
    (`jq .rowCounts easyshop-db-<stamp>.manifest.json`), then smoke-test the
    live API (`/health`, `/products?limit=3`, one storefront).
-6. **Log it.** `project history` entry with what was lost, what was restored,
-   timestamps, and the artifact used. If data was lost, file the postmortem
-   per project §11.
+6. **Log it.** `CHANGELOG.md` entry with what was lost, what was restored,
+   timestamps, and the artifact used. If data was lost, file the postmortem.
 
 ## Limits (say them plainly)
 
@@ -82,7 +81,7 @@ dump file instead (grep the CSV block for the row).
   a point-in-time snapshot at ~12h resolution — anything written after the
   last green backup and before the incident is not recoverable from it.
 - **Secrets are not in the DB dump scope** (they live in Workers/CI secret
-  stores; key rotation is a founder action per project §3.11/§11).
+  stores; key rotation is a maintainer action).
 - **Storage auth.users is not dumped** (Supabase Auth users live outside the
   public schema). Restoring the schema does not recreate user accounts; on a
   total-loss event the founder owns account migration decisions.
@@ -91,7 +90,7 @@ dump file instead (grep the CSV block for the row).
 
 ## Restore drill evidence
 
-Rehearsed live on 2026-12-10 (maintainer): 30 tables / 2,579 rows dumped from
+Rehearsed live on 2026-12-10: 30 tables / 2,579 rows dumped from
 production; drill loaded every table into a scratch schema and matched all
 30 row counts (`RESTORE DRILL PASS`). The first rehearsal caught a real
 consistency bug (count/dump race → fixed with the snapshot transaction in
@@ -116,7 +115,7 @@ now makes that leak class structurally impossible:
   dropped by an explicit migration (pattern `2013`), never pattern-matched,
   so a concurrently running drill is never destroyed.
 
-Verified live on 2026-12-17 (maintainer) against production with vault
+Verified live on 2026-12-17 against production with vault
 credentials handled per SECURITY.md §3: clean drill PASS (24/24 tables,
 schema dropped, pg_namespace residue unchanged) and a fault-injected
 mid-drill run (simulated timeout kill) exited non-zero with its schema

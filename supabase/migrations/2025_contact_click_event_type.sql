@@ -1,6 +1,6 @@
 -- 2025_contact_click_event_type.sql
 --
--- requirement 2026-12-20 09:28Z residual: "Contact-click analytics".
+-- Contact-click analytics (2026-12-20 requirement):
 -- PR #485 (2022) shipped the WhatsApp/Messenger contact channels, #502 (2023)
 -- the business-info block (phone / socials / open-in-maps), #504 (2024) the
 -- map pin with Get-directions — but NONE of those click points were measured:

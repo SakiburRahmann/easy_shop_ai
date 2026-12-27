@@ -1,4 +1,4 @@
--- 2004: Guest store chat (owner request, 2026-12-06)
+-- 2004: Guest store chat (2026-12-06)
 -- Visitors can chat with a store's AI without creating an account. Anonymous
 -- threads are keyed by the same X-Guest-Token the web client already sends
 -- for guest carts; customer_id becomes nullable and guest threads carry

@@ -343,7 +343,7 @@ test("POST /api/v1/analytics/events validates active store, matching product, an
   assert.equal(okRes.status, 201);
 });
 
-test("POST chat/messages with requestHuman notifies the owner WITHOUT stopping the AI (requirement 2026-12-07)", async (t) => {
+test("POST chat/messages with requestHuman notifies the owner WITHOUT stopping the AI (2026-12-07)", async (t) => {
   let convPatchPayload: Record<string, unknown> | null = null;
   const insertedMessages: Array<Record<string, unknown>> = [];
   const insertedNotifications: Array<Record<string, unknown>> = [];

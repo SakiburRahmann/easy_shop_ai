@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import app from '../index.js';
 
 // ---------------------------------------------------------------------------
-// Shopper order tracking (2026-12-23, maintainer): POST /stores/:slug/orders/lookup
-// — the storefront face of the 09:28Z directive's customer-accounts line.
+// Shopper order tracking (2026-12-23): POST /stores/:slug/orders/lookup
+// — the storefront face of the customer-accounts feature.
 //
 // The contract pinned here:
 //  1. BOTH the order number and the billing email are required and must match

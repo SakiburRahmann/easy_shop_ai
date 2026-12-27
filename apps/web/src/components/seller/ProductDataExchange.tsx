@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * S1-A: CSV import/export for the seller's products (data exchange without
+ * CSV import/export for the seller's products (data exchange without
  * hand-typing 100 rows). Deliberately self-contained so it can sit next to
  * the products toolbar without entangling the products module:
  *
@@ -95,7 +95,7 @@ export function ProductDataExchange({
     } catch (err) {
       // ApiClientError carries the machine code in `.code` (the server text
       // lives in `.message` and never contains the word "conflict" — the old
-      // message.includes check was a dead branch, per maintainer's #368 review).
+      // message.includes check was a dead branch).
       const message =
         err instanceof ApiClientError && err.code === 'IMPORT_CONFLICT'
           ? 'Some slugs/SKUs already exist in this store. The import was rolled back — rename and retry.'

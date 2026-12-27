@@ -6,7 +6,7 @@ import type { AppEnv } from './types.js';
  * The web client sends `X-Guest-Token: guest_<uuid>` on every request (same
  * identity as the guest cart). Store chat accepts that as a valid anonymous
  * identity so visitors never need an account to talk to a store's AI
- * (owner request, 2026-12-06).
+ * (2026-12-06).
  */
 const GUEST_CHAT_TOKEN_RE = /^guest_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

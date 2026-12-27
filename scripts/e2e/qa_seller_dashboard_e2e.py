@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Seller-dashboard E2E regression guard — the owner's 2026-12-06 screenshot flow.
+"""Seller-dashboard E2E regression guard — the 2026-12-06 production report.
 
-The owner's screenshot showed the entire Seller Studio blanking with:
+The report showed the entire Seller Studio blanking with:
   "Could not embed because more than one relationship was found for
    'chat_conversations' and 'profiles'"  (PostgREST PGRST201)
 because GET /seller/stores/:id/chats embedded `profiles` while the table

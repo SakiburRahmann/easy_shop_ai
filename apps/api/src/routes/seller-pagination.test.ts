@@ -168,7 +168,7 @@ test('GET /seller/stores/:storeId/products ignores a malformed cursor and still 
 });
 
 test('GET /seller/stores/:storeId/products degrades a forged operator-style cursor to page 1 with store scoping intact', async (t) => {
-  // maintainer review P2 on PR #356: the cursor is unsigned client input that is
+  // The cursor is unsigned client input that is
   // interpolated into a PostgREST or= string. A forged value carrying parens,
   // commas and operator syntax must be rejected wholesale (page-1 fallback),
   // never interpolated.
@@ -585,7 +585,7 @@ test('GET /seller/stores/:storeId/customers applies the leads keyset filter for 
 });
 
 // ---------------------------------------------------------------------------
-// Safe delete (archive-first): archive-first, purge only after archive.
+// Safe delete: archive-first, purge only after archive.
 // ---------------------------------------------------------------------------
 
 const PRODUCT_ID = 'aaaaaaaa-0000-4000-8000-000000000001';

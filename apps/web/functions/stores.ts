@@ -29,7 +29,7 @@ async function fetchFirstAsset(env: Env, origin: string, paths: string[]): Promi
  *
  * Clean /stores ships TWO serving-layer upgrades, both invisible to JS browsers
  * (the client hook takes over on hydration):
- * 1. Social meta (2026-12-08 SEO audit, maintainer cycle 8): the shell carried the
+ * 1. Social meta (2026-12-08 SEO audit): the shell carried the
  *    root layout's HOMEPAGE og and twitter meta tags — generic title/description and
  *    og:url of the bare origin — so every non-JS social/preview crawler saw the
  *    homepage identity on a /stores share. The static <title>/<meta

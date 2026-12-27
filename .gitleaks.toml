@@ -1,4 +1,4 @@
-# CI secret-scan configuration (security work, maintainer).
+# CI secret-scan configuration.
 # Extends gitleaks' default rules. Allowlists below are localStorage key NAMES
 # and test fixtures (not credentials). The baseline file carries the 5 known
 # HISTORICAL findings (Supabase anon JWT + publishable key, removed from the
@@ -20,7 +20,7 @@ regexes = [
 ]
 paths = [
   '''\.env\.example$''',
-  # Firebase Android client config (owner-uploaded 2026-12-07 for the APK build).
+  # Firebase Android client config (uploaded 2026-12-07 for the APK build).
   # NOT a credential: google-services.json is a public client identifier by
   # design — the API key it carries ships inside every installed APK and is
   # meant to be embedded; access is gated by Firebase Security Rules and the

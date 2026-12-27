@@ -4,12 +4,12 @@ import { type SellerAIPlannedMutation } from '@easyshop/shared';
 import { COLORS, RADII } from '../lib/theme';
 
 /**
- * Seller AI mutation confirmation sheet (audit, P2 AI-safety UX).
+ * Seller AI mutation confirmation sheet.
  *
  * The mobile Seller Assistant used to post `applyMutations: true` directly —
  * a single prompt could silently edit the storefront draft, create promo
- * codes, and add products. The project requires state-changing AI tools to
- * get explicit user confirmation; the web panel reviews via the draft-AST
+ * codes, and add products. State-changing AI tools must get explicit user
+ * confirmation; the web panel reviews via the draft-AST
  * editor, but promo/product rows were still written instantly.
  *
  * Flow: the screen runs a dry-run (`applyMutations: false`), then shows the

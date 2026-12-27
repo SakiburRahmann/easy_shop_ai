@@ -136,7 +136,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
   const identity: ChatIdentity = { userId: c.get('userId') ?? null, guestToken: c.get('guestToken') ?? null };
   const body = await parseJsonBody(c, SendChatMessageSchema);
 
-  // requirement 2026-12-07 02:19: talking to the STORE AI is open to
+  // 2026-12-07 02:19: talking to the STORE AI is open to
   // guests, but reaching the HUMAN store owner requires a signed-in account
   // (otherwise anonymous visitors can page sellers at will). Guests keep
   // full AI-chat access; only the handoff is gated — and it is gated BEFORE
@@ -183,7 +183,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       ? 'Customer clicked Talk to Human Owner'
       : 'Customer asked to speak with a human representative';
 
-    // requirement 2026-12-07 02:19: "the ai shouldn't stop automatically
+    // 2026-12-07 02:19: "the ai shouldn't stop automatically
     // the moment they click chat with the owner. The owner should be the one
     // who pauses ai chat." Requesting the human therefore only NOTIFIES the
     // seller (unread + notification) — the conversation stays in AI mode and
@@ -384,10 +384,10 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     }));
 
   const aiParsed = {
-    // Honest fallback (maintainer finding 2026-12-11): the old default claimed "I am
+    // Honest fallback (2026-12-11): the old default claimed "I am
     // forwarding your question to the store owner" even in the empty-reply path
     // where NOTHING is forwarded and NO seller notification is sent — violating
-    // the Store AI's own rule 4 and the owner's anti-slop directive. See
+    // the Store AI's own rule 4 and the anti-slop discipline. See
     // STORE_AI_EMPTY_REPLY_FALLBACK in lib/ai-route-helpers.ts.
     reply: STORE_AI_EMPTY_REPLY_FALLBACK,
     escalated: false,
@@ -417,7 +417,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     // degenerate generations (empty, unparsable, or a verbatim echo of the
     // live context) are transient model behavior; retrying once usually
     // recovers, and the honest fallback below never leaks or lies. Bounded
-    // to respect the owner's global AI-budget concern.
+    // to respect the global AI-budget concern.
     for (let attempt = 0; attempt < 2 && !accepted; attempt++) {
       const aiRes = await provider.generateStructured(buildInput());
       let parsedRaw = parseStructuredAiJson(aiRes.text);
@@ -429,7 +429,7 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
           parsedRaw = { reply: plain };
         }
       } else {
-        // Schema-echo recovery (maintainer production RCA 2026-12-10): the fallback
+        // Schema-echo recovery (production RCA 2026-12-10): the fallback
         // model sometimes fills the schema TEMPLATE — a valid JSON object whose
         // real reply sits in `properties.reply`. The plain-text fallback above
         // is skipped precisely because this parses, and both attempts then die
@@ -468,11 +468,11 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       });
     }
   } catch {
-    // requirement 2026-12-07: an AI outage must not permanently stop the
+    // 2026-12-07: an AI outage must not permanently stop the
     // conversation. Reply honestly, notify the seller, and stay in AI mode —
     // the next customer message self-heals once the provider recovers. Only
     // the seller's Take Over flips the mode.
-    // maintainer fix 2026-12-11: BOTH error classes now get the same honest copy.
+    // 2026-12-11: BOTH error classes now get the same honest copy.
     // A seller notification IS inserted below for both, so "the store owner
     // has been notified" is true — the old non-availability variant claimed a
     // "forwarding" handoff instead, which no takeover performs here.

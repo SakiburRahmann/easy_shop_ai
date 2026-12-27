@@ -1,14 +1,14 @@
 /**
- * Business info display helpers for seller storefronts (requirement
- * 2026-12-20 09:28Z slice: "Business info: map, opening hours, phone and
- * social links" — the footer NAP block; the WhatsApp/Messenger chat-button
- * half of the directive already ships via store-contact-links.ts).
+ * Business info display helpers for seller storefronts (2026-12-20:
+ * "Business info: map, opening hours, phone and social links" — the footer
+ * NAP block; the WhatsApp/Messenger chat-button half already ships via
+ * store-contact-links.ts).
  *
  * Honesty rule (same anti-slop class as #463/#471/#485/#499): an unset,
  * empty or invalid field yields null / [] — callers render NOTHING for it.
  * The platform never fabricates business info the seller did not configure.
  *
- * The "map" half of the directive is served as an open-in-maps LINK to the
+ * The "map" half is served as an open-in-maps LINK to the
  * seller's configured address — a user-initiated navigation, NOT an embedded
  * third-party iframe. That keeps the CSP unchanged (no new frame/connect
  * hosts) and keeps the #499 consent discipline intact: nothing loads from
@@ -131,8 +131,8 @@ export function hasBusinessInfo(fields: {
   return hasAddress || hasPhone || hasHours || hasSocial;
 }
 
-/** Map-coordinate helpers (migration 2024 — completing the "map" half of the
- * directive beyond the #502 open-in-maps link). Coordinates are seller opt-in:
+/** Map-coordinate helpers (migration 2024 — the "map" half beyond the #502
+ * open-in-maps link). Coordinates are seller opt-in:
  * the embed renders only when BOTH are finite numbers in WGS-84 bounds; an
  * address-only store keeps the #502 behavior untouched. OpenStreetMap is the
  * no-key, no-tracking tile source — no API key, nothing loads from an ad

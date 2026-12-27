@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Design-system prohibition gate (RFC 005; DESIGN_LANGUAGE.md section 2
-"Hard prohibitions" — the slop guard for the planned full redesign).
+"Hard prohibitions" — the slop guard for the redesign).
 
 Three tiers:
   1. HARD FAIL — purple/indigo/violet/fuchsia Tailwind color classes anywhere
      in web/mobile src; emoji-as-icons in JSX text (the 2026-12-06 purge held
      these at zero; any occurrence is a NEW violation); fake-liveness
-     animations (`animate-ping`) in runtime source — the owner's 2026-12-18
-     AI-slop directive ("heartbeat and dot blinking symbols showing live"):
+     animations (`animate-ping`) in runtime source — the 2026-12-18
+     anti-slop requirement ("heartbeat and dot blinking symbols showing live"):
      blinking/pinging halo dots read as fake activity even when the underlying
      count is real, so status dots must be static color states. Loading
      skeletons (`animate-pulse`) are placeholders, not liveness claims, and
@@ -16,7 +16,7 @@ Three tiers:
   2. FAIL beyond allowlist — bg-gradient-to-* classes. Image-overlay and
      hairline-divider gradients are legitimate editorial patterns; every
      currently-approved site is listed in the config with its reason and the
-     design lead's approval date. New uses fail until added BY the design work.
+     approval date. New uses fail until added to the allowlist.
   3. FAIL on growth — raw 6-digit hex colors outside the token homes
      (globals.css, theme.ts, lib/templates/presets.ts). The redesign burns
      the baseline down; growth past the baseline fails. Baseline is recorded
@@ -35,7 +35,7 @@ PURPLE_RE = re.compile(
     r"-(purple|indigo|violet|fuchsia)-[0-9]{2,3}\b"
 )
 GRADIENT_RE = re.compile(r"\bbg-gradient-to-[a-z]+\b")
-# fake-liveness: the pulsing "live" halo dot (owner AI-slop directive
+# fake-liveness: the pulsing "live" halo dot (anti-slop requirement
 # 2026-12-18). Data-backed status must be a STATIC color state; a pinging
 # halo is activity theater. Narrow class on purpose: animate-pulse skeletons
 # and custom processing animations are legitimate.
@@ -81,8 +81,8 @@ def main():
                 if PING_RE.search(line):
                     ping_hits += 1
                     failures.append(
-                        f"TIER1 {rel}:{i} fake-liveness animation (animate-ping) — owner AI-slop "
-                        f"directive 2026-12-18: status dots are static color states"
+                        f"TIER1 {rel}:{i} fake-liveness animation (animate-ping) — design rule "
+                        f"2026-12-18: status dots are static color states"
                     )
                 m = GRADIENT_RE.search(line)
                 if m:
@@ -97,7 +97,7 @@ def main():
     baseline = cfg["hex_baseline_outside_token_homes"]
     if hex_total > baseline:
         failures.append(
-            f"TIER3 raw-hex count {hex_total} > baseline {baseline} (growth needs the design work's "
+            f"TIER3 raw-hex count {hex_total} > baseline {baseline} (growth needs an approved "
             f"sign-off + a one-time baseline bump in the same PR, with the reason)"
         )
 

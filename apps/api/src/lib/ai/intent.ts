@@ -1,5 +1,5 @@
 /**
- * Need-based intent helpers for the Platform AI (owner request, 2026-12-06).
+ * Need-based intent helpers for the Platform AI (2026-12-06).
  *
  * The assistant used to ground every single message in the catalog — even "hi"
  * produced a product search, a forced navigate-to-search action and a "zero

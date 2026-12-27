@@ -12,8 +12,8 @@ import { apiPost, getOrCreateGuestToken } from './api';
  * by user_id). Mobile traffic never showed up because the old payload was
  * missing the required sessionId.
  *
- * Contact-click dimension (storefront parity residual "mobile storefront
- * contact-float parity"): `contact_click` is an EXPLICIT enum member — a
+ * Contact-click dimension ("mobile storefront contact-float parity"):
+ * `contact_click` is an EXPLICIT enum member — a
  * WhatsApp/Messenger tap never masquerades as `chat_start` (the chat FAB
  * keeps its own semantic). The channel is a typed dimension in metadata
  * JSONB, not a stringly free-for-all: only the closed channel set below is

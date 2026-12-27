@@ -1,5 +1,5 @@
 /**
- * G1-SHARED ARCH-05 — canonical store-content kind enum.
+ * ARCH-05 — canonical store-content kind enum.
  *
  * ONE home for the 4 content kinds that were hand-copied as: shared
  * CreateStoreContentSchema z.enum literal, web studio-api.ts inline union +

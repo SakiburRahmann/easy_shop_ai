@@ -10,7 +10,7 @@ import { COLORS, RADII, formatMoney } from '../lib/theme';
 import { PrimaryButton } from './UIKit';
 
 /**
- * Shipping tab — Markets, Shipping & Tax profile editor (step).
+ * Shipping tab — Markets, Shipping & Tax profile editor.
  *
  * Extracted verbatim from SellerDashboardScreen (web MarketsShippingModule
  * parity) so the 1.8k-line screen shrinks by structure, not by behavior:

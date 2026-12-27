@@ -1,5 +1,5 @@
 /**
- * Canonical order-lifecycle state machine (ARCH-04, G1-SHARED).
+ * Canonical order-lifecycle state machine (ARCH-04).
  *
  * The single source of truth for the order status vocabulary and its rules:
  * which statuses exist, which are cancellable / terminal, when a return can

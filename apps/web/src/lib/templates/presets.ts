@@ -6,7 +6,7 @@ import {
 } from '@easyshop/shared';
 
 /**
- * Storefront layout DNA — requirement 2026-12-19 02:50-02:57 +08:
+ * Storefront layout DNA (2026-12-19 02:50-02:57 +08:
  * "themes are basically the same with just different pictures. we need
  * different varieties of themes for our website creation and templates.
  * just like platforms like Shopify and odoo."
@@ -14,7 +14,7 @@ import {
  * Before this module, `instantiateTemplateAst` gave ALL 39 templates the
  * identical home sequence — the only structural variance in the whole
  * catalog was one optional `extraSection` plus hero/header variants, i.e.
- * exactly the palette-swap sameness the owner flagged.
+ * exactly the palette-swap sameness the design review flagged.
  *
  * A layout blueprint owns the things that make a storefront feel like a
  * DIFFERENT website, not a reskin:
@@ -1451,7 +1451,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
   // ==========================================================================
-  // VARIETY WAVE (maintainer, owner 2026-12-09 18:57Z directive: "lack of variety in
+  // TEMPLATE VARIETY (2026-12-09 18:57Z: "lack of variety in
   // the theme. The themes are very generic and static"). A third design language
   // per category — deliberately differentiated palette/typography/layout
   // combinations researched against Shopify Theme Store conventions (max two
@@ -2255,7 +2255,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
 }
 
 // ---------------------------------------------------------------------------
-// Commerce-essential composition (requirement 2026-12-18 18:54Z + 18:57Z).
+// Commerce-essential composition (2026-12-18 18:54Z + 18:57Z).
 // Research basis: 2026 Shopify-section checklists put a benefits/trust bar
 // immediately below the hero, an on-home FAQ to cut purchase hesitation, and
 // a newsletter capture before the footer — our generated homes had none of
@@ -2351,8 +2351,8 @@ function buildNewsletterSection(): PageSection {
 }
 
 /**
- * Fit table for the fit-sensitive categories (template features
- * residual — size-guide slice). Fashion & footwear homes carry a size guide
+ * Fit table for the fit-sensitive categories (size-guide section).
+ * Fashion & footwear homes carry a size guide
  * right after the collections grid, where shoppers compare pieces before
  * choosing. The table is editable template copy (the same class as the FAQ
  * placeholders — sellers replace rows with their real fit data), the note
@@ -2400,10 +2400,10 @@ const SOCIAL_WALL_CAPTIONS = [
 ];
 
 /**
- * The deeper social/UGC rail (template features residual — the
- * social-wall slice). Replaces the community slot's old 2-image
+ * The deeper social/UGC rail (social-wall section). Replaces the community
+ * slot's old 2-image
  * image_gallery (whose subtitle claimed "real customer photos" over stock
- * imagery — the exact slop class the owner banned) with an owner-curated
+ * imagery — the exact slop class to avoid) with a curated
  * mosaic: 4-6 posts built exclusively from imagery the category's templates
  * already ship, neutral descriptive captions, NO fabricated credits, links
  * or follower counts, and an empty profile rail the seller fills with their
@@ -2602,7 +2602,7 @@ function buildCatalogHome(
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
     // Fit-sensitive category: size guide sits right after the collections
-    // grid (template features residual — size-guide slice).
+    // grid (size-guide section).
     ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     ...(template.extraSection
       ? [template.extraSection]
@@ -2760,7 +2760,7 @@ function buildEditorialBoutiqueHome(
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
     // Fit-sensitive category: size guide sits right after the collections
-    // grid (template features residual — size-guide slice).
+    // grid (size-guide section).
     ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     {
       id: 'sec-testimonials',
@@ -2813,9 +2813,9 @@ function buildEditorialBoutiqueHome(
 
 /** Family 3/5 — `promo_flash`. Deal-led urgency: the weekly-drop banner sits
  * ABOVE the hero, the grid renders in compact deal style, and the shop-floor
- * photo gallery carries freshness. HONESTY NOTE (owner AI-slop directive):
+ * photo gallery carries freshness. HONESTY NOTE (anti-slop):
  * the countdown banner deliberately carries NO fake promo code and NO fake
- * deadline — scarcity theater is the trait the owner banned; the copy
+ * deadline — scarcity theater is a trait to avoid; the copy
  * describes real, editable shop behavior. Vocabulary: Deals / Fresh
  * Arrivals / Today's Deals / Recent Reviews. */
 function buildPromoFlashHome(
@@ -3147,8 +3147,8 @@ function buildSocialProofFirstHome(
       animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
     },
     buildTrustBarSection(template.theme),
-    // The community slot: the deeper social/UGC rail (social-wall slice) —
-    // an owner-curated mosaic replacing the old 2-image gallery whose
+    // The community slot: the deeper social/UGC rail (social-wall section) —
+    // a curated mosaic replacing the old 2-image gallery whose
     // subtitle fabricated "real customer photos" over stock imagery. The id
     // stays sec-ugc-gallery so the Community nav anchor keeps resolving.
     buildSocialWallSection(template),
@@ -3180,7 +3180,7 @@ function buildSocialProofFirstHome(
       animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
     },
     // Fit-sensitive category: size guide sits right after the collections
-    // grid (template features residual — size-guide slice).
+    // grid (size-guide section).
     ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
     ...(template.extraSection
       ? [template.extraSection]
@@ -3268,7 +3268,7 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
 };
 
 /* ============================================================================
- * SECONDARY-PAGE DNA (requirement 2026-12-20 05:49: "you're using one
+ * SECONDARY-PAGE DNA (2026-12-20 05:49: "you're using one
  * single page to put everything on the templates").
  *
  * Before this block, every one of the 39 templates instantiated the SAME

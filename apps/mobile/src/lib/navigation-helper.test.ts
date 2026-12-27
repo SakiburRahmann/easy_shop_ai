@@ -185,7 +185,7 @@ test('validatePasswordChange checks length and confirmation match', () => {
   assert.equal(validatePasswordChange('validpass1', 'validpass1'), null);
 });
 
-// --- Hostile-input battery (baseline follow-up: the deep-link + AI-action
+// --- Hostile-input battery (the deep-link + AI-action
 // boundary is a public attack surface — push payloads and crafted links at
 // both parsers and pin the safe behavior. ---
 

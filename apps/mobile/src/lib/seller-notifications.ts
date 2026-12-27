@@ -1,5 +1,5 @@
 /**
- * Seller notifications feed policy (audit improvement item 1, PR #295 §3).
+ * Seller notifications feed policy (PR #295).
  *
  * The seller dashboard never surfaced notifications: escalation and chat
  * alerts only existed in the customer AccountScreen, so a seller on mobile
@@ -30,7 +30,7 @@ const SELLER_ACTION_TONES: Record<string, SellerNotificationTone> = {
 /**
  * Seller-alert types the server does NOT write yet (no new_order /
  * return_requested / quote_received inserts anywhere in the API — gap spec
- * filed with maintainer + maintainer for their checkout/returns/quotes routes).
+ * filed for the checkout/returns/quotes routes).
  * Classified here so the dashboard renders them correctly the moment the
  * server-side inserts land — no client change needed then.
  */

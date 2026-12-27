@@ -1,5 +1,5 @@
 /**
- * Product CSV contract for Seller bulk import/export (maintainer audit-A).
+ * Product CSV contract for Seller bulk import/export.
  *
  * Round-trip guarantee: export produces exactly the header row this importer
  * accepts; import accepts any column ORDER but requires every REQUIRED

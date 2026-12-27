@@ -1,6 +1,6 @@
 -- 2020_scope_semantic_search_store_visibility.sql
 --
--- issue tracker SEC-11 (P2/S2, OPEN on the 2026-12-20 status sweep):
+-- Security finding SEC-11 (P2/S2, triaged 2026-12-20):
 -- `match_products_semantic` and `match_stores_semantic` (2003) are
 -- SECURITY DEFINER and check only the row's own status:
 --   match_products_semantic: WHERE p.status = 'active'

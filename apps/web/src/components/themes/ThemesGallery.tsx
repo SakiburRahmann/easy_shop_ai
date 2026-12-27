@@ -12,14 +12,14 @@ import {
 import { filterThemesByCategory, formatThemeCategoryLabel } from './themes-helpers';
 
 /**
- * Public /themes gallery (maintainer — requirement 2026-12-09: themes are the
+ * Public /themes gallery (2026-12-09: themes are the
  * platform's most important asset; Shopify Theme Store pattern).
  *
- * Bundle discipline (per maintainer's #267 note): the page ships ONLY the slim
- * server-passed metadata; the full presets module (with maintainer's live
+ * Bundle discipline (#267): the page ships ONLY the slim
+ * server-passed metadata; the full presets module (with live
  * TemplatePreviewCard) loads as an async chunk AFTER first paint, so First
  * Load JS for this route stays lean while every card renders live without
- * requiring a click. maintainer's #248 preview modal is next/dynamic-split —
+ * requiring a click. The #248 preview modal is next/dynamic-split —
  * the StorefrontRenderer lands only when a preview opens.
  */
 

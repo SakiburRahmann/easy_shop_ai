@@ -2,7 +2,7 @@
  * Global declarations for the Cloudflare Pages Functions runtime surface that
  * is NOT part of the DOM lib used by the web app tsconfig.
  *
- * Why this file exists (2026-12-08, maintainer): the functions directory was
+ * Why this file exists (2026-12-08): the functions directory was
  * excluded from `tsc --noEmit` entirely, so a Pages Function that called a
  * helper it never imported (functions/compare.ts + functions/app.ts calling
  * fetchFirstAsset) type-checked clean, passed CI, merged, and then 500'd in

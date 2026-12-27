@@ -774,7 +774,7 @@ export function StorefrontRenderer({
             ))}
           </div>
 
-          {/* Business info block (requirement 09:28Z slice): renders only
+          {/* Business info block: renders only
               from fields the seller actually configured — the whole block
               returns null otherwise, so nothing fabricated can appear. */}
           <StoreBusinessInfo store={store} storeId={store.id} paletteText={palette.text} />
@@ -1803,7 +1803,7 @@ function SectionBlock({
     }
 
     case 'size_guide': {
-      // template features residual (size-guide slice): seller-authored
+      // Size-guide section: seller-authored
       // fit table for apparel/footwear storefronts. The canonical shared
       // parser owns the caps; an empty or malformed table renders the
       // title/note only — never a fabricated grid.
@@ -1874,7 +1874,7 @@ function SectionBlock({
       );
     }
     case 'social_wall': {
-      // template features residual (social/UGC rail slice): the
+      // Social/UGC rail section: the
       // seller-curated community wall. The canonical shared parser owns the
       // caps and the honesty rules — only sanitizer-valid images render, and
       // an empty wall degrades to header + real profile rail, never a

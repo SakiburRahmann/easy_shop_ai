@@ -1,12 +1,12 @@
 # EasyShop AI — Design System ("Storefront Classic")
 
 **Status:** Active standard for all web UI work.
-**Origin:** requirement 2026-12-06 ("remove the AI slop, professional human-made design") and
+**Origin:** Design requirements from 2026-12-06 ("remove the AI slop, professional human-made design") and
 2026-12-09/12-14 ("the UI is still AI slop — make it like the uploaded references: Shopify storefront
 + Theme Store screenshots + Clothing_Store_website.zip. I DON'T WANT ANY AI SLOP."). The 12-09
 reference pack is the authority for look & feel; this file is its token-level codification.
 
-This file is the team's design memory: it defines what "AI slop" means concretely, what we replace
+This file records the design system: it defines what "AI slop" means concretely, what we replace
 it with, and the tokens every UI change must use.
 
 ## 1. What "AI slop" looks like (traits we explicitly remove)
@@ -71,7 +71,7 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 - Empty states get a concrete illustration (see `EmptyStateIllustration`) or concrete next-step
   copy — never "No data".
 
-#### 2.4.2 polish additions (maintainer — editorial auth + header/CTA polish)
+#### 2.4.2 Marketplace additions — editorial auth + header/CTA polish
 
 Builds on motion v2 (`<Reveal>`, `.btn-motion`, storefront `sb-*`) — do not duplicate those.
 
@@ -93,7 +93,7 @@ All of it inherits the global `prefers-reduced-motion` kill-switch in `globals.c
 - **NN/g e-commerce guidelines** — welcoming homepage, clear product organization, expose
   listings + subcategories, readable line lengths (45–90 chars).
 
-## 4. Rules for agents changing UI
+## 4. Rules for UI changes
 
 1. Never reintroduce gradients, purple-family colors, glassmorphism, or new accent hues.
 2. Use the tokens above (`bg-ink`, `text-accent`, `font-display`, `card-lift`) instead of raw
@@ -103,25 +103,25 @@ All of it inherits the global `prefers-reduced-motion` kill-switch in `globals.c
 5. Marketplace storefronts (seller-authored AST) may use their own palette — this system governs
    the platform chrome.
 
-## 4. Storefront theme lane standard (maintainer — requirement 2026-12-09 18:57Z)
+## 4. Storefront theme standard
 
 The seller-facing theme surfaces (CreateStoreWizard step 3, editor TemplateGalleryModal) follow
-the Shopify Theme Store pattern (researched against shopify.com/blog/shopify-themes + the owner's
+the Shopify Theme Store pattern (researched against shopify.com/blog/shopify-themes + the
 reference screenshots). The final system after the preview-trio deconfliction:
 
 1. **Cards are live renderings, never stock photos.** `components/templates/TemplatePreview.tsx`
-   (maintainer, #260) renders a scaled live miniature of the real AST design per card
+   (#260) renders a scaled live miniature of the real AST design per card
    (`data-template-preview-fonts` lazy font links). Cards can never drift from what applies.
 2. **A full interactive preview exists at selection time.** `editor/TemplatePreviewModal.tsx`
-   (maintainer, #248) renders the REAL `StorefrontRenderer` on the template AST with Desktop/Mobile
+   (#248) renders the REAL `StorefrontRenderer` on the template AST with Desktop/Mobile
    viewport toggles and demo-catalog labeling.
-3. **Variety is enforced, not aspirational (maintainer #261).** 39 templates (3 per category). The
+3. **Variety is enforced, not aspirational (#261).** 39 templates (3 per category). The
    template test fails CI if any category's templates share an accent + display typeface +
    hero layout signature — "generic sameness" cannot ship.
 4. **Template copy rules (anti-slop).** Concrete numbers, product-specific nouns, no
    "unlock/seamless/everything you need", no emoji, no purple-gradient heroes. Max two
-   complementary typefaces per theme; each wave documents design intent in `presets.ts`
-   comments (see the VARIETY WAVE block).
-5. **Verification harness.** `scripts/e2e/qa_theme_preview.py` walks wizard + gallery
-   + preview modal on the built static export (Playwright), asserts the live-card font marker,
-   the 39-design gallery count, and 0 console errors; exits non-zero on any failure.
+   complementary typefaces per theme; comments in `presets.ts` document the design
+   intent (see the TEMPLATE VARIETY block).
+5. **Verification harness.** The Playwright harness walks wizard + gallery + preview modal on the
+   built static export, asserts the live-card font marker, the 39-design gallery count, and 0
+   console errors; exits non-zero on any failure.

@@ -15,7 +15,7 @@ import { ApiClientError } from '@/lib/api-client';
 import { formatMoney } from '@/features/commerce/format';
 
 /**
- * The storefront order-tracking page (2026-12-23 — the 09:28Z directive's
+ * The storefront order-tracking page (2026-12-23 —
  * customer-accounts "order tracking" bullet, the storefront face). Modeled on
  * WooCommerce's order-tracking page and Shopify's order status lookup: the
  * shopper proves the order-number + billing-email pair, the route performs

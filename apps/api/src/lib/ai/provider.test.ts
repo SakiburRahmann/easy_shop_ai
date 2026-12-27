@@ -260,7 +260,7 @@ test('image search without a capable fallback rethrows the primary error', async
 });
 
 
-test('GeminiProvider walks owner fallback serial on 429 quota limits and cools down exhausted models', async () => {
+test('GeminiProvider walks configured fallback serial on 429 quota limits and cools down exhausted models', async () => {
   const tracker = new GoogleModelCooldownTracker();
   const attempted: string[] = [];
 

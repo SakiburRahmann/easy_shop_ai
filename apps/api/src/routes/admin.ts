@@ -72,12 +72,12 @@ adminRoutes.patch('/admin/stores/:storeId', requireSuperAdmin, async (c) => {
   return jsonOk(c, mapStoreRow(data));
 });
 
-// Bulk status changes for the super-admin queues (audit-C). One bulk
+// Bulk status changes for the super-admin queues. One bulk
 // UPDATE + per-item report: ids that do not exist simply do not match the
 // WHERE clause and are reported notFound — the admin console is cross-tenant
 // by design, so there is no ownership filter here. Rows already in the target
 // status are re-set to the same value and reported ok (idempotent).
-// Audit trail for the bulk lanes (migration 2016): one append-only row PER
+// Audit trail for bulk actions (migration 2016): one append-only row PER
 // MUTATED entity (not per request) so "history of this store" stays a plain
 // (entity_kind, entity_id) index lookup. Rows that did not exist were never
 // mutated and are not logged.

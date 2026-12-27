@@ -1,11 +1,11 @@
 import { type SellerAIPlannedMutation } from '@easyshop/shared';
 
 /**
- * Web confirm-gate helpers for the Seller Assistant (register AI-06, step).
+ * Web confirm-gate helpers for the Seller Assistant (AI-06).
  *
  * The web panel used to post `applyMutations: true` directly — the same
  * instant-write hazard the mobile app fixed with SellerAIConfirmSheet
- * (audit): one prompt could silently edit the storefront draft, create
+ * (one prompt could silently edit the storefront draft, create
  * promo codes, add or now UPDATE products. The web flow mirrors the mobile
  * precedent: dry-run first (`applyMutations: false`), review the returned
  * `plannedMutations` in an inline panel, apply ONLY on explicit confirm.

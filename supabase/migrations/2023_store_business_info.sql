@@ -1,7 +1,6 @@
 -- 2023_store_business_info.sql
 --
--- requirement 2026-12-20 09:28Z ("implement the things what are not
--- implemented" — the seller-website essentials list), business-info bullet:
+-- Seller-website essentials (2026-12-20), business-info bullet:
 -- "Business info: map, opening hours, phone and social links." ZERO support
 -- on main before this migration (rg apps/web apps/api packages/shared
 -- supabase: zero matches for opening hours / social links / address).

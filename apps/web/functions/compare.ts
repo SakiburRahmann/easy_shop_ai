@@ -7,7 +7,7 @@ interface Env {
 
 /**
  * Exact-route Pages Function for /compare (file-based routing: intercepts ONLY
- * /compare). 2026-12-08 SEO audit (maintainer cycle 8): the shell baked correct
+ * /compare). 2026-12-08 SEO audit: the shell baked correct
  * per-route <title>/<meta description> but carried the root layout's HOMEPAGE
  * og and twitter meta tags — a /compare share link previewed as the generic
  * homepage on every social/preview crawler. Replace og/twitter remove-then-append

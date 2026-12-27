@@ -1,12 +1,12 @@
 /**
- * Seller-side chat polling policy (D4 parity for the seller dashboard).
+ * Seller-side chat polling policy for the seller dashboard.
  *
- * The seller dashboard went realtime in audit (PR #309), but the
+ * The seller dashboard went realtime in PR #309, but the
  * subscriptions' onStatus callback was never consumed by this screen and no
  * fallback poll existed: a silent CHANNEL_ERROR / TIMED_OUT (background
  * suspension, network switch, Phoenix rejoin give-up) left the chats list
  * and the open transcript stale until the next manual tab switch — exactly
- * the D4 bug class StoreChatModal was fixed for (PR #330).
+ * the same bug class StoreChatModal was fixed for (PR #330).
  *
  * Policy (the seller is always signed-in — no guest case exists here):
  * - SUBSCRIBED: polling fully suspended (0) — realtime is the transport.

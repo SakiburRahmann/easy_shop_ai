@@ -33,8 +33,8 @@ import { pluralize } from '@/features/commerce/format';
 import { buildOptionId, SearchSuggestPanel } from '@/components/search-suggest-panel';
 
 /**
- * Storefront chrome v2 — the planned rebuild ("entirely new polished UI,
- * like Shopify and Amazon", 12-15 directive). Structure, not a reskin:
+ * Storefront chrome v2 — the rebuild ("entirely new polished UI,
+ * like Shopify and Amazon", 12-15). Structure, not a reskin:
  *
  *   [utility bar — ink band, scrolls away]  announcement · wishlist · sell · app
  *   [main row — STICKY, h-16]               logo | dominant center search (input +
@@ -373,7 +373,7 @@ export function SiteHeader() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-            {/* requirement 2026-12-20 15:26Z: no "Shop Guide" button in the
+            {/* 2026-12-20 15:26Z: no "Shop Guide" button in the
             header — the Platform AI assistant is reachable ONLY via the fixed
             bottom-right chat FAB (rendered by PlatformAiWidget), the same
             single-affordance pattern as the storefront chat. */}

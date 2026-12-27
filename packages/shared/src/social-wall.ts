@@ -1,6 +1,6 @@
 /**
- * Canonical social/UGC wall parser (template features residual — the
- * deeper social/UGC rail slice, maintainer). One parse implementation for BOTH
+ * Canonical social/UGC wall parser (the deeper social/UGC rail).
+ * One parse implementation for BOTH
  * renderers — the caps and the honesty rules live here, not duplicated per
  * renderer. Lives in its own module because the sanitizer module already
  * imports from ast.ts and a back-import would create a cycle.

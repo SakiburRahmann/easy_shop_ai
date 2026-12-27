@@ -1,5 +1,5 @@
 /**
- * Chat auto-scroll policy (audit, PR #295 fix list item 6).
+ * Chat auto-scroll policy (PR #295).
  *
  * StoreChatModal used to scrollToEnd on EVERY content-size change and on
  * every messages.length change — a customer scrolled up reading history was

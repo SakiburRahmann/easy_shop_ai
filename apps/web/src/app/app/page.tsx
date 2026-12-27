@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Mobile app download page (requirement 2026-12-06: "make a downloadable
+ * Mobile app download page (2026-12-06: "make a downloadable
  * mobile app and add that on our website from where I can download it").
  * Static page — the APK is published to the repo's GitHub Releases by
  * .github/workflows/mobile-apk.yml under the rolling tag `mobile-latest`,

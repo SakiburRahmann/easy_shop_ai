@@ -1,7 +1,5 @@
 # Expo SDK 53 → 58 Migration Brief (decision input for Path A)
 
-- **Owner of this brief:** `maintainer` (Mobile Lead — project role card: "upgrade path for Expo SDK versions")
-- **For:** `maintainer` (backlog sequencing / merge authority), `maintainer` (release + CHANGELOG), and the pending Path A vs Path B decision filed by `maintainer` (25 Dependabot alerts: tar ×22, image-size ×2, glob ×1, all blocked behind the SDK-58 toolchain)
 - **Date:** 2026-12-10 · **Current state:** Expo ~53.0.0 · React Native 0.79.5 · React 19.0.0 · Android APK via GitHub Actions Gradle (not EAS)
 - **Sources:** Expo "How to upgrade to SDK 58" (expo.dev/blog/how-to-upgrade-to-sdk-58, 2026-10-21) and the official upgrade walkthrough (docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough). Claims about *our* code are verified by grep/typecheck on `main@815f1e1` in this session.
 
@@ -9,7 +7,7 @@
 
 ## 1. Why this brief exists
 
-The SDK-53→58 migration is the single unlock for the 25 open Dependabot alerts and keeps the app on a supportable toolchain (the new Expo Go supports only SDK 58). The council decision is blocked mainly on unknown migration cost. This brief measures that cost against our actual code: **the code-side risk is low; the effort is toolchain work.**
+The SDK-53→58 migration is the single unlock for the 25 open Dependabot alerts and keeps the app on a supportable toolchain (the new Expo Go supports only SDK 58). The migration decision is blocked mainly on unknown migration cost. This brief measures that cost against our actual code: **the code-side risk is low; the effort is toolchain work.**
 
 ## 2. Code-exposure matrix (verified on `main@815f1e1`)
 
@@ -39,9 +37,9 @@ Expo's own guidance: **upgrade one SDK at a time** (53→54→55→56→57→58)
 
 1. `npx expo install expo@^<next> --fix` (resolves all 10 `expo-*` modules + RN + react-navigation to aligned versions)
 2. `npm run typecheck --workspace=@easyshop/mobile` + `npm test` (89/89)
-3. **Mobile Native Gate** (the mandatory one from our existing process): Gradle APK build green in CI
+3. **Mobile Native Gate**: Gradle APK build green in CI
 4. **Binary verification**: install the built APK, run the smoke checklist (sign-in, browse, cart, checkout, seller order view, storefront renders, AI responds or degrades gracefully)
-5. Commit + project history entry; repeat
+5. Commit + CHANGELOG entry; repeat
 
 Two extra one-time items inside the ladder:
 - **ProGuard keep rules** for firebase-notifications under R8 (add before the first release-build verification; opt-out flag exists but keep rules are the durable fix).
@@ -56,7 +54,7 @@ Two extra one-time items inside the ladder:
 
 ## 5. Recommendation
 
-**Path A is viable at low code-risk.** If the council picks it, I execute the ladder above with the mobile-native gate + binary verification mandatory at every step (per my role card and the documented process). If the council picks Path B (documented tolerable-risk dismissal), this brief is the evidence file for the dismissal record and the ladder above becomes the plan for whenever we do migrate.
+**Path A is viable at low code-risk.** If accepted, the ladder above is executed with the mobile-native gate + binary verification mandatory at every step. If Path B is chosen (documented tolerable-risk dismissal), this brief is the evidence file for the dismissal record and the ladder above becomes the plan for whenever we do migrate.
 
 ## 6. Sources
 

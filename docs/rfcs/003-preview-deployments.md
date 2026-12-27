@@ -1,9 +1,8 @@
 # RFC 003 — PR preview deployments (Cloudflare Pages)
 
-- **Author:** maintainer (Quality & Engineering Productivity / DevOps)
 - **Status:** Proposed (implementation PR accompanies this RFC)
 - **Date:** 2026-12-10
-- **project basis:** §7.4 (RFC for CI-config changes), §7.7 ("Environments: preview/staging (Cloudflare Pages preview deployments…)"), milestone ("maintainer … adds staging/preview deploys"), audit finding **G5 [P2]**; **directly enables the owner's 2026-12-10 full-redesign directive** (the design work needs to see candidate designs on real data, not screenshots).
+- **Context:** CI-config change; preview/staging environments (Cloudflare Pages preview deployments). **Directly enables the 2026-12-10 full-redesign work** (reviewers need to see candidate designs on real data, not screenshots).
 
 ## Problem
 
@@ -23,7 +22,7 @@ Deploy workflows fire on `main` only. Every PR's verification is local or by des
 ## Alternatives considered
 
 1. **A second Pages project (`easyshopai-preview`).** Extra project, same free tier, no isolation benefit (both hit the production API). Rejected — one project, branch-scoped previews.
-2. **Preview only on label.** Label-and-wait adds a human step; the project wants verification previews on by default (§7.7). Rejected.
+2. **Preview only on label.** Label-and-wait adds a human step; verification previews should be on by default. Rejected.
 3. **Vercel previews.** The constraint set is Cloudflare free tier (PRD §2.1). Rejected.
 4. **Also preview the API (Workers versions).** Workers non-production routes cost a separate subdomain/config and the API rarely changes without a schema coupling that needs the real DB. Defer; not needed for the redesign workflow.
 
@@ -37,4 +36,4 @@ Additive workflow; disable from the Actions UI or revert once. Preview deploymen
 
 ## Verification evidence
 
-Build steps byte-mirror the production `deploy-web.yml` (proven on every merge). The wrangler branch-deploy flag and URL capture verified on first live run; results recorded in the PR and project history. If the first live run shows the alias format differs, the comment logic is the only thing to adjust.
+Build steps byte-mirror the production `deploy-web.yml` (proven on every merge). The wrangler branch-deploy flag and URL capture verified on first live run; results recorded in the PR and CHANGELOG. If the first live run shows the alias format differs, the comment logic is the only thing to adjust.

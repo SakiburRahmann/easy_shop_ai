@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Public Theme Store (maintainer — owner 2026-12-09 directive: themes are the
+ * Public Theme Store (2026-12-09: themes are the
  * platform's most important asset; sellers must be able to SEE them before
  * committing, exactly like shopify.com/themes).
  *

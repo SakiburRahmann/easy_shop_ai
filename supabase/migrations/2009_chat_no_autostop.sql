@@ -1,12 +1,12 @@
--- requirement 2026-12-07 02:19: "the ai shouldn't stop automatically the
--- moment they click chat with the owner. The owner should be the one who
--- pauses ai chat when he sees the message and wants to chat himself."
+-- AI chat stays on unless the seller pauses it: the AI shouldn't stop
+-- automatically the moment someone clicks chat with the owner. The owner
+-- should be the one who pauses AI chat when they see the message and want to
+-- chat themselves.
 --
--- Code-level half of this directive shipped in the chat-notify-dont-stop PR:
--- customer human-requests and AI outages no longer flip the conversation mode,
--- and auto_escalate_on_uncertainty became opt-in for NEW stores. This
+-- Customer human-requests and AI outages no longer flip the conversation
+-- mode, and auto_escalate_on_uncertainty became opt-in for NEW stores. This
 -- migration aligns EXISTING data, which was default-initialized to true by
--- the pre-directive code (not by seller choice):
+-- the previous code (not by seller choice):
 --
 -- 1. Every store's config returns to AI-always-on. Sellers can re-enable
 --    uncertainty escalation per store via PUT /seller/stores/:id/ai-config.
