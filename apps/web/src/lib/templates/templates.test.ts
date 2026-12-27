@@ -18,9 +18,11 @@ import {
   type StorefrontLayoutId,
 } from './index';
 
-describe('39 Agency Templates across all 13 PRD business categories', () => {
-  it('provides 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
-    assert.equal(AGENCY_TEMPLATES.length, 39);
+describe('48 Agency Templates across all 13 PRD business categories (02:58-directive expansion wave)', () => {
+  it('provides >= 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
+    // 39 original templates + 9 expansion-wave templates = 48. Expansion
+    // templates take slot 3 in nine categories (4th family in the matrix).
+    assert.equal(AGENCY_TEMPLATES.length, 48);
     for (const category of BUSINESS_TAXONOMY) {
       const catTemplates = getTemplatesForCategory(category.id);
       assert.ok(
@@ -53,7 +55,7 @@ describe('39 Agency Templates across all 13 PRD business categories', () => {
     }
   });
 
-  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 39 templates', () => {
+  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 48 templates', () => {
     for (const tpl of AGENCY_TEMPLATES) {
       const ast = instantiateTemplateAst(tpl, {
         storeName: `Demo ${tpl.name}`,
@@ -244,7 +246,7 @@ describe('commerce-essential home composition (owner directives 2026-12-18 18:54
   });
 });
 
-describe('Layout DNA (owner directive: theme variety, not palette swaps — GLM_3 #461 on top of #459)', () => {
+describe('Layout DNA (owner directives: theme variety #461 + 02:58 expansion wave — 8 families, 48 templates)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -274,7 +276,7 @@ describe('Layout DNA (owner directive: theme variety, not palette swaps — GLM_
     }
   });
 
-  it('emits 5 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
+  it('emits 8 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
     const signatures = STOREFRONT_LAYOUT_IDS.map((id) =>
       probe(id).pages[0]!.sections.map((s) => s.type).join('>')
     );
@@ -299,6 +301,10 @@ describe('Layout DNA (owner directive: theme variety, not palette swaps — GLM_
     assert.equal(probe('service_led').theme.animationPreset, 'subtle');
     assert.equal(probe('social_proof_first').theme.animationPreset, 'playful');
     assert.equal(probe('editorial_boutique').theme.animationPreset, 'editorial');
+    // Expansion-wave families (owner directive 2026-12-27 02:58).
+    assert.equal(probe('minimal_mono').theme.animationPreset, 'subtle');
+    assert.equal(probe('luxury_night').theme.animationPreset, 'editorial');
+    assert.equal(probe('playful_bazaar').theme.animationPreset, 'playful');
   });
 
   it('keeps every nav item and section CTA anchor resolvable on the emitted home page', () => {
@@ -483,7 +489,7 @@ describe('secondary-page DNA (owner directive 2026-12-20 05:49: no single-page t
     }
   });
 
-  it('the 5 layout families produce 5 distinct secondary-page signatures per slug', () => {
+  it('the 8 layout families produce 8 distinct secondary-page signatures per slug', () => {
     for (const slug of SECONDARY_SLUGS) {
       const signatures = new Set<string>();
       for (const layoutId of STOREFRONT_LAYOUT_IDS) {

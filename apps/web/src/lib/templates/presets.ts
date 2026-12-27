@@ -16,6 +16,25 @@ import {
  * catalog was one optional `extraSection` plus hero/header variants, i.e.
  * exactly the palette-swap sameness the owner flagged.
  *
+ * OWNER DIRECTIVE 2026-12-27 02:58 (+08): "make new website templates with
+ * different Designs, different styles, animations" — the catalog grew from
+ * 39 templates / 5 families to 48 templates / 8 families. Three new DNA
+ * families joined the original five:
+ *   - `minimal_mono`   — gallery-led minimalism: hero → shortlist grid →
+ *     story → showcase, no collections/stats/testimonials rails.
+ *   - `luxury_night`   — dark vault: stats rail early, collections BEFORE
+ *     the product grid, concierge lead language, champagne-on-charcoal
+ *     palettes with light-on-dark text.
+ *   - `playful_bazaar` — bright market energy: countdown banner above the
+ *     hero, collections grid re-framed as market stalls, shoutout
+ *     testimonials, rounded palettes with pop accents.
+ * Every family is composed ONLY from section types StorefrontRenderer
+ * already ships (hero/featured/editorial_story/collections/image_gallery/
+ * stats_proof/testimonials/faq_accordion/lead_contact_form/newsletter_banner/
+ * announcement_bar/countdown_promo/service_booking_cta/social_wall) — zero
+ * schema or renderer changes, same honest-composition rules as the
+ * original five (no fabricated codes, claims, credits or imagery).
+ *
  * A layout blueprint owns the things that make a storefront feel like a
  * DIFFERENT website, not a reskin:
  *   1. the home-page section SEQUENCE (which blocks, in which order, which
@@ -29,10 +48,10 @@ import {
  * newsletter capture / category showcase slot) is a MEMBER of every family:
  * the trust bar always sits immediately below the hero and the newsletter
  * capture always closes the page, so the #459 anatomy gates hold on every
- * template while the DNA around them diverges. Templates are assigned 3
+ * template while the DNA around them diverges. Templates are assigned
  * DISTINCT families per category via LAYOUT_MATRIX so a seller browsing
  * their niche sees genuinely different websites (the Shopify/Odoo bar), and
- * templates.test.ts pins the guarantee: five distinct home-sequence
+ * templates.test.ts pins the guarantee: eight distinct home-sequence
  * signatures, per-category distinct layoutIds, Zod-valid ASTs, resolvable
  * anchors, family census >= 3.
  *
@@ -47,29 +66,33 @@ export const STOREFRONT_LAYOUT_IDS = [
   'promo_flash',
   'service_led',
   'social_proof_first',
+  'minimal_mono',
+  'luxury_night',
+  'playful_bazaar',
 ] as const;
 
 export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
 
 /**
- * Per-category layout rotation. Each category's 3 templates MUST map to 3
- * distinct families (pinned by test) so niche browsing shows real variety;
- * every family keeps a census >= 3 across the 39-template catalog.
+ * Per-category layout rotation. Rows 0-2 map the ORIGINAL 39-template
+ * catalog (slots 0-2); the 02:58-directive wave appends a 4th family to the
+ * nine categories that received a 4th template, so slot 3 lands on the new
+ * DNA and per-category family distinctness holds for 48 templates.
  */
 const LAYOUT_MATRIX: Record<string, readonly StorefrontLayoutId[]> = {
-  'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first'],
-  'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog'],
-  'home-living': ['catalog', 'editorial_boutique', 'social_proof_first'],
-  'food-drink': ['promo_flash', 'social_proof_first', 'catalog'],
-  'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first'],
+  'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first', 'luxury_night'],
+  'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog', 'luxury_night'],
+  'home-living': ['catalog', 'editorial_boutique', 'social_proof_first', 'minimal_mono'],
+  'food-drink': ['promo_flash', 'social_proof_first', 'catalog', 'luxury_night'],
+  'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first', 'minimal_mono'],
   'health-fitness': ['service_led', 'social_proof_first', 'catalog'],
-  'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first'],
-  pets: ['social_proof_first', 'editorial_boutique', 'catalog'],
-  'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog'],
+  'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first', 'playful_bazaar'],
+  pets: ['social_proof_first', 'editorial_boutique', 'catalog', 'playful_bazaar'],
+  'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog', 'minimal_mono'],
   'automotive-transport': ['catalog', 'service_led', 'promo_flash'],
   'services-bookings-events': ['service_led', 'social_proof_first', 'catalog'],
   'digital-products-b2b': ['service_led', 'catalog', 'social_proof_first'],
-  'other-general': ['catalog', 'promo_flash', 'editorial_boutique'],
+  'other-general': ['catalog', 'promo_flash', 'editorial_boutique', 'playful_bazaar'],
 };
 
 export interface AgencyTemplate {
@@ -2236,14 +2259,493 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       ],
     }
   ),
+
+  /* ========================================================================
+   * OWNER DIRECTIVE 2026-12-27 02:58 (+08) — TEMPLATE EXPANSION WAVE.
+   * Nine new templates (slots 3 in their categories) across the three new
+   * layout families. Every design signature (accent|displayFont|heroVariant)
+   * is distinct within its category, every image URL reuses one already
+   * shipping in this file, and all copy is replaceable template content of
+   * the same honest classes the original 39 use.
+   * ======================================================================== */
+
+  // 40. HOME & LIVING — minimal_mono slot 3
+  buildTemplateSpec(
+    'home-linea-still',
+    'Still & Line',
+    'home-living',
+    'Gallery Minimal',
+    'Whitespace-led monochrome studio for ceramics, oak storage and linen — one shortlist grid, one story, no noise.',
+    'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#18181B',
+        secondary: '#3F3F46',
+        accent: '#27272A',
+        background: '#FFFFFF',
+        surface: '#FAFAFA',
+        text: '#18181B',
+        muted: '#71717A',
+      },
+      typography: { displayFont: 'Manrope', bodyFont: 'Work Sans' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'centered',
+      heroBadge: 'Objects With Quiet Purpose',
+      heroHeadline: 'Fewer things, chosen slowly',
+      heroSubheadline: 'Functional ceramics, solid-oak storage and washed linen — edited down to the pieces a calm home actually needs.',
+      storyEyebrow: 'The Studio Shelf',
+      storyTitle: 'Drawn on graph paper, finished by hand',
+      storyBody: 'Every piece starts as a measured drawing and leaves the studio only after the daily-use test: washed, stacked, carried, refilled. No seasonal churn, no filler objects.',
+      announcementText: 'New studio pieces land the first Tuesday of every month — restock notes are printed on each product page',
+      stats: [
+        { value: '12', label: 'Objects in the Current Line' },
+        { value: '48 hrs', label: 'Studio Dispatch' },
+        { value: 'Oak & Clay', label: 'Core Materials' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'How do I care for the ceramics?', answer: 'Glazed bodies are dishwasher-safe on gentle cycles; unglazed bases prefer a rinse and air-dry. Care cards ship inside every box.' },
+        { question: 'Do the oak pieces arrive finished?', answer: 'Yes — hand-rubbed with food-safe hardwax oil. Re-oil twice a year and the grain keeps deepening.' },
+        { question: 'Can I request a custom dimension?', answer: 'Message the studio in Store Chat with your measurements; small dimensional changes are often possible within the current making slot.' },
+      ],
+      testimonials: [
+        { quote: 'The shelf arrived double-cornered and dead flat — you can feel the drawing discipline in the object.', author: 'Ines R.', role: 'Interior Stylist' },
+        { quote: 'Asked one question about linen weight and got the owner, not a bot, within an hour.', author: 'Tomas K.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'minimal_mono',
+    }
+  ),
+
+  // 41. ELECTRONICS & TECH — minimal_mono slot 3
+  buildTemplateSpec(
+    'tech-slate-minimal',
+    'Slate & Signal',
+    'electronics-tech',
+    'Quiet Desk Gear',
+    'A monochrome, centered-hero storefront for docks, keyboards and desk audio — the gear photographed like studio objects.',
+    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#0F172A',
+        secondary: '#334155',
+        accent: '#334155',
+        background: '#F8FAFC',
+        surface: '#FFFFFF',
+        text: '#0F172A',
+        muted: '#64748B',
+      },
+      typography: { displayFont: 'Manrope', bodyFont: 'Work Sans' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'centered',
+      heroBadge: 'Desk Objects, Measured',
+      heroHeadline: 'Setups without the noise',
+      heroSubheadline: 'Docks, low-profile keyboards, monitoring audio and the small cable discipline that keeps a desk honest.',
+      storyEyebrow: 'The Bench Log',
+      storyTitle: 'Specs first, swagger never',
+      storyBody: 'Every listing prints the measured numbers — port counts, travel, latency and the test bench it survived — so the comparison happens on facts, not adjectives.',
+      announcementText: 'Restock schedule is printed per product — next bench batch lands the first Friday of the month',
+      stats: [
+        { value: '40 Gb/s', label: 'Dock Throughput (Tested)' },
+        { value: '48 hrs', label: 'Dispatch After Order' },
+        { value: '2 Yr', label: 'Bench Warranty' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Are the docks Thunderbolt or USB4?', answer: 'Each product page prints the controller and measured throughput from our bench — no spec-sheet rounding. Ask in Store Chat for pairing advice with your machine.' },
+        { question: 'What does the 2-year warranty cover?', answer: 'Any bench-verified defect, including switches and ports. Replacements ship from the same batch stock that just cleared testing.' },
+      ],
+      testimonials: [
+        { quote: 'The measured latency numbers matched my own scope readings. That never happens.', author: 'Priya V.', role: 'Audio Engineer' },
+        { quote: 'Cable discipline guide alone reorganized my whole desk.', author: 'Jon M.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'minimal_mono',
+    }
+  ),
+
+  // 42. ART, CRAFTS & MEDIA — minimal_mono slot 3
+  buildTemplateSpec(
+    'art-gallery-monolith',
+    'Monolith Gallery',
+    'art-crafts-media',
+    'Editioned Prints',
+    'A white-cube storefront for editioned prints and studio objects — the wall leads, the story explains, nothing else competes.',
+    'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#111113',
+        secondary: '#27272A',
+        accent: '#18181B',
+        background: '#FFFFFF',
+        surface: '#FAFAFA',
+        text: '#111113',
+        muted: '#6B7280',
+      },
+      typography: { displayFont: 'Instrument Sans', bodyFont: 'Work Sans' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'subtle',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'centered',
+      heroBadge: 'Current Hanging',
+      heroHeadline: 'The wall, not the frame',
+      heroSubheadline: 'Editioned prints and small-batch studio objects, documented like an exhibition — edition sizes printed on every page.',
+      storyEyebrow: 'Exhibition Notes',
+      storyTitle: 'Editions close when the run ends',
+      storyBody: 'Each print carries a printed edition size and the paper stock it lives on. When a run closes, the plate is retired — the notes section records what hung and when.',
+      announcementText: 'New hanging opens the first Saturday of the month — edition counts are printed per work',
+      stats: [
+        { value: '25', label: 'Edition Size (Printed per Work)' },
+        { value: '310 gsm', label: 'Cotton Rag Stock' },
+        { value: '48 hrs', label: 'Flat-Packed Dispatch' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'How are the prints shipped?', answer: 'Flat between board, corner-capped, in a rigid sleeve — rolled tubes are never used for editions on paper this heavy.' },
+        { question: 'What happens when an edition closes?', answer: 'The work moves to the exhibition notes archive with its final count. Closed editions are not restocked.' },
+      ],
+      testimonials: [
+        { quote: 'The edition paperwork is as careful as the print itself — provenance in the box.', author: 'Mara S.', role: 'Collector' },
+        { quote: 'Asked which work suits a stairwell wall and got a thoughtful, honest answer from the studio.', author: 'K. Osei', role: 'Verified Buyer' },
+      ],
+      layoutId: 'minimal_mono',
+    }
+  ),
+
+  // 43. FASHION & APPAREL — luxury_night slot 3
+  buildTemplateSpec(
+    'fashion-velvet-hour',
+    'Velvet Hour',
+    'fashion-apparel',
+    'After-Dark Atelier',
+    'A charcoal-and-champagne eveningwear vault — overlay hero, house numbers up front, concierge language throughout.',
+    'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#B08D57',
+        secondary: '#1C1917',
+        accent: '#D4A857',
+        background: '#0E0C0A',
+        surface: '#1A1613',
+        text: '#F2EDE6',
+        muted: '#A89F94',
+      },
+      typography: { displayFont: 'DM Serif Display', bodyFont: 'Figtree' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: 'The 7pm Wardrobe',
+      heroHeadline: 'Dressed for the hour after work ends',
+      heroSubheadline: 'Evening tailoring, liquid-satin separates and the house jewelry that carries them from dinner to midnight.',
+      storyEyebrow: 'House Practice',
+      storyTitle: 'One silhouetting session per garment',
+      storyBody: 'Every piece is fitted on three body types before it enters the line, and the house numbers — fabric weights, hem allowances, edition counts — are printed where buyers can check them.',
+      announcementText: 'House appointments open weekly — fittings and styling questions are answered personally in Store Chat',
+      stats: [
+        { value: '3 Fits', label: 'Per Silhouette, Tested' },
+        { value: '380 gsm', label: 'Satin & Crepe Weights' },
+        { value: '48 hrs', label: 'Atelier Dispatch' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'How does a house fitting work?', answer: 'Send your measurements through Store Chat; the atelier confirms the silhouette that maps to them and pins the alterations before dispatch.' },
+        { question: 'Is the jewelry hypoallergenic?', answer: 'House metals are gold-filled over surgical bases — the full materials list is printed on each piece.' },
+        { question: 'Do pieces repeat between capsules?', answer: 'Never within a capsule. Core silhouettes return with new fabric lots, always numbered.' },
+      ],
+      testimonials: [
+        { quote: 'The satin separates read couture-level under evening light — and the fabric weight was exactly as printed.', author: 'L. Marchetti', role: 'Event Stylist' },
+        { quote: 'Fitting session by chat took ten minutes and the dress arrived needing nothing.', author: 'Amara D.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'luxury_night',
+    }
+  ),
+
+  // 44. BEAUTY & PERSONAL CARE — luxury_night slot 3
+  buildTemplateSpec(
+    'beauty-noir-serum',
+    'Noir Serum',
+    'beauty-personal-care',
+    'Dark-Glass Actives',
+    'A black-glass, gold-foil night lab — actives photographed against charcoal, concentrations printed like a pharmacopoeia.',
+    'https://images.unsplash.com/photo-1598440947619-2c35fc9aa908?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#C2A15C',
+        secondary: '#26232A',
+        accent: '#E3C780',
+        background: '#0B0B0C',
+        surface: '#17161A',
+        text: '#F4F1EC',
+        muted: '#9C958B',
+      },
+      typography: { displayFont: 'Marcellus', bodyFont: 'Figtree' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: 'The Night Lab',
+      heroHeadline: 'Actives that earn the dark glass',
+      heroSubheadline: 'Retinal, peptides and barrier lipids in UV-blocking black glass — full concentrations printed on every label.',
+      storyEyebrow: 'Formulation Record',
+      storyTitle: 'Batch numbers, not beauty adjectives',
+      storyBody: 'Every serum ships with its batch record: active percentages, fill date, paired routine. The shelf is small on purpose — six formulas, each doing one job completely.',
+      announcementText: 'Batch fills run weekly — each carton prints its fill date and active concentrations',
+      stats: [
+        { value: '0.2%', label: 'Retinal (Printed per Label)' },
+        { value: '6', label: 'Formulas in the Line' },
+        { value: '48 hrs', label: 'Cold-Chain Dispatch' },
+        { value: '30 Days', label: 'Empty-Bottle Guarantee' },
+      ],
+      faqs: [
+        { question: 'Which formula do I start with?', answer: 'Store Chat asks four questions and returns one formula plus the pairing order — built from your barrier history, not a quiz gimmick.' },
+        { question: 'Why black glass?', answer: 'Retinal and several peptides photodegrade; the black glass is functional UV blocking, not packaging theatre.' },
+      ],
+      testimonials: [
+        { quote: 'First serum where the label concentration matched the independent lab report I ran.', author: 'Dr. H. Yoon', role: 'Dermatologist' },
+        { quote: 'The routine pairing actually sequenced my actives without irritation.', author: 'Fern L.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'luxury_night',
+    }
+  ),
+
+  // 45. FOOD & DRINK — luxury_night slot 3
+  buildTemplateSpec(
+    'food-cellar-reserve',
+    'Cellar & Reserve',
+    'food-drink',
+    'Small-Lot Cellar',
+    'A candlelit cellar storefront for small-lot wine, vermouth and barrel goods — vintages, barrels and fill counts printed in brass.',
+    'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#7C2D46',
+        secondary: '#2A1E20',
+        accent: '#C9A15C',
+        background: '#0C0A0B',
+        surface: '#181314',
+        text: '#F3EDE4',
+        muted: '#A3968C',
+      },
+      typography: { displayFont: 'Cormorant Garamond', bodyFont: 'EB Garamond' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: 'This Season\'s Cellar Book',
+      heroHeadline: 'Small lots, poured slow',
+      heroSubheadline: 'Single-vineyard bottles, house vermouth and barrel-aged pantry goods — each lot numbered, each vintage noted.',
+      storyEyebrow: 'Cellar Notes',
+      storyTitle: 'Every lot carries its barrel number',
+      storyBody: 'Bottlings are 200–600 bottles, from one vineyard, one barrel run, one fill week. The tasting notes on each page are written from the actual opened bottle, not the style sheet.',
+      announcementText: 'Autumn lot pours monthly — barrel numbers and fill weeks are printed on every bottle page',
+      stats: [
+        { value: '600', label: 'Bottles per Lot (Max)' },
+        { value: '22 mo', label: 'Barrel Age (Flagship)' },
+        { value: '48 hrs', label: 'Chilled Dispatch' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Can I ask about a vintage before buying?', answer: 'Store Chat reaches the cellar keeper directly — ask about any lot number and get the tasting note from the open bottle, not the brochure.' },
+        { question: 'How is wine shipped in summer?', answer: 'Cold-chain dispatch with temperature logging; deliveries hold at the depot rather than sit on a warm porch.' },
+      ],
+      testimonials: [
+        { quote: 'The barrel number on my bottle matched the tasting note exactly — down to the walnut finish.', author: 'R. Castellanos', role: 'Sommelier' },
+        { quote: 'The vermouth changed how I drink martinis at home. Genuinely.', author: 'J. Whitfield', role: 'Verified Buyer' },
+      ],
+      layoutId: 'luxury_night',
+    }
+  ),
+
+  // 46. BABY, KIDS & TOYS — playful_bazaar slot 3
+  buildTemplateSpec(
+    'kids-confetti-market',
+    'Confetti Market',
+    'baby-kids-toys',
+    'Toy Market Stalls',
+    'A confetti-bright market of toy stalls — the restock banner leads, stalls replace collections, shoutouts replace stiff testimonials.',
+    'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?auto=format&fit=crop&w=1400&q=80',
+    {
+      palette: {
+        primary: '#F472B6',
+        secondary: '#FDBA74',
+        accent: '#7C3AED',
+        background: '#FFF8F0',
+        surface: '#FFFFFF',
+        text: '#27272A',
+        muted: '#7C6F64',
+      },
+      typography: { displayFont: 'Baloo 2', bodyFont: 'Nunito' },
+      radius: 'lg',
+      spacing: 'compact',
+      animationPreset: 'playful',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'centered',
+      heroBadge: 'Stall Restock Just In',
+      heroHeadline: 'The toy market with real stall keepers',
+      heroSubheadline: 'Wooden trains, dress-up trunks and puzzle tables — sourced stall by stall, with age cards printed at every shelf.',
+      storyEyebrow: 'How the Market Runs',
+      storyTitle: 'Every stall has a keeper, every toy an age card',
+      storyBody: 'Toys enter the market through stall keepers who test them with real kids first. The age cards print what the testers did with it, not what the box hoped.',
+      announcementText: 'Weekend market restock just landed — stall keepers posted what arrived, stall by stall',
+      stats: [
+        { value: '18', label: 'Stalls in the Market' },
+        { value: 'Kid-Tested', label: 'Before Listing' },
+        { value: '48 hrs', label: 'Market Dispatch' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What does "kid-tested" mean here?', answer: 'Stall keepers watch real kids play before listing — the age card prints what the testers actually did with the toy, in their words.' },
+        { question: 'Are the wooden toys finished safely?', answer: 'Every wooden stall item lists its finish (water-based, food-safe) and the maker behind it on the product page.' },
+        { question: 'Can I ask which stall suits a 4-year-old?', answer: 'Store Chat goes straight to the stall keepers — tell them the child and the afternoon, and they will point you to two stalls, not twenty.' },
+      ],
+      testimonials: [
+        { quote: 'The stall keeper swapped my puzzle choice after asking two questions about my daughter. Nailed it.', author: 'Rosa M.', role: 'Parent of Two' },
+        { quote: 'Age cards that tell the truth — my 5-year-old got exactly the challenge printed on the card.', author: 'D. Okafor', role: 'Verified Buyer' },
+      ],
+      layoutId: 'playful_bazaar',
+    }
+  ),
+
+  // 47. PETS — playful_bazaar slot 3
+  buildTemplateSpec(
+    'pets-wag-bazaar',
+    'Wag & Whiskers Bazaar',
+    'pets',
+    'Market Day for Pets',
+    'A sky-bright bazaar for the whole animal household — treat bar, toy alley and grooming corner, each stall honestly labeled.',
+    'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#0C4A6E',
+        secondary: '#BAE6FD',
+        accent: '#A21CAF',
+        background: '#FFFDF5',
+        surface: '#FFFFFF',
+        text: '#292524',
+        muted: '#79716B',
+      },
+      typography: { displayFont: 'Fredoka', bodyFont: 'Nunito' },
+      radius: 'lg',
+      spacing: 'compact',
+      animationPreset: 'playful',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'centered',
+      heroBadge: 'Market Day Is Open',
+      heroHeadline: 'Everything the tail and the whiskers want',
+      heroSubheadline: 'Single-protein treats, tough-toy alley and the grooming corner — every ingredient and material printed where you shop.',
+      storyEyebrow: 'From the Bazaar Floor',
+      storyTitle: 'Ingredients printed, marketing shelved',
+      storyBody: 'The treat bar lists every ingredient in normal words, the toy alley rates toughness by real chew sessions, and the grooming corner names the gentle-tools brand on every shelf.',
+      announcementText: 'Market day restock landed — the treat bar posted this month\'s single-protein arrivals',
+      stats: [
+        { value: '1', label: 'Protein per Treat Recipe' },
+        { value: 'Chew-Rated', label: 'Toy Alley Toughness' },
+        { value: '48 hrs', label: 'Bazaar Dispatch' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What is chew-rated toughness?', answer: 'Toys in the alley carry a rating from our chew-session log — soft, firm, or determined — based on what real dogs actually did to them.' },
+        { question: 'Are treats single-protein?', answer: 'Every recipe on the treat bar is one protein, and the full ingredient list prints on the product page — no blends, no vague meals.' },
+      ],
+      testimonials: [
+        { quote: 'The chew rating on the ring toy was accurate to the week — my destroyer met his match.', author: 'K. Tanaka', role: 'Beagle Owner' },
+        { quote: 'Ingredient list in normal words meant my allergy-sensitive pup could finally have the duck jerky.', author: 'M. Delacroix', role: 'Verified Buyer' },
+      ],
+      layoutId: 'playful_bazaar',
+    }
+  ),
+
+  // 48. OTHER & GENERAL — playful_bazaar slot 3
+  buildTemplateSpec(
+    'general-sunburst-bazaar',
+    'Sunburst Bazaar',
+    'other-general',
+    'Everything Market',
+    'A warm, sunlit bazaar for the generalist shop — housewares, gifts and odds & ends under one bright, rounded roof.',
+    'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1472851294608-062f824d29cc?auto=format&fit=crop&w=1400&q=80',
+    {
+      palette: {
+        primary: '#EA580C',
+        secondary: '#FED7AA',
+        accent: '#BE185D',
+        background: '#FFF9EC',
+        surface: '#FFFFFF',
+        text: '#292524',
+        muted: '#78716C',
+      },
+      typography: { displayFont: 'Grandstander', bodyFont: 'Nunito' },
+      radius: 'lg',
+      spacing: 'compact',
+      animationPreset: 'playful',
+    },
+    {
+      headerVariant: 'split',
+      heroVariant: 'overlay',
+      heroBadge: 'The Everything Market',
+      heroHeadline: 'Odds, ends and small wonders',
+      heroSubheadline: 'Housewares, desk toys, gift rails and the things you did not know you needed — arranged in stalls that actually make sense.',
+      storyEyebrow: 'Behind the Stalls',
+      storyTitle: 'A market, not a warehouse aisle',
+      storyBody: 'The bazaar buys small and rotates often. Every stall card prints what changed this week, so browsing feels like market day instead of an endless grid.',
+      announcementText: 'This week\'s stall rotation is live — the housewares and gift rails both turned over',
+      stats: [
+        { value: '9', label: 'Stalls, Rotated Weekly' },
+        { value: '48 hrs', label: 'Dispatch After Order' },
+        { value: 'Gift-Ready', label: 'Every Parcel Wrapped' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What rotated this week?', answer: 'Each stall card prints its rotation note — what arrived, what sold out and what returns next week. Store Chat confirms any stall in one message.' },
+        { question: 'Is gift wrapping included?', answer: 'Yes — every parcel ships wrapped, and the gift-note box at checkout prints your message on the card, not a sticker.' },
+      ],
+      testimonials: [
+        { quote: 'Bought three gifts in ten minutes because the stalls actually match how you think about people.', author: 'N. Bergström', role: 'Verified Buyer' },
+        { quote: 'The rotation notes make checking back fun — like a shop that keeps its promises public.', author: 'I. Reza', role: 'Regular Customer' },
+      ],
+      layoutId: 'playful_bazaar',
+    }
+  ),
 ];
 
-// Layout DNA assignment (LAYOUT_MATRIX). The array is grouped by PRD category
-// in order, so a per-category counter maps each category's 1st/2nd/3rd
-// template onto its rotation slot. The catalog is exactly 13 categories x 3
-// templates (pinned by templates.test.ts), so every slot is defined; an
-// unknown category or overflow slot degrades to the catalog baseline instead
-// of crashing instantiation.
+// Layout DNA assignment (LAYOUT_MATRIX). A per-category counter maps each
+// category's 1st/2nd/3rd template onto its rotation slots 0-2 (the original
+// 39-template catalog) and the expansion wave's slot 3 templates onto the
+// 4th family of the nine extended rows. An unknown category or overflow slot
+// degrades to the catalog baseline instead of crashing instantiation.
 {
   const slotCounters = new Map<string, number>();
   for (const tpl of AGENCY_TEMPLATES) {
@@ -2524,6 +3026,34 @@ const NAV_SOCIAL = [
   { id: 'nav-community', label: 'Community', href: '#sec-ugc-gallery' },
   { id: 'nav-shop', label: 'Favorites', href: '#featured-products' },
   { id: 'nav-about', label: 'About', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+/** Expansion-wave vocabularies (owner directive 2026-12-27 02:58). Every
+ * href resolves the same way as the original five: page slugs the AST always
+ * emits, or #featured-products. Labels stay distinct across all 8 families
+ * (pinned by templates.test.ts). */
+const NAV_MINIMAL = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
+  { id: 'nav-about', label: 'Studio', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_LUXURY = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Collection', href: '#featured-products' },
+  { id: 'nav-about', label: 'The House', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_BAZAAR = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-shop', label: 'Market', href: '#featured-products' },
+  { id: 'nav-about', label: 'Our Story', href: '#about' },
   { id: 'nav-faq', label: 'FAQ', href: '#faq' },
   { id: 'nav-contact', label: 'Contact', href: '#contact' },
 ];
@@ -3221,6 +3751,379 @@ function buildSocialProofFirstHome(
   ];
 }
 
+/** Family 6/8 — `minimal_mono`. Gallery-led minimalism: the announcement
+ * strip and a centered hero open, the shortlist grid (editorial row pacing)
+ * is the only commerce block, the story follows immediately, and the page
+ * closes quiet — no collections, no stats rail, no testimonials. Motion is
+ * the `subtle` character: quick fades, no hover theatrics. Vocabulary:
+ * Shop / Studio / The Shortlist / Write to the Studio. */
+function buildMinimalMonoHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop the Line',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Shortlist',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Inside the Studio',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'editorial_row',
+      visible: true,
+      props: {
+        title: 'The Shortlist',
+        subtitle: `The current line from ${storeName} — one of each, chosen slowly.`,
+        limit: 6,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    // Fit-sensitive category: size guide sits right after the commerce grid
+    // (the minimal family has no collections section, so the grid is the
+    // anchor point that keeps the anatomy gate's intent).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_right',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Inside the Studio',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: 'Write to the Studio',
+        subtitle: 'Care, dimensions, custom requests — every note lands in the owner inbox and gets a personal answer.',
+        submitLabel: 'Send Note',
+        fields: ['name', 'email', 'subject', 'message'],
+        successMessage: 'Thank you — your note is now in the studio inbox.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+/** Family 7/8 — `luxury_night`. The dark vault: house numbers (stats) sit
+ * immediately after the trust bar, collections come BEFORE the product grid
+ * (vault → pieces), the story is image-left, and the lead form speaks
+ * concierge. Palettes for this family are light-on-dark — text/muted carry
+ * the pale tones so every section inherits readable contrast. Vocabulary:
+ * Collection / The House / Private Client Notes / The Concierge Desk. */
+function buildLuxuryNightHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Enter the Collection',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 350 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Enter the Collection',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'The House',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'scale', durationMs: 600 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-stats',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: {
+        items: template.stats,
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'The Vault',
+        subtitle: 'The house lines, vault to counter — browse by collection first.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 500 },
+    },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (OWNER-TEMPLATE-FEATURES residual — size-guide slice).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'grid',
+      visible: true,
+      props: {
+        title: 'The Collection',
+        subtitle: `Numbered pieces from the current ${storeName} book.`,
+        limit: 8,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 500 },
+    },
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_left',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'The House',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Private Client Notes',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 500 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: 'The Concierge Desk',
+        subtitle: 'Fittings, pairings and provenance questions — one message reaches the owner directly.',
+        submitLabel: 'Write the Desk',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you — your note is with the concierge desk.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
+/** Family 8/8 — `playful_bazaar`. Market energy: the honest restock banner
+ * (countdown style, NO fabricated code or deadline) sits above the hero,
+ * collections re-frame as market stalls, shoutouts lead the testimonial
+ * voice, and the rounded palette carries the energy. Vocabulary: Market /
+ * Our Story / Fresh at the Market / Shoutouts. */
+function buildPlayfulBazaarHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Shop the Market',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: '#FFFFFF',
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-countdown',
+      type: 'countdown_promo',
+      variant: 'banner',
+      visible: true,
+      props: {
+        badge: 'Market Day',
+        title: `The ${storeName} stalls just restocked`,
+        subtitle: 'Browse what landed this rotation — every stall card prints what changed and what sold out.',
+        ctaLabel: 'Walk the Market',
+        ctaHref: '#featured-products',
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Market',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'Market Stalls',
+        subtitle: 'Every stall keeps its own rotation note — browse stall by stall.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'scale', durationMs: 450 },
+    },
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'grid',
+      visible: true,
+      props: {
+        title: 'Fresh at the Market',
+        subtitle: `This rotation's picks from ${storeName} — while the stall holds stock.`,
+        limit: 8,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-testimonials',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: {
+        title: 'Shoutouts',
+        items: template.testimonials,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'scale', durationMs: 450 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Message the Market`,
+        subtitle: 'Stall questions, gift notes, bulk orders — the owner reads every message and answers fast.',
+        submitLabel: 'Send It Over',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your message just hit the market inbox.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
+
 export interface StorefrontLayoutBlueprint {
   id: StorefrontLayoutId;
   /** Family motion character applied to the instantiated theme (null = keep
@@ -3264,6 +4167,24 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
     animationPreset: 'playful',
     navItems: NAV_SOCIAL,
     buildHomeSections: buildSocialProofFirstHome,
+  },
+  minimal_mono: {
+    id: 'minimal_mono',
+    animationPreset: 'subtle',
+    navItems: NAV_MINIMAL,
+    buildHomeSections: buildMinimalMonoHome,
+  },
+  luxury_night: {
+    id: 'luxury_night',
+    animationPreset: 'editorial',
+    navItems: NAV_LUXURY,
+    buildHomeSections: buildLuxuryNightHome,
+  },
+  playful_bazaar: {
+    id: 'playful_bazaar',
+    animationPreset: 'playful',
+    navItems: NAV_BAZAAR,
+    buildHomeSections: buildPlayfulBazaarHome,
   },
 };
 
@@ -3396,6 +4317,50 @@ function buildAboutSections(
         buildCategoryShowcaseSection(template),
         statsSection,
       ];
+    case 'minimal_mono':
+      // Minimal DNA: story → wall → stats. No voices block — the wall and
+      // the numbers say everything the studio wants to say.
+      return [storySection, buildCategoryShowcaseSection(template), statsSection];
+    case 'luxury_night':
+      // Vault DNA: house numbers lead, story explains, gallery shows, client
+      // notes close — the only family that opens its about page with stats.
+      return [
+        statsSection,
+        storySection,
+        buildCategoryShowcaseSection(template),
+        {
+          id: 'sec-about-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'Private Client Notes', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 500 },
+        },
+      ];
+    case 'playful_bazaar':
+      // Bazaar DNA: story → wall → restock banner → stats — market energy
+      // survives the About page.
+      return [
+        storySection,
+        buildCategoryShowcaseSection(template),
+        {
+          id: 'sec-about-countdown',
+          type: 'countdown_promo',
+          variant: 'banner',
+          visible: true,
+          props: {
+            badge: 'Market Day',
+            title: `The ${storeName} stalls never sit still`,
+            body: 'Stalls rotate weekly — see what just landed and what returns next rotation.',
+            ctaLabel: 'Walk the Market',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
+        },
+        statsSection,
+      ];
   }
 }
 
@@ -3502,6 +4467,45 @@ function buildFaqSections(
       // Answer → direct line: the proof family routes unanswered questions
       // to the owner, not a dead end.
       return [accordionSection, contactFormSection];
+    case 'minimal_mono':
+      // Minimal DNA: answer → the numbers. No chatter after the accordion —
+      // the stats rail closes the page the way it closes the studio voice.
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-stats',
+          type: 'stats_proof',
+          variant: 'grid',
+          visible: true,
+          props: { items: template.stats },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+        },
+      ];
+    case 'luxury_night':
+      // Vault DNA: answer → the vault. Browsing is the follow-up question.
+      return [accordionSection, buildCategoryShowcaseSection(template)];
+    case 'playful_bazaar':
+      // Bazaar DNA: answer → back to the stalls. The restock banner is the
+      // family's signature close (honest rotation copy, never a fake clock).
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-countdown',
+          type: 'countdown_promo',
+          variant: 'banner',
+          visible: true,
+          props: {
+            badge: 'Market Day',
+            title: 'Back to the Stalls',
+            body: 'Most answers live on the stall cards — the current rotation is one click away.',
+            ctaLabel: 'Walk the Market',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
   }
 }
 
@@ -3590,6 +4594,49 @@ function buildContactSections(
           },
           style: { paddingY: 'lg', align: 'left' },
           animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'minimal_mono':
+      // Minimal DNA: the studio voice first, then the form — context before
+      // the ask.
+      return [
+        {
+          id: 'sec-contact-story',
+          type: 'editorial_story',
+          variant: 'image_right',
+          visible: true,
+          props: {
+            eyebrow: template.storyEyebrow,
+            title: template.storyTitle,
+            body: template.storyBody,
+            imageUrl: template.storyImageUrl,
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+        },
+        formSection,
+      ];
+    case 'luxury_night':
+      // Vault DNA: form first (concierge is the point), gallery after.
+      return [formSection, buildCategoryShowcaseSection(template)];
+    case 'playful_bazaar':
+      // Bazaar DNA: form + the restock banner — energy carries the page out.
+      return [
+        formSection,
+        {
+          id: 'sec-contact-countdown',
+          type: 'countdown_promo',
+          variant: 'banner',
+          visible: true,
+          props: {
+            badge: 'Market Day',
+            title: 'While You Are Here',
+            body: 'The stalls just turned over — see what landed this rotation before you go.',
+            ctaLabel: 'Walk the Market',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
         },
       ];
   }
@@ -3687,6 +4734,43 @@ function buildPoliciesSections(
     case 'social_proof_first':
       // Proof family closes with the community wall.
       return [policySection, buildSocialWallSection(template)];
+    case 'minimal_mono':
+      // Minimal DNA: terms, then the wall of work — nothing else needed.
+      return [policySection, buildCategoryShowcaseSection(template)];
+    case 'luxury_night':
+      // Vault DNA: terms, then the house numbers — guarantees in writing.
+      return [
+        policySection,
+        {
+          id: 'sec-policies-stats',
+          type: 'stats_proof',
+          variant: 'grid',
+          visible: true,
+          props: { items: template.stats },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+        },
+      ];
+    case 'playful_bazaar':
+      // Bazaar DNA: terms, then the restock banner — the market stays open.
+      return [
+        policySection,
+        {
+          id: 'sec-policies-countdown',
+          type: 'countdown_promo',
+          variant: 'banner',
+          visible: true,
+          props: {
+            badge: 'Market Day',
+            title: 'Terms Read, Market Open',
+            body: 'The stalls keep their rotation notes public — see what is on the shelf right now.',
+            ctaLabel: 'Walk the Market',
+            ctaHref: '#featured-products',
+          },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
   }
 }
 
