@@ -16,6 +16,7 @@ import { parseSizeGuideTable, parseSocialWallLinks, parseSocialWallPosts } from 
 import { apiPost } from '../lib/api';
 import { COLORS, RADII } from '../lib/theme';
 import { pickHeadingTone, pickLabelInk } from '../lib/storefront-contrast';
+import { resolveDisplayFontFamilyRn } from '../lib/storefront-typography';
 import { useEntrance } from '../lib/motion';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
 import {
@@ -62,6 +63,7 @@ export function AstStorefrontRenderer({
   onSelectProduct,
   onQuickAdd,
 }: Props) {
+  const displayFontFamily = resolveDisplayFontFamilyRn(ast.theme.typography?.displayFont);
   const [activePageSlug, setActivePageSlug] = useState(ast.pages[0]?.slug || 'home');
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [leadName, setLeadName] = useState('');
@@ -82,6 +84,11 @@ export function AstStorefrontRenderer({
   }, [ast.pages, activePageSlug]);
 
   const palette = ast.theme.palette;
+  // Template DNA typography parity (2026-12-28 wave): web renders each
+  // template's displayFont; native maps the DNA class to a bundled family.
+  const displayType: { fontFamily?: string } | null = displayFontFamily
+    ? { fontFamily: displayFontFamily }
+    : null;
   const sections = getVisibleSectionsForPage(ast, activePageSlug);
 
   async function handleLeadSubmit(successMsg: string) {
@@ -165,7 +172,7 @@ export function AstStorefrontRenderer({
               { backgroundColor: section.style?.backgroundColor || palette.primary || COLORS.ink },
             ]}
           >
-            <Text style={[styles.announcementText, { color: section.style?.textColor || ctaInk }]}>
+            <Text style={[styles.announcementText, displayType, { color: section.style?.textColor || ctaInk }]}>
               {asStr(p.text, 'Welcome to our storefront')}
             </Text>
           </View>
@@ -182,10 +189,10 @@ export function AstStorefrontRenderer({
             <View style={styles.sectionPad}>
               {asStr(p.badge) ? (
                 <View style={[styles.eyebrowPill, { backgroundColor: palette.accent || COLORS.primarySoft }]}>
-                  <Text style={[styles.eyebrowText, { color: eyebrowInk }]}>{asStr(p.badge)}</Text>
+                  <Text style={[styles.eyebrowText, displayType, { color: eyebrowInk }]}>{asStr(p.badge)}</Text>
                 </View>
               ) : null}
-              <Text style={[styles.heroHeadline, { color: fg }]}>
+              <Text style={[styles.heroHeadline, displayType, { color: fg }]}>
                 {asStr(p.headline, ast.header.logoText)}
               </Text>
               {asStr(p.subheadline) ? (
@@ -232,7 +239,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Featured Products')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Featured Products')}</Text>
               {asStr(p.subtitle) ? (
                 <Text style={styles.secSub}>{asStr(p.subtitle)}</Text>
               ) : null}
@@ -289,7 +296,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Collections')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Collections')}</Text>
               {collections.length === 0 ? (
                 <Text style={[styles.secSub, { color: bodyInk }]}>Curated collections available soon.</Text>
               ) : (
@@ -333,7 +340,7 @@ export function AstStorefrontRenderer({
             ) : null}
             <View style={styles.sectionPad}>
               {asStr(p.eyebrow) ? <Text style={[styles.eyebrowLabel, { color: fg }]}>{asStr(p.eyebrow)}</Text> : null}
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Our Story')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Our Story')}</Text>
               <Text style={[styles.bodyText, { color: bodyInk }]}>{asStr(p.body)}</Text>
             </View>
           </View>
@@ -346,7 +353,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>
                 {asStr(p.title, 'Frequently Asked Questions')}
               </Text>
               <View style={{ marginTop: 10, gap: 8 }}>
@@ -370,7 +377,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Contact Store')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Contact Store')}</Text>
               {asStr(p.subtitle) ? <Text style={[styles.secSub, { color: bodyInk }]}>{asStr(p.subtitle)}</Text> : null}
               {leadSuccess ? (
                 <View style={styles.successBox}>
@@ -428,7 +435,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Customer Stories')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Customer Stories')}</Text>
               <View style={{ gap: 10, marginTop: 10 }}>
                 {quotes.map((q, i) => (
                   <View key={i} style={styles.quoteCard}>
@@ -453,7 +460,7 @@ export function AstStorefrontRenderer({
             <View style={[styles.sectionPad, styles.statsRow]}>
               {stats.map((st, idx) => (
                 <View key={idx} style={styles.statBox}>
-                  <Text style={[styles.statVal, { color: headingTone }]}>
+                  <Text style={[styles.statVal, displayType, { color: headingTone }]}>
                     {st.value}
                   </Text>
                   <Text style={[styles.secSub, { color: bodyInk }]}>{st.label}</Text>
@@ -469,7 +476,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              {asStr(p.title) ? <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title)}</Text> : null}
+              {asStr(p.title) ? <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title)}</Text> : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                 {imgs.map((uri, idx) => (
                   <Image key={idx} source={{ uri }} style={styles.galleryImg} resizeMode="cover" />
@@ -484,7 +491,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: COLORS.surfaceAlt }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: COLORS.ink }]}>{asStr(p.title, 'Join Our List')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: COLORS.ink }]}>{asStr(p.title, 'Join Our List')}</Text>
               <Text style={styles.secSub}>{asStr(p.subtitle, 'Get early access to drops and offers.')}</Text>
               {newsletterSuccess ? (
                 <View style={styles.successBox}>
@@ -544,7 +551,7 @@ export function AstStorefrontRenderer({
             }}
           >
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: ctaInk }]}>
+              <Text style={[styles.secTitle, displayType, { color: ctaInk }]}>
                 {asStr(p.title, 'Book or Claim Offer')}
               </Text>
               <Text style={{ color: ctaInk, marginTop: 4 }}>
@@ -565,7 +572,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>
                 {asStr(p.title, 'Size Guide')}
               </Text>
               {asStr(p.subtitle) ? (
@@ -623,7 +630,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>
                 {asStr(p.title, 'From the Community')}
               </Text>
               {asStr(p.subtitle) ? (
@@ -698,7 +705,7 @@ export function AstStorefrontRenderer({
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
             <View style={styles.sectionPad}>
-              <Text style={[styles.secTitle, { color: fg }]}>{asStr(p.title, 'Details')}</Text>
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>{asStr(p.title, 'Details')}</Text>
               {paragraphs.map((para, i) => (
                 <Text key={i} style={[styles.bodyText, { color: bodyInk, marginTop: 8 }]}>
                   {para}
