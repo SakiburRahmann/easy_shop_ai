@@ -144,7 +144,7 @@ export const UpdateStoreSchema = z.object({
   seoDescription: z.string().max(320).optional(),
   ogImageUrl: SafeUrlSchema.optional(),
   status: z.literal('active').optional(),
-  // Off-platform contact channels (requirement 2026-12-20 09:28Z slice):
+  // Off-platform contact channels:
   // strict formats because the values are handed to wa.me / m.me deep links.
   // Nullable-optional per the ARCH-05 pattern: omit = unchanged, null = clear
   // (and a cleared channel removes the storefront button — the platform never
@@ -159,7 +159,7 @@ export const UpdateStoreSchema = z.object({
     .regex(/^[A-Za-z0-9.-]{5,50}$/, 'Messenger username must be 5-50 letters, digits, dots or hyphens')
     .nullable()
     .optional(),
-  // Business info block (requirement 2026-12-20 09:28Z slice — "Business
+  // Business info block ("Business
   // info: map, opening hours, phone and social links"). Same ARCH-05
   // nullable-optional pattern: omit = unchanged, null = clear (a cleared
   // field removes its footer block — the platform never renders business
@@ -175,7 +175,7 @@ export const UpdateStoreSchema = z.object({
   openingHours: OpeningHoursArraySchema.nullable().optional(),
   socialLinks: SocialLinksArraySchema.nullable().optional(),
   // Map coordinates (migration 2024, completing the "map" half of the
-  // directive's business-info bullet beyond #502's open-in-maps link):
+  // business-info fields beyond #502's open-in-maps link):
   // WGS-84 bounds, nullable-optional — the storefront embed renders only
   // when BOTH are set, so a lone coordinate is rejected at the boundary.
   addressLat: z
@@ -205,7 +205,7 @@ export const StoresDirectoryQuerySchema = PaginationQuerySchema.extend({
 // ============================================================================
 // PRODUCTS, VARIANTS & COLLECTIONS
 // ============================================================================
-// Depth hardening (maintainer QA probe 2026-12-07): spec/option records were fully
+// Depth hardening (QA probe 2026-12-07): spec/option records were fully
 // unbounded — a seller could store multi-MB payloads and prototype-polluting
 // keys ("__proto__", "<script>"). Cap entries, key/value length, and deny
 // dangerous keys while staying permissive for legitimate UI free-text keys
@@ -338,7 +338,7 @@ export const CreateProductSchema = CreateProductObjectSchema.refine(
   VALID_CATEGORY_PAIR_MESSAGE
 );
 
-/** S1-A CSV import request: raw CSV text + mode. dry-run validates only. */
+/** CSV import request: raw CSV text + mode. dry-run validates only. */
 export const ImportProductsSchema = z.object({
   csv: z.string().min(1).max(1_500_000),
   mode: z.enum(['dry-run', 'commit']).default('dry-run'),
@@ -356,7 +356,7 @@ export const UpdateProductSchema = CreateProductObjectSchema.partial().refine(
   VALID_CATEGORY_PAIR_MESSAGE
 );
 
-// Bulk product status changes (audit-B). `archive` mirrors the single-product
+// Bulk product status changes. `archive` mirrors the single-product
 // archive-first delete (archived rows are restorable); batch purge is
 // deliberately NOT offered — irreversible bulk deletes are a data-loss hazard.
 export const BatchProductStatusSchema = z.object({
@@ -368,8 +368,8 @@ export const BatchProductStatusSchema = z.object({
 });
 export type BatchProductStatusPayload = z.infer<typeof BatchProductStatusSchema>;
 
-// Bulk status changes for the super-admin queues (audit-C). Same shape as
-// the seller S1-B schema, but admin is cross-tenant by design: plain `ids`
+// Bulk status changes for the super-admin queues. Same shape as
+// the seller bulk-status schema, but admin is cross-tenant by design: plain `ids`
 // with no store scoping, and only the two moderation actions the admin queues
 // expose (suspend = hide from shoppers, activate = restore).
 export const AdminBatchStatusSchema = z.object({
@@ -513,7 +513,7 @@ export const AnswerQnaSchema = z.object({
 });
 
 // --- PDP READ CONTRACTS (response validation; see types.ts PdpReviewDTO /
-//     PdpQnaDTO for the matching transport interfaces, baseline F3, maintainer) ---
+//     PdpQnaDTO for the matching transport interfaces) ---
 // Machine-checked mirror of what the API's PDP route emits for reviews and
 // Q&A rows. Used by the shared contract tests (fixtures captured from the
 // live API) and available to any client that wants to validate a payload.
@@ -636,9 +636,9 @@ export const AdminModerateSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// Store blog/news posts (requirement 2026-12-20 09:28Z residual — the
-// "blog or news" core page class, the last unclaimed storefront parity
-// lane). Posts are plain-text content: every seller-authored string is
+// Store blog/news posts (the "blog or news" core page class, the last
+// unclaimed seller-website parity item). Posts are plain-text content: every
+// seller-authored string is
 // sanitizeText'd at the API boundary and the storefront renders paragraphs,
 // never raw HTML — so the XSS surface is the empty set by construction
 // (ARCH-02 rule: the validation boundary is the sanitization boundary).

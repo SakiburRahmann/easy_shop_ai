@@ -23,7 +23,7 @@ export const metadata: Metadata = {
  * Header shape mirrors the shared PageHeader primitive (eyebrow + display
  * serif h1 + supporting line) so the catalog opens like every other commerce
  * page — the reference-pack editorial pattern (12-09 pack, phase 2 of the
- * planned redesign).
+ * redesign).
  */
 export default function SearchPage() {
   return (

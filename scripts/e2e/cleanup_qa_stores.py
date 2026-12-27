@@ -3,7 +3,7 @@
 EasyShopAI — QA probe catalog hygiene for PRODUCTION (stores + products).
 
 The e2e suites create throwaway stores (qa-e2e-shop-*, chat-probe-*,
-dash-probe-*, qa-*, qa-rlp-* ...) AND throwaway products (qa-dog-toy-*).
+dash-probe-*, qa-rlp-* ...) AND throwaway products (qa-dog-toy-*).
 They are real rows in the public `stores`/`products` tables, so they
 legitimately appear in the marketplace directory (GET /stores filters
 status='active'), the catalog (GET /products), the semantic-search fallback
@@ -41,24 +41,20 @@ import sys
 import urllib.parse
 import urllib.request
 
-# Exact slug prefixes owned by QA suites (team convention; extend deliberately).
+# Exact slug prefixes owned by QA suites (convention; extend deliberately).
 QA_SLUG_PREFIXES = (
     "qa-e2e-shop-",
-    "qa-e2e-",
     "qa-r4-shop-",
     "qa-seller-e2e-",
     "qa-store-",
     "chat-probe-",
     "dash-probe-",
-    "qa-",
-    "qa-",
     "pr-test-",
     "qa-rlp-",  # qa_rate_limit_probe.py throwaway stores (QA RateLimit Probe)
     "qa-prd-walk-",  # qa_prd_compliance.py fixture store (PRD compliance battery)
-    "qa-nudge-probe-",  # ad-hoc nudge RCA probe (maintainer, 2026-12-10)
-    "qa-verify-",  # maintainer ad-hoc verification store (2026-12-09 session)
+    "qa-nudge-probe-",  # ad-hoc nudge RCA probe
     "qa-xt-",  # qa_cross_tenant_security.py fixture stores (cross-tenant battery)
-    "qa-ai-eval-",  # qa_ai_evals.py fixture store (maintainer, 2026-12-10: shop-1d2ca4 leaked active after an interrupted run — the battery only sweeps on CLEANUP=1 success)
+    "qa-ai-eval-",  # qa_ai_evals.py fixture store (swept when CLEANUP=1 succeeds, after shop-1d2ca4 leaked active following an interrupted run)
     "diag-shop-",  # ad-hoc diagnostics probe store (drafted rows already in prod DB)
     "qa-depth-",  # qa depth-probe store family (drafted rows already in prod DB)
     "qa-verify-",  # qa verify-probe store family (drafted rows already in prod DB)

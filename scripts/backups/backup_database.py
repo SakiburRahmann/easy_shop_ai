@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EasyShop AI — scheduled database backup (project §9.7 "Backups").
+"""EasyShop AI — scheduled database backup.
 
 The Supabase free tier has no point-in-time recovery, so this script produces
 a portable logical dump of the public schema and stores it as a GitHub Actions

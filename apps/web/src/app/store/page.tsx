@@ -40,8 +40,8 @@ const StoreOrderTrackView = dynamic(
 );
 
 /**
- * Seller-configured WhatsApp / Messenger contact float (requirement
- * 09:28Z slice). Dynamic + ssr:false exactly like the chat widget: none of
+ * Seller-configured WhatsApp / Messenger contact float. Dynamic + ssr:false
+ * exactly like the chat widget: none of
  * the contact-link code (deep-link builders, brand marks) enters the
  * storefront's First Load bundle — /store's RFC-004 budget does not move for
  * a channel most stores have not configured. The component self-gates:
@@ -474,8 +474,8 @@ function StorefrontViewInner() {
 
   const aiMeta = resolveStoreAiMeta(data);
 
-  // Single source of truth for the chat FAB (requirement 2026-12-20
-  // 15:26Z): StoreContactFloat stacks above the launcher only when it renders.
+  // Single source of truth for the chat FAB (2026-12-20 15:26Z):
+  // StoreContactFloat stacks above the launcher only when it renders.
   const chatPillVisible = isStoreChatLauncherVisible({
     aiEnabled: aiMeta.enabled,
     showChat: resolvedAst.header.showChat,
@@ -589,7 +589,7 @@ function StorefrontViewInner() {
         }
       />
 
-      {/* requirement 2026-12-20 15:26Z: exactly ONE chat affordance on the
+      {/* 2026-12-20 15:26Z: exactly ONE chat affordance on the
           storefront — a viewport-fixed icon at the bottom-right that stays put
           while scrolling (the old launcher hid below md when the header carried
           a duplicate "Store AI" button, so mobile users lost chat entirely).
@@ -606,7 +606,7 @@ function StorefrontViewInner() {
         </button>
       ) : null}
 
-      {/* Off-platform contact channels (requirement 09:28Z slice): the
+      {/* Off-platform contact channels: the
           seller-configured WhatsApp / Messenger deep links float alongside the
           in-store chat button. The lazy component self-gates — honest absence:
           nothing renders when the seller configured no channel. */}

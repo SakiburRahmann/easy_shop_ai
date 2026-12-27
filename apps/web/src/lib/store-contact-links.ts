@@ -1,8 +1,8 @@
 /**
- * Off-platform contact deep links for seller storefronts (requirement
- * 2026-12-20 09:28Z slice: "Contact and lead forms that notify the owner,
+ * Off-platform contact deep links for seller storefronts (2026-12-20:
+ * "Contact and lead forms that notify the owner,
  * plus a WhatsApp or Messenger button" — the button half; the lead-form +
- * owner-notification half already ships via POST /stores/:slug/leads).
+ * seller-notification half already ships via POST /stores/:slug/leads).
  *
  * Honesty rule: a null/empty/invalid channel yields null — callers render
  * NOTHING. The platform never fabricates a contact method the seller did

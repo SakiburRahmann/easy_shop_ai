@@ -226,7 +226,7 @@ test('middleware: missing DO namespace (wrangler dev / tests) keeps in-memory be
 });
 
 // ---------------------------------------------------------------------------
-// /spend route — the AI-04 (project 9.8) token-spend ledger surface.
+// /spend route — the AI-04 token-spend ledger surface.
 // Separate accounting from /limit: UTC-day token buckets + per-route splits,
 // lazy 7-day purge, strict input validation, zero interference with the
 // limiter's own storage keys.

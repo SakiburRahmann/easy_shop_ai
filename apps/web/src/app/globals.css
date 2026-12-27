@@ -4,7 +4,7 @@
 /*
  * EasyShop AI design tokens ("Storefront Classic" system).
  *
- * Context: owner 2026-12-09 directive — the platform still reads as AI slop;
+ * Context: 2026-12-09 redesign — the platform still reads as AI slop;
  * replace the look with the design language of the uploaded reference pack
  * (Shopify storefront + Theme Store screenshots and the
  * Clothing_Store_website.zip template):
@@ -30,7 +30,7 @@
   /* Single brand accent: the uploaded reference template's soft indigo
    * (#717fe0), used the same way it uses it — links, hover states, small
    * highlights; primary actions stay ink. Not Tailwind's default indigo:
-   * deliberately chosen from the owner's reference pack (12-09 directive). */
+   * deliberately chosen from the reference pack (12-09). */
   --color-accent: #717fe0;
   --color-accent-strong: #5a6ace;
   --color-accent-soft: #eef0fd;
@@ -195,7 +195,7 @@ body[data-sticky-buybar='on'] .ai-fab-anchor,
 body[data-sticky-buybar='on'] .compare-tray-anchor {
   bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
-/* requirement 2026-12-20 15:26Z: the Platform AI assistant lives ONLY in
+/* 2026-12-20 15:26Z: the Platform AI assistant lives ONLY in
    the fixed bottom-right FAB, on every viewport — the old DES-01 split (header
    "Shop Guide" button on >= 640px, fixed FAB suppressed) is gone, so the chat
    icon stays put while scrolling exactly like the storefront chat FAB. */
@@ -208,7 +208,7 @@ body[data-sticky-buybar='on'] .compare-tray-anchor {
  * optional per-item stagger via --reveal-delay so grids cascade.
  * `transition` (not `animation`) keeps the final state stable and composable.
  *
- * Robustness (maintainer hardening): the hidden state is gated on `html.js-motion`,
+ * Robustness: the hidden state is gated on `html.js-motion`,
  * a class set by a 1-line pre-paint inline script in layout.tsx. If JS never
  * runs (no-JS visitor, hydration failure, crawler), the gate class is absent
  * and content renders VISIBLE — reveals must never gate content. Previously
@@ -235,8 +235,8 @@ html.js-motion .reveal-visible {
    is `transform: none`, which makes .page-fade the containing block for
    position:fixed descendants and re-anchors every fixed element on the page
    (chat FABs, chat panels, contact floats, cart notice) to the document so
-   they scroll away — the "chat box isn't dynamic" bug the owner reported
-   (directive 2026-12-20 15:26Z). Opacity creates no containing block. */
+   they scroll away — the "chat box isn't dynamic" bug fixed on
+   2026-12-20 15:26Z. Opacity creates no containing block. */
 @keyframes page-fade {
   from {
     opacity: 0;
@@ -271,7 +271,7 @@ html.js-motion .reveal-visible {
 
 /* ============================================================
    Storefront motion-design utilities (feat/storefront-motion-design).
-   requirement 01:58: animations + unique modern design for the
+   01:58: animations + unique modern design for the
    websites built for sellers. All effects are enhancement-only:
    they never gate content, and every one is disabled under
    prefers-reduced-motion (WCAG 2.3.3) — no JS gate needed for the
@@ -367,8 +367,8 @@ html.js-motion .reveal-visible {
 /*
  * Marketplace control micro-interactions (complements Motion system v2 +
  * the storefront sb-* layer, which cover reveals/grids and storefront CTAs).
- * requirement 2026-12-07: every interactive control needs feedback.
- * maintainer — PR #158.
+ * 2026-12-07: every interactive control needs feedback.
+ * PR #158.
  */
 :root {
   --motion-fast: 150ms;
@@ -399,7 +399,7 @@ html.js-motion .reveal-visible {
 }
 
 /* ============================================================
-   Marketplace editorial motion layer (maintainer, owner 12-07 directive:
+   Marketplace editorial motion layer (12-07:
    "animations, unique, innovative, modern design"). Complements the
    #154 Reveal system and the #155 storefront layer — this governs the
    PLATFORM chrome (homepage, /stores header, Platform AI widget).
@@ -536,7 +536,7 @@ html.js-motion [data-hero] {
 }
 
 /*
- * Marketplace polish (maintainer — editorial auth pages + header polish).
+ * Marketplace motion layer — editorial auth pages + header polish.
  * Complements motion v2 (#157/#158) and the editorial hero layer (#170).
  * Covered by the global prefers-reduced-motion kill-switch above.
  */
@@ -559,7 +559,7 @@ html.js-motion [data-hero] {
 }
 
 /*
- * PDP motion polish (maintainer — round): gallery crossfade + tab crossfade.
+ * PDP motion polish: gallery crossfade + tab crossfade.
  * Transform/opacity-only; covered by the global reduced-motion kill-switch.
  */
 @keyframes soft-fade {

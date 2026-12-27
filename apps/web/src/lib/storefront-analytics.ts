@@ -2,7 +2,7 @@ import { apiPost } from './api-client';
 import { analyticsAllowed } from './consent';
 
 /**
- * Fire-and-forget storefront analytics event (G0-2 funnel integrity).
+ * Fire-and-forget storefront analytics event (funnel integrity).
  *
  * Lives outside `studio-api.ts` on purpose: storefront routes (product detail,
  * store page, checkout) only need to POST one tiny event, and importing it
@@ -12,11 +12,11 @@ import { analyticsAllowed } from './consent';
  * first-load JS against its RFC-004 budget. Keep this module standalone:
  * nothing here may import studio-api, supabase, or any heavy lib.
  *
- * Consent gate (owner 09:28Z residual): analyticsAllowed() is the ONLY
+ * Consent gate: analyticsAllowed() is the ONLY
  * permission this event needs, and it is checked BEFORE the network sink —
  * undecided or denied visitors emit nothing, ever (pinned by contract test).
  *
- * Contact-click dimension (owner 09:28Z residual "contact-click analytics"):
+ * Contact-click dimension ("contact-click analytics"):
  * `contact_click` is an EXPLICIT enum member — a WhatsApp/Messenger/phone/
  * social/maps tap never masquerades as `chat_start` (the chat FAB keeps its
  * own semantic). The channel is a typed dimension in metadata JSONB, not a

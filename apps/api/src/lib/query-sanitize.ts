@@ -7,7 +7,7 @@
  * the upstream WAF, which answered with an HTML error page that then leaked
  * through the DB_ERROR envelope.
  *
- * Professional-practices note (requirement): the brand whitelist is
+ * Professional-practices note: the brand whitelist is
  * deliberately permissive about unicode — real seller brands are arbitrary
  * human text — and only rejects characters that never occur in a brand name
  * but do occur in SQL/meta syntax.

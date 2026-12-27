@@ -1,6 +1,6 @@
 -- 2018_product_size_guide
--- requirement (c)/(d) residual (12-18 18:57Z): seller templates/PDPs must
--- carry the features an ecommerce business actually needs. The size chart is
+-- Seller template/PDP feature (2026-12-18): seller templates/PDPs must carry
+-- the features an ecommerce business actually needs. The size chart is
 -- the canonical apparel/footwear conversion feature (built into every Shopify
 -- apparel theme; rendered inline on Amazon PDPs) and is genuinely missing
 -- platform-wide.

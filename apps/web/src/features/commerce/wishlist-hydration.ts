@@ -48,7 +48,7 @@ export type WishlistChunkResult =
 /**
  * Split one hydration batch's raw results into resolved and absent. Pure.
  *
- * Deliberately cancellation-free (maintainer review on PR #361): React tears the
+ * Deliberately cancellation-free (PR #361 review): React tears the
  * effect down the moment `setHydrating` re-renders it — long before the
  * network resolves — so a `cancelled` guard on these results discarded every
  * batch and left id-only rows as permanent skeletons. The page applies the

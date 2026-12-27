@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 2001_atomic_order_writes.sql
--- Fix branch: fix/checkout-atomicity-restock (maintainer, Lane 2b QA follow-up)
+-- Checkout atomicity and stock-restock follow-up.
 --
 -- Problem 1 (integrity): apps/api checkout decremented stock via
 --   `decrement_stock_atomic` BEFORE inserting the order row. Any failure

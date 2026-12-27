@@ -51,7 +51,7 @@ export function CreateStoreWizard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // S2-B resume anchor: the API's createStore persists the store AND a
+  // Resume anchor: the API's createStore persists the store AND a
   // default-AST website, so if saveWebsite fails the store exists and a naive
   // retry re-calls createStore, which answers 409 SLUG_TAKEN and strands the
   // seller. Remember the created store for this wizard session; the next
@@ -62,9 +62,9 @@ export function CreateStoreWizard({
     if (isOpen) createdStoreRef.current = null;
   }, [isOpen]);
 
-  // Unsaved-changes protection (audit-C): the wizard collects name, slug,
+  // Unsaved-changes protection: the wizard collects name, slug,
   // tagline, description, currency and category before anything exists on the
-  // server (the create itself is non-atomic — see audit-B); losing a typed
+  // server (the create itself is non-atomic); losing a typed
   // draft to a stray click on the backdrop-close is exactly the class of
   // silent discard this guard exists for. Baseline = mount-time defaults.
   const initialWizardRef = useRef({

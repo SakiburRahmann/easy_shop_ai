@@ -217,7 +217,7 @@ test('ogPreviewSrc passes safe image URLs and refuses every scheme and protocol 
 });
 
 // ============================================================================
-// BUSINESS INFO (requirement 09:28Z slice) — settings-UI <-> payload
+// BUSINESS INFO — settings-UI <-> payload
 // ============================================================================
 
 test('buildHoursRowsUi returns the full week in day order, filling configured rows', () => {

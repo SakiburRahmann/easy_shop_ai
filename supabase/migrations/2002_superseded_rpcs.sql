@@ -1,6 +1,6 @@
 -- ============================================================================
 -- 2002_superseded_rpcs.sql
--- Follow-up to 2001: Lane 3b shipped restore_stock_atomic (migration 0004)
+-- Follow-up to 2001: migration 0004 shipped restore_stock_atomic
 -- plus richer cancel/refund flows in apps/api (payment refund + promo-code
 -- rollback + concurrent-cancel guard). The two RPCs below from 2001 are
 -- therefore superseded — drop them so the platform keeps ONE mechanism per

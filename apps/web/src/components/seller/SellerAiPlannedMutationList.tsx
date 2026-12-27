@@ -2,8 +2,8 @@ import type { SellerAIPlannedMutation } from '@easyshop/shared';
 import { PLANNED_KIND_LABEL } from './seller-ai-confirm-helpers';
 
 /**
- * The planned-mutations list of the Seller AI confirm gate (register
- * AI-06, step-3) — extracted from the SellerGrowthAndAiModules chat
+ * The planned-mutations list of the Seller AI confirm gate (AI-06) —
+ * extracted from the SellerGrowthAndAiModules chat
  * panel so the Visual Website Editor's inline AI Assist trigger renders
  * the EXACT same badge/summary contract. Badge labels come from the
  * shared-shape PLANNED_KIND_LABEL map (compiler-enforced per kind), so

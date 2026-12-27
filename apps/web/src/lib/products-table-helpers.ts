@@ -1,7 +1,7 @@
 import type { ProductDTO } from '@easyshop/shared';
 
 /**
- * S3-B: pure logic for the seller products dense table — column sorting and
+ * Pure logic for the seller products dense table — column sorting and
  * inline price/stock edit parsing. Deliberately DOM-free so every decision
  * here is unit-testable and the component stays a thin renderer.
  *
@@ -30,7 +30,7 @@ const INT4_MAX = 2_147_483_647;
  * `created` compares as instants (Date.parse), not raw strings, so mixed
  * ISO shapes (fractional seconds vs none) order correctly; unparseable
  * timestamps sort as oldest. (ProductDTO carries createdAt only — the
- * audit's "updated" column would need a DTO/API extension, out of scope
+ * table's "updated" column would need a DTO/API extension, out of scope
  * for this display-layer change.)
  */
 export function sortProductsForTable(

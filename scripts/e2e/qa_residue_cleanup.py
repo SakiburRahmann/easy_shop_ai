@@ -3,7 +3,7 @@
 
 Hides probe-content rows that the QA suites left published on the SEEDED
 flagship product/store. 2026-12-06 finding (now fixed, but the tool stays for
-re-runs after any future probe wave):
+re-runs after any future probe run):
 
 - product_reviews: identical "QA" / "Automated QA review body" 5-star rows —
   6 of 7 reviews on the flagship PDP were probe rows, faking its "5.0 (7

@@ -6,7 +6,7 @@ import { COLORS, RADII } from '../lib/theme';
 import { Badge, PrimaryButton } from '../components/UIKit';
 
 /**
- * Store tab — "Online Storefront & Templates" card (step).
+ * Store tab — "Online Storefront & Templates" card.
  *
  * Extracted verbatim from SellerDashboardScreen so the 2k-line screen shrinks
  * by structure, not by behavior: the template catalog, the selected id and the

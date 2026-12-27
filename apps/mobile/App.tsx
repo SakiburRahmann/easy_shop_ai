@@ -15,7 +15,7 @@ export default function App() {
   // screen its server-side link points at; unmappable/external links are
   // rejected by the route parser, so nothing happens for unsafe payloads.
   //
-  // Launch-crash fix (owner 2026-12-07): this used to call
+  // Launch-crash fix (2026-12-07): this used to call
   // `useLastNotificationResponse()` from a STATIC expo-notifications import
   // plus a module-scope `setupNotificationHandler()` — both initialized the
   // notifications native module at startup, which crashed the whole process

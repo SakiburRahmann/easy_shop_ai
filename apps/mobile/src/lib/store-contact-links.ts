@@ -1,8 +1,8 @@
 /**
  * Off-platform contact deep links for seller storefronts — the mobile
  * counterpart of the web `apps/web/src/lib/store-contact-links.ts` helpers
- * shipped in PR #485. This closes the storefront parity residual
- * "mobile storefront render parity for the contact float": a store that
+ * shipped in PR #485. This provides "mobile storefront render parity for
+ * the contact float": a store that
  * configures WhatsApp/Messenger renders the same floating buttons on the
  * native storefront as it does on the web one.
  *

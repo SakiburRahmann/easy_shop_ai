@@ -1,7 +1,7 @@
 -- 2019_scope_variants_rls.sql
 --
--- issue tracker SEC-12 (P2, kept OPEN with narrowed evidence by maintainer's
--- status sweep 2026-12-20): public.product_variants carried
+-- Security finding SEC-12 (P2, triaged 2026-12-20):
+-- public.product_variants carried
 -- "variants_read_public" (SELECT USING (true)) since migration 0001 —
 -- anyone with the project URL could read variants (price, SKU, stock,
 -- option values) of draft/suspended/archived products whose parent row is

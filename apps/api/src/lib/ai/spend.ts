@@ -4,13 +4,13 @@ import type { Env } from '../types.js';
 import type { RateLimitDoNamespace } from '../rate-limit.js';
 
 // ---------------------------------------------------------------------------
-// Global daily AI-spend circuit breaker + token ledger (AI-04, project §9.8).
+// Global daily AI-spend circuit breaker + token ledger (AI-04).
 //
-// project 9.8 requires, verbatim: "a global AI-spend circuit breaker that
+// Requirement: "a global AI-spend circuit breaker that
 // falls back to a lighter model and then to a clear 'AI is busy' message".
 // Free tiers (Google AI Studio, Workers AI) are finite, and the `ai` route
 // brake caps REQUESTS per client — nothing caps the platform-WIDE token
-// spend. This module closes that gap, invisibly (§9.8: "Normal users must
+// spend. This module closes that gap, invisibly ("Normal users must
 // never notice any of it"):
 //
 //   normal    — every AI call flows through the normal model chain.
@@ -46,7 +46,7 @@ import type { RateLimitDoNamespace } from '../rate-limit.js';
 export const AI_BUSY_MESSAGE = 'AI is busy right now. Please try again soon.';
 export const AI_BUDGET_EXHAUSTED_CODE = 'AI_BUDGET_EXHAUSTED';
 
-/** Sensible free-tier-safe default until the founder tunes the env var. */
+/** Sensible free-tier-safe default until tuned via the environment variable. */
 export const DEFAULT_AI_DAILY_TOKEN_BUDGET = 2_000_000;
 export const DEFAULT_AI_SPEND_SOFT_RATIO = 0.8;
 
@@ -276,7 +276,7 @@ export class AiSpendBreaker implements AIProvider {
   ): Promise<AIGenerateResult> {
     const mode = await this.currentMode();
     if (mode === 'exhausted') {
-      // Constant, user-safe message (project 9.8: "a clear 'AI is busy'
+      // Constant, user-safe message ("a clear 'AI is busy'
       // message"). Routes already degrade gracefully on AIUnavailableError.
       throw new AIUnavailableError(AI_BUSY_MESSAGE, AI_BUDGET_EXHAUSTED_CODE);
     }

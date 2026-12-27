@@ -131,7 +131,7 @@ export const discountValidateLimiter: RateLimiter = createRateLimiter({
 });
 
 /**
- * Authenticated engagement writes — SEC-21 (2026-12-22, maintainer).
+ * Authenticated engagement writes — SEC-21 (2026-12-22).
  *
  * engagement.ts has NINE requireAuth write endpoints (product/store reviews,
  * review votes POST+DELETE, product QnA, wishlist POST+DELETE, follow
@@ -157,7 +157,7 @@ export const engagementWriteLimiter: RateLimiter = createRateLimiter({
 });
 
 /**
- * Checkout — SEC-22 (2026-12-22, maintainer).
+ * Checkout — SEC-22 (2026-12-22).
  *
  * POST /checkout is requireAuth but creates a REAL confirmed order per call
  * with a distinct idempotency key: stock reservation inside
@@ -178,7 +178,7 @@ export const checkoutLimiter: RateLimiter = createRateLimiter({
 });
 
 /**
- * Public order tracking lookup — 2026-12-23 (maintainer).
+ * Public order tracking lookup — 2026-12-23.
  *
  * POST /stores/:slug/orders/lookup matches an (order number, billing email)
  * pair and returns a minimal status view. Both values are lookup credentials:

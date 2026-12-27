@@ -2,7 +2,7 @@
 
 /**
  * CatalogCard — the dense, price-first listing card for the /search catalog
- * grid (requirement 2026-12-14 17:05Z: "we need entirely new polished UI,
+ * grid (2026-12-14 17:05Z: "we need entirely new polished UI,
  * like shopify and amazon"). This is a NEW composition, deliberately different
  * from ProductCard (which stays on the marketplace rails/stores):
  *

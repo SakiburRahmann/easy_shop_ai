@@ -1,6 +1,6 @@
 -- 2021_trigger_search_path_hardening.sql
 --
--- issue tracker SEC-14 (P3/P2, OPEN on the 2026-12-20 status sweep):
+-- Security finding SEC-14 (P3/P2, triaged 2026-12-20):
 -- trigger functions that lack an explicit `SET search_path` resolve every
 -- unqualified name through the CALLING session's search_path at runtime —
 -- the classic trigger search_path hijack surface (a hostile session that
@@ -18,7 +18,7 @@
 -- record_order_status_event still resolves via the caller's
 -- search_path — a mis-resolved target table is possible in a session with
 -- a hostile schema ahead of public. The hardening is therefore defense in
--- depth, not an S0/S1 fix (registered S3 in the board).
+-- depth, not an S0/S1 fix (registered S3).
 --
 -- CHANGE: re-create both functions with `SET search_path = public` added,
 -- bodies byte-identical otherwise. `set_updated_at` only touches NEW (no

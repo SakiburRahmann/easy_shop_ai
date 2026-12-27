@@ -46,7 +46,7 @@ test("CreateDiscountSchema trims code/description and preserves update-schema su
 });
 
 // ---------------------------------------------------------------------------
-// maintainer depth probe regressions (production probes 2026-12-07, all previously
+// Deep-input probe regressions (production probes 2026-12-07, all previously
 // ACCEPTED by the API): unbounded spec/option records, prototype-polluting and
 // script keys, free-string product categories, int4-overflow prices, and
 // percentage discounts >100.
@@ -269,7 +269,7 @@ test("sizeGuide is nullable and optional on both create and update paths", () =>
 });
 
 // ============================================================================
-// UpdateStoreSchema — business info block (requirement 09:28Z slice).
+// UpdateStoreSchema — business info block.
 // The API boundary is the validation boundary (ARCH-02): a hostile or
 // pasted-huge payload must be rejected here, never reach the storefront
 // renderer or the DB unchecked.

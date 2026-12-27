@@ -1,9 +1,8 @@
 -- 2022_store_contact_channels.sql
 --
--- requirement 2026-12-20 09:28Z ("implement the things what are not
--- implemented" — the seller-website essentials list): the "Contact and lead
--- forms that notify the owner" half already ships (lead_contact_form section
--- + POST /stores/:slug/leads inserting an owner notification), but the other
+-- Seller-website essentials (2026-12-20): the "Contact and lead forms that
+-- notify the owner" half already ships (lead_contact_form section +
+-- POST /stores/:slug/leads inserting an owner notification), but the other
 -- half of that bullet — "plus a WhatsApp or Messenger button" — had ZERO
 -- support: no column, no config surface, no storefront render anywhere
 -- (rg apps/web apps/api packages/shared supabase: zero matches).

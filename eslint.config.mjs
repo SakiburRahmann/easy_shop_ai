@@ -1,12 +1,12 @@
 // ESLint root flat config — adopted by RFC 001 (docs/rfcs/001-eslint-adoption.md).
 //
 // Why this file exists: every workspace's `lint` script was `tsc --noEmit`
-// (a duplicate of typecheck), so the scorecard's "Lint … 100% green" row
-// enforced nothing. This config makes `npm run lint` a real gate.
+// (a duplicate of typecheck), so the "Lint … 100% green" check enforced
+// nothing. This config makes `npm run lint` a real gate.
 //
 // Phase 1 policy (RFC 001): correctness rules are errors; rules with a large
-// legacy count start as warnings with a project plan card to tighten (phase 2);
-// type-aware rules come in phase 3. Budgets only tighten (project §6.4).
+// legacy count start as warnings with a follow-up item to tighten (phase 2);
+// type-aware rules come in phase 3. Budgets only tighten.
 
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";

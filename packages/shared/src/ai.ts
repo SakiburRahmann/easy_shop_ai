@@ -120,7 +120,7 @@ export const SellerAIAppliedChangeSchema = z.object({
  * A state-changing action the Seller Assistant AI PROPOSES but has not applied.
  * Returned only for dry-run requests (`applyMutations: false`) so clients can
  * render an explicit confirm step before mutations touch real rows
- * (project requirement: state-changing AI tools require user confirmation).
+ * (state-changing AI tools require user confirmation).
  */
 export const SellerAIPlannedMutationSchema = z.object({
   kind: z.enum(['ast_update', 'discount_create', 'product_create', 'product_update']),

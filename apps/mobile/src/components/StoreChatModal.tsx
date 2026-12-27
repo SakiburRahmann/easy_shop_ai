@@ -95,22 +95,22 @@ export function StoreChatModal({
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  // audit: realtime channel health drives the polling fallback.
+  // Realtime channel health drives the polling fallback.
   const [rtSubscribed, setRtSubscribed] = useState(false);
   const [connDegraded, setConnDegraded] = useState(false);
   const listRef = useRef<FlatList<ChatMessageDTO>>(null);
   // The cache identity (store + user/guest) whose data currently occupies the
   // component state. When it changes (sign-in/out or store switch while the
   // modal stays mounted), the state is reset so one identity's conversation
-  // can never render inside another identity's view (audit, PR #295).
+  // can never render inside another identity's view (PR #295).
   const lastCacheKeyRef = useRef<string | null>(null);
-  // audit: whether the reader is near the live tail (tracked on scroll —
+  // Whether the reader is near the live tail (tracked on scroll —
   // a ref, not state, so scroll events never re-render the modal).
   const nearBottomRef = useRef(true);
 
   const starterPrompts = useMemo(() => getStoreChatStarterPrompts(storeName), [storeName]);
 
-  // Identity-scoped cache (audit, PR #295): the server keys conversations by
+  // Identity-scoped cache (PR #295): the server keys conversations by
   // customer_id (signed-in) or the device's stable guest token, so the offline
   // cache must be namespaced the same way. A per-store key let one identity's
   // history render inside another identity's chat view on the same device.
@@ -131,7 +131,7 @@ export function StoreChatModal({
       if (!silent) {
         setLoading(true);
         setError(null);
-        // audit: a fresh open is a fresh context — AI chips from a previous
+        // A fresh open is a fresh context — AI chips from a previous
         // store/conversation must never survive into this one. Silent
         // catch-up refreshes keep the current chips.
         setSuggestedActions([]);
@@ -170,7 +170,7 @@ export function StoreChatModal({
     }
     void (async () => {
       try {
-        // Drop the pre-D1 per-store record when found: it can belong to a
+        // Drop the legacy per-store record when found: it can belong to a
         // different identity, so it is never hydrated, only purged.
         const legacyKey = legacyStoreChatCacheKey(storeId);
         const legacy = await AsyncStorage.getItem(legacyKey);
@@ -191,7 +191,7 @@ export function StoreChatModal({
     // right cache entry — the lastCacheKeyRef guard above resets state first.
   }, [visible, storeId, cacheKey, loadChat]);
 
-  // audit: polling is the FALLBACK transport, not a constant companion.
+  // Polling is the FALLBACK transport, not a constant companion.
   // Signed-in + channel live -> no poll at all; signed-in degraded -> 15s
   // backoff; guest -> 5s (guests have no realtime by design, see chat-polling.ts).
   useEffect(() => {
@@ -209,7 +209,7 @@ export function StoreChatModal({
 
   useEffect(() => {
     if (!visible || messages.length === 0) return;
-    // audit: follow the tail only while the reader is already near it.
+    // Follow the tail only while the reader is already near it.
     // A customer scrolled up reading history is never yanked down by a
     // background poll or an incoming message (they get the unread content on
     // their next manual scroll — standard chat behavior).
@@ -246,7 +246,7 @@ export function StoreChatModal({
         }
       )
       .subscribe((status) => {
-        // audit: realtime failures were previously swallowed — the poll kept
+        // Realtime failures were previously swallowed — the poll kept
         // running with no backoff and the customer never knew. Degrade loudly.
         if (isRealtimeLive(status)) {
           setRtSubscribed(true);
@@ -301,7 +301,7 @@ export function StoreChatModal({
         await loadChat(true);
       }
       const actions = data.aiResult?.suggestedActions ?? data.aiResponse?.suggestedActions;
-      // audit: replace, don't just set — chips belong to the AI turn that
+      // Replace, don't just set — chips belong to the AI turn that
       // produced them; a reply without actions must clear the stale ones.
       setSuggestedActions(actions ?? []);
       if (requestHuman) {
@@ -429,7 +429,7 @@ export function StoreChatModal({
               </View>
             ) : null}
 
-            {/* audit: realtime is degraded — say so, quietly, no alarm copy. */}
+            {/* Realtime is degraded — say so, quietly, no alarm copy. */}
             {connDegraded ? (
               <View style={styles.noticeBanner}>
                 <ActivityIndicator size="small" color={COLORS.inkMuted} />
@@ -443,7 +443,7 @@ export function StoreChatModal({
               keyExtractor={(m) => m.id}
               contentContainerStyle={styles.msgList}
               onContentSizeChange={() => {
-                // audit: same near-bottom rule for re-measures — a row
+                // Same near-bottom rule for re-measures — a row
                 // resize must not steal the reader's position either. The
                 // ref starts true, so the FIRST render still lands at the
                 // bottom of the freshly opened conversation.

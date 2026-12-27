@@ -1,6 +1,6 @@
 -- 2012_rls_full_coverage.sql
 --
--- Owner P0 directive 2026-12-16: Supabase security advisor flagged
+-- 2026-12-16: Supabase security advisor flagged
 -- rls_disabled_in_public on project easy_shop_ai — "Anyone with your project
 -- URL can read, edit, and delete all data in this table because Row-Level
 -- Security is not enabled."

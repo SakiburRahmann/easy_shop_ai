@@ -1,4 +1,4 @@
-"""Shared Pages-like static-export server for maintainer verification harnesses.
+"""Shared Pages-like static-export server for verification harnesses.
 
 Next.js static export maps /seller -> seller.html (not seller/index.html),
 while nested routes create real directories. Cloudflare Pages resolves

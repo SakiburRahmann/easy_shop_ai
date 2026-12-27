@@ -110,7 +110,7 @@ export interface VisualWebsiteEditorProps {
   collections: CollectionDTO[];
   demoMode?: boolean;
   onAstSaved?: (nextAst: PageBuilderAST, publishedAt: string | null) => void;
-  /** step: catalog upserts from confirmed AI plans (editor page owns the list). */
+  /** AI-06: catalog upserts from confirmed AI plans (editor page owns the list). */
   onProductUpsertFromAi?: (product: ProductDTO, created: boolean) => void;
 }
 
@@ -162,7 +162,7 @@ export function VisualWebsiteEditor({
   const [publishedAt, setPublishedAt] = useState<string | null>(initialPublishedAt);
   const [hasUnsavedDraft, setHasUnsavedDraft] = useState(false);
 
-  // AI Assist (step): an inline entry to the same gated Seller
+  // AI Assist (AI-06): an inline entry to the same gated Seller
   // Assistant the studio chat uses — dry-run first (applyMutations: false),
   // explicit review, apply ONLY on confirm. Site edits land in THIS editor
   // draft (canvas + undo history, still requiring Save/Publish); catalog
@@ -659,7 +659,7 @@ export function VisualWebsiteEditor({
         </div>
       </header>
 
-      {/* AI Assist (step) — same gated flow as the studio chat:
+      {/* AI Assist (AI-06) — same gated flow as the studio chat:
           dry-run -> review -> apply on confirm, cancel discards. */}
       {aiAssistOpen ? (
         <section

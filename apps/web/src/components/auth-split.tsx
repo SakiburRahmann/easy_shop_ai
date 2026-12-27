@@ -2,7 +2,7 @@
 
 /**
  * Editorial split-screen shell for the auth pages (register / login) —
- * polish (builds on motion v2 from #157/#158, DESIGN.md §2.4).
+ * motion layer (builds on motion v2 from #157/#158, DESIGN.md §2.4).
  *
  * Left: flat ink editorial panel — serif display headline, value bullets that
  * cascade in via the shared <Reveal> stagger, trust chips. Right: the form

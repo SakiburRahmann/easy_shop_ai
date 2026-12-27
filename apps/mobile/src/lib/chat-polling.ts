@@ -1,5 +1,5 @@
 /**
- * Chat polling policy (audit, PR #295 fix list item 4).
+ * Chat polling policy (PR #295).
  *
  * StoreChatModal used to poll every 5s unconditionally WHILE also holding a
  * realtime subscription — pure battery/network waste when realtime is healthy,
@@ -10,7 +10,7 @@
  * - Signed-in shopper while realtime is connecting/degraded: back off to 15s
  *   (covers guests' needs are different — they have NO realtime at all).
  * - Guest: realtime requires auth (RLS-visible rows only), so polling at 5s
- *   stays their transport. This is by design, not a defect (audit §4).
+ *   stays their transport. This is by design, not a defect.
  *
  * Pure functions only — the component owns the effects, this owns the math.
  */

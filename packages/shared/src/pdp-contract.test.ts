@@ -6,7 +6,7 @@ import type { z } from "zod";
 import type { PdpQnaSchema as PdpQnaSchemaType } from "./schemas.js";
 
 /**
- * PDP read-contract tests (baseline F3, maintainer — audit-notes/audit-notes.md).
+ * PDP read-contract tests.
  *
  * Fixtures below were captured verbatim from the LIVE production API
  * (easyshop-api.easyshop-api.workers.dev, GET /products/:slug on the

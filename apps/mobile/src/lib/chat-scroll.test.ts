@@ -11,7 +11,7 @@ test('at the very bottom -> auto-scroll allowed', () => {
   );
 });
 
-test('scrolled up reading history -> auto-scroll must NOT yank (audit)', () => {
+test('scrolled up reading history -> auto-scroll must NOT yank', () => {
   const far = isNearChatBottom({
     offsetY: 200,
     contentHeight: 1200,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""G0-2 verification probe: web funnel analytics events.
+"""Verification probe: web funnel analytics events.
 
 product_view: loads a real PDP (static export served locally, API mocked at
 the network layer) and asserts POST /analytics/events receives

@@ -8,7 +8,7 @@ const GENERIC_ERROR_TITLES = new Set([
 ]);
 
 /**
- * Normalizes ErrorState headings per Design project §9.2 so surfaces never
+ * Normalizes ErrorState headings per the design system so surfaces never
  * fall back to vague copy like "Something went wrong".
  */
 export function resolveErrorTitle(title?: string): string {

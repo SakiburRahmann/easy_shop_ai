@@ -1,12 +1,10 @@
 -- 2026_store_blog_posts.sql
 --
--- requirement 2026-12-20 09:28Z ("implement the things what are not
--- implemented" — the seller-website essentials list), core-pages bullet:
+-- Seller-website essentials (2026-12-20), core-pages bullet:
 -- "Core pages: home, about, contact, FAQ, blog or news, privacy policy and
 -- terms." Home/about/contact/FAQ/policies shipped across #484/#499/#502/#504;
--- the blog-or-news page class is the LAST unclaimed residual of that
--- directive (left as the maintainer lane by #509's close and the #506 board
--- truth). ZERO support on main before this migration: rg apps/web apps/api
+-- the blog-or-news page class is the LAST unclaimed piece of that list
+-- (#509, #506). ZERO support on main before this migration: rg apps/web apps/api
 -- packages/shared supabase for blog/news/store_posts — zero matches.
 --
 -- CHANGE: the store_posts table. One row per seller-authored blog/news post.
@@ -54,7 +52,7 @@ CREATE TABLE IF NOT EXISTS public.store_posts (
 );
 
 COMMENT ON TABLE public.store_posts IS
-  'Seller-authored blog/news posts (09:28Z directive core-pages residual). Plain text, sanitizeText-ed at the API boundary; status draft|published; published_at set on first publish and kept across republish.';
+  'Seller-authored blog/news posts (core-pages feature). Plain text, sanitizeText-ed at the API boundary; status draft|published; published_at set on first publish and kept across republish.';
 
 CREATE INDEX IF NOT EXISTS idx_store_posts_store_keyset
   ON public.store_posts(store_id, status, created_at DESC, id DESC);

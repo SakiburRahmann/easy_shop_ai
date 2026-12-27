@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EasyShop AI — migration dry-run harness (project §7.6).
+"""EasyShop AI — migration dry-run harness.
 
 "Migrations are forward-only, idempotent where possible, safe to run in order,
 and never destructive without 3.9. Test migrations on a fresh database and on a

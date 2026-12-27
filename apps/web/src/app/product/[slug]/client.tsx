@@ -21,7 +21,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 
 /** GET /products/:idOrSlug -> product + store + variants + reviews + Q&A +
  *  crossSellProducts. The wire contract is @easyshop/shared's PdpPayloadDTO
- *  (promoted from this file's local copy in baseline F3, maintainer); the local
+ *  (promoted from this file's local copy); the local
  *  PdpPayload in product-detail.tsx is the presentational view-model. */
 
 export function ProductPageClient() {
@@ -126,7 +126,7 @@ function ProductPageInner() {
               answer: q.answer,
               // 'store_ai' is the DB CHECK value the Store AI answerer writes;
               // comparing against 'ai' (an older version) never matched, so
-              // the "Store AI" badge could not render (baseline F3, maintainer).
+              // the "Store AI" badge could not render.
               answeredByAi: q.answeredBy === 'store_ai',
               createdAt: q.createdAt,
             })),
@@ -136,7 +136,7 @@ function ProductPageInner() {
             shippingEstimate: data.shippingEstimate ?? null,
           },
         });
-        // Funnel analytics (G0-2): a real product_view lands exactly once per
+        // Funnel analytics: a real product_view lands exactly once per
         // successful PDP load, after the payload exists. Fire-and-forget, never
         // blocks the page.
         if (data.store) {

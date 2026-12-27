@@ -24,11 +24,11 @@
     },
     {
       "file": "2001_atomic_order_writes.sql",
-      "sha256": "4e5934732d0343905b10b14c895f437bc587f6a384974ea2eec2861d011f7089"
+      "sha256": "1bbe75c59d612587a7c56833728f7badb31482a888b96ab3181a1d3bb245cb89"
     },
     {
       "file": "2002_superseded_rpcs.sql",
-      "sha256": "e432210dd26ddb55091d9356431d186db64a3b8ee71e30476192aaf2221af329"
+      "sha256": "b42411618b46e89a2ca7e757aaeae6c18199385dfcb9f13ba75d97487cfc84bd"
     },
     {
       "file": "2003_semantic_search_filters.sql",
@@ -36,7 +36,7 @@
     },
     {
       "file": "2004_guest_store_chat.sql",
-      "sha256": "ffcc5dbd64e72515281b4b74129601e6fe04bbc18bc4e4a27ec540bceac7d384"
+      "sha256": "5a3c137f7312a23e72ef3a6d1e7ddb8ff81348f40a231982ea217d36296927dd"
     },
     {
       "file": "2004_query_path_indexes.sql",
@@ -60,15 +60,15 @@
     },
     {
       "file": "2009_chat_no_autostop.sql",
-      "sha256": "33bc7be9efdcf51c968832f2d341750a75f4fc1d2b8566c8b88a3067f7c59bcb"
+      "sha256": "19cc0f8eb6f8bba3f302fa91067ad0cb17597ef58b1b3004e1308a253cbf1d7c"
     },
     {
       "file": "2010_verified_purchase_reviews.sql",
-      "sha256": "101304d328d01ba5a594776b22738466570fdbc06f4d95adc94c42f24e4fb87e"
+      "sha256": "7bda7ec57233c97bc6623fbbe91e4509722fabce48795cb993c12ef280c65623"
     },
     {
       "file": "2010b_reconcile_guard_review_insert.sql",
-      "sha256": "de0dc185ab9ae8ec5a9b7f47ef45e5fe26073a9123df5cc029f72c65d83d2336"
+      "sha256": "84b40a6a0e628b7f908bbc25548daaa6fa94977286e7671ca19b545e6116898e"
     },
     {
       "file": "2011_lock_create_order_atomic_and_rls.sql",
@@ -80,19 +80,19 @@
     },
     {
       "file": "2012_lock_migration_history_rls.sql",
-      "sha256": "281010c8df8a47c641d32c2f8245a9e1554e1edd5867399a1f6654078bb19985"
+      "sha256": "1c0da44520fd860a3e8a65ea5475012b8abe760b3d3b71c98fbbfcd6c73e3dde"
     },
     {
       "file": "2012_rls_full_coverage.sql",
-      "sha256": "e3e2f1b4a877a65d719166a6cd13031ff878a7c4790f67af6356f71a7a341b52"
+      "sha256": "bb486e2521be078fb656e72c8ed76627effac189f1264968c823d7521c03aebb"
     },
     {
       "file": "2013_drop_restore_drill_schema.sql",
-      "sha256": "bbd5be2575599f9283af16a98dd2c74d17310503ce0980cb97fed80fa9d211f6"
+      "sha256": "8784bef987556d71a82131a226fbeb4a4ef5b43d38592c1c88e2081eba19ffce"
     },
     {
       "file": "2014_scope_shipping_profiles_rls.sql",
-      "sha256": "78daebe13d2fc2661af750b80794655aa2e586af9065228d286e0b6860c369fa"
+      "sha256": "9fee5580c7377b6c4c437889eb3493b7afe18e2cd5bd5fabcd0735c777d638a9"
     },
     {
       "file": "2015_admin_overview_daily.sql",
@@ -108,39 +108,39 @@
     },
     {
       "file": "2018_product_size_guide.sql",
-      "sha256": "90c9f8caddc32d88d4b72e1a57626f9dbadf1542f02145ff2b21d9147b1e8415"
+      "sha256": "b96de225a9f861ee206c1051187029840c25095afd3966929ecd8124f7e295dc"
     },
     {
       "file": "2019_scope_variants_rls.sql",
-      "sha256": "fff536d93da06e7aa5cdf8a4f9ce14b6ce5581750ff3dadace510528d1bebfbf"
+      "sha256": "b6600f80a65032bca3b98c458dd2bff8c956c470d26ff190a560a2e1d746ebd4"
     },
     {
       "file": "2020_scope_semantic_search_store_visibility.sql",
-      "sha256": "1b20bb29e71003285afcf2f1db9b47e1bac71caf905ddd434b36f083af52da2e"
+      "sha256": "6c03b2759b573a45a7e44c5842c992271132103aae8b298787d8bfbce2210c10"
     },
     {
       "file": "2021_trigger_search_path_hardening.sql",
-      "sha256": "af5d38d8fb3232d8b4cf17d61e25d59af1322256951aec142b5bf9f2d4d60833"
+      "sha256": "8602c1e7eb962c820d8fa7e7ac48c131014a61a82f028c9f5657d2cc439f4d25"
     },
     {
       "file": "2022_store_contact_channels.sql",
-      "sha256": "e008fc8f57be165cfc223ba3e80c9b830e008df96eb0b17d12dbe1e181d08cc0"
+      "sha256": "9ac437dbadc148bdaaff62fc473d9df01b7114c762db98b76768a74677ebacc9"
     },
     {
       "file": "2023_store_business_info.sql",
-      "sha256": "34941899368a630447435c95013b42b020652c294bf33c3781b5257e3a0a0afc"
+      "sha256": "52c2021beae2284b8ce4d79eb24b2f75535aba624ad05a428517a4825f2416b0"
     },
     {
       "file": "2024_store_map_coordinates.sql",
-      "sha256": "41ac252e9caee244104fe3bf1bce4fba3f16d6cb7c3e914ec4c889682622694f"
+      "sha256": "6341e4a9af827895bd862248f167941063962c3d86e226a8d97dcb5ca9c74d57"
     },
     {
       "file": "2025_contact_click_event_type.sql",
-      "sha256": "eba66eb6f20235771edaed68c179ddace0224fcd2fbda192cd3bb59e92cb19a7"
+      "sha256": "bf527eba446f50dbccf075c9d05bfa1e7a57b849ffeb94760ff925f3e4c9026f"
     },
     {
       "file": "2026_store_blog_posts.sql",
-      "sha256": "f10773129ddf86862d208be0778845953fb637fd4895dc682a2d0e0a58a8df14"
+      "sha256": "94b1e8186c61c67d927f6ef6cf3e4485c93342403372ba529ebd04996878e5db"
     }
   ]
 }

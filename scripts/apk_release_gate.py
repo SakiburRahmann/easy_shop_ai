@@ -5,10 +5,9 @@ Runs against the built release APK BEFORE it is published to the
 mobile-latest GitHub Release. Any failure aborts the workflow, so an APK
 that structurally cannot launch never reaches users.
 
-Origin: owner 2026-12-07 — "the app doesn't open... Don't guess things. run
-the app in your own environment, see what's wrong, fix it then ship." The
-published APK was verified by hand with exactly these checks (maintainer
-forensics); this script makes them a permanent release requirement.
+Origin: 2026-12-07 launch investigation — the published APK was verified
+by hand with exactly these checks; this script makes them a permanent
+release requirement.
 
 Checks (fail-fast, each prints PASS/FAIL):
   1. AndroidManifest package is the expected application id
@@ -17,7 +16,7 @@ Checks (fail-fast, each prints PASS/FAIL):
      runtime.
   2. easyshop.ai.MainApplication / MainActivity exist in dex (dex stores
      classes as Lpkg/Name;), and NO stale com.easyshop.ai classes remain.
-  3. Firebase resources baked: google_app_id value with the owner's
+  3. Firebase resources baked: google_app_id value with the project's
      Firebase project number 1:147380993895 (google-services gradle plugin
      ran) — its absence means the FirebaseInitProvider auto-init dies and
      the process crashes within milliseconds of launch (the 02:12 APK

@@ -2,7 +2,7 @@
  * Expo config plugin: removes FirebaseInitProvider from the merged Android
  * manifest (tools:node="remove").
  *
- * Why (launch-crash fix, owner 2026-12-07): expo-notifications pulls in
+ * Why (launch-crash fix, 2026-12-07): expo-notifications pulls in
  * firebase-messaging, whose FirebaseInitProvider auto-initializes Firebase
  * BEFORE MainActivity on every launch. Without a google-services.json (a
  * Firebase project the owner must provision — it cannot be invented), that

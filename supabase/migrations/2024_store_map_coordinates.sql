@@ -1,12 +1,12 @@
 -- 2024_store_map_coordinates.sql
 --
--- Completion slice of the requirement 2026-12-20 09:28Z business-info
--- bullet ("Business info: map, opening hours, phone and social links").
+-- Business-info map coordinates (2026-12-20 requirement):
+-- "Business info: map, opening hours, phone and social links".
 -- PR #502 (2023) shipped the NAP block — address / phone / hours / socials —
 -- with the map served as an open-in-maps LINK. This migration adds the
 -- geographic pin so the block can render a real map (OpenStreetMap embed,
 -- seller opt-in) and so the storefront JSON-LD can carry schema.org
--- GeoCoordinates — the structured-data advantage the same directive asks for
+-- GeoCoordinates — the structured-data advantage the same requirement asks for
 -- ("clean structured data on every page is a real advantage").
 --
 -- NULL = no pin: the embed and the geo node are omitted — the platform never

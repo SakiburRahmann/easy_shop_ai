@@ -49,7 +49,7 @@ function WishlistView() {
     if (missing.length === 0) return;
     // Marking ids in-flight re-renders this effect at once, and React tears
     // this closure down long before the network resolves — so there is
-    // deliberately no `cancelled` flag (maintainer review on PR #361: the guard
+    // deliberately no `cancelled` flag (PR #361 review: the guard
     // discarded every batch and left id-only rows skeleton-stuck). Late
     // results are safe: the merges below are functional updaters and
     // planWishlistFetch keeps overlapping runs disjoint.

@@ -1,4 +1,4 @@
-# Design & UX Competitive Teardowns (project §9.1)
+# Design & UX Competitive Teardowns
 
 > **Methodology note:** Synthesized from product-design and front-end engineering teardowns of established production platforms (not scraped from live sessions in this container). Every principle extracted here informs `docs/design/DESIGN_LANGUAGE.md` without copying any proprietary code, copy, or brand assets.
 
@@ -52,15 +52,15 @@
 
 ---
 
-## 5. Owner Reference Pack Synthesis (`Screenshot_2026-12-09_*` & `Clothing_Store_website.zip`)
+## 5. Reference Pack Synthesis (`Screenshot_2026-12-09_*` & `Clothing_Store_website.zip`)
 
-Direct synthesis of the reference artifacts uploaded by the project owner:
+Direct synthesis of the reference design artifacts:
 
 1. **Shopify (`shopify.com/bd` — Screenshots `165129`, `165415`, `165606`):**
    - **High-Contrast Editorial Hero:** Large-scale display type (`48px–64px`, crisp negative tracking, zero decorative glow) paired with real photography and two clear, non-competing CTAs (`Primary solid` + `Secondary outlined agent trigger`).
    - **Sidekick AI Integration:** AI appears as an intentional, clean floating prompt bar (`"Create a collection of my best selling products"`) rather than an intrusive pill colliding with hero body copy (directly validating `DES-01`).
    - **Structured Onboarding & Grounded Footer:** Numbered step rhythm (`01` / `02` / `03`) and a quiet, high-contrast 4-column footer keep hierarchy effortless.
-   - **Platform Constraint Note:** Where reference marketing shots use violet accents for Sidekick, EasyShop AI keeps the **Ink & Teal** semantic system (`#18181b` / `#0f766e`) strictly free of purple/violet gradients per project §6.4.
+   - **Platform Constraint Note:** Where reference marketing shots use violet accents for Sidekick, EasyShop AI keeps the **Ink & Teal** semantic system (`#18181b` / `#0f766e`) strictly free of purple/violet gradients.
 
 2. **Amazon (`amazon.com` — Screenshot `171056`):**
    - **Scoped Category Search:** Single top search input prefixed with an explicit category scope dropdown (`All ▾`) reduces zero-result queries and makes browse immediate.
@@ -68,4 +68,4 @@ Direct synthesis of the reference artifacts uploaded by the project owner:
 
 3. **Fashion Lookbook Template (`Clothing_Store_website.zip` — Coza Store):**
    - **Theme Store Cadence Blueprint:** Top utility bar + whisper-quiet sticky navigation (`01`), full-bleed editorial slider (`02`), 3-column collection lookbook banners (`Women` / `Men` / `Accessories`) (`03`), and an inline-filterable gallery grid with Quick View & wishlist triggers (`04`).
-   - **Takeaway for Theme Presets:** Clothing/Boutique themes (`maintainer` / `maintainer`) should adopt this airy white-space gallery cadence, serif/sans editorial pairing (`Playfair Display` / `Montserrat` / `Plus Jakarta Sans`), and sharp hover CTAs — rather than reusing generic boxed card layouts across verticals.
+   - **Takeaway for Theme Presets:** Clothing/Boutique themes should adopt this airy white-space gallery cadence, serif/sans editorial pairing (`Playfair Display` / `Montserrat` / `Plus Jakarta Sans`), and sharp hover CTAs — rather than reusing generic boxed card layouts across verticals.

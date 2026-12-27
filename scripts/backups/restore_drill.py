@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EasyShop AI — backup restore drill (project §9.7: backups must be *rehearsed*).
+"""EasyShop AI — backup restore drill (backups must be *rehearsed*).
 
 A backup nobody restored once is a hope, not a backup. This drill proves the
 dump is loadable and row-faithful:
@@ -67,7 +67,7 @@ def report_residue(conn):
     """Report-only: list restore_drill_* schemas left by earlier runs.
 
     Called BEFORE this run creates its own schema, so everything listed is
-    genuine residue. Never drops anything — maintainer's scope guard after 2013:
+    genuine residue. Never drops anything — scope guard after migration 2013:
     the recorded stamp is dropped by an explicit migration, never
     pattern-matched, so a concurrently running drill is never destroyed.
     """

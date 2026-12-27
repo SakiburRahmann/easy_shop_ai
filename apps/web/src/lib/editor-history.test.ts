@@ -238,7 +238,7 @@ describe('composable element blocks & media library extraction', () => {
   });
 });
 
-describe('size_guide editor wiring (template features residual — maintainer)', () => {
+describe('size_guide editor wiring', () => {
   it('exposes size_guide in the section library with an honest default', () => {
     const meta = SECTION_LIBRARY_META.find((m) => m.type === 'size_guide');
     assert.ok(meta, 'size_guide must appear in SECTION_LIBRARY_META');
@@ -268,7 +268,7 @@ describe('size_guide editor wiring (template features residual — maintainer)',
   });
 });
 
-describe('social_wall editor wiring (template features residual — maintainer)', () => {
+describe('social_wall editor wiring', () => {
   it('exposes social_wall in the section library with an honest default', () => {
     const meta = SECTION_LIBRARY_META.find((m) => m.type === 'social_wall');
     assert.ok(meta, 'social_wall must appear in SECTION_LIBRARY_META');

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """PRD compliance battery — evidence for the Release Acceptance Criteria (PRD §6).
 
-Owner standing directive: "see all the requirements again, see if all the
-features are done, test them." Existing batteries cover the marketplace core
+Existing batteries cover the marketplace core
 (qa_api_e2e.py) and the seller chat flow (qa_seller_dashboard_e2e.py); this
 battery walks the acceptance-criteria flows that NO other battery probes:
 
@@ -273,9 +272,9 @@ for kind, body in {
     record("B3 catalog", f"create {kind} product", st in (200, 201) and bool(p.get("id")),
            f"status={st} id={str(p.get('id',''))[:8]}")
 
-# B4 escalation chain per the owner's chat policy: guests chat with the Store AI
-# freely; talking to the HUMAN owner requires a signed-in customer (owner 02:0x
-# directive + #177). Walk both halves.
+# B4 escalation chain per the store chat policy: guests chat with the Store AI
+# freely; talking to the HUMAN store owner requires a signed-in customer
+# (#177). Walk both halves.
 guest = f"guest_{uuid.uuid4()}"
 st, d = req(f"{BASE}/stores/{store_id}/chat/messages", "POST",
             {"content": "Do you ship to Dhaka, and what is the return window?"},
@@ -329,7 +328,7 @@ if products.get("physical"):
 if products.get("physical"):
     st, d = req(f"{BASE}/quotes", "POST", {
         "storeId": store_id, "productId": products["physical"],
-        "customerName": "PRD QA Seller", "customerEmail": email,
+        "customerName": "PRD QA Customer", "customerEmail": email,
         "quantity": 10, "notes": "Bulk order for an office rollout — requesting the tier price.",
     }, CUST if cust_token else None)
     record("B6 quotes", "wholesale quote submitted", st in (200, 201), f"status={st}")
@@ -364,7 +363,7 @@ record("B8 notifications", "seller notifications non-empty after activity", st =
 def sweep_fixture():
     """Draft the fixture store AND every product created in it.
 
-    2026-12-10 leak RCA (maintainer): this sweep used to draft ONLY the store, so
+    2026-12-10 leak RCA: this sweep used to draft ONLY the store, so
     the three B3 products (prd-qa-headphones/sample-pack/setup-session-*)
     stayed status=active in the products table — a leak by the standing
     hygiene definition even though the #275 join-guard hid them from

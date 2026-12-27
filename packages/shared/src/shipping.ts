@@ -1,5 +1,5 @@
 /**
- * G1-SHARED ARCH-05 — canonical seller shipping-profile contracts.
+ * ARCH-05 — canonical seller shipping-profile contracts.
  *
  * ONE home for the shipping normalization that previously lived as two
  * hand-maintained mirrors: `apps/web/src/lib/seller-studio-helpers.ts`

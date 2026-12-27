@@ -382,7 +382,7 @@ export function buildMobileTemplateAst(input: {
     primaryColor: tpl.primaryColor,
     accentColor: tpl.accentColor,
   });
-  // requirement (c)+(d): compose the per-template layout DNA + the
+  // Compose the per-template layout DNA + the
   // commerce-essential trio instead of publishing the identical skeleton
   // for every template (mobile parity with web #459/#461, at mobile
   // fidelity, under the same honest-composition rules).

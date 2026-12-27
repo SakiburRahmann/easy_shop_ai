@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { STORE_SETTINGS_LIMITS } from './seller-studio-helpers';
 import { friendlyStoreCreateError, wizardCurrencyOptions } from './store-wizard-helpers';
 
-test('wizardCurrencyOptions is data-driven from the canonical currency list and includes BDT (S3-F)', () => {
+test('wizardCurrencyOptions is data-driven from the canonical currency list and includes BDT', () => {
   const opts = wizardCurrencyOptions();
   assert.deepEqual(opts.map((o) => o.code), [...STORE_SETTINGS_LIMITS.currencies]);
-  assert.equal(opts.some((o) => o.code === 'BDT'), true, 'founder market BDT must be selectable in the wizard');
+  assert.equal(opts.some((o) => o.code === 'BDT'), true, 'BDT must be selectable in the wizard');
   assert.equal(opts.some((o) => o.code === 'USD'), true);
   assert.equal(opts.find((o) => o.code === 'BDT')!.label, 'BDT (৳)');
   assert.equal(opts.find((o) => o.code === 'USD')!.label, 'USD ($)');
@@ -17,7 +17,7 @@ test('wizardCurrencyOptions is data-driven from the canonical currency list and 
   }
 });
 
-test('friendlyStoreCreateError turns SLUG_TAKEN into recovery guidance and passes other messages through (S2-B)', () => {
+test('friendlyStoreCreateError turns SLUG_TAKEN into recovery guidance and passes other messages through', () => {
   const slugTaken = 'Store slug "atelier-kuro" is already taken';
   const guided = friendlyStoreCreateError(slugTaken, 'atelier-kuro');
   assert.ok(guided.includes('atelier-kuro'), 'guidance echoes the slug');

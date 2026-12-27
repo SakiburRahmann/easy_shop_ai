@@ -1,5 +1,5 @@
 /**
- * Storefront motion-design system (owner 01:58 directive: "animations,
+ * Storefront motion-design system (01:58: "animations,
  * different unique innovative modern design" for seller storefronts).
  *
  * Layered on top of the per-section entrance animation already configured in

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compare page mobile layout — local headless verification (maintainer).
+Compare page mobile layout — local headless verification.
 
 Serves the static export in apps/web/out and verifies at 390x844 (phone) and
 1366x900 (desktop):

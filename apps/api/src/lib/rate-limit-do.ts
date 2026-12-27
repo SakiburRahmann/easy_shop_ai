@@ -94,7 +94,7 @@ export class RateLimiterDO {
   }
 
   // ---------------------------------------------------------------------
-  // AI token-spend ledger (AI-04, project §9.8) — /spend route.
+  // AI token-spend ledger (AI-04) — /spend route.
   //
   // Separate accounting surface from /limit: request brakes count HITS in
   // fixed windows; the spend ledger accumulates TOKENS into UTC-day

@@ -11,7 +11,7 @@ let clientPromise: Promise<SupabaseClient> | null = null;
 /**
  * Async supabase client loader.
  *
- * PERF (owner perf directive): @supabase/supabase-js — auth + realtime +
+ * PERF: @supabase/supabase-js — auth + realtime +
  * storage, ~50 kB gz — used to be statically reachable from api-client.ts /
  * auth-context.tsx (the two modules every marketplace route imports), which
  * forced the whole library into the First Load JS of EVERY route and blocked

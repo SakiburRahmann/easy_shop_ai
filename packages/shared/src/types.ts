@@ -119,8 +119,8 @@ export interface SizeGuideRowDTO {
 }
 
 /**
- * Seller-authored size chart (migration 2018, requirement (c)/(d)
- * residual). Rendered verbatim on the PDP as an accessible table — the API
+ * Seller-authored size chart (migration 2018). Rendered verbatim on the PDP
+ * as an accessible table — the API
  * sanitizes every string (shared sanitizeText) and SizeGuideSchema caps the
  * payload, so the client renders it as-is without a second escaping pass.
  * Absent/null on products whose seller has not authored one.
@@ -348,12 +348,12 @@ export interface AdminTrendsDTO {
 
 
 // ============================================================================
-// PDP READ CONTRACT — GET /products/:idOrSlug payload (baseline F3, maintainer)
+// PDP READ CONTRACT — GET /products/:idOrSlug payload
 // ============================================================================
 // The authoritative wire shape emitted by the API's PDP route
 // (apps/api/src/routes/marketplace.ts, `GET /products/:idOrSlug`). Promoted
 // here from three duplicated local copies in the web app on 2026-12-10
-// (audit-notes/audit-notes.md, finding F3) so Web, Mobile, and the API share
+// so Web, Mobile, and the API share
 // one transport contract. Clients keep their own presentational view-models
 // on top of these; nothing else about the response shape is implied.
 

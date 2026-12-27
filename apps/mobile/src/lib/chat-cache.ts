@@ -1,7 +1,7 @@
 import type { ChatMessageDTO } from '@easyshop/shared';
 
 /**
- * Identity-scoped store-chat cache keys (audit, PR #295).
+ * Identity-scoped store-chat cache keys (PR #295).
  *
  * The server keys a conversation by customer_id for signed-in users or by the
  * device's stable guest token for guests (apps/api chat.ts getOrCreateConversation).
@@ -11,7 +11,7 @@ import type { ChatMessageDTO } from '@easyshop/shared';
  * and the stale copy survives because an empty server response never overwrote
  * a non-empty state.
  *
- * requirement 2026-12-07 (chat history must survive closing the widget) is
+ * 2026-12-07 (chat history must survive closing the widget) is
  * preserved: the cache is still per store, just additionally namespaced by the
  * identity that owns the conversation, so persistence holds for each identity.
  */
@@ -45,7 +45,7 @@ export function buildStoreChatCacheKey(storeId: string, identity: StoreChatIdent
   return `${CACHE_PREFIX}${storeId}_${identitySegment}`;
 }
 
-/** Pre-D1 key (per store only). Returned so callers can purge stale records. */
+/** Legacy key (per store only). Returned so callers can purge stale records. */
 export function legacyStoreChatCacheKey(storeId: string): string {
   return `${CACHE_PREFIX}${storeId}${LEGACY_SUFFIX}`;
 }

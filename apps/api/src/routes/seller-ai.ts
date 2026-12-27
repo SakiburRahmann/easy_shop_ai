@@ -193,7 +193,7 @@ sellerAiRoutes.get('/seller/stores/:storeId/ai-config', requireAuth, async (c) =
         checkOrderStatus: true,
         prepareCartActions: true,
       },
-      // requirement 2026-12-07: AI replies should not stop on their own —
+      // AI replies should not stop on their own —
       // only the store owner pauses AI (Take Over). Uncertainty escalation is
       // now opt-in per store via PUT ai-config (autoEscalateOnUncertainty).
       auto_escalate_on_uncertainty: false,
@@ -424,7 +424,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       }
     }
 
-    // Product update (step): describe exactly which fields would
+    // Product update: describe exactly which fields would
     // change on which product. Refuses to guess between same-titled products.
     if (!body.applyMutations && updateProduct) {
       const patch = normalizeAiProductUpdate(updateProduct);
@@ -554,7 +554,7 @@ sellerAiRoutes.post('/seller/stores/:storeId/ai', requireAuth, aiLimiter.middlew
       }
     }
 
-    // Product update apply path (step). Target resolution uses the
+    // Product update apply path. Target resolution uses the
     // SAME store-scoped product list shown to the planner, and the write is
     // double-scoped (id + store_id) so a spoofed id can never touch another
     // store's row. Content fields only — status/archiving stays a manual

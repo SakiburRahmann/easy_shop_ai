@@ -72,7 +72,7 @@ describe('39 Agency Templates across all 13 PRD business categories', () => {
   });
 });
 
-describe('commerce-essential home composition (requirement 2026-12-18 18:54Z/18:57Z)', () => {
+describe('commerce-essential home composition (2026-12-18 18:54Z/18:57Z)', () => {
   const homes = AGENCY_TEMPLATES.map((tpl) => ({
     tpl,
     home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
@@ -131,7 +131,7 @@ describe('commerce-essential home composition (requirement 2026-12-18 18:54Z/18:
   it('breaks the single-skeleton sameness: every home carries a variety slot, slots differ across the catalog, category copy is flavored', () => {
     // Within a category the three templates intentionally share the niche and
     // already differ by the design-language gate above (accent/typography/hero).
-    // The sameness the owner flagged was the ONE fixed 8-section skeleton every
+    // The sameness to avoid was the ONE fixed 8-section skeleton every
     // template rendered — so the gate pins: a variety slot on every home, more
     // than one slot composition across the catalog, and per-category flavor.
     const slotTypeByCategory = new Map<string, Set<string>>();
@@ -153,7 +153,7 @@ describe('commerce-essential home composition (requirement 2026-12-18 18:54Z/18:
     const slotTypes = new Set([...slotTypeByCategory.values()].flatMap((s) => [...s]));
     assert.ok(
       slotTypes.size >= 2,
-      `every category got the same filler slot (${[...slotTypes].join(',')}) — structural variety is the directive`
+      `every category got the same filler slot (${[...slotTypes].join(',')}) — structural variety is required`
     );
     // Services commerce is appointments, not carts: their slot is a booking CTA.
     assert.ok(
@@ -244,7 +244,7 @@ describe('commerce-essential home composition (requirement 2026-12-18 18:54Z/18:
   });
 });
 
-describe('Layout DNA (requirement: theme variety, not palette swaps — maintainer #461 on top of #459)', () => {
+describe('Layout DNA (theme variety, not palette swaps — #461 on top of #459)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -331,7 +331,7 @@ describe('Layout DNA (requirement: theme variety, not palette swaps — maintain
   });
 });
 
-describe('size_guide composition (template features residual — maintainer)', () => {
+describe('size_guide composition', () => {
   const homes = AGENCY_TEMPLATES.map((tpl) => ({
     tpl,
     home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
@@ -389,7 +389,7 @@ describe('size_guide composition (template features residual — maintainer)', (
 });
 
 
-describe('social_wall composition (template features residual — the deeper social/UGC rail, maintainer)', () => {
+describe('social_wall composition (the deeper social/UGC rail)', () => {
   const homes = AGENCY_TEMPLATES.map((tpl) => ({
     tpl,
     home: instantiateTemplateAst(tpl, { storeName: `Demo ${tpl.name}` }).pages[0]!,
@@ -462,7 +462,7 @@ describe('social_wall composition (template features residual — the deeper soc
   });
 });
 
-describe('secondary-page DNA (requirement 2026-12-20 05:49: no single-page templates)', () => {
+describe('secondary-page DNA (2026-12-20 05:49: no single-page templates)', () => {
   const SECONDARY_SLUGS = ['about', 'faq', 'contact', 'policies'] as const;
   const astsByFamily = new Map<StorefrontLayoutId, ReturnType<typeof instantiateTemplateAst>>();
   const allAsts = AGENCY_TEMPLATES.map((tpl) => ({
@@ -477,7 +477,7 @@ describe('secondary-page DNA (requirement 2026-12-20 05:49: no single-page templ
         const page = ast.pages.find((p) => p.slug === slug)!;
         assert.ok(
           page.sections.length >= 2,
-          `${tpl.id} /${slug} has only ${page.sections.length} section(s) — thin single-section boilerplate is the slop class the owner banned`
+          `${tpl.id} /${slug} has only ${page.sections.length} section(s) — thin single-section boilerplate is the slop class to avoid`
         );
       }
     }

@@ -218,7 +218,7 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 /**
- * Storefront section heading (owner 12-09 reference pack): clean left title +
+ * Storefront section heading (12-09 reference pack): clean left title +
  * hairline rule + optional trailing "view all" link and data-driven `meta`
  * count — the commerce-standard section pattern from the Shopify/Theme-Store
  * references. Section index numerals were removed (editorial-magazine

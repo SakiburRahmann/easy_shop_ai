@@ -1,6 +1,6 @@
 # EasyShop AI — Unified Design Language & Token Architecture
 
-**Owner:** `maintainer` (Head of Design / Design Systems Lead; Product Council)
+**Maintained by:** EasyShop AI design
 **Status:** Active Specification (Phase A foundation; complements and expands `DESIGN.md`)
 **Applies to:** Web Marketplace, Seller Studio & Editor (`apps/web`), Mobile Customer & Seller Apps (`apps/mobile`), and platform chrome surrounding Storefronts.
 
@@ -12,7 +12,7 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 
 | Surface | Design Character | Reference Standard | Rules |
 |---|---|---|---|
-| **1. Marketplace** (`/`, `/search`, `/stores`, `/product/[slug]`, `/compare`, `/cart`, `/checkout`, `/orders`, `/account`) | Dense, price-first, trustworthy editorial commerce | Amazon + Etsy + Daraz | `Playfair Display` display `h1`/`h2`, `Poppins` UI, Ink (`#18181b`) primary buy actions (reference black-button restraint), reference soft indigo (`#717fe0`) links/selection/highlights, flat cards with 1px borders. *(Superseded 2026-12-16 from the Ink & Teal / Public Sans + Source Serif 4 spec by the owner's 12-14 17:05Z reference-pack directive — web PRs #374/#375/#376, mobile alignment PR shipping the same tokens to `apps/mobile`.)* |
+| **1. Marketplace** (`/`, `/search`, `/stores`, `/product/[slug]`, `/compare`, `/cart`, `/checkout`, `/orders`, `/account`) | Dense, price-first, trustworthy editorial commerce | Amazon + Etsy + Daraz | `Playfair Display` display `h1`/`h2`, `Poppins` UI, Ink (`#18181b`) primary buy actions (reference black-button restraint), reference soft indigo (`#717fe0`) links/selection/highlights, flat cards with 1px borders. *(Superseded 2026-12-16 from the Ink & Teal / Public Sans + Source Serif 4 spec by the 12-14 reference-pack revision — web PRs #374/#375/#376, mobile alignment PR shipping the same tokens to `apps/mobile`.)* |
 | **2. Seller Admin & Editor** (`/seller`, `/seller/editor`, `/admin`, `/themes`) | Calm, high-density, distraction-free merchant OS | Shopify Polaris + Stripe + Linear | Quiet neutral surfaces (`canvas`/`card`/`subtle`), `tabular-nums` for all metrics & money, semantic status badges only, zero decorative motion, Editor chrome never competes with storefront theme colors. |
 | **3. Storefront Themes** (`/store/[slug]`) | Expressive, vertical-specific brand lookbooks | Shopify OS 2.0 Theme Store | Driven 100% by validated `PageBuilderAST` theme tokens (custom palette, max 2 fonts, `sb-*` animations). Platform wrapper/bar stays neutral. |
 
@@ -22,7 +22,7 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 
 **Hard prohibitions (all platform surfaces):** No purple/indigo/violet/fuchsia accents*, no gradient buttons (`bg-gradient-to-*`), no glassy blur panels over busy photos, no raw hardcoded hexes outside `globals.css` / `theme.ts` / AST theme pickers.
 
-\* *Superseded for the reference-sourced brand token only (2026-12-16): the owner's uploaded reference pack uses ONE soft indigo accent (`#717fe0`) and the 12-14 17:05Z directive mandates matching it. That specific hex family is the deliberate, documented brand accent (`--color-accent`); arbitrary/default Tailwind indigo remains banned everywhere else. Same supersession is recorded in `DESIGN.md`.*
+\* *Superseded for the reference-sourced brand token only (2026-12-16): the uploaded reference pack uses ONE soft indigo accent (`#717fe0`) and the 12-14 design revision mandates matching it. That specific hex family is the deliberate, documented brand accent (`--color-accent`); arbitrary/default Tailwind indigo remains banned everywhere else. Same supersession is recorded in `DESIGN.md`.*
 
 ### 2.1 Semantic Token Map
 
@@ -50,7 +50,7 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 
 ## 3. Typography Scale & Pairing
 
-- **Web Fonts (`next/font`)** — *(superseded 2026-12-16 per the 12-14 17:05Z reference-pack directive; CSS var names kept so the token layer is untouched)*:
+- **Web Fonts (`next/font`)** — *(superseded 2026-12-16 per the 12-14 reference-pack revision; CSS var names kept so the token layer is untouched)*:
   - `--font-sans`: `Poppins` (UI, body, labels, tables, buttons)
   - `--font-display`: `Playfair Display` (editorial display `h1`/`h2` on Marketplace, Auth, Stores Directory, Themes)
   - `--font-mono`: `JetBrains Mono` / system mono (`tabular-nums` index tags, SKUs, promo codes, timestamps)

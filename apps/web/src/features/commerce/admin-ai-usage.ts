@@ -1,8 +1,8 @@
-// Admin AI-usage dashboard data module (project §9.7–9.8 observability half,
+// Admin AI-usage dashboard data module (observability,
 // API: GET /admin/ai-usage — AI-04, shipped in PR #547). Read-only view over
 // the same UTC-day ledger the AiSpendBreaker enforces: today's token total,
 // the budget ladder (normal → economy → exhausted) and the per-surface split.
-// No user-facing caps surface here (§9.8: invisible to shoppers/sellers).
+// No user-facing caps surface here (invisible to shoppers/sellers).
 
 // Relative import, matching the feature-module convention (admin-action-log
 // et al.): CI runs tsx from the repo root, where the '@/…' tsconfig paths of

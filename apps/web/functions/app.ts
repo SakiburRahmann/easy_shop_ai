@@ -7,8 +7,8 @@ interface Env {
 
 /**
  * Exact-route Pages Function for /app (file-based routing: intercepts ONLY
- * /app). 2026-12-08 SEO audit (maintainer cycle 8): the app-download page — the
- * single most share-worthy Lane 3 URL (it is the QR/landing target for the
+ * /app). 2026-12-08 SEO audit: the app-download page — the
+ * single most share-worthy public URL (it is the QR/landing target for the
  * Android APK) — previewed as the generic homepage on every social/preview
  * crawler because the shell carried the root layout's homepage og and twitter meta
  * tags. Replace og/twitter remove-then-append with the per-route set

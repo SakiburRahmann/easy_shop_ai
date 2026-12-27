@@ -1,7 +1,7 @@
 -- 2013_drop_restore_drill_schema.sql
 --
--- Security-hygiene cleanup (follow-up 1 of maintainer's 2026-12-16 01:00Z live-DB
--- audit, posted after the owner P0 rls_disabled_in_public resolution).
+-- Security-hygiene cleanup (follow-up 1 of the 2026-12-16 01:00Z live-DB
+-- audit, after the rls_disabled_in_public resolution).
 --
 -- What this removes: the leftover scratch schema
 -- restore_drill_20261210172019 — the remains of the 2026-12-10 backup
@@ -27,13 +27,13 @@
 -- Scope guard: this migration drops EXACTLY the recorded leftover stamp —
 -- it never pattern-matches restore_drill_* (a future drill running
 -- concurrently must not be destroyed mid-rehearsal). Recurrence is a
--- restore_drill.py concern (cleanup belongs in its finally path — flagged
--- to the backups lane); the db-migrate hard gate now guards the public
--- schema, and this migration removes the one known non-public residue.
+-- restore_drill.py concern (cleanup belongs in its finally path); the
+-- db-migrate hard gate now guards the public schema, and this migration
+-- removes the one known non-public residue.
 --
 -- Idempotent: IF EXISTS semantics make this a clean no-op once dropped, and
--- a no-op in the migration dry-run harness scratch environment (project
--- 7.6), where the drill schema never existed.
+-- a no-op in the migration dry-run harness scratch environment, where the
+-- drill schema never existed.
 
 DO $$
 DECLARE

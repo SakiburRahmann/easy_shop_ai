@@ -167,7 +167,7 @@ export function SellerDashboardScreen() {
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLog, setAiLog] = useState<string[]>([]);
   const [aiBusy, setAiBusy] = useState(false);
-  // audit: dry-run result awaiting the seller's confirm — no mutation is
+  // Dry-run result awaiting the seller's confirm — no mutation is
   // applied until they explicitly accept it in the sheet.
   const [aiPendingPlan, setAiPendingPlan] = useState<{
     message: string;
@@ -245,7 +245,7 @@ export function SellerDashboardScreen() {
     void loadStoreData();
   }, [loadStoreData]);
 
-  // --- audit (PR #295): seller-side realtime. Previously the seller app
+  // --- Seller-side realtime (PR #295). Previously the seller app
   // learned about new customer messages, escalations and takeovers ONLY via
   // manual reloads. RLS (`chat_conv_participant` / `chat_msgs_participant`)
   // authorizes the store owner's own session for both subscriptions.
@@ -262,7 +262,7 @@ export function SellerDashboardScreen() {
     }
   }, [activeStoreId]);
 
-  // D4 parity: consume the channel status the D3 wiring already surfaces.
+  // Consume the channel status the realtime wiring already surfaces.
   // Flags are mirrored in a ref so status changes never re-subscribe.
   const chatsRealtimeRef = useRef<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
   const [chatsRealtime, setChatsRealtime] = useState<RealtimeFlags>(INITIAL_REALTIME_FLAGS);
@@ -285,7 +285,7 @@ export function SellerDashboardScreen() {
     return dispose;
   }, [activeStoreId, refreshChats]);
 
-  // Chats-list fallback poll (D4 parity): realtime-aware, not a constant
+  // Chats-list fallback poll: realtime-aware, not a constant
   // companion — 0 (no interval at all) while SUBSCRIBED, 15s while the
   // channel is connecting or degraded so a silent realtime death can never
   // freeze the seller's inbox until the next manual tab switch.
@@ -655,7 +655,7 @@ export function SellerDashboardScreen() {
 
   async function sendSellerReply(convId: string) {
     if (!activeStoreId || !replyText.trim()) return;
-    if (replyBusy) return; // audit: double-tap on Send must not double-post
+    if (replyBusy) return; // double-tap on Send must not double-post
     const content = replyText.trim();
     setReplyBusy(true);
     setReplyText('');
@@ -665,7 +665,7 @@ export function SellerDashboardScreen() {
         { content }
       );
       if (data) {
-        // Optimistic append of the server-acknowledged row (audit): no full
+        // Optimistic append of the server-acknowledged row: no full
         // transcript re-fetch needed — the endpoint returns the inserted message.
         setActiveChat((prev) =>
           prev && prev.conversation.id === convId
@@ -711,7 +711,7 @@ export function SellerDashboardScreen() {
     setAiPrompt('');
     setAiBusy(true);
     try {
-      // audit (project: state-changing AI tools require explicit user
+      // State-changing AI tools require explicit user
       // confirmation): always dry-run first. If the assistant plans mutations
       // we show them for review; only pure Q&A skips the confirm step.
       const { data } = await apiPost<SellerAIResponse>(`/seller/stores/${activeStoreId}/ai`, {
@@ -835,7 +835,7 @@ export function SellerDashboardScreen() {
         <ScrollView contentContainerStyle={styles.body}>
           {tab === 'home' && (
             <View style={{ gap: 12 }}>
-              {/* Seller notifications center (audit improvement item 1):
+              {/* Seller notifications center:
                   chat/escalation/AI-unavailable alerts already flow from the
                   server for the store owner — they just never had a surface
                   here. Live updates ride the CartContext realtime
@@ -1040,7 +1040,7 @@ export function SellerDashboardScreen() {
 
           {tab === 'chats' && (
             <View style={{ gap: 12 }}>
-              {/* D4 parity: realtime is degraded — say so quietly, no alarm copy. */}
+              {/* Realtime is degraded — say so quietly, no alarm copy. */}
               {chatsRealtime.degraded || transcriptRealtime.degraded ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <ActivityIndicator size="small" color={COLORS.inkMuted} />
@@ -1410,7 +1410,7 @@ export function SellerDashboardScreen() {
         </ScrollView>
       )}
 
-      {/* Create-store onboarding modal — extracted in step (all state
+      {/* Create-store onboarding modal — extracted into its own component (all state
           stays here; category taps reset the subcategory via onCategorySelect). */}
       <SellerCreateStoreModal
         visible={createStoreOpen}
@@ -1430,8 +1430,8 @@ export function SellerDashboardScreen() {
       />
 
 
-      {/* Seller notifications — full list (audit item 1, extracted in D8;
-          the verbatim duplicate of this sheet is gone — #345 rebase artifact). */}
+      {/* Seller notifications — full list (the verbatim duplicate of this
+          sheet is gone — #345 rebase artifact). */}
       <SellerNotificationsSheet
         visible={notifOpen}
         alerts={sortedAlerts}
@@ -1439,7 +1439,7 @@ export function SellerDashboardScreen() {
         onMarkRead={(id) => void markNotificationRead(id)}
       />
 
-      {/* audit: nothing the Seller AI proposes is applied without this confirm. */}
+      {/* Nothing the Seller AI proposes is applied without this confirm. */}
       <SellerAIConfirmSheet
         visible={aiPendingPlan !== null}
         planned={aiPendingPlan?.planned ?? []}

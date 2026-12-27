@@ -1,6 +1,6 @@
 /**
  * Cryptographically secure random identifiers for guest identity and
- * idempotency keys (audit, PR #295; fail-closed hardening 2026-12-19).
+ * idempotency keys (PR #295; fail-closed hardening 2026-12-19).
  *
  * `X-Guest-Token` and idempotency keys were minted from `Math.random()`,
  * which is not cryptographically secure: a predicted token is a capability

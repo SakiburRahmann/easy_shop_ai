@@ -1,9 +1,8 @@
 # RFC 005 — Seller AI mutation confirmation (confirm-what-you-apply)
 
-**Author:** maintainer (maintainer for maintainer — PROVISIONAL until the lead ratifies)
 **Status:** PROPOSED
-**Source:** maintainer area audit (PR #295, fix order item 7); Team project maintainer Phase A: *"state-changing tools require explicit user confirmation"*; owner's anti-slop directive.
-**Consumers:** `packages/shared/src/ai.ts` (contract), `apps/api/src/routes/seller-ai.ts`, `apps/web/src/components/seller/SellerGrowthAndAiModules.tsx` (maintainer/maintainer surface), `apps/mobile/src/screens/SellerDashboardScreen.tsx` (maintainer surface).
+**Requirement:** *"State-changing tools require explicit user confirmation"*.
+**Consumers:** `packages/shared/src/ai.ts` (contract), `apps/api/src/routes/seller-ai.ts`, `apps/web/src/components/seller/SellerGrowthAndAiModules.tsx`, `apps/mobile/src/screens/SellerDashboardScreen.tsx`.
 
 ## 1. Problem
 
@@ -13,7 +12,7 @@ The Seller AI performs state-changing mutations (draft AST edits, discount creat
 - The contract cannot support confirmation today: with `applyMutations: false` the route skips every mutation block entirely and returns an **empty** `appliedChanges` — the proposed mutations are computed by the model but never reach the client. There is nothing to confirm.
 - Result: a typo'd prompt ("change all prices to $9") silently rewrites the draft AST or creates junk products. Undo exists for AST (draft/publish) but not for created discounts/products — a seller must clean those up by hand.
 
-This violates the project's AI-safety requirement and reads exactly like the "AI did something I didn't ask for" slop the owner banned.
+This violates the AI-safety requirement and reads exactly like the "AI did something I didn't ask for" pattern the redesign avoids.
 
 ## 2. Proposal — echo-back confirmation (confirm-what-you-apply)
 
@@ -62,11 +61,11 @@ export const SellerAIRequestSchema = z.object({
    - `confirmedOps` absent → derive + apply as today (all existing callers, including the web until it migrates, behave identically).
 4. Response on the confirm call returns the usual `appliedChanges` so the client can reconcile its UI.
 
-### 2.3 Mobile (`SellerDashboardScreen`, maintainer lane)
+### 2.3 Mobile (`SellerDashboardScreen`)
 
 `runSellerAI` becomes two-phase: dry-run (`applyMutations:false`) → render each `proposedChange` (kind badge + summary) with per-item Apply / Skip and one "Apply all"; confirm posts the same `message` + `confirmedOps` + `applyMutations:true`. When `proposedChanges` is empty the flow collapses to today's chat behavior (read-only asks: analytics summaries, explanations). Transient error states and the existing `aiLog` stay.
 
-### 2.4 Web (`SellerGrowthAndAiModules`, maintainer/maintainer lane)
+### 2.4 Web (`SellerGrowthAndAiModules`)
 
 Same two-phase flow in the Seller AI panel; until web migrates, it keeps working unchanged via the `confirmedOps`-absent path.
 
@@ -80,7 +79,7 @@ Same two-phase flow in the Seller AI panel; until web migrates, it keeps working
 
 - **Shared contract:** additive only (`proposedChanges` default `[]`, `confirmedOps` optional). No breaking change; existing callers unaffected. Zod schemas exported from `@easyshop/shared` keep web/mobile types in lockstep.
 - **API:** seller-ai route restructure into pure builders + one echo branch. All other routes untouched. Tests: seller-ai.test.ts gains dry-run (no writes happen), echo-apply (exact ops applied, invalid op skipped with notice), and back-compat (no echo = today's behavior) cases.
-- **Web:** zero required change (optional later parity in maintainer's lane).
+- **Web:** zero required change (optional later parity).
 - **Mobile:** the only required UI change, scoped to the Seller AI panel.
 
 ## 5. Migration plan
@@ -88,13 +87,13 @@ Same two-phase flow in the Seller AI panel; until web migrates, it keeps working
 Single PR stack, each step leaving `main` green:
 1. Shared schemas + API builders + tests (no client change yet — back-compat).
 2. Mobile two-phase UI consuming `proposedChanges`/`confirmedOps`.
-3. (Optional, maintainer lane) Web parity.
+3. (Optional) Web parity.
 
 ## 6. Rollback plan
 
 Revert restores `applyMutations:true`-only behavior; clients that already shipped the two-phase UI degrade gracefully: a server without `confirmedOps` support ignores the field (Zod strips unknown keys) and applies model-derived ops — the pre-RFC status quo, never a broken UI. No data migration involved; nothing to un-migrate.
 
-## 7. Security notes (maintainer review requested)
+## 7. Security notes
 
 - `confirmedOps` are untrusted client input: they pass through the same validators as model-derived ops (AST: `parseAiAstOps` + `validateAndSanitizeAst`; discount: existing Zod schema; product: existing create schema). Auth: route already sits behind `requireAuth` + `assertStoreOwner`.
 - Payload size: `confirmedOps` capped at 50 entries; each entry is a `z.record(z.string(), z.unknown())` whose inner payloads are schema-checked before use, not executed.

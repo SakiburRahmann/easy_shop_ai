@@ -6,7 +6,7 @@ import type { LoadMoreHandle } from '@/lib/studio-api';
 
 /**
  * Quiet "Load more" control for paginated seller dashboard lists.
- * Deliberately understated (owner's anti-slop directive): a bordered button
+ * Deliberately understated (anti-slop): a bordered button
  * with an explicit loading state — no gradient, no bounce, no emoji.
  */
 export function LoadMoreButton({ handle, label }: { handle: LoadMoreHandle; label: string }) {

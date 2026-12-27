@@ -1,7 +1,7 @@
 import { canonicalProductRoutePath } from '../../src/lib/pages-routing';
 
 /**
- * QA: the API-style plural path `/products/:slug` has no static-export
+ * Redirect compatibility: the API-style plural path `/products/:slug` has no static-export
  * route — the canonical web route is singular `/product/[slug]`. Until this
  * function existed, plural URLs (external links, crawls, integrations that
  * mirror `/api/v1/products`) landed on a Pages 404. Serve a permanent 308

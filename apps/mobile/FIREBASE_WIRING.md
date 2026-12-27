@@ -6,7 +6,7 @@
 (`AIza…`). The key ships inside every installed APK by design — it is a client
 identifier, not a server credential — but external secret scanners
 (GitGuardian, GitHub secret scanning, gitleaks default rules) flag any
-`AIza…` key found in a public repository, and each flag costs the team a
+`AIza…` key found in a public repository, and each flag costs a
 security-review round-trip. The file is therefore **untracked** since the
 GitGuardian incident of 2026-12-10.
 
@@ -16,7 +16,7 @@ GitGuardian incident of 2026-12-10.
 the generated Android project and injects the `com.google.gms.google-services`
 Gradle plugin, and `scripts/apk_release_gate.py` verifies the baked
 `google_app_id` resources on every release build. The APK pipeline cannot
-build without it — by explicit requirement the release gate fails loudly.
+build without it — the release gate fails loudly.
 
 ## How to restore it
 

@@ -1,10 +1,8 @@
 # RFC 001 — Adopt a real ESLint gate across the monorepo
 
-- **Author:** maintainer (Quality & Engineering Productivity / DevOps)
 - **Status:** Proposed (implementation PR accompanies this RFC)
 - **Date:** 2026-12-10
-- **project basis:** §7.4 (RFCs for shared changes — this touches CI/lint config), §5.1 (lint config is maintainer territory), §6.4 (regression protection / budgets only tighten), §9.6 (no console.log debris, no commented-out code)
-- **Audit source:** baseline audit finding **G1 [P1]** — `audit-notes/audit-notes.md` (PR #294)
+- **Context:** This RFC touches shared CI/lint config; lint rules and budgets may only tighten, and console.log debris / commented-out code are prohibited.
 
 ## Problem
 
@@ -19,9 +17,9 @@ apps/mobile:    "lint": "tsc --noEmit"
 
 There is no ESLint config or dependency anywhere in the repo. Consequences:
 
-1. **The scorecard row "Lint, typecheck (strict), tests, build — 100% green" (§10) is half-vacuous.** CI runs `npm run lint` (ci.yml → all workspaces), which currently re-runs typecheck and enforces zero lint rules.
-2. **Whole bug classes are unenforced:** unused variables/imports, `react-hooks/exhaustive-deps` (stale closures in effects — a real correctness bug class in a React/React Native app), `no-fallthrough`/`no-throw-literal` style correctness rules, `no-console` debris (§9.6 bans it; my audit found residue by grep only), duplicate imports, unreachable code.
-3. **The §9.6 standards are aspirational**, surviving only through manual sweeps. Every baseline audit that found hygiene residue proved the missing gate.
+1. **The "Lint, typecheck (strict), tests, build — 100% green" check is half-vacuous.** CI runs `npm run lint` (ci.yml → all workspaces), which currently re-runs typecheck and enforces zero lint rules.
+2. **Whole bug classes are unenforced:** unused variables/imports, `react-hooks/exhaustive-deps` (stale closures in effects — a real correctness bug class in a React/React Native app), `no-fallthrough`/`no-throw-literal` style correctness rules, `no-console` debris (§9.6 bans it; residue existed by grep), duplicate imports, unreachable code.
+3. **The hygiene standards are aspirational**, surviving only through manual sweeps. Every residual issue proved the missing gate.
 
 ## Proposal
 
@@ -42,7 +40,7 @@ All free, MIT, actively maintained; developer/CI-time only (nothing ships to the
 
 - **Base (all workspaces):** `@eslint/js` recommended + `typescript-eslint` recommended (non-type-aware in phase 1 — see Rollout).
 - **Correctness rules set to `error`** (these block merge): `no-fallthrough`, `no-unreachable`, `no-dupe-keys`, `no-self-assign`, `no-constant-binary-expression`, `no-async-promise-executor`, `no-prototype-builtins`, `prefer-const`, `eqeqeq` (smart), `@typescript-eslint/no-unused-vars` (args/vars/caught ignore `^_`), plus the tseslint recommended correctness set.
-- **`no-console` calibrated during rollout (implementation finding):** `["error", { allow: ["warn", "error"] }]`. Every pre-existing console call site in the repo (11 audited one by one) is `console.warn`/`console.error` with a structured `[PREFIX] context` shape — that is the Workers/RN operational logging channel, exactly what §9.6 asks for. `console.log` stays an error: that is the debris class. One deliberate `console.log` (rate-limit-do debug line) was allowlisted in the config with a conversion note; converted to a structured `[rate-limit-do]` + JSON payload `console.warn` record and the file-specific override removed (board item CI-2, 2026-12-18 — the deny record has a regression test).
+- **`no-console` calibrated during rollout (implementation finding):** `["error", { allow: ["warn", "error"] }]`. Every pre-existing console call site in the repo (11 audited one by one) is `console.warn`/`console.error` with a structured `[PREFIX] context` shape — that is the Workers/RN operational logging channel, exactly what the hygiene standard asks for. `console.log` stays an error: that is the debris class. One deliberate `console.log` (rate-limit-do debug line) was allowlisted in the config with a conversion note; converted to a structured `[rate-limit-do]` + JSON payload `console.warn` record and the file-specific override removed (the deny record has a regression test).
 - **Per-workspace additions:** `eslint-plugin-react-hooks` (rules-of-hooks = error, exhaustive-deps = error) for `apps/web` and `apps/mobile`.
 - **Scoped relaxations (explicit, documented in the config):** test files relax `no-console`; `scripts/**` relax `no-console` (stdout is the CLI interface); Expo config plugins (`apps/mobile/babel.config.js`, `apps/mobile/plugins/**`) run as CommonJS with node globals and `no-require-imports` off (the documented Expo idiom); non-source file types (toml/json/md/sql/yaml) are ignored — the flat-config matcher would otherwise feed `wrangler.toml` to the TS parser.
 - **Python is out of scope** (`scripts/e2e/**.py` are the QA batteries with their own conventions).
@@ -64,7 +62,7 @@ The first real run reported **118 findings**. Triage:
 | `@typescript-eslint/no-require-imports` | 1 | the lazy `require('expo-haptics')` keeps its disable directive, retargeted to the current rule name (the old directive named the v8 rule `no-var-requires`) |
 | Parsing/`None` | 2 | the config-typo class of errors fixed above |
 
-Two honesty corrections to the baseline audit (audit-notes.md): the audit's grep found "0 `: any`" — that was too narrow a pattern (`as any`, catch-bound `any` etc. were missed); the real legacy count is 45. And the audit under-counted lint debt by not measuring stale directives. Both are recorded here so the record is straight.
+Two corrections to the initial review: the grep found "0 `: any`" — that was too narrow a pattern (`as any`, catch-bound `any` etc. were missed); the real legacy count is 45. And the review under-counted lint debt by not measuring stale directives. Both are recorded here so the record is straight.
 
 ### 3. Real `lint` scripts
 
@@ -75,7 +73,7 @@ apps/web:       "lint": "eslint ."
 apps/mobile:    "lint": "eslint ."
 ```
 
-(`typecheck` stays `tsc --noEmit` — the two gates are now genuinely different, as the scorecard row always claimed.)
+(`typecheck` stays `tsc --noEmit` — the two gates are now genuinely different.)
 
 ### 4. CI: no workflow change required
 
@@ -83,10 +81,10 @@ apps/mobile:    "lint": "eslint ."
 
 ## Alternatives considered
 
-1. **Do nothing / manual sweeps.** Status quo; already proven leaky (residue found by grep in the baseline audit). Rejected.
+1. **Do nothing / manual sweeps.** Status quo; already proven leaky (residue found by grep). Rejected.
 2. **`recommendedTypeChecked` (type-aware rules) from day one.** Higher value but slow (~2-4× typecheck cost per run) and would surface a large initial violation set, blocking all merges during cleanup. Rejected for phase 1; **adopted for phase 3** below.
-3. **Biome / oxlint.** Faster, but younger ecosystem, partial rule parity, and the team already carries the TypeScript toolchain typescript-eslint integrates with. Revisit if CI minutes become the bottleneck (they are not: verify job ~2 min).
-4. **Keep `lint` = tsc and rename the scorecard row.** Dishonest to the project's intent; §9.6 names linting standards explicitly. Rejected.
+3. **Biome / oxlint.** Faster, but younger ecosystem, partial rule parity, and the project already carries the TypeScript toolchain typescript-eslint integrates with. Revisit if CI minutes become the bottleneck (they are not: verify job ~2 min).
+4. **Keep `lint` = tsc and rename the check row.** Dishonest to the quality intent; linting standards are explicit. Rejected.
 
 ## Impact on web / mobile / API
 
@@ -96,8 +94,8 @@ apps/mobile:    "lint": "eslint ."
 
 ## Migration / rollout (budgets only tighten, §6.4)
 
-- **Phase 1 (this PR):** non-type-aware recommended set; correctness rules error; `@typescript-eslint/no-explicit-any` is **warn** with 45 legacy occurrences visible in every CI run — new `any`s are additionally caught in review (scorecard: "zero NEW any"). CI stays green (exit 0; warnings do not fail).
-- **Phase 2:** tighten `no-explicit-any` to error as areas reach zero (per-area project plan cards; one site sits in a file currently locked by the open incident fix). Then add a `--max-warnings` ratchet (never increases) to the lint script so the warning count only goes down.
+- **Phase 1 (this PR):** non-type-aware recommended set; correctness rules error; `@typescript-eslint/no-explicit-any` is **warn** with 45 legacy occurrences visible in every CI run — new `any`s are additionally caught in review ("zero NEW any"). CI stays green (exit 0; warnings do not fail).
+- **Phase 2:** tighten `no-explicit-any` to error as areas reach zero (per-area follow-up items; one site sits in a file currently locked by the open incident fix). Then add a `--max-warnings` ratchet (never increases) to the lint script so the warning count only goes down.
 - **Phase 3:** move to `recommendedTypeChecked` with project-service parser config (per-workspace tsconfigs) after measuring CI cost; RFC addendum before flipping.
 
 ## Rollback

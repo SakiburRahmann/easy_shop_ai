@@ -51,7 +51,7 @@ export const onRequest = async (context: {
   }
 
   const segments = normalizeSegments(params.slug);
-  // SEO fallbacks resolve from Pages env (owner no-hardcoding directive) —
+  // SEO fallbacks resolve from Pages env —
   // a custom-domain deploy changes env vars, never code.
   const seoFallbacks = resolveStorefrontSeoFallbacks(env);
   const slug = segments[0] || seoFallbacks.storePreviewSlug;

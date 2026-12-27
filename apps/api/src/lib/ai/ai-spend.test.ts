@@ -17,7 +17,7 @@ import { AIUnavailableError, GeminiProvider, type AIGenerateInput, type AIProvid
 import { GOOGLE_AI_MODEL_FALLBACK_CHAIN } from './google-models.js';
 
 // ---------------------------------------------------------------------------
-// AI-04 (project 9.8): global daily AI-spend circuit breaker.
+// AI-04: global daily AI-spend circuit breaker.
 // Ladder contract: normal -> economy (cheapest model first) -> exhausted
 // (constant AI-busy error). Ledger outage fails OPEN; record failures only
 // warn. The breaker must be transparent in normal mode.
