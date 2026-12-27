@@ -281,4 +281,4 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 
 ## Pending
 
-- (none)
+- **#588** web — `kinetic_mosaic` layout DNA family: film-led storefronts (product film before the hero, bold motion, Films/Shop/Story vocabulary) + 3 new templates — Circuit Cinema, Pulse Filmhouse, Redline Film Garage (catalog 48→51 on the merged wave; owner 18:58Z template directive; rebased onto 8d0a1fb — 51 templates / 9 families / 9-of-9 distinct signatures)

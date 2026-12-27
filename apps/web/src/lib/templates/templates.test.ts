@@ -18,11 +18,12 @@ import {
   type StorefrontLayoutId,
 } from './index';
 
-describe('48 Agency Templates across all 13 PRD business categories (02:58-directive expansion wave)', () => {
+describe('51 Agency Templates across all 13 PRD business categories (02:58 wave + kinetic_mosaic film-led family)', () => {
   it('provides >= 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
-    // 39 original templates + 9 expansion-wave templates = 48. Expansion
-    // templates take slot 3 in nine categories (4th family in the matrix).
-    assert.equal(AGENCY_TEMPLATES.length, 48);
+    // 39 original templates + 9 expansion-wave templates (slot 3 in nine
+    // categories) + 3 kinetic_mosaic film-led templates (slot 4 in
+    // electronics-tech, slot 3 in health-fitness + automotive-transport) = 51.
+    assert.equal(AGENCY_TEMPLATES.length, 51);
     for (const category of BUSINESS_TAXONOMY) {
       const catTemplates = getTemplatesForCategory(category.id);
       assert.ok(
@@ -55,7 +56,7 @@ describe('48 Agency Templates across all 13 PRD business categories (02:58-direc
     }
   });
 
-  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 48 templates', () => {
+  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 51 templates', () => {
     for (const tpl of AGENCY_TEMPLATES) {
       const ast = instantiateTemplateAst(tpl, {
         storeName: `Demo ${tpl.name}`,
@@ -246,7 +247,7 @@ describe('commerce-essential home composition (2026-12-18 18:54Z/18:57Z)', () =>
   });
 });
 
-describe('Layout DNA (owner directives: theme variety #461 + 02:58 expansion wave — 8 families, 48 templates)', () => {
+describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family — 9 families, 51 templates)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -276,7 +277,7 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 expansion wav
     }
   });
 
-  it('emits 8 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
+  it('emits 9 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
     const signatures = STOREFRONT_LAYOUT_IDS.map((id) =>
       probe(id).pages[0]!.sections.map((s) => s.type).join('>')
     );
@@ -305,6 +306,12 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 expansion wav
     assert.equal(probe('minimal_mono').theme.animationPreset, 'subtle');
     assert.equal(probe('luxury_night').theme.animationPreset, 'editorial');
     assert.equal(probe('playful_bazaar').theme.animationPreset, 'playful');
+    // Film-led family: the only blueprint shipping video_showcase, on the
+    // strongest motion character.
+    assert.equal(probe('kinetic_mosaic').theme.animationPreset, 'bold');
+    const filmSignature = probe('kinetic_mosaic').pages[0]!.sections.map((s) => s.type).join('>');
+    assert.ok(filmSignature.includes('video_showcase'), 'kinetic_mosaic home must lead with the store film');
+    assert.ok(!filmSignature.includes('social_wall'), 'kinetic_mosaic is film-led, not community-wall-led');
   });
 
   it('keeps every nav item and section CTA anchor resolvable on the emitted home page', () => {
@@ -489,7 +496,7 @@ describe('secondary-page DNA (2026-12-20 05:49: no single-page templates)', () =
     }
   });
 
-  it('the 8 layout families produce 8 distinct secondary-page signatures per slug', () => {
+  it('the 9 layout families produce 9 distinct secondary-page signatures per slug', () => {
     for (const slug of SECONDARY_SLUGS) {
       const signatures = new Set<string>();
       for (const layoutId of STOREFRONT_LAYOUT_IDS) {
