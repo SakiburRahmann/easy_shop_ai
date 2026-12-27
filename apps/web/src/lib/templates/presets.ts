@@ -69,6 +69,7 @@ export const STOREFRONT_LAYOUT_IDS = [
   'minimal_mono',
   'luxury_night',
   'playful_bazaar',
+  'kinetic_mosaic',
 ] as const;
 
 export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
@@ -77,19 +78,21 @@ export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
  * Per-category layout rotation. Rows 0-2 map the ORIGINAL 39-template
  * catalog (slots 0-2); the 02:58-directive wave appends a 4th family to the
  * nine categories that received a 4th template, so slot 3 lands on the new
- * DNA and per-category family distinctness holds for 48 templates.
+ * DNA; the kinetic_mosaic film-led family takes slot 4 in electronics-tech
+ * (after the wave's minimal_mono) and slot 3 in health-fitness +
+ * automotive-transport. Per-category family distinctness holds throughout.
  */
 const LAYOUT_MATRIX: Record<string, readonly StorefrontLayoutId[]> = {
   'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first', 'luxury_night'],
   'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog', 'luxury_night'],
   'home-living': ['catalog', 'editorial_boutique', 'social_proof_first', 'minimal_mono'],
   'food-drink': ['promo_flash', 'social_proof_first', 'catalog', 'luxury_night'],
-  'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first', 'minimal_mono'],
-  'health-fitness': ['service_led', 'social_proof_first', 'catalog'],
+  'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first', 'minimal_mono', 'kinetic_mosaic'],
+  'health-fitness': ['service_led', 'social_proof_first', 'catalog', 'kinetic_mosaic'],
   'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first', 'playful_bazaar'],
   pets: ['social_proof_first', 'editorial_boutique', 'catalog', 'playful_bazaar'],
   'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog', 'minimal_mono'],
-  'automotive-transport': ['catalog', 'service_led', 'promo_flash'],
+  'automotive-transport': ['catalog', 'service_led', 'promo_flash', 'kinetic_mosaic'],
   'services-bookings-events': ['service_led', 'social_proof_first', 'catalog'],
   'digital-products-b2b': ['service_led', 'catalog', 'social_proof_first'],
   'other-general': ['catalog', 'promo_flash', 'editorial_boutique', 'playful_bazaar'],
@@ -1862,6 +1865,59 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
 
+  // 6b. HEALTH & FITNESS — kinetic_mosaic slot 3 (film-led)
+  buildTemplateSpec(
+    'health-pulse-filmhouse',
+    'Pulse Filmhouse',
+    'health-fitness',
+    'Training Films First',
+    'Film-first training shop — session footage and athlete clips up front, honest load specs and quick-add gear right below.',
+    'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1594381898411-846e7d193883?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#1C1420',
+        secondary: '#2E2433',
+        accent: '#BE123C',
+        background: '#FAF7F5',
+        surface: '#FFFFFF',
+        text: '#1C1420',
+        muted: '#6E6470',
+      },
+      typography: { displayFont: 'Archivo', bodyFont: 'Work Sans' },
+      radius: 'md',
+      spacing: 'comfortable',
+      animationPreset: 'bold',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'centered',
+      heroBadge: 'Sessions on Film',
+      heroHeadline: 'Watch the session, then wear the kit',
+      heroSubheadline: 'Training gear proven in filmed sessions — programming notes, honest load specs and quick-add on everything in the film room.',
+      storyEyebrow: 'The Film Room',
+      storyTitle: 'Filmed sessions, not staged poses',
+      storyBody: 'Every kit we stock appears in a real training film first — loaded, worn and washed through a full block before it earns a product page. The session notes ship with the gear.',
+      announcementText: 'New session films drop with each training block — gear links live on every product page',
+      stats: [
+        { value: '90+', label: 'Session Films Published' },
+        { value: '6 Weeks', label: 'Wash-Wear Test Per Kit' },
+        { value: '4.8 / 5', label: 'Coach Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Is the gear in the films the same as what ships?', answer: 'Yes — films are shot in the same production runs we sell. If a colorway or spec changes, the film notes it and the product page carries the current run.' },
+        { question: 'Do I need the filmed program to use the gear?', answer: 'No — the films show how we test and use each piece, not a required plan. Product pages list the load and wear specs so you can drop the kit into your own programming.' },
+        { question: 'How do I request a film for my sport?', answer: 'Send the sport and the movement in Store Chat. The filming schedule is public on the reel — popular requests get slotted first.' },
+      ],
+      testimonials: [
+        { quote: 'Six weeks of film before I bought the belt — the wear test matched exactly what arrived.', author: 'Maya T.', role: 'Powerlifting Coach' },
+        { quote: 'The session notes under each film are better than most paid programs. The kit is honest too.', author: 'Jonas B.', role: 'Verified Buyer' },
+        { quote: 'Saw the rope tested at my bodyweight on camera. First shop that shows the failure mode instead of hiding it.', author: 'Alice R.', role: 'CrossFit L2 Trainer' },
+      ],
+      layoutId: 'kinetic_mosaic',
+    }
+  ),
   // 7. BABY & KIDS — soft pastel editorial
   buildTemplateSpec(
     'kids-paper-play',
@@ -2104,6 +2160,59 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
 
+  // 10b. AUTOMOTIVE & TRANSPORT — kinetic_mosaic slot 3 (film-led)
+  buildTemplateSpec(
+    'auto-redline-cinema',
+    'Redline Film Garage',
+    'automotive-transport',
+    'Build Films + Parts',
+    'Garage-led parts shop — build films and road-test footage up front, torque-spec numbers and quick-add parts right below.',
+    'https://images.unsplash.com/photo-1489824904134-891ab64532f1?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#191410',
+        secondary: '#2B241D',
+        accent: '#9A3412',
+        background: '#FAF9F7',
+        surface: '#FFFFFF',
+        text: '#191410',
+        muted: '#6B6258',
+      },
+      typography: { displayFont: 'Anton', bodyFont: 'Inter' },
+      radius: 'sm',
+      spacing: 'compact',
+      animationPreset: 'bold',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'minimal',
+      heroBadge: 'Builds on Film',
+      heroHeadline: 'Every part proven on camera',
+      heroSubheadline: 'OEM and performance parts installed in filmed builds first — torque specs in the listing, quick-add on the shelf, owner answers in Store Chat.',
+      storyEyebrow: 'Inside the Bay',
+      storyTitle: 'If it breaks on film, it never lists',
+      storyBody: 'Parts go on a project car before they go on the shelf. The build film shows the install, the torque wrench and the road test — the listing ships the same part number that survived it.',
+      announcementText: 'New build films post as the projects progress — part numbers stay linked on every product page',
+      stats: [
+        { value: '60+', label: 'Build Films Documented' },
+        { value: '100%', label: 'Fitment Checked On-Car' },
+        { value: '4.9 / 5', label: 'Owner Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Will the film for my chassis be on the product page?', answer: 'Films are tagged by platform — check the reel for your chassis. If the exact fitment is not filmed yet, the listing says so plainly and the fitment table carries the verified applications.' },
+        { question: 'Are torque specs in the films the ones to use?', answer: 'Yes — the filmed values come from the service manual for that platform, and the listing repeats them in writing. When a spec is updated in a service bulletin, both film notes and listing change.' },
+        { question: 'Can I send my build in for a film?', answer: 'Customer builds are part of the schedule — message the owner in Store Chat with the platform and parts list. Selected builds get a documented install film with credit.' },
+      ],
+      testimonials: [
+        { quote: 'The install film caught the bracket revision the marketplace listings still sell. Saved me a return.', author: 'Sam D.', role: 'RB Swapped 350Z' },
+        { quote: 'Torque values in the film matched my manual to the decimal. That never happens with parts stores.', author: 'Elena V.', role: 'Independent Mechanic' },
+        { quote: 'My wagon build got its own film with the part list on screen. Owner-run shops like this are rare.', author: 'Theo M.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'kinetic_mosaic',
+    }
+  ),
   // 11. SERVICES, BOOKINGS & EVENTS — boutique event studio
   buildTemplateSpec(
     'services-fern-flame',
@@ -2374,6 +2483,59 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
 
+  // 5b. ELECTRONICS & TECH — kinetic_mosaic slot 3 (film-led)
+  buildTemplateSpec(
+    'tech-circuit-cinema',
+    'Circuit Cinema',
+    'electronics-tech',
+    'Film-Led Tech',
+    'Film-first gadget storefront — product demos and field footage open the show, spec numbers and quick-add close the sale.',
+    'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#2A2140',
+        secondary: '#3B3054',
+        accent: '#A78BFA',
+        background: '#14101B',
+        surface: '#1D1728',
+        text: '#F2EFF9',
+        muted: '#A9A3BC',
+      },
+      typography: { displayFont: 'Chakra Petch', bodyFont: 'IBM Plex Sans' },
+      radius: 'sm',
+      spacing: 'compact',
+      animationPreset: 'bold',
+    },
+    {
+      headerVariant: 'centered',
+      heroVariant: 'overlay',
+      heroBadge: 'Demo Films · Field Footage',
+      heroHeadline: 'See it run before you unbox it',
+      heroSubheadline: 'Owner-shot product films, honest spec grids and quick-add on everything — gadgets proven in daily duty before they hit the shelf.',
+      storyEyebrow: 'From the Bench',
+      storyTitle: 'Every product earns its screen time',
+      storyBody: 'We film each gadget doing its actual job — no render-only launches. What plays in the store film is the same unit that ships to your door, and the spec sheet matches the footage.',
+      announcementText: 'New demo films land with every restock — each product page links its own film',
+      stats: [
+        { value: '120+', label: 'Demo Films Shot In-House' },
+        { value: '48 hrs', label: 'Bench Test Before Listing' },
+        { value: '4.9 / 5', label: 'Owner Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Where can I watch the demo film for a product?', answer: 'Every product page links its own film, and the home film reel rotates the newest shots. Unboxing, install and daily-use segments are all owner-shot on the shipped hardware.' },
+        { question: 'Do the spec grids match the filmed units?', answer: 'Yes — the film is shot on the same revision that ships. If a spec changes between film and listing, the product page notes the revision bump explicitly.' },
+        { question: 'Can I request a film for a specific use case?', answer: 'Message the owner in Store Chat with your setup. High-demand requests get added to the shooting schedule, and the film lands on the product page when it is done.' },
+      ],
+      testimonials: [
+        { quote: 'Watching the thermal test on the exact unit I bought settled it — no guesswork, no stock render nonsense.', author: 'Priya N.', role: 'Firmware Developer' },
+        { quote: 'The film showed the fan noise under load that the spec sheet never mentions. That honesty is why I keep buying here.', author: 'Dean W.', role: 'Studio Engineer' },
+        { quote: 'Asked for a battery-drain film on a Friday; it was on the product page Monday with the numbers printed below.', author: 'Kofi A.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'kinetic_mosaic',
+    }
+  ),
   // 42. ART, CRAFTS & MEDIA — minimal_mono slot 3
   buildTemplateSpec(
     'art-gallery-monolith',
@@ -3054,6 +3216,15 @@ const NAV_BAZAAR = [
   { id: 'nav-home', label: 'Home', href: '#home' },
   { id: 'nav-shop', label: 'Market', href: '#featured-products' },
   { id: 'nav-about', label: 'Our Story', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_KINETIC = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-films', label: 'Films', href: '#sec-film' },
+  { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
+  { id: 'nav-about', label: 'Story', href: '#about' },
   { id: 'nav-faq', label: 'FAQ', href: '#faq' },
   { id: 'nav-contact', label: 'Contact', href: '#contact' },
 ];
@@ -4124,6 +4295,158 @@ function buildPlayfulBazaarHome(
   ];
 }
 
+/** Family `kinetic_mosaic` — film-led kinetic storefronts (slot-4 family for
+ * electronics-tech, health-fitness and automotive-transport). Research basis:
+ * creator-era commerce (DJI's product-film-first pages, Gymshark's athlete
+ * footage, Wiggle's race content) opens with MOTION, not merch grids. The
+ * family's identity:
+ *   1. a product film BEFORE the hero — the `video_showcase` section type
+ *      exists in the renderer and no other family ships it. The film is a
+ *      seller-authored surface: the template ships an empty `videoUrl` and
+ *      the renderer's honest "set a YouTube or Vimeo link" placeholder, the
+ *      same class of editable surface as the preset size-guide table — never
+ *      a fabricated embed;
+ *   2. the template's own stats rail directly under the fold (numbers back
+ *      the film instead of a discount banner);
+ *   3. `bold` motion — the strongest storefront-motion character (the preset
+ *      promo_flash carries), now paired with a home sequence no other family
+ *      ships: announcement → film → hero → trust bar → stats → compact
+ *      quick-add grid → collections → variety slot → story → FAQ teaser →
+ *      owner-inbox form → newsletter close (#459 anatomy holds).
+ * Vocabulary: Films / Shop / Story. */
+function buildKineticMosaicHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Watch & Shop',
+        ctaHref: '#featured-products',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: template.theme.palette.background,
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-film',
+      type: 'video_showcase',
+      variant: 'feature',
+      visible: true,
+      props: {
+        eyebrow: 'The Store Film',
+        title: `See ${storeName} in Motion`,
+        subtitle: 'Owner-curated product films, demos and field footage — updated as the work ships.',
+        videoUrl: '',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Line',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Our Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'scale', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-stats',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: {
+        items: template.stats,
+      },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'stagger', hoverEffect: 'none', durationMs: 450 },
+    },
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'compact',
+      visible: true,
+      props: {
+        title: 'Gear in Motion',
+        subtitle: `The pieces ${storeName} films and ships most — quick-add while they last.`,
+        limit: 8,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'Browse by Line',
+        subtitle: 'Collections mirror the film catalog — every line has its own footage.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_right',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Read Full Story',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Direct Line to ${storeName}`,
+        subtitle: 'Film requests, fit questions, bulk orders — routed straight to our owner inbox.',
+        submitLabel: 'Send Message',
+        fields: ['name', 'email', 'phone', 'subject', 'message'],
+        successMessage: 'Thank you! Your message is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
 export interface StorefrontLayoutBlueprint {
   id: StorefrontLayoutId;
   /** Family motion character applied to the instantiated theme (null = keep
@@ -4185,6 +4508,12 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
     animationPreset: 'playful',
     navItems: NAV_BAZAAR,
     buildHomeSections: buildPlayfulBazaarHome,
+  },
+  kinetic_mosaic: {
+    id: 'kinetic_mosaic',
+    animationPreset: 'bold',
+    navItems: NAV_KINETIC,
+    buildHomeSections: buildKineticMosaicHome,
   },
 };
 
@@ -4361,6 +4690,38 @@ function buildAboutSections(
         },
         statsSection,
       ];
+    case 'kinetic_mosaic':
+      // Film DNA: story → the film room → owner voices → stats. The film
+      // embed is the same seller-authored surface as the home one — honest
+      // placeholder until the seller drops their reel in.
+      return [
+        storySection,
+        {
+          id: 'sec-about-film',
+          type: 'video_showcase',
+          variant: 'feature',
+          visible: true,
+          props: {
+            eyebrow: 'The Film Room',
+            title: `How ${storeName} Works`,
+            subtitle: 'Builds, sessions and bench tests on camera — the work as it actually happens.',
+            videoUrl: '',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+        },
+        {
+          id: 'sec-about-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'From the Comments', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+        statsSection,
+      ];
+
   }
 }
 
@@ -4506,6 +4867,32 @@ function buildFaqSections(
           animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
         },
       ];
+    case 'kinetic_mosaic':
+      // Answer → the live strip: the film family answers first, then closes
+      // with the template's own announcement bar (energy to the end, the
+      // inverse of promo_flash which opens with it).
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-announcement',
+          type: 'announcement_bar',
+          variant: 'slim',
+          visible: true,
+          props: {
+            text: template.announcementText,
+            ctaLabel: 'Shop the Line',
+            ctaHref: '#featured-products',
+          },
+          style: {
+            backgroundColor: template.theme.palette.primary,
+            textColor: template.theme.palette.background,
+            paddingY: 'sm',
+            align: 'center',
+          },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+        },
+      ];
+
   }
 }
 
@@ -4639,6 +5026,27 @@ function buildContactSections(
           animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
         },
       ];
+    case 'kinetic_mosaic':
+      // Film family: see the work first, then reach the owner — the film
+      // room replaces the trust rail other families lead with.
+      return [
+        {
+          id: 'sec-contact-film',
+          type: 'video_showcase',
+          variant: 'feature',
+          visible: true,
+          props: {
+            eyebrow: 'Watch First',
+            title: `The ${storeName} Reel`,
+            subtitle: 'Two minutes of the actual work — then the form below goes straight to the owner.',
+            videoUrl: '',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+        },
+        formSection,
+      ];
+
   }
 }
 
@@ -4771,6 +5179,24 @@ function buildPoliciesSections(
           animation: { entrance: 'zoom', hoverEffect: 'lift', durationMs: 450 },
         },
       ];
+    case 'kinetic_mosaic':
+      // Film family closes with owner voices: reviews that talk about how
+      // the owner settles things — the human proof behind the policy text.
+      // (stats_proof is the wave's luxury_night policies closer; the film
+      // family's distinct sequence keeps every policies signature unique.)
+      return [
+        policySection,
+        {
+          id: 'sec-policies-voices',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'How We Settle It', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+
   }
 }
 
