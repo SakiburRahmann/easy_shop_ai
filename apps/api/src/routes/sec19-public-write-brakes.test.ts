@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import app from '../index.js';
 
 // ---------------------------------------------------------------------------
-// SEC-19 + SEC-20 (2026-12-22, maintainer): unauthenticated write surfaces were the
+// SEC-19 + SEC-20 (2026-12-22): unauthenticated write surfaces were the
 // only public write endpoints WITHOUT a rate-limit brake.
 //
 // SEC-19 — GET /stores/:storeId/chat has a WRITE side effect: every new guest

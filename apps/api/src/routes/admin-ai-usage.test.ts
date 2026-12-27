@@ -4,7 +4,7 @@ import app from '../index.js';
 import { MemoryAISpendLedger, resetMemoryAISpendLedger } from '../lib/ai/spend.js';
 
 // ---------------------------------------------------------------------------
-// GET /admin/ai-usage — AI-04 observability half (project 9.7/9.8).
+// GET /admin/ai-usage — AI-04 observability.
 //
 // Contract: super-admin only; exposes the UTC-day ledger the breaker
 // enforces (tokensUsed, budget ladder, per-surface split); the ledger

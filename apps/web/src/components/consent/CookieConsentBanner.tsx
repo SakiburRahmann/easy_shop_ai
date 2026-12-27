@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { readConsent, writeConsent, type ConsentChoice } from '@/lib/consent';
 
 /**
- * Cookie consent banner (owner 09:28Z directive residual — the anti-slop
- * part is that declining is REAL: the storefront analytics gate reads the
+ * Cookie consent banner. The key detail is that declining is REAL: the
+ * storefront analytics gate reads the
  * same storage, so "Decline" disables first-party events entirely, and
  * undecided visitors emit nothing even before a choice).
  *

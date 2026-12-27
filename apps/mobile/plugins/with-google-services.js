@@ -1,9 +1,9 @@
 /**
- * Expo config plugin: wires the provisioned Firebase project
+ * Expo config plugin: wires the configured Firebase project
  * (google-services.json, Firebase console project `easyshopai`, Android
  * package `easyshop.ai`) into every `expo prebuild` run.
  *
- * Why (owner 2026-12-07 02:44: uploaded google-services.json + Firebase
+ * Why (2026-12-07 02:44: uploaded google-services.json + Firebase
  * console instructions): expo prebuild --clean wipes android/ on every build,
  * so the JSON file and the google-services Gradle plugin must be applied as
  * config mods, exactly per the console instructions (plugin 4.6.0):
@@ -19,7 +19,7 @@
  * silently no-oped and the APK shipped with the JSON but WITHOUT the plugin,
  * reproducing the exact launch crash we were fixing (verified locally by
  * running `expo prebuild --platform android --clean` and grepping the
- * generated files; owner 03:0x directive: "Don't guess things"). This
+ * generated files; principle: "Don't guess things"). This
  * revision handles BOTH DSL shapes:
  *   - Groovy root: `classpath "com.google.gms:google-services:4.6.0"` inside
  *     buildscript.dependencies.

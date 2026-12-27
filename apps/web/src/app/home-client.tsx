@@ -120,7 +120,7 @@ export default function HomeClient() {
           __html: JSON.stringify(HOME_JSON_LD).replace(/</g, '\\u003c'),
         }}
       />
-      {/* Hero: bright, editorial storefront hero (owner reference pack:
+      {/* Hero: bright, editorial storefront hero (reference pack:
           Shopify home + Clothing_Store template) — white canvas, oversized
           Playfair headline, ink CTA, image led. The ink text and the LCP
           image paint from first byte; only the TEXT elements play the

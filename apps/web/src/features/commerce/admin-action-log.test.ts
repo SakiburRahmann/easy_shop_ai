@@ -99,7 +99,7 @@ test('summarizeDetails renders from/to captures, batch reports and plain values 
     'status: customer → seller · batch: 100 requested, 97 applied, 3 not found',
   );
   assert.equal(summarizeDetails({ isFeatured: { from: false, to: true } }), 'isFeatured: false → true');
-  assert.equal(summarizeDetails({ note: 'owner request' }), 'note: owner request');
+  assert.equal(summarizeDetails({ note: 'restock request' }), 'note: restock request');
   assert.equal(summarizeDetails({}), null, 'empty details render as nothing, not an empty line');
   assert.equal(summarizeDetails({ nested: { deep: { too: 1 } } }), null, 'unrenderable objects are skipped');
 });

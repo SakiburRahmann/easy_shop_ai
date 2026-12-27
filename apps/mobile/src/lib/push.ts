@@ -11,7 +11,7 @@ export {
 type NotificationsModule = typeof import('expo-notifications');
 
 /**
- * Launch-crash fix (owner 2026-12-07 02:13: "app doesn't work. Doesn't even
+ * Launch-crash fix (2026-12-07 02:13: "app doesn't work. Doesn't even
  * start... closes in a few milliseconds").
  *
  * ROOT CAUSE (verified by unpacking the released APK):
@@ -152,7 +152,7 @@ export async function registerPushToken(): Promise<PushRegistrationResult> {
   if (!Notifications) {
     return {
       status: 'skipped-native-unavailable',
-      reason: 'Firebase/notifications native module not initialized — add google-services.json (owner TODO)',
+      reason: 'Firebase/notifications native module not initialized — add google-services.json (setup TODO)',
     };
   }
   try {

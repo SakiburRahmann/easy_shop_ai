@@ -9,7 +9,7 @@ export interface Env {
   GEMINI_MODEL?: string;
   GEMINI_FALLBACK_MODELS?: string;
   /**
-   * AI-04 (project 9.8): platform-wide daily AI token budget. When the
+   * AI-04: platform-wide daily AI token budget. When the
    * UTC-day ledger crosses this, AI answers degrade to each route's
    * non-AI fallback ("AI is busy"). Default 2,000,000 when unset.
    */

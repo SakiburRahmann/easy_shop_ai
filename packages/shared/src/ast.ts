@@ -211,8 +211,8 @@ export const PageBuilderASTSchema = z.object({
 });
 
 /**
- * Canonical size-guide table parser (template features residual, the
- * size-guide slice). One parse implementation for BOTH renderers — the caps
+ * Canonical size-guide table parser (size-guide section).
+ * One parse implementation for BOTH renderers — the caps
  * and the honesty rules live here, not duplicated per renderer.
  *
  * The `table` prop is seller-authored, pipe-delimited text: the first

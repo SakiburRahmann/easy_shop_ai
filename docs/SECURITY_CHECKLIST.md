@@ -1,6 +1,6 @@
 # Pre-Merge Security Checklist
 
-Mandatory gate for every PR touching **money/checkout/discounts, authentication, RLS/grants, SQL migrations, AI tools/prompts, media uploads, CORS/headers, or the storefront AST sanitizer**. `maintainer` (or maintainer `maintainer` if they did not author the change) must approve before merge.
+Mandatory gate for every PR touching **money/checkout/discounts, authentication, RLS/grants, SQL migrations, AI tools/prompts, media uploads, CORS/headers, or the storefront AST sanitizer**. A maintainer other than the author must approve before merge.
 
 ## 1. Authentication & Authorization
 - [ ] Every protected Worker route uses `requireAuth` (or `requireSuperAdmin` for `/admin/*`).
@@ -38,6 +38,6 @@ Mandatory gate for every PR touching **money/checkout/discounts, authentication,
 ## 6. Secrets, CORS, Headers & Abuse Protection
 - [ ] Zero secrets, tokens, or real passwords in source, docs, logs, screenshots, or test fixtures (gitleaks + GitGuardian green).
 - [ ] Public/high-cost endpoints attach a shared rate limiter from `apps/api/src/middleware/limiters.ts` (backed by `RateLimiterDO` + edge binding).
-- [ ] AI generation stays guarded by the global daily spend breaker (`apps/api/src/lib/ai/spend.ts`, project 9.8): every provider call flows through `AiSpendBreaker` — economy model demotion past the soft budget, a constant AI-busy degradation past the hard budget — with the DO-backed UTC-day token ledger (`/spend` route on `RateLimiterDO`) and the super-admin `GET /admin/ai-usage` view kept intact when touching the provider, limiters, or admin routes.
+- [ ] AI generation stays guarded by the global daily spend breaker (`apps/api/src/lib/ai/spend.ts`): every provider call flows through `AiSpendBreaker` — economy model demotion past the soft budget, a constant AI-busy degradation past the hard budget — with the DO-backed UTC-day token ledger (`/spend` route on `RateLimiterDO`) and the super-admin `GET /admin/ai-usage` view kept intact when touching the provider, limiters, or admin routes.
 - [ ] CORS origins come strictly from `parseCorsAllowlist(c.env?.CORS_ORIGIN ?? c.env?.CORS_ALLOWED_ORIGINS)` plus canonical defaults (no wildcard with credentials).
 - [ ] Security headers and Cloudflare Pages CSP are not weakened without an approved RFC.

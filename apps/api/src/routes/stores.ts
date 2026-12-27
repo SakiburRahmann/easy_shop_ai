@@ -302,7 +302,7 @@ storesRoutes.get('/stores/:slug', async (c) => {
 });
 
 /**
- * Blog/news posts (migration 2026): the 09:28Z directive's last core-page
+ * Blog/news posts (migration 2026): the last core-page
  * class. The public feed orders by published_at DESC (what a blog reader
  * expects — the seller dashboard list orders by created_at), with the SAME
  * strict keyset discipline as the seller trio: the cursor is validated
@@ -484,8 +484,8 @@ storesRoutes.post('/analytics/events', analyticsTrackLimiter.middleware, async (
 });
 
 /* ---------------------------------------------------------------------------
- * Shopper order tracking (2026-12-23, maintainer): the 09:28Z directive's
- * customer-accounts line ("order history, saved addresses, wishlist and order
+ * Shopper order tracking (2026-12-23): the customer-accounts requirement
+ * ("order history, saved addresses, wishlist and order
  * tracking") — history/wishlist already exist and the signed-in order detail
  * renders the ARCH-04 timeline, but the STOREFRONT had no lookup at all: a
  * shopper with an order number and the email they paid with (the platform's

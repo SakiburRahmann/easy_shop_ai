@@ -1,6 +1,6 @@
 /**
- * Size-guide draft helpers (migration 2018 — requirement (c)/(d)
- * residual "size guide"). Pure logic shared by the seller product form
+ * Size-guide draft helpers (migration 2018, size guide). Pure logic shared
+ * by the seller product form
  * (draft editing + honest pre-save validation, mirroring the wholesale /
  * variant draft parsers) and the unsaved-changes snapshot.
  *

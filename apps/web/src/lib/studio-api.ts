@@ -17,7 +17,7 @@ import { API_BASE_URL, ApiClientError, apiDelete, apiGet, apiPatch, apiPost, api
 import { loadSupabaseClient } from './supabase';
 import type { AbandonedItemLine } from './seller-recovery-view';
 
-/** Row-level problem from the S1-A CSV import dry-run/commit report. */
+/** Row-level problem from the CSV import dry-run/commit report. */
 export interface CsvImportRowError {
   row: number;
   field: string;
@@ -57,7 +57,7 @@ export interface LoadMoreHandle {
   onLoadMore: () => void;
 }
 
-/** Per-item outcome of a bulk product status change (audit-B). */
+/** Per-item outcome of a bulk product status change. */
 export interface BatchProductStatusItemResult {
   productId: string;
   ok: boolean;
@@ -93,7 +93,7 @@ export interface CustomersLeadsPage {
   leads: SellerPage<LeadSubmissionDTO>;
 }
 
-/** Lean low-stock row from GET /seller/stores/:id/low-stock (audit-A):
+/** Lean low-stock row from GET /seller/stores/:id/low-stock:
  * one image and the stock number, not the full product DTO. */
 export interface LowStockProduct {
   id: string;
@@ -236,7 +236,7 @@ export interface QuoteRequestDTO {
   createdAt: string;
 }
 
-/** Seller-authored blog/news post (migration 2026, the 09:28Z directive's
+/** Seller-authored blog/news post (migration 2026,
  * last core-page class). Plain text by contract: the storefront renders
  * paragraphs, never raw HTML — the API sanitizeText's every field. */
 export interface StorePostDTO {
@@ -705,7 +705,7 @@ export const sellerApi = {
       whatsappPhone: string | null;
       /** null clears the channel (the storefront button disappears). */
       messengerUsername: string | null;
-      /** Business info block (requirement 09:28Z slice): null clears the
+      /** Business info block: null clears the
        * field — the footer section disappears with it. */
       addressText: string | null;
       phone: string | null;
@@ -722,8 +722,8 @@ export const sellerApi = {
 
   /**
    * Close (archive) a store: products become archived and the store moves to
-   * draft — hidden from the marketplace directory. NOTE (backend gap, reported
-   * to maintainer): UpdateStoreSchema has no `status` field, so there is currently
+   * draft — hidden from the marketplace directory. NOTE (backend gap):
+   * UpdateStoreSchema has no `status` field, so there is currently
    * no self-serve reopen path; the seller must be told this before closing.
    */
   async closeStore(storeId: string): Promise<{ store: StoreDTO; archived: boolean }> {
@@ -799,7 +799,7 @@ export const sellerApi = {
     return data;
   },
 
-  /** Archive-first safe delete (archive-first): default archives the product;
+  /** Archive-first safe delete: default archives the product;
    * `purge` permanently removes an already-archived product. */
   async deleteProduct(storeId: string, productId: string, opts?: { purge?: boolean }): Promise<void> {
     await apiDelete(
@@ -807,7 +807,7 @@ export const sellerApi = {
     );
   },
 
-  /** Bulk product status change (audit-B). Returns a per-item report;
+  /** Bulk product status change. Returns a per-item report;
    * ids not owned by this store come back with ok:false and are never touched. */
   async batchProductStatus(
     storeId: string,
@@ -827,7 +827,7 @@ export const sellerApi = {
   },
 
   /**
-   * S1-A CSV import. mode='dry-run' validates only and returns the
+   * CSV import. mode='dry-run' validates only and returns the
    * row-level report; mode='commit' inserts all rows in one transaction
    * (all-or-nothing — the API refuses to half-import).
    */
@@ -837,7 +837,7 @@ export const sellerApi = {
   },
 
   /**
-   * S1-A CSV export. Returns the raw CSV document (text/csv, NOT the JSON
+   * CSV export. Returns the raw CSV document (text/csv, NOT the JSON
    * envelope), so it must fetch with the seller session token directly and
    * hand back the blob the UI can download.
    */
@@ -863,7 +863,7 @@ export const sellerApi = {
   },
 
   /**
-   * S3-A low-stock restock list: tracked-inventory ACTIVE products at or
+   * Low-stock restock list: tracked-inventory ACTIVE products at or
    * below `threshold` (default 5, capped 50), emptiest first. The count in
    * `meta` is the honest badge number — computed by the server over the
    * whole store, not just the loaded pages.

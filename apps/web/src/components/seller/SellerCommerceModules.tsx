@@ -145,8 +145,8 @@ export function OrdersModule({
 
   // Lazily-fetched status trail for the expanded order card. The seller writes
   // the statuses, so they see exactly what the customer sees: the real
-  // transition times and notes from the same GET /orders/:id trail (owner-
-  // authorized), fetched on expand — never a per-row waterfall.
+  // transition times and notes from the same GET /orders/:id trail,
+  // fetched on expand — never a per-row waterfall.
   const [trailState, setTrailState] = useState<{
     orderId: string;
     events: OrderStatusEvent[] | null;
@@ -810,7 +810,7 @@ export function ProductsModule({
   const [fulfillmentFilter, setFulfillmentFilter] = useState<'all' | 'physical' | 'digital' | 'service'>('all');
   const [productStatusFilter, setProductStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [showForm, setShowForm] = useState(false);
-  // S3-A low-stock restock queue: server-computed over the WHOLE store (not
+  // Low-stock restock queue: server-computed over the WHOLE store (not
   // just loaded pages), so the badge count is honest. Toggle chip in the
   // products toolbar; the queue pins above the grid.
   const [lowStockOpen, setLowStockOpen] = useState(false);
@@ -848,7 +848,7 @@ export function ProductsModule({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Unsaved-changes protection (audit-C): the baseline is the snapshot the
+  // Unsaved-changes protection: the baseline is the snapshot the
   // form had when it was opened (create defaults or the loaded product). The
   // live form is compared against it on every render; see lib/unsaved-guard.
   const productFormBaselineRef = useRef<ProductFormSnapshot | null>(null);
@@ -994,7 +994,7 @@ export function ProductsModule({
     setShowForm(true);
   };
 
-  // S3-A: fetch the server-computed restock queue. The endpoint caps at 50
+  // Fetch the server-computed restock queue. The endpoint caps at 50
   // rows and returns the honest whole-store count in `meta`; empty means
   // healthy, never a placeholder list.
   const fetchLowStock = async () => {
@@ -1065,7 +1065,7 @@ export function ProductsModule({
     productFormBaselineRef.current !== null &&
     productFormIsDirty(currentProductFormSnapshot, productFormBaselineRef.current);
 
-  // Browser-level guard (audit-C, project §7.5 "refresh mid-flow"): the
+  // Browser-level guard ("refresh mid-flow"): the
   // native "Leave site?" dialog covers tab close, reload and external nav.
   useEffect(() => {
     if (!productFormDirty) return;
@@ -1078,7 +1078,7 @@ export function ProductsModule({
   }, [productFormDirty]);
 
   // Propagate dirty state up so the shell can guard in-app navigation
-  // (sidebar tab switches and the store switcher — audit-E).
+  // (sidebar tab switches and the store switcher).
   useEffect(() => {
     onProductFormDirtyChange?.(productFormDirty);
     return () => onProductFormDirtyChange?.(false);
@@ -1277,7 +1277,7 @@ export function ProductsModule({
   };
 
   const handleDeleteProduct = async (productId: string) => {
-    // Safe delete (archive-first): the trash button ARCHIVES, never destroys.
+    // Safe delete: the trash button ARCHIVES, never destroys.
     if (!window.confirm('Archive this product? It will be removed from your storefront immediately and can be restored (or permanently deleted) later.')) {
       return;
     }
@@ -1334,7 +1334,7 @@ export function ProductsModule({
     }
   };
 
-  // --- Bulk selection & actions (audit-B) ---
+  // --- Bulk selection & actions ---
   const visibleProductIds = filteredProducts.map((p) => p.id);
   const allVisibleSelected =
     visibleProductIds.length > 0 && visibleProductIds.every((id) => selectedProductIds.has(id));
@@ -1387,7 +1387,7 @@ export function ProductsModule({
     }
   };
 
-  // S3-B inline editing: one single-field partial patch per commit (price or
+  // Inline editing: one single-field partial patch per commit (price or
   // stock) through the same updateProduct endpoint the full form uses — the
   // schema is partial-safe so variants are never touched. Demo mode patches
   // local state only, mirroring handleSaveProduct. Returns success so the
@@ -2406,7 +2406,7 @@ export function ProductsModule({
             <EmptyBox text="No products match your search or filters." />
           ) : (
             <>
-            {/* S3-B: dense sortable table with inline price/stock editing on
+            {/* Dense sortable table with inline price/stock editing on
                 md+ screens; the card list stays for phones below it. */}
             <ProductsTable
               store={store}
@@ -2858,7 +2858,7 @@ export function CustomersLeadsModule({
 }
 
 // ============================================================================
-// 4b. DISCOUNTS MODULE (project owner: maintainer — Seller Dashboard B)
+// 4b. DISCOUNTS MODULE
 // ============================================================================
 function discountStatus(d: DiscountDTO): {
   kind: 'active' | 'paused' | 'expired' | 'exhausted';
@@ -3393,7 +3393,7 @@ function EmptyBox({ text }: { text: string }) {
 }
 
 // ============================================================================
-// 6. STORE SETTINGS MODULE (maintainer audit, PRD/project "store settings")
+// 6. STORE SETTINGS MODULE ("store settings")
 // ============================================================================
 
 const SETTINGS_STATUS_TONE: Record<StoreDTO['status'], string> = {
@@ -3632,7 +3632,7 @@ export function StoreSettingsModule({
       setCloseSlugInput('');
       setCloseNotice(
         result.archived
-          ? 'Store closed: all products were archived and the storefront is hidden from the marketplace. Reopening is not self-serve yet — the backend team has been notified.'
+          ? 'Store closed: all products were archived and the storefront is hidden from the marketplace. Reopening is not self-serve yet — contact support to reopen this store.'
           : 'Store closed.',
       );
     } catch (err) {
@@ -3897,7 +3897,7 @@ export function StoreSettingsModule({
             <h3 id="settings-danger-heading" className="text-sm font-semibold text-red-900">Danger zone</h3>
             <p className="mt-0.5 text-xs text-red-800/80">
               Closing the store archives <strong>all products</strong> and hides the storefront from the marketplace.
-              Reopening is currently not self-serve (backend gap reported to the data team) — do not close unless you
+              Reopening is currently not self-serve — do not close unless you
               are certain.
             </p>
           </div>

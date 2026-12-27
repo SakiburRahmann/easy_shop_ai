@@ -7,7 +7,7 @@ Usage:
   QA_EMAIL=you@example.com QA_PASSWORD=... python3 scripts/e2e/qa_api_e2e.py
 
 Requires: SUPABASE_URL + SUPABASE_ANON_KEY env (or a secrets.env file in the
-same layout the team uses) for the Supabase password-grant login, and a
+same layout as the CI secrets file) for the Supabase password-grant login, and a
 browser-like User-Agent (Cloudflare bot protection blocks default UA strings).
 Creates throwaway cart/order/review data for the QA user and cancels the
 orders it places. Run with CLEANUP=1 (plus SUPABASE_SECRET_KEY) to sweep the
@@ -153,8 +153,8 @@ if SB_SECRET and SB_URL:
     except urllib.error.HTTPError as e:
         body = e.read().decode()[:160]
         # A 403 not_admin means the configured key is NOT a real service/secret
-        # key (the vault's "service role" value is an anon JWT — see project history,
-        # maintainer note). That is an environment misconfiguration, not a production
+        # key (the vault's "service role" value is an anon JWT). That is an
+        # environment misconfiguration, not a production
         # regression: report it as a skip-style note instead of a failing check.
         if e.code == 403 and "not_admin" in body:
             admin_ok = False
@@ -254,7 +254,7 @@ address = {"label": "Home", "recipientName": "QA Runner", "phone": "+88017000000
            "city": "Dhaka", "postalCode": "1200", "country": "Bangladesh", "isDefault": True}
 if TOKEN and p0:
     # Fresh stock baseline read IMMEDIATELY before checkout. Another QA run
-    # (CI dispatch or a contributors) can interleave with ours and mutate the
+    # (a CI dispatch or another manual run) can interleave with ours and mutate the
     # shared seeded product's stock; asserting against the section-1 snapshot
     # produced false failures on concurrent runs (observed 2026-12-06).
     # The baseline MUST target the same product as the after-reads below

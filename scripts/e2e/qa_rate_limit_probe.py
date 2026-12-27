@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Rate-limit burst probe (maintainer security work) — CONCLUSIVE from a CI runner.
+"""Rate-limit burst probe — CONCLUSIVE from a CI runner.
 
 Rationale: the Worker's authoritative limiter is a Durable Object keyed by
-(bucket, client IP). Probing it from a rotating-IP vantage (agent sandboxes)
+(bucket, client IP). Probing it from a rotating-IP vantage (shared sandboxes)
 distributes the burst across keys and can never trip the limit, so the
 result is inconclusive by construction. GitHub Actions runners present ONE
 stable egress IP for the job, so a controlled burst here is a real test of
@@ -18,7 +18,7 @@ cleanup at the end):
   5. best-effort delete the throwaway store.
 
 Exit 0 when the limiter tripped, 1 when the burst sailed through
-(that would mean the DO limiter is degraded in production — page the lane).
+(that would mean the DO limiter is degraded in production — investigate now).
 
 Env: BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, QA_EMAIL, QA_PASSWORD
 (same inputs as e2e-qa.yml).

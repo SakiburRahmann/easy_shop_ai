@@ -1,5 +1,5 @@
 /**
- * CSP coverage guard (project history backlog #5).
+ * CSP coverage guard (backlog #5).
  *
  * The Pages CSP lives in apps/web/public/_headers. It has stayed tight because
  * every external origin was added deliberately; this test keeps it that way.
@@ -53,14 +53,14 @@ const IGNORED_HOSTS = new Set([
   'fonts.gstatic.com',
   'example.com',
   'localhost',
-  // Off-platform contact deep links (requirement 09:28Z slice): these are
+  // Off-platform contact deep links: these are
   // pure <a href> NAVIGATIONS out of the app — the browser leaves the page, so
   // no fetch-directive (script/style/font/connect/frame) governs them and
   // widening any of those directives to cover them would only weaken the CSP.
   // The storefront never fetches, embeds or frames these hosts.
   'wa.me',
   'm.me',
-  // Business info block (requirement 09:28Z slice): the "Open in Maps"
+  // Business info block: the "Open in Maps"
   // link is a pure <a href> NAVIGATION to a Google search for the seller's
   // own address — the visitor leaves the page by clicking, no fetch/embed/
   // frame of google.com ever happens from our pages (that is exactly why the

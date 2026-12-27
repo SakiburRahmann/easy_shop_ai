@@ -1,7 +1,7 @@
 /**
- * Business info footer block for seller storefronts (requirement
- * 2026-12-20 09:28Z slice: "Business info: map, opening hours, phone and
- * social links"). Mounted inside the storefront footer — the place every
+ * Business info footer block for seller storefronts (2026-12-20: "Business
+ * info: map, opening hours, phone and social links"). Mounted inside the
+ * storefront footer — the place every
  * real business website carries its NAP (name-address-phone) block — and
  * rendered ONLY from the store fields the seller actually configured.
  *
@@ -70,7 +70,7 @@ export function StoreBusinessInfo({
   const labelCls = 'text-xs font-semibold uppercase tracking-wider opacity-60';
   const itemCls = 'text-sm opacity-75';
 
-  /** Contact-click analytics (owner 09:28Z residual): typed channel dimension
+  /** Contact-click analytics: typed channel dimension
    * through the consent-gated sink; absent storeId emits nothing, never a
    * fabricated event. */
   const onContact = (channel: StorefrontContactChannel, platform?: string) => () => {

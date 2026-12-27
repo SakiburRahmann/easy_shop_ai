@@ -537,11 +537,11 @@ export function GrowthSeoModule({
   const [seoTitle, setSeoTitle] = useState(store.seoTitle || store.name);
   const [seoDescription, setSeoDescription] = useState(store.seoDescription || store.tagline);
   const [ogImageUrl, setOgImageUrl] = useState(store.ogImageUrl || store.coverUrl || '');
-  // Off-platform contact channels (requirement 09:28Z slice). Empty input
+  // Off-platform contact channels. Empty input
   // clears the channel (null) — the storefront button disappears with it.
   const [whatsappPhone, setWhatsappPhone] = useState(store.whatsappPhone ?? '');
   const [messengerUsername, setMessengerUsername] = useState(store.messengerUsername ?? '');
-  // Business info block (requirement 09:28Z slice). Empty input clears
+  // Business info block. Empty input clears
   // the field (null) — the footer block disappears with it. Hours are edited
   // as the full 7-day week; a day toggled closed carries no times.
   const [addressText, setAddressText] = useState(store.addressText ?? '');
@@ -813,7 +813,7 @@ export function GrowthSeoModule({
             />
           </label>
 
-          {/* Off-platform contact channels (requirement 09:28Z slice): the
+          {/* Off-platform contact channels: the
               storefront renders a WhatsApp / Messenger float button only for a
               channel configured here. Empty field = channel off (clears). */}
           <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
@@ -847,7 +847,7 @@ export function GrowthSeoModule({
             </p>
           </div>
 
-          {/* Business info block (requirement 09:28Z slice): the storefront
+          {/* Business info block: the storefront
               footer carries your address, phone, weekly hours and social
               profiles — each section appears only when you fill it in here. */}
           <div className="space-y-3 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
@@ -1571,7 +1571,7 @@ export function AnalyticsModule({
         </div>
       </div>
 
-      {/* Chat / AI deflection (audit — the API already returns chatMetrics) */}
+      {/* Chat / AI deflection (the API already returns chatMetrics) */}
       <div className="rounded-xl border border-zinc-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1851,8 +1851,8 @@ export function AgenticAiModule({
   ]);
   const [prompt, setPrompt] = useState('');
   const [runningAi, setRunningAi] = useState(false);
-  // step (project: state-changing AI tools require explicit user
-  // confirmation): the seller-side assistant dry-runs first and holds the
+  // AI-06 (state-changing AI tools require explicit user confirmation):
+  // the seller-side assistant dry-runs first and holds the
   // returned plan here until the seller reviews and confirms it, mirroring
   // the mobile SellerAIConfirmSheet flow. Cancel discards — no hidden state.
   const [pendingPlan, setPendingPlan] = useState<SellerAiPendingPlan | null>(null);
@@ -1916,7 +1916,7 @@ export function AgenticAiModule({
           },
         ]);
       } else {
-        // step: dry-run first — mutations are only PLANNED here,
+        // AI-06: dry-run first — mutations are only PLANNED here,
         // never applied. If the assistant proposes changes, the plan is held
         // for explicit review above the input; pure Q&A skips the gate.
         const history = aiMessages.map((m) => ({ role: m.role, content: m.content }));
@@ -2755,7 +2755,7 @@ export function OnlineStoreModule({
 }
 
 // ============================================================================
-// Blog Posts module (migration 2026 — the 09:28Z directive's last core-page
+// Blog Posts module (migration 2026 — the last core-page
 // class). Sellers draft, publish, edit and delete plain-text posts; the
 // storefront renders them at /store/<slug>/blog with Article structured data
 // only once at least one post is live (no posts = no blog anywhere — the

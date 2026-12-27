@@ -2,7 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { getSupabaseClient } from './supabase';
 
 /**
- * Seller-side realtime wiring for the mobile seller dashboard (audit, PR #295).
+ * Seller-side realtime wiring for the mobile seller dashboard (PR #295).
  *
  * Why this exists: the seller app learned about new customer messages,
  * escalations and takeovers ONLY via manual reloads — no subscription, no
@@ -14,7 +14,7 @@ import { getSupabaseClient } from './supabase';
  *
  * Pure filter/name builders are exported for unit tests; the two subscribe
  * functions do the channel plumbing with a status callback so degraded
- * realtime degrades LOUDLY (audit: silent failures are not acceptable).
+ * realtime degrades LOUDLY (silent failures are not acceptable).
  */
 
 export function sellerChatsChannelName(storeId: string): string {

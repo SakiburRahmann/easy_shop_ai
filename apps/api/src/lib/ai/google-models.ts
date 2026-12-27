@@ -13,15 +13,15 @@ export interface GoogleGenerateInputLike {
 export const GOOGLE_AI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 
 /**
- * Ordered Google AI Studio free-tier fallback chain per requirement
- * (owner message 2026-12-06 02:26 UTC):
+ * Ordered Google AI Studio free-tier fallback chain
+ * (2026-12-06):
  * 1. gemini-3.5-flash-lite (500 RPD — primary: fastest & highest reasoning quality)
  * 2. gemma-4-31b-it        (14.5k RPD — dense 31B)
  * 3. gemma-4-26b-a4b-it    (14.5k RPD — 26B MoE)
  * 4. gemini-3.1-flash-lite (500 RPD)
  * 5+. Remaining VERIFIED-LIVE free Google AI Studio chat models ordered latest -> oldest.
  *
- * Tail audit 2026-12-09 (AI Studio docs + LiteLLM Dec-2026 model list):
+ * Verified 2026-12-09 (AI Studio docs + LiteLLM Dec-2026 model list):
  * - 'gemini-3-flash' was a WRONG ID — the live model is 'gemini-3-flash-preview'
  *   (the bare ID 404'd on every fallback walk past position 4).
  * - 'gemini-2.5-flash' was REMOVED: deprecated since 2026-12-01, requests auto-route
@@ -274,7 +274,7 @@ export function exampleFromSchema(schema: unknown): unknown {
  * At temperature 0.2 the fallback models sometimes complete a pasted schema
  * TEMPLATE verbatim ({"type":"OBJECT","properties":{"reply":"<grounded
  * answer>"},...}): the content is correct but the wrapper defeats reply
- * extraction downstream (maintainer production RCA 2026-12-10, soniclabs-audio
+ * extraction downstream (production RCA 2026-12-10, soniclabs-audio
  * [price-grounding]). Mimicking an example that IS the answer shape yields a
  * usable object directly.
  */

@@ -8,8 +8,8 @@ import { trackStoreEvent } from '../lib/analytics';
 /**
  * Floating off-platform contact channels for the native storefront — the
  * React Native counterpart of the web `StoreContactFloat` (PR #485). This
- * closes the storefront parity residual "mobile storefront render parity
- * for the contact float": a store that configures WhatsApp/Messenger now
+ * provides "mobile storefront render parity for the contact float": a store
+ * that configures WhatsApp/Messenger now
  * renders the same floating buttons on the native storefront as on the web
  * one, stacked above the Store AI chat FAB exactly like the web float stacks
  * above the chat pill.

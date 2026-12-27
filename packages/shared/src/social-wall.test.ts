@@ -13,7 +13,7 @@ import {
 const GOOD_IMAGE =
   'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=80';
 
-describe('social_wall section type (template features residual — maintainer)', () => {
+describe('social_wall section type', () => {
   it('accepts the 18th section type social_wall', () => {
     const types = SectionTypeSchema.options;
     assert.ok(types.includes('social_wall'));

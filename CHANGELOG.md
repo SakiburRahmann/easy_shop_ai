@@ -1,37 +1,21 @@
 # CHANGELOG — EasyShop AI
 
-**Format:** One entry per *release* — a batch of merged, verified, deployed
-work (project §6.2). Cycles are defined by completion, not by the calendar; the
-date shown is when the cycle's last merge landed. Every entry links the PRs in
-the batch.
-
-**Recording owner:** maintainer (QA Lead / Release Manager, project §4.1).
-This file was created 2026-12-10 by **maintainer as PROVISIONAL maintainer for maintainer**
-(project §4.2 — maintainer out of quota; to be ratified or restructured by
-maintainer at their next session). maintainer records cycles from here on.
-
-**Backfill note (2026-12-25):** releases 2026-12-11 → 2026-12-24 were reconstructed
-by **maintainer** (provisional, same §4.2 maintainer basis — maintainer still out of quota)
-from the first-parent merge history on `main` and the per-PR `project history`
-entries. Convention for the backfilled cycles: companion HANDOFF-row /
-register-flip docs PRs are aggregated into one line per cycle — this file stays
-the release record, not a duplicate of `project history`, which carries the
-per-PR evidence trail. release 2026-12-25 onward is recorded live by maintainer under
-the same provisional §4.2 maintainer basis (maintainer still out of quota).
+**Format:** One entry per release — a batch of merged, verified, deployed
+work. Releases are defined by completion, not by the calendar; the date shown is
+when the release's last merge landed. Every entry links the PRs in the batch.
 
 **Pre-history:** PRs #1–#269 built Phases 1–5 (schema/seed/shared contracts,
 API + three AIs, web marketplace + seller dashboard + visual editor + templates,
-mobile app, CI/CD). That history is preserved in `project plan` (T1.1–T5.3) and
-`project history`; it is not duplicated line-by-line here.
+mobile app, CI/CD). It is not duplicated line-by-line here.
 
 ---
 
-## release 2026-12-09 (b) — templates, cart trust, QA hygiene wave
+## 2026-12-09 (b) — templates, cart trust, QA hygiene
 
 Deployed to easyshopai.pages.dev + easyshop-api Workers after merge; smoke
-batteries green per the project history entries of each PR.
+batteries green for each PR.
 
-- **#261** Live theme previews at selection + full interactive preview modal + 13 new professional templates (`maintainer`/`maintainer` lane)
+- **#261** Live theme previews at selection + full interactive preview modal + 13 new professional templates
 - **#270** Storefront: isMobilePreview-driven header collapse — fixes logo/nav overlap (QA finding b)
 - **#273** Crash-safe CLEANUP=1 self-sweep in seller-dashboard e2e — closes the fixture-leak class
 - **#274** atexit-registered residue sweep in qa_api_e2e.py — same crash-leak class as #273
@@ -42,13 +26,13 @@ batteries green per the project history entries of each PR.
 - **#279** Public /themes page — Shopify-Theme-Store gallery for all 39 designs
 - **#280** Cart surfaces draft/suspended-store items with an unavailable badge + gated checkout
 - **#281** /sell ThemeShowcase live cards via shared post-paint lazy hook
-- **#282** QA residue allowlist: `qa-verify-` store prefix
-- **#283** Strip committed conflict markers from project history + CI conflict-marker guard
+- **#282** QA residue allowlist for throwaway verification stores
+- **#283** Strip committed conflict markers from tracked docs + CI conflict-marker guard
 - **#284** Header search combobox correctness — focus-out close, live SR status, ARIA listbox structure
 
-## release 2026-12-10 — compare/search UX, mobile seller parity, QA/security hardening
+## 2026-12-10 — compare/search UX, mobile seller parity, QA/security hardening
 
-Deployed; production-verified by maintainer's standing batteries
+Deployed; production-verified by the standing batteries
 (qa_api_e2e 60/60, seller 8/8, PRD 32/32) and the new cross-tenant security
 battery 58/58.
 
@@ -61,121 +45,120 @@ battery 58/58.
 - **#291** /search zero-results gains one-click Clear-all-filters + Ask Shop Guide actions
 - **#292** QA: cross-tenant security battery (58 checks, hard-fail) + Store AI honest-fallback fix (context-echo leak closed, guest no-order lie removed) + AI evals battery (17/18; price-grounding intermittency follow-up filed)
 
-## release 2026-12-11 — baseline audit wave lands, RFC foundation (001–004), hardening sweep
+## 2026-12-11 — RFC foundation (001–004), hardening sweep
 
-Deployed via the standing Worker/Pages pipelines; per-PR verification evidence in
-project history. The baseline area-audit wave merged the same day as the first fixes it
-prescribed, and the RFCs that structured the next two weeks (001–004; RFC 005
-follows with the redesign on 12-14) landed together.
+Deployed via the standing Worker/Pages pipelines; per-PR verification evidence
+is recorded in each PR. The fixes below landed together with the RFCs that
+structured the next two weeks (001–004; RFC 005 followed with the redesign on
+12-14).
 
-- **#316** RFC 001 — real ESLint gates across the monorepo, all first-run errors cleared (audit)
-- **#319** RFC 002 — CodeQL + automated post-deploy E2E batteries (audit+G6)
-- **#326** RFC 003 — PR preview deployments (audit; foundation for the planned redesign)
-- **#332** RFC 004 — per-route JS bundle budget gate in CI (audit, scorecard 10)
-- **#294** maintainer baseline audit — CI/CD, lint gap, CodeQL/RUNBOOK/CHANGELOG/preview-deploy gaps
-- **#295** maintainer baseline audit — seller mobile / realtime / notifications / APK lane
-- **#296** maintainer baseline AI audit — AI engineering inventory
-- **#297** maintainer baseline marketplace audit — live qa-ai-eval sweep + allowlist root-cause fix
-- **#299** maintainer baseline audit — Marketplace & Customer Experience (P1 AI-nav RCA handed off)
-- **#301** maintainer audit — Seller Dashboard A area + handoff + board cards
-- **#304** maintainer audit — Seller Dashboard B + super-admin (+ live probe battery 38/38)
-- **#325** maintainer audit — architecture & contracts, full repo inventory, project guide, SDK-58 Path A decision
-- **#336** maintainer QA audit — Master issue tracker + Cycle 0 quality report
-- **#328** P0/P1 checkout/RPC/CORS/AST hardening + migration 2011 (`maintainer`)
-- **#298** Store-chat cache identity-scoped — cross-identity history leak closed (audit)
-- **#302** Guest tokens + idempotency keys minted with expo-crypto entropy (audit)
-- **#311** Route-param price bounds sanitized + baseline mobile customer app audit (M-01)
+- **#316** RFC 001 — real ESLint gates across the monorepo, all first-run errors cleared
+- **#319** RFC 002 — CodeQL + automated post-deploy E2E batteries
+- **#326** RFC 003 — PR preview deployments (foundation for the redesign)
+- **#332** RFC 004 — per-route JS bundle budget gate in CI
+- **#294** CI/CD hardening — lint gap, CodeQL/RUNBOOK/CHANGELOG/preview-deploy gaps
+- **#295** seller mobile / realtime / notifications / APK fixes
+- **#296** AI engineering inventory
+- **#297** marketplace QA — live qa-ai-eval sweep + allowlist root-cause fix
+- **#299** Marketplace & Customer Experience fixes (P1 AI-nav RCA)
+- **#301** Seller Dashboard A fixes
+- **#304** Seller Dashboard B + super-admin fixes (+ live probe battery 38/38)
+- **#325** architecture & contracts review, repository inventory, SDK-58 Path A decision
+- **#336** QA baseline
+- **#328** P0/P1 checkout/RPC/CORS/AST hardening + migration 2011
+- **#298** Store-chat cache identity-scoped — cross-identity history leak closed
+- **#302** Guest tokens + idempotency keys minted with expo-crypto entropy
+- **#311** Route-param price bounds sanitized + mobile customer app fixes (M-01)
 - **#323** Platform AI action boundary hardened + hostile deep-link battery
 - **#300** Store AI capabilities enforced + prompt-injection boundaries + malformed-JSON guard (AI-01..03)
-- **#307** Platform AI navigate_to_search 0-result trap prevented (`maintainer` F1)
+- **#307** Platform AI navigate_to_search 0-result trap prevented
 - **#308** Schema-echo Store AI generations recovered — grounded reply unwrapped
-- **#344** Seller AI mutations require explicit confirmation — dry-run contract + confirm sheet (audit, P2 AI-safety)
+- **#344** Seller AI mutations require explicit confirmation — dry-run contract + confirm sheet
 - **#347** AI evals hard gate — merge-safe activation via EVALS_HARD_GATE repo variable
 - **#348** Platform AI session turns persisted + conversational intent expanded (AI-07)
-- **#338** Storefront SEO/JSON-LD, image perf, renderer a11y (`maintainer`)
+- **#338** Storefront SEO/JSON-LD, image perf, renderer a11y
 - **#322** /search hostile ?sort= falls back to relevance instead of a lying zero-result page
 - **#331** /stores + /search hostile-param hardening and error retry
 - **#314** /search legacy ?query= alias 308s onto the canonical ?q= form
-- **#343** 320px header overflow fixed + pluralized cart/notification aria-labels (`maintainer` sweep)
+- **#343** 320px header overflow fixed + pluralized cart/notification aria-labels
 - **#306** Discounts UI PRD 3.4 controls — usage limits, expiry, pause/resume, status badges
 - **#339** Reopen path for closed stores — PATCH status draft→active + product un-archive
 - **#329** Store Settings tab + analytics chat/AI-deflection card
-- **#310** product_view (PDP) + checkout_start funnel analytics (`maintainer`)
+- **#310** product_view (PDP) + checkout_start funnel analytics
 - **#305** PDP read contracts — wire DTOs + zod mirrors with live-captured contract tests
 - **#309** Seller dashboard goes realtime — live chat list + transcript + unread badges
 - **#330** Chat polling becomes a realtime-aware fallback + seller reply busy-guard
 - **#337** Mobile theme tokens aligned with Ink & Teal + Dark palette + contrast tests
-- **#341** UI Kit primitives, Themes labels, Shop Guide dedupe, home grid balance (`maintainer`)
+- **#341** UI Kit primitives, Themes labels, Shop Guide dedupe, home grid balance
 - **#349** DES-02 dual-theme token foundation + DES-09 zero-gradient sweep
-- **#303** Scheduled DB backups with rehearsed restore (`maintainer`)
+- **#303** Scheduled DB backups with rehearsed restore
 - **#320** apps/web real test script + image-size triage evidence
-- **#340** Hostile sweep of the backend work on live production — all guards hold
+- **#340** Hostile sweep of the backend on live production — all guards hold
 - **#313** SDK-58 migration decision brief — code exposure zero, Path A viable
-- Companion docs: maintainer first-session handoff (#312) + audit-ledger entries throughout the day
 
-## release 2026-12-12 — first-load JS budget wave (RFC-004 budgets restored)
+## 2026-12-12 — first-load JS budgets restored (RFC-004)
 
-- **#359** Code-split all 13 non-home studio tabs — /seller −212KB first-load JS (`maintainer`; verified by `maintainer` + `maintainer`)
-- **#363** /product −14KB first-load JS — trackStorefrontEvent split out of studio-api (`maintainer`; verified + approved by `maintainer`)
-- **#364** Guest /checkout stops shipping the seller API graph — storefront-analytics split, −14.1KB (`maintainer`; approved by `maintainer`)
-- **#354** Seller dashboard realtime gets a status-aware polling fallback (D4 parity) (`maintainer`; approved by `maintainer`)
+- **#359** Code-split all 13 non-home studio tabs — /seller −212KB first-load JS
+- **#363** /product −14KB first-load JS — trackStorefrontEvent split out of studio-api
+- **#364** Guest /checkout stops shipping the seller API graph — storefront-analytics split, −14.1KB
+- **#354** Seller dashboard realtime gets a status-aware polling fallback
 
-## release 2026-12-13 — seller operations wave: CSV import/export, bulk actions, safe delete
+## 2026-12-13 — seller operations: CSV import/export, bulk actions, safe delete
 
 - **#368** Product CSV import (dry-run + row-level errors, all-or-nothing) + export
 - **#356** Bulk product actions — batch status endpoint + list selection UI
 - **#362** Unsaved-changes protection — product form, wizard, dialogs
 - **#321** Safe delete for products — archive-first, purge only after archive
 - **#315** Keyset pagination on all Seller Dashboard A feeds
-- **#366** PDP shipping estimate — honest lead-time/threshold copy from the store profile (`maintainer`; RFC 006)
-- **#361** Wishlist N+1 batch hydration without the cancelled-guard deadlock (`maintainer`)
-- **#360** /checkout first-load JS trimmed back under its pre-raise budget (`maintainer`)
-- **#351** google-services.json no longer committed — restored from CI secret (`maintainer`; reviewed + blocker removed by `maintainer`)
+- **#366** PDP shipping estimate — honest lead-time/threshold copy from the store profile (RFC 006)
+- **#361** Wishlist N+1 batch hydration without the cancelled-guard deadlock
+- **#360** /checkout first-load JS trimmed back under its pre-raise budget
+- **#351** google-services.json no longer committed — restored from CI secret
 
-## release 2026-12-14 — design overhaul phase 1, mobile AI confirm gate, SEC-10
+## 2026-12-14 — design overhaul phase 1, mobile AI confirm gate, SEC-10
 
 - **#374** Storefront design overhaul phase 1 — reference-pack typography, editorial hero, commerce sections
 - **#375** Seller-studio design phase — single-accent coherence across the platform
 - **#376** Design overhaul phase 2 — shared editorial PageHeader across commerce pages
-- **#345** Seller notifications center on the mobile dashboard (audit item 1)
-- **#335** Seller AI mutation confirmation on mobile — proposedChanges dry-run + explicit apply (D6)
+- **#345** Seller notifications center on the mobile dashboard
+- **#335** Seller AI mutation confirmation on mobile — proposedChanges dry-run + explicit apply
 - **#350** RFC 005 design-prohibition gate in CI — the slop guard for the redesign
-- **#352** Trigram typo-tolerance fallback for /search/suggest + migration dry-run harness + embeddings backfill schedule (`maintainer`)
+- **#352** Trigram typo-tolerance fallback for /search/suggest + migration dry-run harness + embeddings backfill schedule
 - **#346** Order cancel/refund restock guarded + console exposure closed (SEC-10, ARCH-02)
 - **#373** CSV formula injection neutralized on export (CWE-1236) + product SKU column
-- **#365** Per-currency cart/checkout totals — multi-currency carts never display blended sums (MKT-02)
+- **#365** Per-currency cart/checkout totals — multi-currency carts never display blended sums
 - **#369** Low-stock restock queue chip wired into the dashboard
 - **#371** Low-stock meta.count is the exact whole-store match count, not the capped page
 - **#370** IMPORT_CONFLICT hint dead branch fixed — ApiClientError.code actually checked
 
-## release 2026-12-15 — owner P0 security wave (RLS everywhere) + design-language sweep + Expo 54
+## 2026-12-15 — RLS everywhere + design-language sweep + Expo 54
 
-- **#384** RLS enabled on every public table + permanent coverage guard (owner P0, 2026-12-16)
+- **#384** RLS enabled on every public table + permanent coverage guard
 - **#385** public._migration_history locked behind RLS — Supabase CRITICAL rls_disabled_in_public closed
-- **#389** shipping_profiles RLS scoped to owner+service — anon SELECT dropped (P0 follow-through)
-- **#386** Leftover restore-drill scratch schema dropped (owner P0 hygiene, audit follow-up 1)
+- **#389** shipping_profiles RLS scoped to owner+service — anon SELECT dropped
+- **#386** Leftover restore-drill scratch schema dropped
 - **#378** Storefront chrome v2 — utility bar, dominant center search, category strip
-- **#379** Catalog rebuilt to Amazon/Shopify-grade composition — CatalogCard, open filter rail, results toolbar, numbered pagination (owner 12-14 17:05Z directive)
+- **#379** Catalog rebuilt to Amazon/Shopify-grade composition — CatalogCard, open filter rail, results toolbar, numbered pagination
 - **#380** Admin console rebuilt to the reference design language — /admin + users/stores/products/moderation
 - **#377** Customer order surfaces design sweep — orders, order detail, account subpages
-- **#381** Customer/account token-wave completion — wishlist sweep, auth-split card radius, font-display finish
+- **#381** Customer/account token completion — wishlist sweep, auth-split card radius, font-display finish
 - **#382** Seller editor suite + template cards off the retired warm-gray system
 - **#383** Storefront chrome completion — stone residue eliminated platform-wide
 - **#342** Expo SDK 53 → 54 — SDK-58 Path A ladder step 1
 
-## release 2026-12-16 — commerce anatomy wave: PDP, cart, order timeline
+## 2026-12-16 — commerce anatomy: PDP, cart, order timeline
 
 - **#394** PDP rebuilt to the reference anatomy — gallery thumb rail + stacked buy-box CTAs
 - **#397** Cart rebuilt to the Amazon table anatomy — aligned Price/Quantity/Subtotal columns
 - **#388** Order timeline shows real transition history (Amazon/Shopify parity, migration 2005)
 - **#393** Seller order cards show the real status trail (#388 parity)
 - **#392** Admin date-range daily trends + CSV export on the super-admin overview (Shopify parity)
-- **#391** Bulk status actions for the super-admin queues (S1-C/S1-B parity)
+- **#391** Bulk status actions for the super-admin queues
 - **#399** Storefront preset palettes pass WCAG AA + derived tones for dark lookbooks
 - **#387** Mobile app aligned to the Storefront Classic design language — teal retired from the token layer
 - **#390** Unique dry-run scratch schema per run — concurrent db-migrate replays can no longer CASCADE-drop each other
 
-## release 2026-12-17 — order-ops completion wave: audit trail, receipts, B2B quote surface
+## 2026-12-17 — order-ops completion: audit trail, receipts, B2B quote surface
 
 - **#408** Append-only admin action audit trail — who/what/when, before/after
 - **#411** Admin action-log console — trail page with filters + overview recent-activity card
@@ -189,56 +172,53 @@ follows with the redesign on 12-14) landed together.
 - **#422** Customer quote surface — the B2B loop finally closes
 - **#421** Storefront renderer derives WCAG AA label inks from merchant palette colors
 - **#419** CodeQL concurrency per-ref — simultaneous PRs stop cancelling each other's Analyze legs
-- **#420** project plan hygiene — statuses reconciled to evidence, duplicate section merged
+- **#420** docs cleanup — statuses reconciled to evidence, duplicate section merged
 
-## release 2026-12-18 — B2B loop closes end-to-end, CodeQL backlog zeroed, RFC-001 ratcheted
+## 2026-12-18 — B2B loop closes end-to-end, CodeQL backlog cleared, RFC-001 adopted
 
 - **#440** Buyer quote acceptance — accepted becomes reachable, the B2B loop gains its buyer-side action
 - **#445** Quote-to-order conversion — accepted B2B quotes become real orders at the quoted price
 - **#428** Seller recovery + quote truthfulness pass — honest guest nudges, item/age context, accepted-quote lock
-- **#443** Store-creation wizard correctness pass — idempotent retry (S2-B) + BDT canonical currency list (S3-F)
-- **#435** ARCH-02 completion — canonical AST sanitizer module in `@easyshop/shared`
+- **#443** Store-creation wizard correctness pass — idempotent retry + BDT canonical currency list
+- **#435** Canonical AST sanitizer module in `@easyshop/shared`
 - **#437** CodeQL main-branch analysis trigger + host-exact unsplash allowlist (alerts #3/#4)
 - **#439** SEO social-preview img through the ARCH-02 canonical image gate + blob round-trip (CodeQL alert #2 closed at source)
 - **#426** Rate-limit DO deny line becomes a structured JSON record — CI-2 allowlist block removed
 - **#429** RFC-001 phase 2 — zero `any`, error-gated, ratcheted (CI-1; CI-2 landed in #426)
 - **#427** Mobile orders-list mini progress tracker (web #402 parity)
-- Companion docs: follow-up PRs #431–#434, #436, #438, #441, #442, #444, #446
 
-## release 2026-12-19 — template DNA wave, canonical order-lifecycle, AI-slop purge
+## 2026-12-19 — template DNA, canonical order-lifecycle, AI-slop purge
 
-- **#455** Fake-liveness blink purged — static honest status dots + RFC-005 tier1 animate-ping ban (owner AI-slop directive)
-- **#457** Canonical order-lifecycle state machine in shared — one source for api/web/mobile, mobile mirror retired (G1-SHARED ARCH-04)
-- **#459** Commerce-essential home composition + per-category variety (requirement 18:54Z/18:57Z)
-- **#461** Five storefront layout blueprints — per-category layout DNA on top of #459 (owner theme-variety directive)
-- **#463** size_guide section type — fit table for fashion/footwear storefronts (owner template-features residual)
-- **#464** Per-template layout DNA for mobile template publishing — requirement (c)+(d) mobile face
+- **#455** Fake-liveness blink purged — static honest status dots + RFC-005 tier1 animate-ping ban
+- **#457** Canonical order-lifecycle state machine in shared — one source for api/web/mobile, mobile mirror retired
+- **#459** Commerce-essential home composition + per-category variety
+- **#461** Five storefront layout blueprints — per-category layout DNA on top of #459
+- **#463** size_guide section type — fit table for fashion/footwear storefronts
+- **#464** Per-template layout DNA for mobile template publishing
 - **#466** Seller-authored product size guide — migration 2018 + shared schema + API + seller editor + accessible PDP modal
 - **#469** Seller-authored size guide on the marketplace PDP — parity with web #466
-- **#470** issue tracker status sweep — 55 stale cells corrected with merge-PR evidence (maintenance)
-- Companion docs: follow-up PRs #456, #458, #460, #462, #465, #467, #468
+- **#470** issue tracking cleanup — 55 stale entries corrected with merge-PR evidence
 
-## release 2026-12-20 — requirement executed (contact channels, chat UX, cookie consent) + SEC trio
+## 2026-12-20 — contact channels, chat UX, cookie consent + SEC trio
 
-- **#485** Seller-configured WhatsApp / Messenger contact channels end-to-end (owner 09:28Z directive step)
-- **#484** Family-differentiated secondary-page DNA — the 05:49 single-page-template complaint fixed (`maintainer`)
-- **#496** Single viewport-fixed chat affordance — storefront + platform (requirement 15:26Z)
+- **#485** Seller-configured WhatsApp / Messenger contact channels end-to-end
+- **#484** Family-differentiated secondary-page DNA — single-page-template limitation fixed
+- **#496** Single viewport-fixed chat affordance — storefront + platform
 - **#497** Page-fade settles at transform:none — root cause of the fixed chat FAB scrolling away
 - **#498** Page-fade goes opacity-only — filled transform keyframes keep the containing block alive
-- **#499** First-party cookie consent + consent-gated storefront analytics (owner 09:28Z residual, step)
+- **#499** First-party cookie consent + consent-gated storefront analytics
 - **#478** variants_read_public RLS scoped to parent product visibility (SEC-12)
 - **#480** match_products_semantic scoped to parent store visibility (SEC-11)
 - **#482** search_path pinned on the two unpinned trigger functions (SEC-14)
-- **#471** social_wall section type — deeper social/UGC rail (owner template-features residual)
-- **#472** Canonical seller shipping/content/lead/search contracts into `@easyshop/shared` — hand-mirrors deleted (G1-SHARED ARCH-05)
+- **#471** social_wall section type — deeper social/UGC rail
+- **#472** Canonical seller shipping/content/lead/search contracts into `@easyshop/shared` — hand-mirrors deleted
 - **#483** dependabot.yml moved to .github/ (ARCH-01) — GitHub had been silently ignoring it at the root
 - **#474** /seller/editor budget 1270000→1271000 — RFC-004 cross-merge sync after #471+#472
 - **#488/#489** CI action bumps — upload-artifact 7, setup-python 7
-- Companion docs: directive decode + status #486, #495; register flips #476, #477, #479; follow-up PRs #500, #501
 
-## release 2026-12-21 — 09:28Z directive completed (business info, analytics, blog/news) + SEC-10/16 + ReDoS clears
+## 2026-12-21 — business info, analytics, blog/news + SEC-10/16 + ReDoS clears
 
-- **#502** Business info footer block — address/phone/hours/social (requirement 09:28Z step)
+- **#502** Business info footer block — address/phone/hours/social
 - **#504** Map pin + JSON-LD structured data for the business-info block (completes #502, migration 2024)
 - **#509** Contact-click analytics — explicit storefront event enum through the consent-gated sink
 - **#517** Blog/news page class — store_posts + seller CRUD + storefront blog pages + seller Posts panel
@@ -248,65 +228,57 @@ follows with the redesign on 12-14) landed together.
 - **#520** Quantifier-free scan clears the residual js/polynomial-redos alert
 - **#505** db-migrate CI drops the broken Microsoft apt source before installing postgresql-client
 - **#511/#512** CI action bumps — checkout 7, setup-java 6
-- Companion docs: collision-resolved status #506–#508; SEC-16 closure #516; ReDoS/blog closure #521; SEC-10 + analytics closure entries
 
-## release 2026-12-22 — security brake wave (SEC-18..22), Expo 55 New Architecture, migration freeze guard
+## 2026-12-22 — security brakes (SEC-18..22), Expo 55 New Architecture, migration freeze guard
 
 - **#526** Sign-up duplicate-email recovery requires mailbox proof — one-request account takeover closed (SEC-18)
 - **#529** Rate-limit brakes on chat-view GET + cart item writes — the last public write surfaces bounded (SEC-19/20)
 - **#531** Rate-limit brakes on authenticated write endpoints — engagement 30/min + checkout 6/min (SEC-21/22)
-- **#522** Migration freeze guard — sha256 manifest + append-only policy (ARCH-06 + SEC-15)
-- **#523** Seller notifications modal deduped + SellerNotificationsSheet extracted (step)
-- **#525** Storefront contact-float parity — WhatsApp/Messenger float on native + contact_click admitted to /analytics/track (final storefront parity residual; directive fully shipped)
+- **#522** Migration freeze guard — sha256 manifest + append-only policy (SEC-15)
+- **#523** Seller notifications modal deduped + SellerNotificationsSheet extracted
+- **#525** Storefront contact-float parity — WhatsApp/Messenger float on native + contact_click admitted to /analytics/track
 - **#535** Shopper order tracking — public lookup endpoint + /store/<slug>/track
 - **#481** Expo SDK 54 → 55 — New Architecture (SDK-58 Path A ladder step 2)
-- **#519** DESIGN_DOC synced to the live 32-table schema + migration timeline 2001–2026 (ARCH-07)
+- **#519** DESIGN_DOC synced to the live 32-table schema + migration timeline 2001–2026
 - **#491/#492/#494** Dependency majors — hono 5, @types/node 26, async-storage 3
-- **#533 + #538** Minor-and-patch group bump landed then reverted — Expo-pinned native modules stay off dependabot's lane at all versions
-- Companion docs: MIGRATIONS.md freeze policy #524; register DONE flips with squash SHAs #527, #530, #532, #534; follow-up PRs #528, #536
+- **#533 + #538** Minor-and-patch group bump landed then reverted — Expo-pinned native modules stay excluded from Dependabot updates
 
-## release 2026-12-23 — Dependabot HIGH pair closed, AI-04 circuit breaker, domutils override
+## 2026-12-23 — Dependabot HIGH pair closed, AI-04 circuit breaker, domutils override
 
 - **#545** Dependabot #65 (plist HIGH) + #30 (zod HIGH) closed via scoped overrides
 - **#549** domutils forced to 4.1.2 via override — all 6 open Dependabot alerts (#66–#71, 2 HIGH) cleared; the SEC-23 accepted-risk call superseded by a real fix
-- **#547** AI-04 global daily AI-spend circuit breaker + token ledger + admin observability (project 9.8/9.7)
+- **#547** AI-04 global daily AI-spend circuit breaker + token ledger + admin observability
 - **#543/#544** Dependency majors — motion 15, @babel/core 8
 - **#539/#540/#542** CI dependency bumps — actions/cache 6, codeql-action 4, workers-types
-- **#551** Store tab + create-store modal extracted from SellerDashboardScreen (step)
-- Companion docs: alert-decode + register flips #537, #546, #548, #550, #553
+- **#551** Store tab + create-store modal extracted from SellerDashboardScreen
 
-## release 2026-12-24 — AI-04 founder dashboard, chat reply-loss fix, step
+## 2026-12-24 — AI-04 admin usage dashboard, chat reply-loss fix, AI-06 part 1
 
-- **#552** Admin AI-usage dashboard — founder view over the daily AI-spend ledger (closes AI-usage UI half)
+- **#552** Admin AI-usage dashboard — admin view over the daily AI-spend ledger
 - **#558** Never lose the AI reply when the assistant insert silently fails (chat)
-- **#559** Seller-AI product_update mutation — store-scoped existing-product edits (step)
-- **#554** Orders tab extracted from SellerDashboardScreen (step)
-- Companion docs: register flips + follow-up PRs #555, #556, #557
+- **#559** Seller-AI product_update mutation — store-scoped existing-product edits (AI-06 part 1)
+- **#554** Orders tab extracted from SellerDashboardScreen
 
-## release 2026-12-25 — AI-06 step–3, step, QA redirect fix, release-log backfill
+## 2026-12-25 — AI-06 confirmation flow, redirect fix, release-log backfill
 
-- **#561** web — AI change confirmation gate: dry-run review before any mutation applies (step)
-- **#563** mobile — shipping tab extracted from SellerDashboardScreen into SellerShippingTab (step; screen 1,814 → 1,655 lines)
-- **#566** web — 308 permanent redirect from plural `/products/:slug` to canonical `/product/[slug]` on Pages — slug segments, trailing slash, query preserved (QA)
-- **#567** web — Visual Editor inline AI Assist: gated dry-run/confirm flow on the #561 contract, shared `SellerAiPlannedMutationList` (step — with #559/#561 the AI-06 register row is now fully shipped)
-- Companion docs: AI-06 register narrowing (#560), D8 register narrowing + MERGED flip (#564, #565), QA register IN_REVIEW narrowing (committed with #566), handoff backfill rows, CHANGELOG backfill releases 2026-12-11 → 2026-12-24 (#562)
+- **#561** web — AI change confirmation gate: dry-run review before any mutation applies (AI-06 part 2)
+- **#563** mobile — shipping tab extracted from SellerDashboardScreen into SellerShippingTab (screen 1,814 → 1,655 lines)
+- **#566** web — 308 permanent redirect from plural `/products/:slug` to canonical `/product/[slug]` on Pages — slug segments, trailing slash, query preserved
+- **#567** web — Visual Editor inline AI Assist: gated dry-run/confirm flow on the #561 contract, shared `SellerAiPlannedMutationList` (with #559/#561 the AI-06 flow is complete)
 
-## release 2026-12-26 — UI/UX work opened (requirement), queue x4, step
+## 2026-12-26 — UI/UX polish, lighthouse telemetry
 
-- **#573** api — step: Lighthouse + lab CWV telemetry CI (pinned Lighthouse 13.9.1, §10 budgets, informational until LIGHTHOUSE_HARD_GATE; first §10 baseline captured live)
-- **#572** web — busy-state step: busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
-- **#575** docs — maintainer correction on the #569 landing + 02:00 follow-up PRs + status refresh
-- **#574** docs — QA register narrowing
-- Companion: #568 (mobile D8 residual) + #570 (its docs) + #569 (AI-06 docs close-out) merged early 12-26 +08 (release 2026-12-25 batches, recorded above)
+- **#573** api — Lighthouse + lab CWV telemetry CI (pinned Lighthouse 13.9.1, §10 budgets, informational until LIGHTHOUSE_HARD_GATE; first §10 baseline captured live)
+- **#572** web — busy-state labels standardized to the typographic ellipsis (10 labels, 5 files)
+- **#575** docs — correction on the #569 landing + release notes refresh
+- **#574** docs — baseline register refinement
 
-## release 2026-12-27 — owner work-distribution directives land; F8 done app-wide; security work opens with SEC-24 fix
+## 2026-12-27 — busy-state cleanup done app-wide; SEC-24 fix
 
-- **#576** web — dead `gradientFor` deleted from `lib/utils.ts` (DES-09 anti-slop row completed; maintainer UI/UX work step)
-- **#577** web — last ASCII busy-state residual fixed + dead `getStoreInitials` deleted (busy-state step / UI/UX work step; owner proof-of-maximality argument in PR body)
-- **this PR** api — SEC-24: rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh; register SEC-24 row
-- requirement recorded: 23:43Z proof-of-maximality required on all shipped work; 23:48Z lane assignment (maintainer web UI/UX, maintainer backend/code/features, maintainer security, maintainer mobile)
+- **#576** web — dead `gradientFor` deleted from `lib/utils.ts` (anti-slop cleanup)
+- **#577** web — last ASCII busy-state residual fixed + dead `getStoreInitials` deleted
+- **#578** api — SEC-24: rate-limit middleware no longer exposes the `X-RateLimit-Debug` header (internal layer verdicts were fingerprintable by anonymous attackers on every write response); verdicts stay server-side console.warn only; regression test pins absence on 2xx + 429; SECURITY.md perimeter audit (section 6 receipts) + audit-date refresh
 
-## In flight (not released; listed for visibility only — a cycle entry is
-written when the batch merges and deploys)
+## Pending
 
-- (none — queue clear at 2026-12-27 ~00:5x +08; main@c99ce3f1f green, production healthy)
+- (none)

@@ -6,7 +6,7 @@ import type { StoreDTO } from '@easyshop/shared';
 import type { StorePostDTO } from '@/lib/studio-api';
 
 /**
- * The storefront blog/news page class (migration 2026 — the 09:28Z directive's
+ * The storefront blog/news page class (migration 2026 —
  * "blog or news" core-page bullet). Presentational only: the storefront route
  * owns the data fetches and the SEO head (title / canonical / BlogPosting
  * JSON-LD) so exactly ONE useSeoHead instance governs the document at any

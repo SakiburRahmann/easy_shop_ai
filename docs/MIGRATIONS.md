@@ -1,12 +1,12 @@
 # MIGRATIONS — apply semantics, freeze policy, and how to add a migration
 
-Owners of record: `maintainer` + `maintainer` (ARCH-06), `maintainer` + `maintainer` (SEC-15). Guard shipped as **PR #522** (`apps/api/src/lib/migrations_freeze.test.ts` + `supabase/migrations/migration_freeze.json`). This page is the policy those files enforce.
+Guard shipped as **PR #522** (`apps/api/src/lib/migrations_freeze.test.ts` + `supabase/migrations/migration_freeze.json`). This page is the policy those files enforce.
 
 ## 1. How migrations actually run (measured, not assumed)
 
 - `.github/workflows/db-migrate.yml` applies `supabase/migrations/*.sql` via a **shell glob = lexicographic filename order** and records the exact **basename** in `public._migration_history (filename text PRIMARY KEY, ...)`.
 - The runner has **no content checksum**: a re-run skips a file only if its basename is already recorded.
-- `scripts/backups/migration_dry_run.py` (project §7.6 dry-run step) replays **every file, in filename order, on a fresh scratch schema** and compares the resulting object inventory with production.
+- `scripts/backups/migration_dry_run.py` replays **every file, in filename order, on a fresh scratch schema** and compares the resulting object inventory with production.
 
 Consequences (each one is a real failure mode, not theory):
 

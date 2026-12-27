@@ -1,8 +1,7 @@
 /**
- * Store-creation wizard helpers — pure decision/label logic (maintainer audit
- * S2-B / S3-F).
+ * Store-creation wizard helpers — pure decision/label logic.
  *
- * S2-B (non-atomic create): `handleFinish` is a two-call flow (createStore ->
+ * Non-atomic create: `handleFinish` is a two-call flow (createStore ->
  * saveWebsite). The API's createStore already persists the store AND a
  * default-AST website row, so when saveWebsite fails the store EXISTS — and a
  * naive retry re-calls createStore, which the API answers with
@@ -11,7 +10,7 @@
  * created store, retry saveWebsite only); this module owns the error
  * guidance that tells the seller which state they are in and how to recover.
  *
- * S3-F (currency honesty): the wizard's currency list is data-driven from the
+ * Currency honesty: the wizard's currency list is data-driven from the
  * canonical `STORE_SETTINGS_LIMITS.currencies` (seller-studio-helpers) so the
  * wizard and the settings module can never drift apart; symbols are
  * display-only labels, the stored value is the ISO code the API expects.

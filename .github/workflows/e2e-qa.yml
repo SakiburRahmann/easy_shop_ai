@@ -16,7 +16,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   e2e:
@@ -56,8 +56,8 @@ jobs:
         run: |
           set -euo pipefail
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
-          # Walks the owner's original complaint flow (signup -> login -> create
-          # store -> seller chats empty/with-data -> conversation detail) and,
+          # Walks the full seller flow (signup -> login -> create store ->
+          # seller chats empty/with-data -> conversation detail) and,
           # with CLEANUP=1, records the store-fixture sweep as a PASS/FAIL check
           # so a leaking run fails CI instead of publishing qa-seller-e2e-*
           # stores into the live catalog (2026-12-10 finding).
@@ -83,7 +83,7 @@ jobs:
           python3 scripts/e2e/qa_prd_compliance.py 2>&1 | tee prd_compliance_output.txt
 
 
-      - name: Cross-tenant security battery (requirement; FAILS on any leak)
+      - name: Cross-tenant security battery (FAILS on any leak)
         if: always()
         env:
           BASE_URL: ${{ inputs.base_url }}
@@ -94,9 +94,9 @@ jobs:
         run: |
           set -euo pipefail
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
-          # requirement (2026-12-10 14:41Z): "Add automated tests proving
-          # seller A can't read or edit seller B's store, orders, or chats, and
-          # customer A can't see customer B's orders." Mints 4 fresh accounts +
+          # Proves seller A can't read or edit seller B's store, orders, or
+          # chats, and customer A can't see customer B's orders. Mints 4 fresh
+          # accounts +
           # 2 stores + products + 2 orders + a guest conversation, then attacks
           # every tenant boundary: seller read/write guards (expect 403),
           # customer order isolation (403/404 + integrity re-checks proving a
@@ -120,11 +120,11 @@ jobs:
         run: |
           set -euo pipefail
           export SUPABASE_URL="${SUPABASE_URL%/rest/v1}"
-          # Owner "quality and growth" directive: a small fixed set of test
-          # prompts per AI (Platform, Store, Seller) rerun after every change
+          # A small fixed set of test prompts per AI (Platform, Store, Seller)
+          # rerun after every change
           # to catch regressions. Asserts on GROUND-TRUTH facts (real catalog
           # prices, real codes, response contracts), never on wording.
-          # Activation protocol (2026-12-11, maintainer): the schema-echo grounding
+          # Activation protocol: the schema-echo grounding
           # fix (#308, stacked on #300) removes the known [price-grounding]
           # failure; once it is DEPLOYED and the battery runs 18/18 across
           # >=3 consecutive runs, set the repo variable EVALS_HARD_GATE=true
@@ -207,18 +207,3 @@ jobs:
             scripts/e2e/qa_report.json
           if-no-files-found: ignore
 
-      - name: Publish the QA report to the qa-report branch
-        if: always()
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if [ ! -f scripts/e2e/qa_report.json ]; then echo "no report produced"; exit 0; fi
-          git config user.name "EasyShop CI"
-          git config user.email "ci@easyshopai.dev"
-          git fetch origin qa-report 2>/dev/null || true
-          git checkout -B qa-report origin/qa-report 2>/dev/null || git checkout -B qa-report
-          cp scripts/e2e/qa_report.json qa_report.json
-          git add qa_report.json
-          git commit -m "qa: latest live E2E report ($(date -u '+%Y-%m-%dT%H:%M:%SZ'), run ${{ github.run_id }})" || echo "report unchanged"
-          git push origin qa-report

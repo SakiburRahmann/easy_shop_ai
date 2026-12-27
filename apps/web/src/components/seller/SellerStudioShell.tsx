@@ -213,7 +213,7 @@ export function SellerStudioShell({
   const [loadingMoreKey, setLoadingMoreKey] = useState<
     'products' | 'orders' | 'quotes' | 'abandoned' | 'customers' | 'leads' | 'posts' | null
   >(null);
-  // Unsaved-changes protection (audit-C/S2-E): the Products module reports
+  // Unsaved-changes protection: the Products module reports
   // whether its form has drifted from its opening baseline; the shell uses
   // this to gate sidebar navigation and the store switcher.
   const [productFormDirty, setProductFormDirty] = useState(false);
@@ -531,7 +531,7 @@ export function SellerStudioShell({
   }, [isAuthenticated, demoMode, user, initialStoreId, loadStoreBundle]);
 
   const handleSelectStore = (storeId: string) => {
-    // Unsaved-changes guard (audit-E): switching stores remounts the
+    // Unsaved-changes guard: switching stores remounts the
     // dashboard bundle (key={activeStore.id}-...) and silently destroys any
     // in-progress product form. Ask before discarding.
     if (
@@ -548,7 +548,7 @@ export function SellerStudioShell({
   };
 
   const selectTab = (tab: SellerTab) => {
-    // Unsaved-changes guard (audit-C): tab content is conditionally
+    // Unsaved-changes guard: tab content is conditionally
     // rendered, so leaving the Products tab unmounts the module and drops
     // the open product form. Ask before discarding.
     if (

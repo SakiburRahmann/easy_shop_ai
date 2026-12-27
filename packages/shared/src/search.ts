@@ -1,5 +1,5 @@
 /**
- * G1-SHARED ARCH-05 — canonical search results contract.
+ * ARCH-05 — canonical search results contract.
  *
  * ONE home for the semantic-fallback gate that was duplicated byte-identical
  * in web marketplace-helpers.ts and mobile search-helpers.ts: the /search

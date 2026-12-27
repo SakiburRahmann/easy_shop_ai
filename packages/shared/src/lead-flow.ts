@@ -1,5 +1,5 @@
 /**
- * G1-SHARED ARCH-05 — canonical seller lead-pipeline contract.
+ * ARCH-05 — canonical seller lead-pipeline contract.
  *
  * ONE home for the lead status enum + tap-advance transition that previously
  * lived only in `apps/mobile/src/lib/seller-lead-flow.ts` (tests asserting

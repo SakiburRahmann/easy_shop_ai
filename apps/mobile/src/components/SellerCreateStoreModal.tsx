@@ -5,7 +5,7 @@ import { COLORS, RADII } from '../lib/theme';
 import { PrimaryButton } from '../components/UIKit';
 
 /**
- * Create-store onboarding modal (step).
+ * Create-store onboarding modal.
  *
  * Extracted verbatim from SellerDashboardScreen: the full-screen slide modal a
  * seller with zero stores sees first. All text fields and indexes stay owned

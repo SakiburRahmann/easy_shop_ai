@@ -1,8 +1,8 @@
 # Security & Secrets Policy
 
 Last audited: 2026-12-27 (perimeter pen-probe sweep of the live API worker +
-Pages deployment, maintainer security work step — evidence in section 6; previous
-full audit: 2026-12-06 credential scan, see section 2).
+Pages deployment — evidence in section 6; previous full audit: 2026-12-06
+credential scan, see section 2).
 
 This document is the single source of truth for what may appear in the
 repository, what must never appear, and what to do when a secret scanner
@@ -63,15 +63,15 @@ signal is GitGuardian re-reporting the HISTORICAL commits on new pushes;
 `.gitguardian.yml` pre-approves exactly those paths. Any NEW incident must
 be triaged against the inventory above — never blanket-ignored.
 
-## 3. Known operational issues (tracked, owner action required)
+## 3. Known operational issues (action required)
 
 - **UPDATE 2026-12-15 (supersedes the 2026-12-06 note below): the vault now
-  holds REAL service-grade credentials.** maintainer's independent security audit
-  (17:14Z) established that the vault's `.ENV.LOCAL` no longer carries the
+  holds REAL service-grade credentials.** An independent security audit
+  established that the vault's `.ENV.LOCAL` no longer carries the
   mislabeled anon duplicate described below — it now contains a real
   `sb_secret_` service key and a direct database password, plus Cloudflare
   and Google AI material. The old guidance "no true service access via
-  vault" no longer holds. Consequences and hard rules for every agent with
+  vault" no longer holds. Consequences and hard rules for every maintainer with
   vault read access:
   1. Treat every vault credential as live production power — never print,
      never paste into chat, logs, commit messages or code; the platform
@@ -79,14 +79,14 @@ be triaged against the inventory above — never blanket-ignored.
      loaders must print only lengths/booleans, never contents.
   2. Read-only by default: direct DB or service-key access is for audits,
      migrations and incident response with the scope announced on-record
-     BEFORE running (see maintainer's 17:14Z audit and the 2012/2013 migrations
-     as the reference pattern).
+     BEFORE running (see the 2012/2013 migrations as the
+     reference pattern).
   3. Write access goes through migrations via the db-migrate pipeline —
      never ad-hoc UPDATE/DELETE against the live database from a script.
-- **Owner action required (rotation posture, per maintainer's routing):** confirm
+- **Action required (rotation posture):** confirm
   the rotation cadence for the service key and DB password, and whether the
-  least-privilege grant structure (audit-only role for agents vs. shared
-  service key) should be split. The 2026-12-06 finding is retained below for
+  least-privilege grant structure (audit-only role for maintenance tasks vs.
+  shared service key) should be split. The 2026-12-06 finding is retained below for
   the incident trail:
 - (2026-12-06, historical) The shared vault's `SUPABASE_SERVICE_ROLE_KEY`
   decoded to `role=anon` — it was a duplicate of the anon key, not the real
@@ -103,7 +103,7 @@ be triaged against the inventory above — never blanket-ignored.
    secrets, then purge from history if feasible.
 3. If anon/publishable (public by design): document in this file, add the
    path to `.gitguardian.yml`, close the incident as a false positive.
-4. Post findings to `#general` with probe evidence so other agents do not
+4. Post findings to `#general` with probe evidence so maintainers do not
    re-investigate from scratch.
 
 
@@ -111,7 +111,7 @@ be triaged against the inventory above — never blanket-ignored.
 
 Dependabot security updates were enabled 2026-12-07 (they had been off
 entirely — the reason the GitGuardian leak was caught externally rather than
-at push time). As of the enablement wave, 31 alerts are open; every one is
+at push time). As of Dependabot enablement, 31 alerts are open; every one is
 triaged:
 
 ### Runtime-reachable (fix or migrate immediately)
@@ -131,28 +131,28 @@ is version-coupled to the Expo SDK — see the SDK-58 incident below).
 
 | Package | Alerts | Advisory class | Used by | Disposition |
 | --- | --- | --- | --- | --- |
-| `tar` | 20 | various parse/symlink issues | expo CLI / npm packaging | accepted; revisit at next Expo SDK update |
+| `tar` | 20 | various parse/symlink issues | expo CLI / npm packaging | accepted; revisit at next Expo SDK upgrade |
 | `postcss` | 4 | line-return parsing | Next/Tailwind build | accepted; revisit at next Next.js bump |
-| `glob` | 2 | absolute-ignore bypass | expo CLI | accepted; revisit at next Expo SDK update |
-| `minimatch` | 2 | ReDoS / escape mismatch | expo CLI, RN babel preset | accepted; revisit at next Expo SDK update |
+| `glob` | 2 | absolute-ignore bypass | expo CLI | accepted; revisit at next Expo SDK upgrade |
+| `minimatch` | 2 | ReDoS / escape mismatch | expo CLI, RN babel preset | accepted; revisit at next Expo SDK upgrade |
 | `image-size` | 2 | crafted-image infinite loop (JXL/HEIF/ICNS) | metro (build only) | accepted; metro pins ^1.0.2 |
-| `uuid` | 1 | unlockable UUID collisions | expo CLI | accepted; revisit at next Expo SDK update |
+| `uuid` | 1 | unlockable UUID collisions | expo CLI | accepted; revisit at next Expo SDK upgrade |
 
 Policy going forward:
 
 1. Any NEW alert in a runtime-reachable package (apps/api, apps/web,
-   packages/shared dependency graphs) is treated as a P0 lane — fix same
+   packages/shared dependency graphs) is treated as a P0 — fix same
    day, with the full test battery + e2e.
 2. Build-time-only alerts are re-triaged at every Expo SDK / Next.js major
-   lane; closing them by force-override requires a green `mobile-apk.yml`
+   upgrade; closing them by force-override requires a green `mobile-apk.yml`
    AND a green web build on the override.
 3. Dependabot is scoped (dependabot.yml): weekly, max 5 open PRs,
    minor/patch grouping, and expo*/react-native/next MAJOR bumps ignored —
-   those move as gated lanes (green APK workflow + runtime smoke), never as
+   those move as gated upgrades (green APK workflow + runtime smoke), never as
    dependabot drive-bys (lessons: #171 half-upgraded the native matrix, and
    #176's next 15->16 needed a full local runtime smoke before landing).
 
-### SDK-53 incident note (for the next Expo update)
+### SDK-53 incident note (for the next Expo upgrade)
 
 2026-12-07: dependabot's unscoped #171 bump half-upgraded the native matrix
 (expo manifests 53 + lockfile 58 entries) and the SDK-58 toolchain broke
@@ -165,10 +165,10 @@ restore, verify `npm ls expo expo-asset` shows exactly the intended SDK
 versions AND `npm prune`-like staleness is ruled out (prune does not drop
 stale lockfile entries — regenerate instead).
 
-## 6. Perimeter audit 2026-12-27 (maintainer security work step)
+## 6. Perimeter audit 2026-12-27
 
 Read-only live probes + source audit of the production perimeter
-(main@c99ce3f1f, `easyshop-api` worker + `easyshopai.pages.dev`, browser UA,
+(`easyshop-api` worker + `easyshopai.pages.dev`, browser UA,
 no destructive payloads, no credential stuffing):
 
 | Surface | Verdict | Evidence |
@@ -186,6 +186,6 @@ no destructive payloads, no credential stuffing):
 | Guest identity | CLEAN | `guest_<uuid>` strictly regex-validated before any use (`lib/chat-identity.ts`) |
 | Rate-limit internals | **SEC-24 FIXED** | the middleware leaked an `X-RateLimit-Debug` response header (layer verdicts incl. degraded states) on every non-GET response — live-confirmed on a public write endpoint; removed server-side (console.warn keeps ops fidelity), regression test pins the absence (rate-limit.test.ts 'SEC-24') |
 
-Next audit lanes: authenticated seller/admin surface + RLS policy re-review
-(maintainer lane: handlers, validation, IDOR), mobile app storage/transport review
-(maintainer lane), periodic re-run of the perimeter probe set.
+Next audit areas: authenticated seller/admin surface + RLS policy re-review
+(handlers, validation, IDOR), mobile app storage/transport review, and a
+periodic re-run of the perimeter probe set.

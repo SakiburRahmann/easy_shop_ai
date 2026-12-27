@@ -22,7 +22,7 @@ function msg(id: string, content = `content-${id}`): ChatMessageDTO {
   };
 }
 
-test('cache keys are scoped per identity and per store (audit)', () => {
+test('cache keys are scoped per identity and per store', () => {
   const guest = buildStoreChatCacheKey('store-1', { userId: null });
   const userA = buildStoreChatCacheKey('store-1', { userId: 'aaa' });
   const userB = buildStoreChatCacheKey('store-1', { userId: 'bbb' });
@@ -67,7 +67,7 @@ test('parse returns null for absent or corrupt input', () => {
 });
 
 test('parse tolerates a legacy record without conversationId and drops malformed messages', () => {
-  // The pre-D1 record shape: { messages: [...] } — readable, conversationId null.
+  // The legacy record shape: { messages: [...] } — readable, conversationId null.
   const legacyShape = JSON.stringify({ messages: [msg('m1', 'old')] });
   const parsed = parseStoreChatCache(legacyShape);
   assert.ok(parsed);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import app from '../index.js';
 
 // ---------------------------------------------------------------------------
-// SEC-21 + SEC-22 (2026-12-22, maintainer): the AUTHENTICATED write class was the
+// SEC-21 + SEC-22 (2026-12-22): the AUTHENTICATED write class was the
 // last endpoint family without a rate-limit brake.
 //
 // The SEC sweep (SEC-10..20) braked every PUBLIC write surface (auth-signup 8,

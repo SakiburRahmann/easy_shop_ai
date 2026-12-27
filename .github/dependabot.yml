@@ -1,4 +1,4 @@
-# Dependabot configuration (security work, maintainer — 2026-12-07).
+# Dependabot configuration (2026-12-07).
 #
 # WHY THIS EXISTS: enabling dependabot immediately produced an expo
 # ~53.0.0 -> ~58.1.1 FIVE-SDK-major jump (PR #171) that half-upgraded the
@@ -7,13 +7,13 @@
 # APK build (Kotlin metadata mismatch inside Gradle 9.4.1's toolchain).
 #
 # RULE OF THE REPO: the Expo SDK + react-native + all native expo modules
-# move TOGETHER as a deliberate, CI-verified upgrade lane (SDK 53 -> 54+
+# move TOGETHER as a deliberate, CI-verified upgrade (SDK 53 -> 54+
 # needs its own PR with a full APK build + device smoke). Dependabot may
 # keep everything else current, including MINOR/PATCH bumps of the packages
 # below (only majors are blocked).
 #
 # The mobile APK workflow (mobile-apk.yml) is the gate for any future SDK
-# lane: no expo/react-native upgrade merges while it is red.
+# process: no expo/react-native upgrade merges while it is red.
 
 version: 2
 updates:
@@ -29,7 +29,7 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # THE EXPO-PINNED SET IS NOT DEPENDABOT'S LANE AT ANY VERSION.
+      # THE EXPO-PINNED SET IS NOT A DEPENDABOT TARGET AT ANY VERSION.
       # History: #171 (2026-12-07) — an expo majors jump half-upgraded the
       # native matrix and broke the APK build (Kotlin metadata mismatch);
       # the original ignores below blocked MAJORS only. #533 (2026-12-23)
@@ -40,7 +40,7 @@ updates:
       # React.ElementRef<>, and RN 0.83's codegen TypeScript parser rejects
       # it (`generateCodegenSchemaFromJavaScript` exit 1, build dead).
       # The Expo SDK + react + react-native + every native expo-* and
-      # react-native-* module move TOGETHER inside the SDK upgrade lane,
+      # react-native-* module move TOGETHER inside the SDK upgrade,
       # gated by mobile-apk.yml (full prebuild + assembleRelease). Dependabot
       # must not offer ANY version bump for them — majors AND minors AND
       # patches. Globs below intentionally have no `versions:` filter.
@@ -51,7 +51,7 @@ updates:
       - dependency-name: "react-native"
       - dependency-name: "react-native-*"
       # Next.js majors (e.g. 15 -> 16) need a runtime smoke pass, not a
-      # dependabot drive-by — coordinate in a lane (see #176 precedent).
+      # dependabot drive-by — coordinate deliberately (see #176 precedent).
       - dependency-name: "next"
         versions: [">= 16.a.0"]
 

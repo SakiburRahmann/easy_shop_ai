@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""maintainer production verification for PR #170 (marketplace editorial motion layer).
+"""Production verification for PR #170 (marketplace editorial motion layer).
 
 Checks on https://easyshopai.pages.dev:
-  1. Six Lane-3 routes render with 0 console errors / 0 page errors / 0 failed requests.
+  1. Six routes render with 0 console errors / 0 page errors / 0 failed requests.
   2. <html> carries the js-motion gate class (pre-paint script live).
   3. Homepage + /stores expose data-hero stagger elements; hero image NOT animated (LCP safe).
   4. .reveal grids on / become .reveal-visible after scrolling (stagger cascade works).

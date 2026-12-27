@@ -1,8 +1,8 @@
 -- 2014_scope_shipping_profiles_rls.sql
 --
--- Owner P0 directive 2026-12-16 follow-through ("no further mistakes like
--- this"): least-privilege pass on the anon-readable surface identified in
--- maintainer's independent security audit (2026-12-15 17:14Z, follow-up 3).
+-- 2026-12-16 least-privilege follow-through: least-privilege pass on the
+-- anon-readable surface identified in the independent security audit
+-- (2026-12-15 17:14Z, follow-up 3).
 --
 -- FINDING: public.shipping_profiles carried "shipping_read_public"
 -- (SELECT USING (true)) since migration 0001 — anyone with the project URL

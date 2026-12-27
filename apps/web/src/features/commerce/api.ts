@@ -339,7 +339,7 @@ export async function updateAdminProduct(productId: string, body: AdminModeratio
   await apiPatch(`/admin/products/${encodeURIComponent(productId)}`, body);
 }
 
-/** Per-item report of `POST /admin/{stores|products}/batch-status` (S1-C):
+/** Per-item report of `POST /admin/{stores|products}/batch-status`:
  * ids that do not exist come back ok:false with NOT_FOUND and are never touched. */
 export interface AdminBatchStatusResponse {
   results: { id: string; ok: boolean; reason?: string }[];

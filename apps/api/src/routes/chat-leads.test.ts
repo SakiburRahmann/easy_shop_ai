@@ -71,7 +71,7 @@ test('seeded store UUIDs satisfy isValidUuid while malformed strings are rejecte
   assert.equal(isValidUuid('not-a-uuid'), false);
 });
 
-test('guests can chat with Store AI but human handoff requires sign-in (owner 2026-12-07 02:19)', async () => {
+test('guests can chat with Store AI but human handoff requires sign-in (2026-12-07 02:19)', async () => {
   const env = TEST_ENV;
   const guestToken = 'guest_11111111-1111-4111-8111-111111111101';
   const base = '/api/v1/stores/11111111-1111-4111-8111-111111111101/chat/messages';

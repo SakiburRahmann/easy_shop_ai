@@ -309,7 +309,7 @@ ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
 
 ordersRoutes.get('/quotes', requireAuth, async (c) => {
   // Customer-owned quote list. quote_requests ships RLS-deny for anon/user
-  // reads (owner P0 discipline), so the admin client + explicit customer_id
+  // reads (least-privilege discipline), so the admin client + explicit customer_id
   // filter is the least-privilege pattern — same scoping as GET /orders.
   // Guests (customer_id null) submitted quotes by email only and never had a
   // signed-in surface; they intentionally do not appear here.
@@ -388,7 +388,7 @@ ordersRoutes.post('/quotes', leadsLimiter.middleware, async (c) => {
   return jsonOk(c, { quote: inserted }, 201);
 });
 
-// Buyer-accept closure for the B2B quote loop (#440). The owner's customer
+// Buyer-accept closure for the B2B quote loop (#440). The customer
 // surface (#422) made quotes readable; `accepted` stayed unreachable —
 // sellers could concede a target price but the buyer had no action to take
 // on it. Only a `quoted` quote carrying a positive quoted unit price has

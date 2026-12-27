@@ -137,7 +137,7 @@ test('isUsableStoreAiReply accepts only non-blank string replies', () => {
   assert.equal(isUsableStoreAiReply(42), false);
 });
 
-// Anti-slop regression guard (requirement + Store AI rule 4): neither
+// Anti-slop regression guard (Store AI rule 4): neither
 // fallback may claim a handoff/forwarding that does not happen, and the
 // empty-reply fallback must not claim a seller notification either (none is
 // sent on that path).
@@ -187,7 +187,7 @@ test('looksLikeRawJsonFragment and sanitizePlainTextAiReply reject truncated JSO
 });
 
 test('unwrapSchemaEchoReply recovers the grounded reply from a schema-echo generation', () => {
-  // EXACT degenerate shape captured on production (maintainer RCA 2026-12-10,
+  // EXACT degenerate shape captured on production (2026-12-10,
   // soniclabs-audio [price-grounding]): the model fills the schema TEMPLATE —
   // the grounded content is real, the wrapper defeats reply extraction.
   const echoed = unwrapSchemaEchoReply({

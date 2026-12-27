@@ -12,8 +12,8 @@ import type { CryptoUuidSource } from './secure-random.js';
 
 // GitGuardian's generic detectors flag long literal strings with token/key
 // shapes even when they are well-known example values. Fixture ids are built
-// from parts (the repo's established remediation pattern, project history
-// 2026-12-11 maintainer entry) so no complete key-shaped literal appears in source.
+// from parts (the repo's established remediation pattern) so no complete
+// key-shaped literal appears in source.
 const parts = (p: string[]) => p.join('-');
 const EXAMPLE_UUID = parts(['123e4567', 'e89b', '42d3', 'a456', '426614174000']);
 const KEY_UUID = parts(['aaaaaaaa', 'bbbb', '4ccc', '8ddd', 'eeeeeeeeeeee']);

@@ -62,7 +62,7 @@ export function StoreChatWidget({
   const [confirmedActions, setConfirmedActions] = useState<Record<string, boolean>>({});
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
-  // requirement 2026-12-07: chat history must survive closing the widget
+  // 2026-12-07: chat history must survive closing the widget
   // and navigating the site. Per-store localStorage cache is hydrated on open
   // and synced whenever a newer conversation arrives; an empty server response
   // never wipes a non-empty cache.
@@ -271,7 +271,7 @@ export function StoreChatWidget({
         createdAt: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, userMsg, aiMsg]);
-      // Demo mirrors production (requirement 2026-12-07): requesting the
+      // Demo mirrors production (2026-12-07): requesting the
       // owner notifies them but the AI keeps answering — mode stays 'ai'.
       setSending(false);
       return;
@@ -295,7 +295,7 @@ export function StoreChatWidget({
       );
       if (fallbackTurn) setMessages((prev) => [...prev, fallbackTurn]);
     } catch (err) {
-      // requirement 2026-12-07: human handoff requires a signed-in
+      // 2026-12-07: human handoff requires a signed-in
       // account (guests keep AI chat). Surface a sign-in CTA for that case.
       if (err instanceof ApiClientError && err.code === 'CHAT_HUMAN_LOGIN_REQUIRED') {
         setNeedsLoginForHuman(true);

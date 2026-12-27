@@ -1,6 +1,6 @@
 name: DB Backup
 
-# project §9.7 "Backups": the Supabase free tier has no point-in-time
+# Backups: the Supabase free tier has no point-in-time
 # recovery, so this workflow takes a scheduled logical dump of the public
 # schema and stores it as an Actions artifact (free tier), then rehearses a
 # restore in a scratch schema of the same database and fails loudly if the

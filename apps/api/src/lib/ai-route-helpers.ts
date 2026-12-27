@@ -185,15 +185,15 @@ export function normalizeAiDiscountInput(raw: unknown): NormalizedAiDiscount | n
 }
 
 /**
- * Honest Store AI fallback copy (maintainer finding, 2026-12-11).
+ * Honest Store AI fallback copy (2026-12-11).
  *
  * The previous default reply — "I am forwarding your question to the store
  * owner so they can help you directly." — was shown whenever a structured
  * generation returned an EMPTY reply. In that path nothing is forwarded and
  * no seller notification is sent, so the copy claimed a handoff that never
  * happened: a direct violation of the Store AI's own system rule 4 ("do not
- * claim you are escalating or handing the customer off") and the owner's
- * anti-slop directive. Both fallbacks below only claim what actually
+ * claim you are escalating or handing the customer off") and the
+ * anti-slop discipline. Both fallbacks below only claim what actually
  * happened. EMPTY_REPLY is used when the model answered with nothing usable
  * (no side effects, so it must not claim any); ERROR_REPLY is used in the
  * chat route's catch block where a seller notification IS inserted, so
@@ -219,7 +219,7 @@ export function isUsableStoreAiReply(reply: unknown): boolean {
 }
 
 /**
- * Live-context echo markers (maintainer finding, 2026-12-11 + maintainer baseline).
+ * Live-context echo markers (2026-12-11).
  *
  * The Store/Seller/Platform AI contexts embed these labeled sections before the
  * model turn. A degenerate generation sometimes ECHOES that context verbatim as
@@ -280,7 +280,7 @@ export function sanitizePlainTextAiReply(text: unknown): string | null {
 }
 
 /**
- * Recovers from the SCHEMA-ECHO degenerate mode (maintainer production RCA
+ * Recovers from the SCHEMA-ECHO degenerate mode (production RCA
  * 2026-12-10, soniclabs-audio [price-grounding]). A schema-less endpoint asked
  * to satisfy a response schema sometimes fills the schema TEMPLATE instead of
  * emitting the answer object:

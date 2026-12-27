@@ -5,9 +5,9 @@ import { formatNotificationAge, sellerNotificationTone } from '../lib/seller-not
 import { type NotificationItem } from '../context/CartContext';
 
 /**
- * Seller notifications center — full-list sheet (audit item 1, extracted in D8).
+ * Seller notifications center — full-list sheet.
  *
- * D8 survey (2026-12-22) found this modal duplicated verbatim (2 x 66 lines,
+ * A layout review (2026-12-22) found this modal duplicated verbatim (2 x 66 lines,
  * both `visible={notifOpen}`) inside SellerDashboardScreen — the #345 rebase
  * kept both conflict sides. Extraction makes the single render structural, so
  * the duplication cannot come back through a future merge.

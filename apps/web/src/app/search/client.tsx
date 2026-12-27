@@ -132,7 +132,7 @@ function SearchInner() {
   const activePage = params.get('page') ?? '1';
 
   // Amazon-style results range ("1-24 of 200") + breadcrumb category label
-  // (owner 12-14 17:05Z: the catalog reads like the established platforms).
+  // (12-14 17:05Z: the catalog reads like the established platforms).
   const breadcrumbCategory = getCategoryName(params.get('categoryId') ?? undefined);
   const rangeLabel =
     meta && meta.total > 0

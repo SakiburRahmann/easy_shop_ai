@@ -10,7 +10,7 @@ import {
   hasBusinessInfo,
 } from './business-info';
 
-// Business info display helpers (requirement 09:28Z slice). The honesty
+// Business info display helpers. The honesty
 // contract under test: unset/invalid input yields null/[] — callers render
 // NOTHING, the platform never fabricates business info for a store.
 

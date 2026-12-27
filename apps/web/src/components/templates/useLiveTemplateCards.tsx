@@ -5,10 +5,10 @@ import { Eye } from 'lucide-react';
 import type { AgencyTemplate } from '@/lib/templates';
 
 /**
- * Shared post-paint lazy loader for live template cards (maintainer).
+ * Shared post-paint lazy loader for live template cards.
  *
- * Bundle discipline (maintainer's #267 note): routes pass SLIM server-rendered
- * metadata; the full presets module + maintainer's TemplatePreviewCard (#260) load
+ * Bundle discipline (#267): routes pass SLIM server-rendered
+ * metadata; the full presets module + TemplatePreviewCard (#260) load
  * as ONE async chunk AFTER first paint, so a route can render live cards
  * without pulling the presets module into its First Load JS. Used by the
  * public /themes gallery and the /sell seller-acquisition showcase.
@@ -17,7 +17,7 @@ import type { AgencyTemplate } from '@/lib/templates';
 export interface LiveTemplateCardsState {
   /** True once the async chunk with the live card component has arrived. */
   ready: boolean;
-  /** maintainer's live card component; null until the chunk loads (or on failure). */
+  /** Live card component; null until the chunk loads (or on failure). */
   Card: React.ComponentType<{ template: AgencyTemplate; className?: string }> | null;
 }
 

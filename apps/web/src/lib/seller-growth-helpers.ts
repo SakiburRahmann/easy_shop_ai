@@ -253,7 +253,7 @@ export function computeProductSharePct(productRevenueCents: number, totalTopReve
 }
 
 // ============================================================================
-// BUSINESS INFO (requirement 2026-12-20 09:28Z slice) — the settings-UI
+// BUSINESS INFO — the settings-UI
 // <-> UpdateStoreSchema payload bridge for the storefront footer block.
 // Mirrors the WhatsApp/Messenger client-side validation discipline: malformed
 // input stops HERE with a readable error instead of a 400 from the API, and

@@ -272,8 +272,8 @@ export interface SeoStorePageInput {
   faqItems?: Array<{ question: string; answer: string }>;
   /** Business info (migrations 2023/2024): only seller-configured fields flow
    * into the Store node's telephone / PostalAddress / GeoCoordinates /
-   * OpeningHoursSpecification — the structured-data advantage the 09:28Z
-   * directive asks for. Fields the seller left unset are omitted (schema.org
+   * OpeningHoursSpecification — the structured-data advantage for local
+   * business pages. Fields the seller left unset are omitted (schema.org
    * penalizes fabricated local-business data — omit, never invent). */
   phone?: string | null;
   addressText?: string | null;

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""QA project §10 telemetry — Lighthouse + lab Core Web Vitals on key pages.
+"""Lighthouse + lab Core Web Vitals telemetry on key pages.
 
-Runs Lighthouse (mobile form factor, simulated throttling — the §10 "mobile,
-throttled" contract) against the production web deploy on the three key
+Runs Lighthouse (mobile form factor, simulated throttling — the "mobile, throttled"
+measurement contract) against the production web deploy on the three key
 surfaces (home, marketplace /stores, a real product PDP resolved live from
-the API), evaluates the project §10 budgets, renders a $GITHUB_STEP_SUMMARY
+the API), evaluates the performance budgets, renders a $GITHUB_STEP_SUMMARY
 markdown table and archives the raw JSON reports for artifacts.
 
-Budgets (project §10 — "initial budgets; may only be tightened"):
+Budgets (initial budgets; may only be tightened):
   Performance >= 0.85, Accessibility >= 0.95, Best Practices >= 0.95, SEO >= 0.95
   LCP <= 2.5s, CLS <= 0.1, TBT <= 200ms.
 TBT is the LAB PROXY for the INP budget: INP is a field metric (CrUX) and
@@ -17,9 +17,7 @@ nobody mistakes TBT for INP itself.
 Gate policy mirrors EVALS_HARD_GATE (e2e-qa.yml): while the repo variable
 LIGHTHOUSE_HARD_GATE is unset, every breach is an informational ::warning::
 and the run stays green; setting LIGHTHOUSE_HARD_GATE=true flips the same
-breaches to hard failures. Merging this therefore changes nothing
-operationally until the owner/leads flip the variable — the same activation
-protocol the AI-evals gate uses.
+breaches to hard failures.
 """
 from __future__ import annotations
 
@@ -35,9 +33,9 @@ WEB_BASE = os.environ.get("WEB_BASE", "https://easyshopai.pages.dev").rstrip("/"
 OUT_DIR = os.environ.get("OUT_DIR", "lighthouse-reports")
 LH_VERSION = os.environ.get("LH_VERSION", "13.9.1")
 HARD_GATE = os.environ.get("LIGHTHOUSE_HARD_GATE", "").strip().lower() == "true"
-UA = "EasyShopQA/1.0 (project-s10-telemetry)"
+UA = "EasyShopQA/1.0 (lighthouse-telemetry)"
 
-# project §10 budgets (may only be tightened).
+# Lighthouse budgets (may only be tightened).
 BUDGETS = {
     "performance": 0.85,
     "accessibility": 0.95,
@@ -53,7 +51,7 @@ CWV_BUDGETS = {  # numericValue units: ms / unitless / ms
 
 def api_slug() -> str:
     """Resolve one real product slug from the live API (a PDP on a made-up
-    slug would 404 — QA taught how visible that is)."""
+    slug would 404 — the permanent redirect makes how visible that is)."""
     req = urllib.request.Request(f"{API_BASE}/products?limit=1", headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=30) as resp:
         payload = json.load(resp)
@@ -121,7 +119,7 @@ def evaluate() -> tuple[list[dict], list[str]]:
                 row[cat] = score
                 if score < floor:
                     breaches.append(
-                        f"{page}: {cat} {score:.2f} < §10 floor {floor:.2f}")
+                        f"{page}: {cat} {score:.2f} < floor {floor:.2f}")
         for audit_id, (label, cap, human) in CWV_BUDGETS.items():
             value = (audits.get(audit_id) or {}).get("numericValue")
             if value is None:
@@ -133,7 +131,7 @@ def evaluate() -> tuple[list[dict], list[str]]:
                     shown = f"{value:.3f}" if audit_id == "cumulative-layout-shift" \
                         else f"{value:.0f}ms"
                     breaches.append(
-                        f"{page}: {label} {shown} exceeds §10 cap {human}")
+                        f"{page}: {label} {shown} exceeds cap {human}")
         rows.append(row)
     return rows, breaches
 
@@ -152,7 +150,7 @@ def cwv_fmt(value, audit_id):
 
 def summary(rows: list[dict], breaches: list[str]) -> str:
     lines = [
-        "## project §10 telemetry — Lighthouse (mobile, throttled) + lab CWV",
+        "## Performance telemetry — Lighthouse (mobile, throttled) + lab CWV",
         "",
         "Budgets: Performance ≥ 85 · Accessibility ≥ 95 · Best Practices ≥ 95 · "
         "SEO ≥ 95 · LCP ≤ 2.5s · CLS ≤ 0.1 · TBT ≤ 200ms.",
@@ -170,17 +168,17 @@ def summary(rows: list[dict], breaches: list[str]) -> str:
         )
     lines += [
         "",
-        "_TBT is the lab proxy for the §10 INP budget — INP is a field (CrUX) "
+        "_TBT is the lab proxy for the INP budget — INP is a field (CrUX) "
         "metric and cannot be measured in a Lighthouse lab run._",
     ]
     if breaches:
-        lines += ["", "**§10 budget breaches:**", ""]
+        lines += ["", "**budget breaches:**", ""]
         lines += [f"- {b}" for b in breaches]
         mode = "HARD GATE (LIGHTHOUSE_HARD_GATE=true) — run FAILS" if HARD_GATE \
             else "informational mode (set repo variable LIGHTHOUSE_HARD_GATE=true to enforce)"
         lines += ["", f"Gate mode: {mode}."]
     else:
-        lines += ["", "**All §10 budgets met on all key pages.**"]
+        lines += ["", "**All performance budgets met on all key pages.**"]
     return "\n".join(lines)
 
 
@@ -188,11 +186,11 @@ def main() -> int:
     try:
         rows, breaches = evaluate()
     except Exception as exc:  # probe/harness failure — report honestly
-        msg = f"§10 telemetry harness failed: {type(exc).__name__}: {exc}"
+        msg = f"telemetry harness failed: {type(exc).__name__}: {exc}"
         print(f"::warning::{msg}")
         if "GITHUB_STEP_SUMMARY" in os.environ:
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
-                fh.write(f"## project §10 telemetry\n\n{msg}\n")
+                fh.write(f"## Performance telemetry\n\n{msg}\n")
         return 1 if HARD_GATE else 0
 
     if "GITHUB_STEP_SUMMARY" in os.environ:
@@ -203,7 +201,7 @@ def main() -> int:
     for breach in breaches:
         print(f"::{'error' if HARD_GATE else 'warning'}::{breach}")
     if breaches and HARD_GATE:
-        print(f"LIGHTHOUSE_HARD_GATE=true: {len(breaches)} §10 breach(es) — failing the run.")
+        print(f"LIGHTHOUSE_HARD_GATE=true: {len(breaches)} breach(es) — failing the run.")
         return 1
     return 0
 

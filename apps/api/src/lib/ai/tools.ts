@@ -143,7 +143,7 @@ export function buildCompactStoreCatalogForAi(
 }
 
 /**
- * Minimizes order records before passing them to any AI model (project §3.10):
+ * Minimizes order records before passing them to any AI model:
  * strips personal data and emits only orderNumber, status, totalCents,
  * optional trackingNumber, and createdAt.
  */

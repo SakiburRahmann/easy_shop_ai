@@ -8,7 +8,7 @@ import {
   resolveChatPollIntervalMs,
 } from './chat-polling.js';
 
-test('polling is fully suspended while a signed-in channel is live (audit)', () => {
+test('polling is fully suspended while a signed-in channel is live', () => {
   assert.equal(
     resolveChatPollIntervalMs({ signedIn: true, realtimeSubscribed: true }),
     0,
@@ -25,7 +25,7 @@ test('signed-in degraded channel backs off to 15s (was unconditional 5s forever)
   assert.ok(DEGRADED_POLL_MS > GUEST_POLL_MS, 'degraded backoff must be slower than guest poll');
 });
 
-test('guests keep the 5s poll — realtime requires auth for them (audit §4 note)', () => {
+test('guests keep the 5s poll — realtime requires auth for them', () => {
   assert.equal(
     resolveChatPollIntervalMs({ signedIn: false, realtimeSubscribed: false }),
     GUEST_POLL_MS

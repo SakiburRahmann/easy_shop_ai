@@ -274,7 +274,7 @@ test('extractStorefrontFaqItems extracts visible FAQ Q&A pairs for active page',
   assert.deepEqual(extractStorefrontFaqItems(ast, 'home'), []);
 });
 
-test('isStoreChatLauncherVisible gates the single storefront chat FAB (requirement 2026-12-20 15:26Z)', () => {
+test('isStoreChatLauncherVisible gates the single storefront chat FAB', () => {
   // Enabled AI + showChat toggle on + panel closed -> the one bottom-right icon.
   assert.equal(isStoreChatLauncherVisible({ aiEnabled: true, showChat: true, chatOpen: false }), true);
   // Panel open -> launcher hides (the open panel replaces it).

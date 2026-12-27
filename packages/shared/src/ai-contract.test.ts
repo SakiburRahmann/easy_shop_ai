@@ -10,7 +10,7 @@ import type { PlatformAINavigationAction, PlatformAIResponse } from "./ai.js";
 import type { ChatMessageDTO } from "./types.js";
 
 /**
- * Platform AI wire-contract tests (G1-SHARED ARCH-03, maintainer — 2026-12-19).
+ * Platform AI wire-contract tests.
  *
  * ARCH-03 deleted the web's hand-maintained mirror
  * (apps/web/src/types/ai-actions.ts) and pointed platform-ai-widget.tsx /
@@ -119,7 +119,7 @@ test("open_compare is bounded to the compare-tray capacity (2..4 ids)", () => {
 });
 
 // ============================================================================
-// Store AI chat-turn fallback (maintainer — 2026-12-24): when the assistant row
+// Store AI chat-turn fallback: when the assistant row
 // insert silently fails, the route still returns aiResult.reply with the full
 // text. The client surfaces (web StoreChatWidget / mobile StoreChatModal)
 // synthesize the bubble from buildStoreAiFallbackTurn. These tests pin the

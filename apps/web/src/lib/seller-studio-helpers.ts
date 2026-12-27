@@ -49,7 +49,7 @@ export function computeAnalyticsBarPct(revenueCents: number, maxDayRevCents: num
 }
 
 // ---------------------------------------------------------------------------
-// Store Settings draft (maintainer audit). Validation mirrors the server-side
+// Store Settings draft. Validation mirrors the server-side
 // UpdateStoreSchema (packages/shared/src/schemas.ts) exactly — the client must
 // never clamp, round or silently transform what the seller typed (anti-slop
 // rule: honest validation with visible bounds, no silent corrections).
@@ -80,7 +80,7 @@ export const STORE_SETTINGS_LIMITS = {
   descriptionMax: SETTINGS_DESCRIPTION_MAX,
   /**
    * Canonical currency list — the ONE source both the settings module and the
-   * creation wizard render from (S3-F: BDT added for the founder's market /
+   * creation wizard render from (BDT added for the market
    * PRD Markets currency-configurability; the API contract accepts any
    * 3-letter code, this list is the product decision).
    */

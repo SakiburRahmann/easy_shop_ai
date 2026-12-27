@@ -11,8 +11,8 @@ name: E2E Post-Deploy (production batteries)
 #   - qa_cross_tenant_security.py (58 checks, hard-fail on any tenant leak)
 #
 # qa_api_e2e.py is NOT automated: it needs a registered QA shopper
-# (QA_EMAIL/QA_PASSWORD repo secrets — founder decision, Founder Question
-# filed with RFC 002). The manual e2e-qa.yml workflow remains the full path.
+# (QA_EMAIL/QA_PASSWORD repo secrets — repository-admin decision, noted in
+# RFC 002). The manual e2e-qa.yml workflow remains the full path.
 
 on:
   workflow_run:
@@ -30,7 +30,7 @@ permissions:
 
 concurrency:
   # one battery run at a time — overlapping production-mutating runs are worse
-  # than a skipped one; an api+web deploy wave collapses into a single run.
+  # than a skipped one; an api+web deployment collapses into a single run.
   group: e2e-post-deploy
   cancel-in-progress: true
 

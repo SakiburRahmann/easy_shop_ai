@@ -304,7 +304,7 @@ export function getOrderStatusBadgeTone(status: OrderStatus): {
 }
 
 /**
- * Badge tone for a low-stock quantity (audit-A). Mirrors the endpoint's
+ * Badge tone for a low-stock quantity. Mirrors the endpoint's
  * semantics: the server lists tracked-inventory ACTIVE products at or below
  * the threshold, emptiest first — qty 0 is out of stock (sales lost NOW),
  * anything else on the list is merely running low.

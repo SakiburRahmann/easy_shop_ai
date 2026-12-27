@@ -108,7 +108,7 @@ export interface RouteSocialMeta {
 
 /**
  * Replace the root-layout homepage og and twitter meta bleed with per-route social
- * metadata on a static shell (2026-12-08 SEO audit, maintainer cycle 8): every
+ * metadata on a static shell (2026-12-08 SEO audit): every
  * `meta[property^="og:"]` and `meta[name^="twitter:"]` in the shell is removed
  * and exactly one fresh set is appended — remove-then-append, the established
  * pattern in functions/product (same escaping rules, same tag set minus the

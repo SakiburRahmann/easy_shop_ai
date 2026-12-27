@@ -13,8 +13,8 @@ import { formatMoney } from '../format';
 
 /**
  * Small presentational kit for the commerce screens. It deliberately lives in
- * this feature folder: Lane 3a owns the marketplace UI kit and may replace
- * these pieces later without touching page logic.
+ * this feature folder: the marketplace UI kit may replace these pieces
+ * later without touching page logic.
  *
  * Every colour here comes from the DESIGN.md "Ink & Teal" tokens (ink for the
  * primary action, teal for the focus ring, zinc for surfaces) so the

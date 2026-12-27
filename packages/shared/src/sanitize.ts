@@ -1,5 +1,5 @@
 /**
- * Canonical AST sanitizer (ARCH-02 completion, G1-SHARED).
+ * Canonical AST sanitizer (ARCH-02 completion).
  *
  * Single source of truth for AI-produced / untrusted PageBuilderAST content.
  * Built ON TOP of the hardened URL validators in `ast.ts` (`isSafeHttpOrRelativeUrl`,
@@ -12,7 +12,7 @@
  *   - url/href-ish keys  -> sanitizeUrl       (http(s) + relative only)
  *   - everything else    -> sanitizeText      (script/tag strip + length clamp)
  *
- * Regression-proof against the audit's bypass class: protocol-relative
+ * Regression-proof against the bypass class: protocol-relative
  * (`//evil.com`) and backslash-relative (`/\evil.com`) URLs are rejected by the
  * shared validators, control characters are rejected, and `data:image/svg+xml`
  * never passes the raster-only data-URL guard.

@@ -33,8 +33,7 @@ export interface SellerQuoteRow {
 }
 
 /**
- * Orders tab — store orders, returns & refunds, B2B quotes, abandoned carts
- * (step).
+ * Orders tab — store orders, returns & refunds, B2B quotes, abandoned carts.
  *
  * Extracted verbatim from SellerDashboardScreen so the 2k-line screen shrinks
  * by structure, not by behavior: every list, per-row text field and status

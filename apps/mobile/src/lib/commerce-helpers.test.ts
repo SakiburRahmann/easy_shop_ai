@@ -134,7 +134,7 @@ test('composed mobile template ASTs: honest commerce trio on every template home
   }
 });
 
-test('composed mobile template ASTs differ structurally across the catalog (the "same with different pictures" complaint, closed)', () => {
+test('composed mobile template ASTs differ structurally across the catalog', () => {
   const signatures = new Set<string>();
   for (const tpl of MOBILE_STORE_TEMPLATES) {
     const ast = buildMobileTemplateAst({ templateId: tpl.id, storeName: 'Variety Store' });

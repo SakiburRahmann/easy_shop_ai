@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Floating off-platform contact channels for seller storefronts (owner
- * directive 2026-12-20 09:28Z slice: "Contact and lead forms that notify the
- * owner, plus a WhatsApp or Messenger button" — the button half; the lead-form
- * + owner-notification half already ships via POST /stores/:slug/leads).
+ * Floating off-platform contact channels for seller storefronts (2026-12-20:
+ * "Contact and lead forms that notify the owner, plus a WhatsApp or Messenger
+ * button" — the button half; the lead-form + seller-notification half already
+ * ships via POST /stores/:slug/leads).
  *
  * Loaded via next/dynamic (ssr:false) exactly like StoreChatWidget: the float
  * code stays out of the storefront's First Load bundle, so the /store RFC-004

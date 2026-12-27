@@ -11,7 +11,7 @@ on:
 
 concurrency:
   group: mobile-apk
-  # NEVER cancel a release-publishing build: with ~10 agents pushing all day,
+  # NEVER cancel a release-publishing build: with frequent pushes all day,
   # cancel-in-progress meant every push wiped the in-flight APK build and the
   # mobile-latest release could never publish. Sequential builds just update
   # the release asset with --clobber when they finish.
@@ -123,12 +123,10 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      # Release integrity gate (owner 2026-12-07: "run the app in your own
-      # environment, see what's wrong, fix it then ship"). Structural launch
-      # checks — package id, entry-point classes, Firebase wiring, baked env —
-      # verified by hand during the 02:12-crash investigation and now required
-      # for every publish. A structurally unlaunchable APK never reaches
-      # mobile-latest.
+      # Release integrity gate: structural launch checks — package id,
+      # entry-point classes, Firebase wiring, baked env — verified during the
+      # 02:12 crash investigation and now required for every publish. A
+      # structurally unlaunchable APK never reaches mobile-latest.
       - name: APK release integrity gate
         if: steps.check_expo.outputs.ready == 'true'
         run: |
@@ -143,8 +141,8 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
-      # requirement 2026-12-06: the app must be DOWNLOADABLE from our
-      # website. Artifacts need a GitHub login — a Release asset does not.
+      # The app must be DOWNLOADABLE from our website. Artifacts need a
+      # GitHub login — a Release asset does not.
       # Rolling tag `mobile-latest` (marked latest, assets --clobbered) keeps
       # the URL stable: .../releases/latest/download/easyshop-ai.apk
       # The /app download page links exactly that URL.

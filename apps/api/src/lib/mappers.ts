@@ -59,7 +59,7 @@ export function mapStoreRow(row: DbRow): StoreDTO {
     ogImageUrl: (row.og_image_url as string | null) ?? null,
     whatsappPhone: (row.whatsapp_phone as string | null) ?? null,
     messengerUsername: (row.messenger_username as string | null) ?? null,
-    // Business info block (requirement 09:28Z slice): JSONB shapes were
+    // Business info block: JSONB shapes were
     // validated app-side at the PATCH boundary — the mapper passes them
     // through as typed arrays; a legacy/garbage JSONB value degrades to null
     // instead of reaching the storefront renderer.

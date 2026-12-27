@@ -1,4 +1,4 @@
--- SECURITY: lock the migration bookkeeping table (requirement 2026-12-15).
+-- SECURITY: lock the migration bookkeeping table (2026-12-15).
 -- Supabase flagged CRITICAL rls_disabled_in_public on project easy_shop_ai:
 -- public._migration_history was created by .github/workflows/db-migrate.yml
 -- without RLS, so anyone holding the project URL could read, edit and delete
@@ -14,7 +14,7 @@
 --     environment can never regress, and a post-apply CI guard fails the
 --     build if ANY public table has RLS disabled.
 --
--- Tolerant of a missing table on purpose: the dry-run harness (project 7.6)
+-- Tolerant of a missing table on purpose: the dry-run harness
 -- replays every migration into a scratch schema where the workflow bootstrap
 -- has not created this table; there both statements are clean no-ops.
 -- Idempotent: safe to re-run (ENABLE is a no-op when already on).

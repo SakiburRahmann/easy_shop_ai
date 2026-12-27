@@ -2,7 +2,7 @@ name: DB Migrate
 
 # Applies pending Supabase migrations, tracked in public._migration_history.
 # Idempotent: each file runs at most once; re-runs skip applied files.
-# Bootstrap below marks Lane 1's 0001-0003 as pre-applied (they were applied
+# Bootstrap below marks 0001-0005 as pre-applied (they were applied
 # manually before this pipeline existed).
 on:
   push:
@@ -27,8 +27,8 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install postgres client
-        # Runner-image rot observed 2026-12-20 18:20Z (maintainer PR #503 run
-        # 50662405416): the preinstalled Microsoft apt source
+        # Runner-image rot observed 2026-12-20 18:20Z (PR #503): the
+        # preinstalled Microsoft apt source
         # (packages.microsoft.com/ubuntu/26.04/prod) started returning 403
         # "no longer signed", so `apt-get update` exits 100 and the step dies
         # BEFORE any migration runs — flaky per-runner (a sibling run one
@@ -39,7 +39,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft*.list
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
-      - name: Dry-run migrations (scratch-schema replay — project 7.6)
+      - name: Dry-run migrations (scratch-schema replay)
         env:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -79,7 +79,7 @@ jobs:
           export PGHOST
           PSQL="psql -v ON_ERROR_STOP=1 -q --no-psqlrc"
           $PSQL -c "CREATE TABLE IF NOT EXISTS public._migration_history (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
-          # SECURITY (requirement 2026-12-15): the bookkeeping table must
+          # SECURITY (2026-12-15): the bookkeeping table must
           # never be anon-accessible again. Supabase flagged CRITICAL
           # rls_disabled_in_public on it; a public table without RLS is
           # readable AND writable by anyone holding the project URL. The
@@ -87,7 +87,7 @@ jobs:
           # without FORCE, so bookkeeping is unaffected. Idempotent.
           $PSQL -c "ALTER TABLE public._migration_history ENABLE ROW LEVEL SECURITY;"
           $PSQL -c "REVOKE ALL ON public._migration_history FROM anon, authenticated;"
-          # Lane 1 + Lane 3b applied these manually before this pipeline existed.
+          # These were applied manually before this pipeline existed.
           $PSQL -c "INSERT INTO public._migration_history (filename) VALUES ('0001_initial_schema.sql'), ('0002_semantic_search_pgvector.sql'), ('0003_rls_hardening.sql'), ('0004_stock_restore.sql'), ('0005_privacy_grants.sql') ON CONFLICT (filename) DO NOTHING;"
           for file in supabase/migrations/*.sql; do
             base="$(basename "$file")"
@@ -111,7 +111,6 @@ jobs:
           PGDATABASE: postgres
         run: |
           set -euo pipefail
-          # requirement 2026-12-15: "make no further mistakes like this."
           # Every public table MUST have RLS enabled — a single RLS-off table
           # is anon-readable/writable with just the project URL (the exact
           # Supabase CRITICAL we just fixed). Runs after every apply so the

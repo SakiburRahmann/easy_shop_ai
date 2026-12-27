@@ -556,7 +556,7 @@ export function AstStorefrontRenderer({
       }
 
       case 'size_guide': {
-        // template features residual (size-guide slice): same canonical
+        // Size-guide section: same canonical
         // parser as the web renderer — caps and honesty live in @easyshop/shared.
         // Empty/malformed table renders title + note only, never a fake grid.
         const table = parseSizeGuideTable(p.table);
@@ -614,7 +614,7 @@ export function AstStorefrontRenderer({
       }
 
       case 'social_wall': {
-        // template features residual (social/UGC rail slice): same
+        // Social/UGC rail section: same
         // canonical parser as the web renderer — caps and honesty live in
         // @easyshop/shared. An empty wall renders header + real profile rail
         // only, never fabricated tiles or handles.

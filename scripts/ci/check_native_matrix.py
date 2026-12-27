@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native dependency matrix coherence check (maintainer mobile gate).
+"""Native dependency matrix coherence check (mobile CI gate).
 
 Detects the failure classes that broke the Android APK pipeline on
 2026-12-07, in seconds, without a Gradle/Android toolchain:
@@ -71,7 +71,7 @@ def main():
         if len(majors) > 1:
             errors.append(
                 f"MIXED GENERATIONS: {name} resolves to {sorted(vs)} — the SDK and "
-                f"its native modules move together in one gated lane; regenerate "
+                f"its native modules move together in one gated upgrade; regenerate "
                 f"the lockfile"
             )
 

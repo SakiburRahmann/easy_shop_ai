@@ -12,7 +12,7 @@ import { Badge } from './UIKit';
 
 /**
  * Analytics tab — setup checklist, performance KPIs and recent orders
- * (D8 residual: the last render-time IIFE in SellerDashboardScreen).
+ * (the last render-time IIFE in SellerDashboardScreen).
  *
  * Extracted verbatim from SellerDashboardScreen so the screen shrinks by
  * structure, not by behavior: `overview` stays the screen's untyped

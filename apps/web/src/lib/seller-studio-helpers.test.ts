@@ -123,7 +123,7 @@ test('formatTaxBpsPercent formats basis points accurately with clamping', () => 
   assert.equal(formatTaxBpsPercent(9000), '50.00%');
 });
 
-// --- Store Settings (maintainer audit) -----------------------------------------
+// --- Store Settings ----------------------------------------------------------
 
 test('storeSettingsDraftFromStore normalizes null logo/cover and missing currency', () => {
   const draft = storeSettingsDraftFromStore(makeStore({ logoUrl: null, coverUrl: null, currency: '' }));

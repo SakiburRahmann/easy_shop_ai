@@ -1,10 +1,10 @@
 /**
- * Storefront layout DNA for mobile template publishing (requirement
- * (c)+(d), 2026-12-20 — mirrors web PRs #459/#461 at mobile fidelity).
+ * Storefront layout DNA for mobile template publishing (2026-12-20 —
+ * mirrors web PRs #459/#461 at mobile fidelity).
  *
  * Before this module, `buildMobileTemplateAst` published the IDENTICAL
  * `createDefaultAst` skeleton for every template — only palette colors and
- * the hero subheadline differed. The owner's complaint ("themes are
+ * the hero subheadline differed. The feedback ("themes are
  * basically the same with just different pictures") was structurally exact
  * on the mobile publishing path, and a mobile republish would overwrite a
  * rich web-composed storefront with the flat skeleton.
@@ -19,7 +19,7 @@
  *     quick-add OFF, quote-language lead form.
  *
  * HONEST-COMPOSITION RULES (same class the web gates enforce — violations
- * are the AI-slop traits the owner banned):
+ * are AI-slop traits to avoid):
  *   - Trust-bar facts are PLATFORM-TRUE only (the Policies page's own
  *     claims: 14-day returns, encrypted checkout, store chat, tracking).
  *     No fabricated numbers, no fake urgency, no invented discount codes.

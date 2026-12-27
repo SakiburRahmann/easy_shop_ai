@@ -1,7 +1,7 @@
 import type { PdpQnaDTO, PdpShippingEstimateDTO, ProductDTO } from '@easyshop/shared';
 
 // Presentational view-model for the PDP Q&A section. The wire contract lives
-// in @easyshop/shared (PdpQnaDTO) since baseline F3 (maintainer); this local type is
+// in @easyshop/shared (PdpQnaDTO); this local type is
 // only what ProductDetail renders.
 export interface PdpMappedQuestion {
   id: string;
@@ -19,7 +19,7 @@ export function mapApiQnaToPdp(rows: PdpQnaDTO[]): PdpMappedQuestion[] {
     answer: q.answer ?? null,
     // 'store_ai' is the value the DB CHECK constraint (and the API) uses for
     // Store AI answers — an earlier version compared against 'ai', which
-    // never matched, so the "Store AI" badge could not render (baseline F3).
+    // never matched, so the "Store AI" badge could not render.
     answeredByAi: q.answeredBy === 'store_ai',
     createdAt: q.createdAt,
   }));

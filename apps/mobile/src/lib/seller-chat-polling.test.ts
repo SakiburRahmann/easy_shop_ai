@@ -9,7 +9,7 @@ import {
 } from './seller-chat-polling.js';
 import { DEGRADED_POLL_MS } from './chat-polling.js';
 
-test('initial flags poll as a fallback but show no degraded banner (D4 parity)', () => {
+test('initial flags poll as a fallback but show no degraded banner', () => {
   assert.equal(INITIAL_REALTIME_FLAGS.live, false, 'not live before the first status callback');
   assert.equal(INITIAL_REALTIME_FLAGS.degraded, false, 'connecting is not alarming');
   assert.equal(resolveSellerChatsPollMs(INITIAL_REALTIME_FLAGS), DEGRADED_POLL_MS);
