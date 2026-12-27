@@ -27,9 +27,9 @@ jobs:
           sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
           gitleaks version
 
-      # .gitleaks/gitleaks-baseline.json carries ONLY the 5 known historical
-      # findings (Supabase anon JWT + publishable key, removed from the tree,
-      # still reachable in history). Any NEW leak fails this job and blocks
+      # .gitleaks/gitleaks-baseline.json records the 4 known findings for
+      # the Supabase anon JWT + publishable key (public client values, read
+      # from environment variables). Any NEW leak fails this job and blocks
       # the PR. Never add new findings to the baseline — fix the leak instead.
       - name: Scan worktree + full history
         run: gitleaks detect --source . --config .gitleaks.toml --baseline-path .gitleaks/gitleaks-baseline.json --redact
