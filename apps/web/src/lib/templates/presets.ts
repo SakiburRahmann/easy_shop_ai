@@ -2447,7 +2447,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       palette: {
         primary: '#221D19',
         secondary: '#37302A',
-        accent: '#B05A3A',
+        accent: '#8F3D22',
         background: '#FAF6F0',
         surface: '#FFFFFF',
         text: '#221D19',
@@ -2765,7 +2765,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       palette: {
         primary: '#1F1B16',
         secondary: '#332C24',
-        accent: '#8C6D3F',
+        accent: '#6F5530',
         background: '#F7F4EE',
         surface: '#FFFFFF',
         text: '#1F1B16',
