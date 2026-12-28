@@ -24,11 +24,10 @@ import { formatMoney } from '../format';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // Same recipe as components/ui.tsx: flat ink action, teal focus ring.
-  primary: 'bg-ink text-white hover:bg-ink-strong active:bg-ink',
-  secondary: 'border border-zinc-300 bg-white text-zinc-900 hover:border-zinc-400 hover:bg-zinc-50',
-  ghost: 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950',
-  danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
+  primary: 'bg-pine text-white hover:bg-pine-strong',
+  secondary: 'border border-line-strong bg-paper text-ink hover:border-ink hover:bg-mist',
+  ghost: 'text-ink hover:bg-zinc-100',
+  danger: 'border border-red-200 bg-paper text-red-700 hover:bg-red-50',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -41,11 +40,11 @@ export function Button({ variant = 'primary', size = 'md', loading = false, clas
   // Min-height (not fixed height): a long label that wraps on a narrow phone
   // grows the button instead of clipping, while one-line labels still match
   // the 32/40/48px control heights of components/ui.tsx.
-  const sizing = size === 'sm' ? 'min-h-8 px-3 py-1 text-xs' : size === 'lg' ? 'min-h-12 px-6 py-2.5 text-base' : 'min-h-10 px-4 py-2 text-sm';
+  const sizing = size === 'sm' ? 'min-h-9 px-3.5 py-1.5 text-[13px]' : size === 'lg' ? 'min-h-12 px-6 py-2.5 text-[15px]' : 'min-h-11 px-5 py-2 text-sm';
   return (
     <button
       type="button"
-      className={`btn-motion inline-flex items-center justify-center gap-2 rounded-lg font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${sizing} ${className}`}
+      className={`btn-motion inline-flex items-center justify-center gap-2 rounded-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${sizing} ${className}`}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}
@@ -61,7 +60,7 @@ export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const inputClass =
-  'w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-500 transition focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:bg-zinc-50 disabled:text-zinc-500';
+  'w-full rounded-lg border border-line-strong bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted transition focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine/15 disabled:bg-zinc-50 disabled:text-muted';
 
 export function Input({ className = '', invalid = false, ...rest }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return <input aria-invalid={invalid || undefined} className={`${inputClass} ${invalid ? 'border-red-400 focus:border-red-500 focus:ring-red-500/10' : ''} ${className}`} {...rest} />;
@@ -103,17 +102,17 @@ export function Field({ label, error, hint, htmlFor, children, className = '' }:
 }
 
 const BADGE_TONES: Record<StatusTone | 'brand', string> = {
-  neutral: 'bg-zinc-100 text-zinc-700 ring-zinc-200',
+  neutral: 'bg-zinc-100 text-ink ring-zinc-200',
   info: 'bg-sky-50 text-sky-800 ring-sky-200',
   success: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   warning: 'bg-amber-50 text-amber-900 ring-amber-200',
   danger: 'bg-red-50 text-red-700 ring-red-200',
-  brand: 'bg-ink text-white ring-ink',
+  brand: 'bg-pine text-white ring-pine',
 };
 
 export function Badge({ tone = 'neutral', className = '', children }: { tone?: StatusTone | 'brand'; className?: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_TONES[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${BADGE_TONES[tone]} ${className}`}>
       {children}
     </span>
   );
@@ -125,7 +124,7 @@ export function Money({ cents, currency, className = '' }: { cents: number; curr
 
 export function QuantityStepper({ value, onChange, min = 1, max = 999, disabled = false, label = 'Quantity' }: { value: number; onChange: (next: number) => void; min?: number; max?: number; disabled?: boolean; label?: string }) {
   return (
-    <div className="inline-flex items-center rounded-lg border border-zinc-300 bg-white" role="group" aria-label={label}>
+    <div className="inline-flex items-center rounded-lg border border-line-strong bg-paper" role="group" aria-label={label}>
       <button
         type="button"
         className="grid h-9 w-9 place-items-center rounded-l-lg text-zinc-600 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
@@ -186,7 +185,7 @@ function EmptyBagIllustration() {
   return (
     <svg
       viewBox="0 0 96 96"
-      className="mx-auto mb-4 h-20 w-20 text-zinc-300"
+      className="mx-auto mb-4 h-20 w-20 text-zinc-400"
       fill="none"
       stroke="currentColor"
       strokeWidth="2.5"
@@ -202,12 +201,10 @@ function EmptyBagIllustration() {
 
 export function EmptyState({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-14 text-center">
-      {icon ? <div className="mb-4 text-zinc-400 [&>svg]:h-7 [&>svg]:w-7">{icon}</div> : <EmptyBagIllustration />}
-      {/* h2 not h3: these panels render under a page h1 (checkout, orders,
-          account) — h3 skipped a level; same classes, zero visual change. */}
-      <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-900">{title}</h2>
-      {description ? <p className="mt-2 max-w-md text-sm text-zinc-600">{description}</p> : null}
+    <div className="flex flex-col items-center rounded-[28px] border border-dashed border-line-strong bg-paper px-6 py-14 text-center">
+      {icon ? <div className="mb-4 text-muted [&>svg]:h-7 [&>svg]:w-7">{icon}</div> : <EmptyBagIllustration />}
+      <h2 className="font-display text-[26px] leading-tight font-semibold text-ink">{title}</h2>
+      {description ? <p className="mt-2 max-w-md text-sm text-muted">{description}</p> : null}
       {action ? <div className="mt-6">{action}</div> : null}
     </div>
   );
@@ -215,11 +212,11 @@ export function EmptyState({ icon, title, description, action }: { icon?: ReactN
 
 export function PageHeader({ id, eyebrow, title, description, actions }: { id?: string; eyebrow?: string; title: string; description?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow ? <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{eyebrow}</p> : null}
-        <h1 id={id} className="font-display text-3xl font-semibold tracking-tight text-zinc-900">{title}</h1>
-        {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">{description}</p> : null}
+    <header className="mb-6 flex flex-col gap-4 rounded-[32px] border border-line bg-paper px-6 py-7 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-8">
+      <div className="max-w-3xl">
+        {eyebrow ? <p className="mb-2 text-[13px] font-medium text-muted">{eyebrow}</p> : null}
+        <h1 id={id} className="font-display text-[36px] leading-[1.02] font-semibold tracking-[-0.03em] text-ink sm:text-[48px]">{title}</h1>
+        {description ? <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

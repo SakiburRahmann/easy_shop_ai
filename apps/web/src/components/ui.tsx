@@ -4,6 +4,7 @@ import { cx } from '@/lib/utils';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   Info,
   Star,
@@ -16,21 +17,20 @@ type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-medium btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50';
+  'btn-motion inline-flex items-center justify-center gap-2 rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-45 whitespace-nowrap';
 
 const variants: Record<ButtonVariant, string> = {
-  // "Ink" primary (DESIGN.md): near-black commerce action, no gradient/purple.
-  primary: 'bg-ink text-white hover:bg-ink-strong active:bg-ink',
-  secondary: 'bg-accent text-white hover:bg-accent-strong',
-  outline: 'border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50',
-  ghost: 'text-zinc-700 hover:bg-zinc-100',
+  primary: 'bg-ink text-paper hover:bg-ember',
+  secondary: 'bg-ember text-white hover:bg-ember-strong',
+  outline: 'border border-line-strong bg-paper text-ink hover:border-ink',
+  ghost: 'text-ink hover:bg-ink/5',
   danger: 'bg-red-600 text-white hover:bg-red-700',
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-sm',
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-12 px-6 text-base',
+  sm: 'h-9 px-4 text-[13px]',
+  md: 'h-11 px-5 text-sm',
+  lg: 'h-13 px-7 text-[15px]',
 };
 
 interface ButtonProps extends ComponentProps<'button'> {
@@ -58,27 +58,22 @@ export function ButtonLink({
 }
 
 const fieldControlBase =
-  'w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-500 focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-500';
+  'w-full rounded-2xl border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition placeholder:text-zinc-400 focus:border-ink focus:ring-2 focus:ring-ink/10 disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-muted';
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
-  return (
-    <label
-      className={cx('block text-xs font-medium tracking-wide text-zinc-700', className)}
-      {...props}
-    />
-  );
+  return <label className={cx('block text-[13px] font-medium text-ink', className)} {...props} />;
 }
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
-  return <input className={cx(fieldControlBase, 'h-10', className)} {...props} />;
+  return <input className={cx(fieldControlBase, 'h-11 rounded-full px-4', className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
-  return <textarea className={cx(fieldControlBase, 'min-h-[88px] py-2.5', className)} {...props} />;
+  return <textarea className={cx(fieldControlBase, 'min-h-[96px] py-3', className)} {...props} />;
 }
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return <select className={cx(fieldControlBase, 'h-10', className)} {...props} />;
+  return <select className={cx(fieldControlBase, 'h-11 rounded-full px-4', className)} {...props} />;
 }
 
 export function FormField({
@@ -103,7 +98,7 @@ export function FormField({
       <Label htmlFor={htmlFor}>
         {label}
         {required ? (
-          <span className="ml-0.5 text-red-600" aria-hidden>
+          <span className="ml-0.5 text-accent" aria-hidden>
             *
           </span>
         ) : null}
@@ -114,7 +109,7 @@ export function FormField({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-zinc-500">{hint}</p>
+        <p className="text-xs text-muted">{hint}</p>
       ) : null}
     </div>
   );
@@ -135,23 +130,23 @@ export function Alert({
 }) {
   const toneStyles: Record<AlertTone, { box: string; iconColor: string; Icon: typeof Info }> = {
     info: {
-      box: 'border-zinc-200 bg-zinc-50 text-zinc-800',
-      iconColor: 'text-accent',
+      box: 'border-line bg-paper text-ink',
+      iconColor: 'text-ink',
       Icon: Info,
     },
     success: {
-      box: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-      iconColor: 'text-emerald-700',
+      box: 'border-butter/60 bg-butter/15 text-ink',
+      iconColor: 'text-clay',
       Icon: CheckCircle2,
     },
     warning: {
-      box: 'border-amber-200 bg-amber-50 text-amber-900',
-      iconColor: 'text-amber-700',
+      box: 'border-butter/60 bg-butter/15 text-ink',
+      iconColor: 'text-clay',
       Icon: AlertTriangle,
     },
     danger: {
-      box: 'border-red-200 bg-red-50 text-red-900',
-      iconColor: 'text-red-700',
+      box: 'border-ember-border bg-ember-soft text-ember-strong',
+      iconColor: 'text-ember',
       Icon: AlertCircle,
     },
   };
@@ -159,7 +154,7 @@ export function Alert({
   return (
     <div
       role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
-      className={cx('flex items-start gap-3 rounded-lg border px-4 py-3 text-sm', box, className)}
+      className={cx('flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm', box, className)}
     >
       <Icon className={cx('mt-0.5 h-4 w-4 shrink-0', iconColor)} aria-hidden />
       <div className="min-w-0 flex-1 space-y-0.5">
@@ -181,16 +176,16 @@ export function Badge({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-zinc-100 text-zinc-700',
-    slate: 'bg-slate-100 text-slate-700',
-    green: 'bg-emerald-50 text-emerald-700',
-    amber: 'bg-amber-50 text-amber-700',
-    red: 'bg-red-50 text-red-700',
+    neutral: 'bg-ink text-paper',
+    slate: 'bg-zinc-200 text-ink-soft',
+    green: 'bg-butter/40 text-ink',
+    amber: 'bg-butter/40 text-ink',
+    red: 'bg-ember-soft text-ember-strong',
   } as const;
   return (
     <span
       className={cx(
-        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap',
         tones[tone],
         className,
       )}
@@ -202,27 +197,18 @@ export function Badge({
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cx(
-        'rounded-lg border border-zinc-200 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
-        className,
-      )}
-    >
-      {children}
-    </div>
+    <div className={cx('rounded-[28px] border border-line bg-paper', className)}>{children}</div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('skeleton rounded-md', className)} aria-hidden />;
+  return <div className={cx('skeleton rounded-2xl', className)} aria-hidden />;
 }
 
 /**
- * Storefront section heading (12-09 reference pack): clean left title +
- * hairline rule + optional trailing "view all" link and data-driven `meta`
- * count — the commerce-standard section pattern from the Shopify/Theme-Store
- * references. Section index numerals were removed (editorial-magazine
- * pattern, not storefront). Never filler: `meta` should carry live counts.
+ * Section heading: an oversized Fraunces title with an optional index number,
+ * count pill and round action link. `eyebrow` stays accepted for call-site
+ * compatibility and renders as a small plain label.
  */
 export function SectionHeading({
   eyebrow,
@@ -231,8 +217,8 @@ export function SectionHeading({
   actionHref,
   actionLabel,
   id,
+  index,
 }: {
-  /** Deprecated: accepted for call-site compatibility, no longer rendered. */
   index?: string;
   eyebrow?: string;
   title: string;
@@ -242,27 +228,43 @@ export function SectionHeading({
   id?: string;
 }) {
   return (
-    <div className="mb-4">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
-          {title}
-        </h2>
-        {eyebrow && (
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        {(index || eyebrow) && (
+          <p className="mb-2 flex items-center gap-2.5 text-[13px] font-medium text-muted">
+            {index ? (
+              <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-2 text-[11px] font-semibold text-paper tabular-nums">
+                {index}
+              </span>
+            ) : null}
             {eyebrow}
-          </span>
+          </p>
         )}
-        {meta && <span className="text-xs tabular-nums text-zinc-500">{meta}</span>}
-        {actionHref && actionLabel && (
-          <Link
-            href={actionHref}
-            className="link-underline ml-auto text-sm font-medium text-accent hover:text-accent-strong"
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2
+            id={id}
+            className="font-display text-[32px] leading-[1.04] font-semibold tracking-[-0.025em] text-ink sm:text-[44px]"
           >
-            {actionLabel}
-          </Link>
-        )}
+            {title}
+          </h2>
+          {meta && (
+            <span className="rounded-full border border-line bg-paper px-3 py-1 text-xs font-medium text-muted tabular-nums">
+              {meta}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="mt-2.5 h-px w-full bg-zinc-200" />
+      {actionHref && actionLabel && (
+        <Link
+          href={actionHref}
+          className="btn-motion group inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper py-2 pr-2.5 pl-4 text-sm font-semibold text-ink hover:border-ink hover:bg-ink hover:text-paper"
+        >
+          {actionLabel}
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-paper transition-colors group-hover:bg-ember">
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
@@ -277,9 +279,7 @@ export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm
           key={i}
           className={cx(
             iconClass,
-            i <= filledCount
-              ? 'fill-amber-400 text-amber-400'
-              : 'fill-zinc-200 text-zinc-200',
+            i <= filledCount ? 'fill-butter text-butter' : 'fill-zinc-300 text-zinc-300',
           )}
           aria-hidden
         />
@@ -288,17 +288,11 @@ export function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm
   );
 }
 
-/**
- * Default decorative illustration for empty states: a storefront shelving
- * motif drawn with currentColor strokes so it inherits the surrounding zinc
- * tone. Purely decorative (aria-hidden) — the title/description carry the
- * meaning; this just gives the eye an anchor instead of a bare wall of text.
- */
 function EmptyStateIllustration() {
   return (
     <svg
       viewBox="0 0 120 72"
-      className="mx-auto mb-4 h-20 w-32 text-zinc-300"
+      className="mx-auto mb-4 h-20 w-32 text-zinc-400"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
@@ -306,9 +300,9 @@ function EmptyStateIllustration() {
       strokeLinejoin="round"
       aria-hidden
     >
-      <rect x="18" y="10" width="34" height="24" rx="3" />
-      <rect x="22" y="40" width="34" height="24" rx="3" />
-      <rect x="64" y="24" width="36" height="40" rx="3" />
+      <rect x="18" y="10" width="34" height="24" rx="8" />
+      <rect x="22" y="40" width="34" height="24" rx="8" />
+      <rect x="64" y="24" width="36" height="40" rx="10" />
       <path d="M70 34h24M70 42h24M70 50h16" />
       <circle cx="35" cy="22" r="6" />
       <path d="M27 34c0-6 4-10 8-10s8 4 8 10" />
@@ -328,13 +322,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
-      {icon ? <div className="mb-3 text-zinc-500">{icon}</div> : <EmptyStateIllustration />}
-      {/* h2 not h3: empty states render directly under the page h1 on
-      /compare, /orders etc. — an h3 there skipped a heading level. Same
-      classes -> zero visual change. */}
-      <h2 className="text-base font-semibold text-zinc-900">{title}</h2>
-      <p className="mt-1 max-w-md text-sm text-zinc-500">{description}</p>
+    <div className="flex flex-col items-center justify-center rounded-[28px] border border-dashed border-line-strong bg-paper px-6 py-16 text-center">
+      {icon ? <div className="mb-3 text-muted">{icon}</div> : <EmptyStateIllustration />}
+      <h2 className="font-display text-[24px] leading-tight font-semibold text-ink">{title}</h2>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -353,11 +344,13 @@ export function ErrorState({
     <div
       role="alert"
       aria-live="polite"
-      className="flex flex-col items-center justify-center rounded-xl border border-red-200 bg-red-50 px-6 py-12 text-center"
+      className="flex flex-col items-center justify-center rounded-[28px] border border-ember-border bg-ember-soft px-6 py-12 text-center"
     >
-      <AlertCircle className="mb-2.5 h-6 w-6 text-red-600" aria-hidden />
-      <h2 className="text-base font-semibold text-red-900">{resolveErrorTitle(title)}</h2>
-      <p className="mt-1 max-w-md text-sm text-red-700">{message}</p>
+      <AlertCircle className="mb-2.5 h-6 w-6 text-ember" aria-hidden />
+      <h2 className="font-display text-[24px] leading-tight font-semibold text-ink">
+        {resolveErrorTitle(title)}
+      </h2>
+      <p className="mt-1 max-w-md text-sm text-ink-soft/80">{message}</p>
       {onRetry && (
         <Button type="button" variant="danger" size="md" onClick={onRetry} className="mt-4">
           Try again

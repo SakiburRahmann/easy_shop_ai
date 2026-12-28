@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, ArrowUpRight, BadgeCheck, Check, Heart, Ruler, ThumbsDown, ThumbsUp, Truck, X } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, Check, Heart, Ruler, ThumbsDown, ThumbsUp, Truck, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, SectionHeading, StarRating } from '@/components/ui';
 import { Reveal } from '@/components/motion/reveal';
 import { useCart } from '@/lib/cart-context';
@@ -422,7 +422,7 @@ export function ProductDetail({
         <span className="text-zinc-800">{product.title}</span>
       </nav>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
         {/* Reference anatomy (Amazon PDP): vertical thumbnail rail beside the
             main image on desktop; the horizontal strip stays mobile-only. */}
         <div className="flex gap-3">
@@ -435,7 +435,7 @@ export function ProductDetail({
                   onClick={() => setActiveImage(i)}
                   onMouseEnter={() => setActiveImage(i)}
                   className={cx(
-                    'h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all duration-200',
+                    'h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 transition-all duration-200',
                     i === activeImage ? 'border-accent' : 'border-transparent hover:border-zinc-300',
                   )}
                   aria-label={`View image ${i + 1}`}
@@ -464,7 +464,7 @@ export function ProductDetail({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
+            <div className="overflow-hidden rounded-[30px] border border-line bg-mist">
               {gallery[activeImage] && !failedImages.has(activeImage) ? (
                 <img
                   key={activeImage}
@@ -495,7 +495,7 @@ export function ProductDetail({
                     type="button"
                     onClick={() => setActiveImage(i)}
                     className={cx(
-                      'h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all duration-200',
+                      'h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 transition-all duration-200',
                       i === activeImage ? 'border-accent' : 'border-transparent hover:border-zinc-300',
                     )}
                     aria-label={`View image ${i + 1}`}
@@ -534,7 +534,7 @@ export function ProductDetail({
             {product.trackInventory && activeStockQty === 0 && <Badge tone="red">Out of stock</Badge>}
           </div>
 
-          <h1 className="mt-2 font-display text-[26px] font-semibold tracking-tight text-zinc-900 sm:text-3xl">
+          <h1 className="mt-2 font-display text-[34px] leading-[1.02] font-semibold tracking-[-0.025em] text-ink sm:text-[44px]">
             {product.title}
           </h1>
           {product.subtitle && <p className="mt-1 text-sm text-zinc-500">{product.subtitle}</p>}
@@ -547,9 +547,9 @@ export function ProductDetail({
           </div>
 
           {payload.store && (
-            <div className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3">
+            <div className="mt-4 rounded-2xl border border-line bg-paper px-4 py-3">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Sold by</p>
+                <p className="text-xs text-muted">Sold by</p>
                 {payload.store.ratingCount > 0 && (
                   <p className="text-[11px] tabular-nums text-zinc-500">
                     {payload.store.ratingAvg.toFixed(1)} ·{' '}
@@ -558,24 +558,23 @@ export function ProductDetail({
                 )}
               </div>
               {/* Hairline provenance rule — same editorial rhythm as SectionHeading. */}
-              <div className="mt-2 h-px w-full bg-zinc-200" aria-hidden />
+              <div className="mt-2 h-px w-full bg-line" aria-hidden />
               <Link
                 href={`/store/${payload.store.slug}`}
                 className="group mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
               >
-                <span className="link-underline font-display text-lg font-semibold text-accent group-hover:text-accent-strong">
+                <span className="link-underline text-[15px] font-semibold text-ink group-hover:text-pine">
                   {payload.store.name}
                 </span>
-                <span className="inline-flex items-center text-xs font-medium text-zinc-500 transition-colors group-hover:text-zinc-800">
+                <span className="inline-flex items-center text-xs font-medium text-muted transition-colors group-hover:text-ink">
                   Visit store
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
                 </span>
               </Link>
             </div>
           )}
 
-          <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-3xl font-bold text-zinc-900 tabular-nums">
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-display text-[42px] leading-none font-semibold tracking-[-0.02em] text-ink tabular-nums">
               {formatCents(effectiveUnitPriceCents(), storeCurrency)}
             </span>
             {product.compareAtPriceCents !== null &&
@@ -587,9 +586,9 @@ export function ProductDetail({
           </div>
 
           {product.wholesaleTiers.length > 0 && (
-            <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
-              <p className="text-xs font-semibold text-emerald-800">Bulk / wholesale pricing</p>
-              <ul className="mt-1.5 space-y-1 text-sm text-emerald-900">
+            <div className="mt-3 rounded-2xl border border-line bg-mist px-4 py-3">
+              <p className="text-xs font-semibold text-pine">Bulk / wholesale pricing</p>
+              <ul className="mt-1.5 space-y-1 text-sm text-ink">
                 {product.wholesaleTiers
                   .slice()
                   .sort((a, b) => a.minQty - b.minQty)
@@ -657,7 +656,7 @@ export function ProductDetail({
                           setSlot({ date: s.date, startTime: s.startTime, endTime: s.endTime })
                         }
                         className={cx(
-                          'rounded-lg border px-3 py-1.5 text-sm',
+                          'rounded-full border px-4 py-2 text-sm',
                           selected
                             ? 'border-accent bg-accent-soft text-accent'
                             : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400',
@@ -673,11 +672,11 @@ export function ProductDetail({
           )}
 
           <div className="mt-5 flex items-center gap-3">
-            <div className="flex items-center rounded-lg border border-zinc-300">
+            <div className="flex items-center rounded-full border border-line-strong">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="px-3 py-2 text-lg text-zinc-500 hover:text-zinc-900"
+                className="px-3.5 py-2 text-lg text-muted hover:text-ink"
                 aria-label="Decrease quantity"
               >
                 −
@@ -690,7 +689,7 @@ export function ProductDetail({
                     Math.min(product.trackInventory ? Math.max(1, activeStockQty) : 99, q + 1),
                   )
                 }
-                className="px-3 py-2 text-lg text-zinc-500 hover:text-zinc-900"
+                className="px-3.5 py-2 text-lg text-muted hover:text-ink"
                 aria-label="Increase quantity"
               >
                 +
@@ -715,7 +714,7 @@ export function ProductDetail({
                 {shippingLines.shipsIn}
               </span>
               {shippingLines.freeShippingOver ? (
-                <span className="font-medium text-emerald-700">{shippingLines.freeShippingOver}</span>
+                <span className="font-medium text-pine">{shippingLines.freeShippingOver}</span>
               ) : null}
               {shippingLines.shippingFrom ? <span>{shippingLines.shippingFrom}</span> : null}
             </p>
@@ -732,7 +731,7 @@ export function ProductDetail({
           <div ref={buyBoxRef} className="mt-4 flex flex-col gap-2.5">
             <Button
               size="lg"
-              className={cx('w-full', added && 'bg-emerald-600 hover:bg-emerald-700')}
+              className={cx('w-full', added && 'bg-pine-strong hover:bg-pine')}
               disabled={!purchaseCheck.purchasable || cartBusy}
               onClick={() => void addToCart(false)}
             >
@@ -765,9 +764,9 @@ export function ProductDetail({
               type="button"
               onClick={() => void toggleWishlist()}
               className={cx(
-                'inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium',
+                'inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium',
                 wishlisted
-                  ? 'border-rose-200 bg-rose-50 text-rose-600'
+                  ? 'border-ember-border bg-ember-soft text-ember'
                   : 'border-zinc-300 bg-white text-zinc-600 hover:bg-zinc-50',
               )}
             >
@@ -783,7 +782,7 @@ export function ProductDetail({
                 if (!ids.includes(product.id)) writeCompareIds([...ids, product.id]);
                 router.push('/compare');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper px-4 py-2 text-sm font-medium text-ink hover:border-ink"
             >
               <ArrowLeftRight className="h-4 w-4" aria-hidden /> Compare
             </button>
@@ -798,7 +797,7 @@ export function ProductDetail({
                   setQuoteOpen((prev) => !prev);
                 }}
                 disabled={quoteBusy}
-                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+                className="rounded-full border border-line-strong bg-paper px-4 py-2 text-sm font-medium text-ink hover:border-ink disabled:opacity-50"
               >
                 {quoteOpen ? 'Close quote form' : 'Request a quote'}
               </button>
@@ -812,7 +811,7 @@ export function ProductDetail({
           {quoteOpen && (
             <form
               onSubmit={(e) => void requestQuote(e)}
-              className="mt-3 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4"
+              className="mt-3 space-y-3 rounded-3xl border border-line bg-mist p-4"
             >
               <p className="text-xs font-semibold text-zinc-800">
                 B2B Quote Request · {quantity} unit{quantity === 1 ? '' : 's'}
@@ -827,7 +826,7 @@ export function ProductDetail({
                     value={quoteTargetDollars}
                     onChange={(e) => setQuoteTargetDollars(e.target.value)}
                     placeholder="e.g. 42.00"
-                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-ink"
+                    className="mt-1 w-full rounded-full border border-line-strong bg-paper px-4 py-2 text-sm outline-none focus:border-ink"
                   />
                 </label>
                 <label className="block text-xs font-medium text-zinc-600">
@@ -836,7 +835,7 @@ export function ProductDetail({
                     value={quoteNotes}
                     onChange={(e) => setQuoteNotes(e.target.value)}
                     placeholder="Delivery timeline, branding, packaging..."
-                    className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-ink"
+                    className="mt-1 w-full rounded-full border border-line-strong bg-paper px-4 py-2 text-sm outline-none focus:border-ink"
                   />
                 </label>
               </div>
@@ -869,7 +868,7 @@ export function ProductDetail({
 
       <Reveal>
       <Card>
-        <div className="border-b border-zinc-200 px-6">
+        <div className="border-b border-line px-6">
           <div className="flex gap-6" role="tablist">
             {(
               [
@@ -925,7 +924,7 @@ export function ProductDetail({
                 meta={`${reviews.length} ${reviews.length === 1 ? 'rating' : 'ratings'}`}
                 id="pdp-reviews-heading"
               />
-              <form onSubmit={(e) => void submitReview(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+              <form onSubmit={(e) => void submitReview(e)} className="rounded-3xl border border-line bg-mist p-4 space-y-3">
                 <p className="text-sm font-semibold text-zinc-900">Write a review</p>
                 <div className="flex flex-wrap gap-3">
                   <label className="text-xs font-medium text-zinc-600">
@@ -933,7 +932,7 @@ export function ProductDetail({
                     <select
                       value={revRating}
                       onChange={(e) => setRevRating(Number(e.target.value))}
-                      className="ml-2 rounded border border-zinc-300 bg-white px-2 py-1 text-sm"
+                      className="ml-2 rounded-full border border-line-strong bg-paper px-3 py-1.5 text-sm"
                     >
                       {[5, 4, 3, 2, 1].map((n) => (
                         <option key={n} value={n}>
@@ -946,7 +945,7 @@ export function ProductDetail({
                     value={revTitle}
                     onChange={(e) => setRevTitle(e.target.value)}
                     placeholder="Headline (optional)"
-                    className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-ink"
+                    className="flex-1 rounded-full border border-line-strong bg-paper px-4 py-2 text-sm outline-none focus:border-ink"
                   />
                 </div>
                 <textarea
@@ -956,7 +955,7 @@ export function ProductDetail({
                   minLength={2}
                   rows={2}
                   placeholder="Share how this product works for you…"
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-ink"
+                  className="w-full rounded-2xl border border-line-strong bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-ink"
                 />
                 <div className="flex items-center gap-3">
                   <Button type="submit" size="sm" disabled={revBusy}>
@@ -1056,7 +1055,7 @@ export function ProductDetail({
                 meta={`${questions.length} ${questions.length === 1 ? 'question' : 'questions'}`}
                 id="pdp-qa-heading"
               />
-              <form onSubmit={(e) => void submitQuestion(e)} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+              <form onSubmit={(e) => void submitQuestion(e)} className="rounded-3xl border border-line bg-mist p-4 space-y-3">
                 <p className="text-sm font-semibold text-zinc-900">Ask the store a question</p>
                 <div className="flex gap-2">
                   <input
@@ -1065,7 +1064,7 @@ export function ProductDetail({
                     required
                     minLength={4}
                     placeholder="Ask about sizing, shipping, materials, or bulk orders…"
-                    className="flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-ink"
+                    className="flex-1 rounded-full border border-line-strong bg-paper px-3 py-2 text-sm outline-none focus:border-ink"
                   />
                   <Button type="submit" size="sm" disabled={qBusy}>
                     {qBusy ? 'Sending…' : 'Ask'}
@@ -1114,7 +1113,7 @@ export function ProductDetail({
       {portalReady &&
         createPortal(
           <div
-            className="sticky-buybar border-t border-zinc-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(24_24_27/0.3)] backdrop-blur-sm lg:hidden"
+            className="sticky-buybar border-t border-line bg-paper shadow-float lg:hidden"
             data-visible={showStickyBuyBar ? 'true' : 'false'}
             inert={!showStickyBuyBar}
           >
@@ -1290,7 +1289,7 @@ function VariantGroups({
                     disabled={isUnavailable}
                     aria-pressed={isChosen}
                     className={cx(
-                      'rounded-lg border px-3 py-1.5 text-sm transition-colors',
+                      'rounded-full border px-4 py-2 text-sm transition-colors',
                       isChosen
                         ? 'border-accent bg-accent-soft text-accent'
                         : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400',

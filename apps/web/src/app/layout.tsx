@@ -1,27 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Poppins, Playfair_Display } from 'next/font/google';
+import { Fraunces, Space_Grotesk } from 'next/font/google';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MarketplaceShell } from '@/components/marketplace-shell';
 import ConsentBannerMount from '@/components/consent/ConsentBannerMount';
 import { API_ORIGIN, SITE_ORIGIN, SUPABASE_ORIGIN } from '@/lib/site-config';
 import './globals.css';
 
-// Storefront type system (12-09 reference pack: Shopify storefront +
-// Theme Store screenshots + the uploaded Clothing_Store_website.zip, which
-// sets Poppins for UI/body and a serif display face for editorial headings).
-// CSS variable names are kept from the previous Ink & Teal pass so the token
-// layer in globals.css keeps working without a coordinated rename.
-const poppins = Poppins({
+// Atelier type system: Fraunces carries campaign and page headlines,
+// Space Grotesk carries the interface.
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  variable: '--font-public-sans',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-space-grotesk',
   display: 'swap',
 });
-const playfair = Playfair_Display({
+const fraunces = Fraunces({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-source-serif-4',
+  weight: ['400', '500', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-fraunces',
   display: 'swap',
 });
 
@@ -37,74 +35,63 @@ export const metadata: Metadata = {
     apple: '/apple-icon.png',
   },
   title: {
-    default: 'EasyShop AI — Hybrid Marketplace & Storefront Studio',
+    default: 'EasyShop AI — Every good shop, one address',
     template: '%s | EasyShop AI',
   },
   description:
-    'Discover products and independent stores, compare items, chat with store AIs, and launch your own agency-grade storefront in minutes.',
+    'Shop physical goods, digital downloads, and bookable services from independent stores. Open your own shop with a visual storefront editor and an AI assistant that answers buyers.',
   applicationName: 'EasyShop AI',
   keywords: [
     'marketplace',
     'online shopping',
-    'AI storefront',
     'independent stores',
-    'product comparison',
+    'storefront builder',
+    'online store',
   ],
   openGraph: {
     type: 'website',
     siteName: 'EasyShop AI',
     url: '/',
-    title: 'EasyShop AI — Hybrid Marketplace & Storefront Studio',
+    title: 'EasyShop AI — Every good shop, one address',
     description:
-      'Discover products and independent stores, compare items, chat with store AIs, and launch your own agency-grade storefront in minutes.',
+      'Shop physical goods, digital downloads, and bookable services from independent stores. Open your own shop with a visual storefront editor.',
     images: [{ url: '/images/marketplace-hero.jpg', width: 1400, height: 800, alt: 'EasyShop AI marketplace' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'EasyShop AI — Hybrid Marketplace & Storefront Studio',
-    description: 'Shop the marketplace, compare products, chat with stores, and build your own storefront.',
+    title: 'EasyShop AI — Every good shop, one address',
+    description: 'Shop independent stores, or open your own with a visual editor and a store AI.',
     images: ['/images/marketplace-hero.jpg'],
   },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#18181b',
+  themeColor: '#17140f',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${poppins.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${spaceGrotesk.variable} ${fraunces.variable}`}>
       <head>
         {/* Warm up the cross-origin connections the app makes on first paint. */}
         <link rel="preconnect" href={SUPABASE_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-        {/* Motion gate (globals.css): JS is available, so CSS may set pre-reveal
-            hidden states for .reveal / [data-hero] elements. Set BEFORE first
-            paint to avoid a flash of visible-then-hidden. No-JS visitors and
-            failed hydrations never get the class → content always visible
-            (reveals must never gate content). */}
+        {/* Motion gate: reveal styles only apply when JS is available. */}
         <script
           dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js-motion');" }}
         />
       </head>
-      <body className="min-h-screen antialiased">
+      <body className="min-h-screen bg-mist text-ink antialiased">
         <AppProviders>
           <MarketplaceShell>{children}</MarketplaceShell>
         </AppProviders>
-        {/* Cookie/analytics consent banner: lazy
-            client-only chunk, undecided visitors only; sits z-30 below the
-            chat FAB (z-50) and contact float (z-40) so floats stay reachable. */}
         <ConsentBannerMount />
-        {/* PWA service worker: conservative same-origin static-asset cache
-            only (see public/sw.js) — never HTML or API responses. The
-            readyState check handles hydration running after the load event. */}
-        <Script
-          id="sw-register"
-          strategy="afterInteractive"
-        >{`if ('serviceWorker' in navigator) { var reg = function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); }; if (document.readyState === 'complete') { reg(); } else { window.addEventListener('load', reg); } }`}</Script>
+        <Script id="sw-register" strategy="afterInteractive">
+          {`if ('serviceWorker' in navigator) { var reg = function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); }; if (document.readyState === 'complete') { reg(); } else { window.addEventListener('load', reg); } }`}
+        </Script>
       </body>
     </html>
   );

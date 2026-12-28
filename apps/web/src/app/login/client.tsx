@@ -137,13 +137,13 @@ function LoginForm() {
     return (
       <div className="mx-auto max-w-md py-14">
         <Card className="p-8">
-          <h1 className="font-display text-[28px] font-semibold leading-tight text-zinc-900">Set a new password</h1>
+          <h1 className="font-display text-[34px] leading-tight text-ink">Set a new password</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Choose a strong new password for your EasyShop AI account.
           </p>
           <form onSubmit={submitNewPassword} className="mt-6 space-y-4" noValidate>
             <div>
-              <label htmlFor="newPassword" className="mb-1.5 block text-sm font-medium text-zinc-700">
+              <label htmlFor="newPassword" className="mb-1.5 block text-sm font-medium text-ink">
                 New password
               </label>
               <input
@@ -155,12 +155,12 @@ function LoginForm() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+                className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
                 placeholder="At least 8 characters"
               />
             </div>
             <div>
-              <label htmlFor="confirmNewPassword" className="mb-1.5 block text-sm font-medium text-zinc-700">
+              <label htmlFor="confirmNewPassword" className="mb-1.5 block text-sm font-medium text-ink">
                 Confirm password
               </label>
               <input
@@ -172,7 +172,7 @@ function LoginForm() {
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+                className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
                 placeholder="Repeat new password"
               />
             </div>
@@ -218,14 +218,14 @@ function LoginForm() {
       chips={['Guest cart merges automatically', 'Password recovery built in']}
       form={
         <>
-          <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
-          <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Welcome back</h1>
+          <p className="text-[13px] font-medium text-pine">EasyShop AI</p>
+          <h1 className="mt-2 font-display text-[34px] leading-tight text-ink">Welcome back</h1>
           <p className="mt-1.5 text-sm text-zinc-500">
             Sign in to check out, chat with stores, and manage your orders.
           </p>
           <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-zinc-700">
+            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
               Email
             </label>
             <input
@@ -236,12 +236,12 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={errorMentions(error, 'email') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+              className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
               placeholder="you@example.com"
             />
           </div>
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-zinc-700">
+            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
               Password
             </label>
             <div className="relative">
@@ -253,7 +253,7 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+                className="h-11 w-full rounded-lg border border-line-strong pr-10 pl-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
                 placeholder="••••••••"
               />
               <button
@@ -284,7 +284,7 @@ function LoginForm() {
               type="button"
               disabled={busy}
               onClick={() => void forgot()}
-              className="text-sm font-medium text-accent hover:text-accent-strong disabled:opacity-50"
+              className="text-sm font-medium text-pine hover:text-pine-strong disabled:opacity-50"
             >
               Forgot password?
             </button>
@@ -292,7 +292,7 @@ function LoginForm() {
         </form>
         <p className="mt-4 text-center text-sm text-zinc-500">
           New here?{' '}
-          <Link href="/register" className="font-medium text-accent hover:text-accent-strong">
+          <Link href="/register" className="font-medium text-pine hover:text-pine-strong">
             Create an account
           </Link>
         </p>

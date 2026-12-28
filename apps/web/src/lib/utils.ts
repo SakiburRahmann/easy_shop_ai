@@ -27,24 +27,12 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** Deterministic muted placeholder art per store/product id while no upload exists (DESIGN.md). */
-/**
- * Matte editorial fallback surfaces (Ink, Stone, Slate, Teal) used when a
- * product or store image is missing/failed — avoids synthetic rainbow gradients
- * per DESIGN_LANGUAGE.md (`DES-09`).
- */
+/** Deterministic muted placeholder tone per store/product id while no image exists. */
 export function surfaceToneFor(seed: string): string {
-  const tones = [
-    'bg-zinc-800',
-    'bg-slate-800',
-    'bg-teal-900',
-    'bg-zinc-700',
-    'bg-slate-700',
-    'bg-teal-800',
-  ];
+  const tones = ['bg-pine', 'bg-moss', 'bg-clay', 'bg-ink', 'bg-pine-strong', 'bg-zinc-800'];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  return tones[hash % tones.length] ?? 'bg-zinc-800';
+  return tones[hash % tones.length] ?? 'bg-pine';
 }
 
 export function initialsFor(name: string): string {

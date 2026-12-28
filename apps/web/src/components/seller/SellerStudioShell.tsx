@@ -16,7 +16,6 @@ import {
   FileText,
   Globe,
   Home,
-  Lock,
   Menu,
   MessageSquare,
   Newspaper,
@@ -34,6 +33,7 @@ import {
 } from 'lucide-react';
 import { createDefaultAst, type OrderDTO, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
+import { Wordmark } from '../wordmark';
 import {
   isEmailExistsError,
   mapAuthError,
@@ -625,10 +625,10 @@ export function SellerStudioShell({
 
   if (authLoading && !demoMode) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 p-6">
-        <div className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-6 text-center space-y-3">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
-          <p className="text-xs font-medium text-zinc-600">Verifying merchant session…</p>
+      <div className="flex min-h-screen items-center justify-center bg-mist p-6">
+        <div className="w-full max-w-sm rounded-[28px] border border-line bg-paper p-6 text-center space-y-3">
+          <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-line border-t-pine" />
+          <p className="text-sm text-muted">Checking your seller session…</p>
         </div>
       </div>
     );
@@ -636,72 +636,63 @@ export function SellerStudioShell({
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-zinc-50 grid lg:grid-cols-12">
-        {/* Editorial Merchant Panel */}
-        <div className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-zinc-950 p-10 text-white">
+      <div className="min-h-screen bg-mist grid lg:grid-cols-12">
+        {/* Merchant story panel */}
+        <div className="bg-dots-light relative hidden flex-col justify-between overflow-hidden bg-pine p-10 text-paper lg:col-span-5 lg:flex lg:p-12">
           <div className="flex items-center justify-between">
-            <a href="/" className="inline-flex items-center gap-2.5 text-sm font-semibold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white">
-                <StoreIcon className="h-4 w-4" aria-hidden />
-              </span>
-              <span>EasyShop Studio</span>
+            <a href="/" aria-label="EasyShop AI home">
+              <Wordmark tone="light" />
             </a>
-            <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-              Multi-Shop Merchant OS
+            <span className="rounded-full border border-white/15 px-4 py-1.5 text-xs text-paper/80">
+              Seller Studio
             </span>
           </div>
 
-          <div className="space-y-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">
-              Built for independent brands
-            </p>
-            <h1 className="font-display text-4xl font-semibold tracking-tight leading-[1.12] [text-wrap:balance]">
-              Run every storefront from one command center.
+          <div className="max-w-md space-y-5">
+            <h1 className="font-display text-[46px] leading-[0.98] font-semibold tracking-[-0.03em] text-paper [text-wrap:balance]">
+              Run every storefront from <em className="font-normal text-butter italic">one place.</em>
             </h1>
-            <p className="text-sm leading-relaxed text-zinc-300">
-              Manage orders, catalog inventory, visual page layouts, discounts, and your Store AI concierge without juggling disconnected tools.
+            <p className="text-[15px] leading-relaxed text-paper/70">
+              Manage orders, catalog, page layouts, discounts and your Store AI from one workspace.
             </p>
-            <ul className="space-y-3 pt-2 text-xs text-zinc-300">
+            <ul className="space-y-3 pt-2 text-sm text-paper/80">
               {[
-                'Multi-store switcher with isolated themes, catalogs, and analytics',
-                'Visual drag-free storefront editor with live desktop & mobile preview',
-                'Store AI concierge with instant human handoff and B2B quote workflows',
+                'Switch between stores with separate themes, catalogs and analytics',
+                'Edit every storefront section in the visual editor',
+                'Answer buyers with Store AI and take over chats yourself',
               ].map((bullet) => (
                 <li key={bullet} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-butter" aria-hidden />
                   <span>{bullet}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="flex items-center justify-between border-t border-zinc-800 pt-6 text-xs text-zinc-400">
-            <a href="/" className="inline-flex items-center gap-1.5 hover:text-white">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          <div className="flex items-center justify-between border-t border-white/10 pt-6 text-sm text-paper/60">
+            <a href="/" className="inline-flex items-center gap-1.5 hover:text-paper">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
               <span>Back to Marketplace</span>
             </a>
-            <a href="/seller?demo=1" className="font-semibold text-accent hover:text-accent-border">
-              Explore Live Demo →
+            <a href="/seller?demo=1" className="font-medium text-butter underline-offset-4 hover:underline">
+              Try the demo
             </a>
           </div>
         </div>
 
-        {/* Auth Form Column */}
-        <div className="flex items-center justify-center p-4 sm:p-8 lg:col-span-7">
-          <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-7 sm:p-8 shadow-sm space-y-6">
+        {/* Auth form */}
+        <div className="flex items-center justify-center p-5 sm:p-8 lg:col-span-7">
+          <div className="w-full max-w-[420px] space-y-6 rounded-[36px] border border-line bg-paper p-7 shadow-lift sm:p-9">
             <div className="space-y-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-900 text-white">
-                <Lock className="h-4 w-4" aria-hidden />
-              </div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-zinc-900">
-                EasyShop Seller Studio
+              <h2 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                Seller Studio
               </h2>
-              <p className="text-xs leading-relaxed text-zinc-600">
-                Sign in to manage your storefronts, customize pages in the Visual Editor, and reply to escalated Store AI chats.
+              <p className="text-sm leading-relaxed text-muted">
+                Sign in to manage your storefronts, edit pages and reply to Store AI chats.
               </p>
             </div>
 
-            <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-1 text-xs font-medium">
+            <div className="flex rounded-full border border-line bg-mist p-1 text-sm font-medium">
               <button
                 type="button"
                 onClick={() => {
@@ -709,11 +700,11 @@ export function SellerStudioShell({
                   setAuthError(null);
                   setAuthNotice(null);
                 }}
-                className={`flex-1 rounded-md py-2 transition cursor-pointer ${
-                  !isSignup ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                className={`flex-1 cursor-pointer rounded-full py-2 transition ${
+                  !isSignup ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
                 }`}
               >
-                Sign In
+                Sign in
               </button>
               <button
                 type="button"
@@ -722,11 +713,11 @@ export function SellerStudioShell({
                   setAuthError(null);
                   setAuthNotice(null);
                 }}
-                className={`flex-1 rounded-md py-2 transition cursor-pointer ${
-                  isSignup ? 'bg-zinc-900 text-white shadow-xs' : 'text-zinc-600 hover:text-zinc-900'
+                className={`flex-1 cursor-pointer rounded-full py-2 transition ${
+                  isSignup ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
                 }`}
               >
-                Create Account
+                Create account
               </button>
             </div>
 
@@ -738,7 +729,7 @@ export function SellerStudioShell({
                   value={authName}
                   onChange={(e) => setAuthName(e.target.value)}
                   placeholder="Merchant or full name"
-                  className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-ink"
+                  className="w-full rounded-full border border-line-strong bg-paper px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
                 />
               ) : null}
               <input
@@ -748,7 +739,7 @@ export function SellerStudioShell({
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
                 placeholder="Email address"
-                className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm outline-none focus:border-ink"
+                className="w-full rounded-full border border-line-strong bg-paper px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
               />
               <div className="relative">
                 <input
@@ -758,19 +749,19 @@ export function SellerStudioShell({
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
                   placeholder={isSignup ? 'Password (at least 8 characters)' : 'Password'}
-                  className="w-full rounded-lg border border-zinc-300 pr-10 pl-3.5 py-2.5 text-sm outline-none focus:border-ink"
+                  className="w-full rounded-full border border-line-strong bg-paper py-3 pr-11 pl-4 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowAuthPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-500 hover:text-zinc-700 cursor-pointer"
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink cursor-pointer"
                   aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
                 >
                   {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {authError ? (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+                <div className="rounded-2xl border border-ember-border bg-ember-soft px-4 py-3 text-xs text-ember-strong" role="alert">
                   <p>{authError}</p>
                   {isSignup && isEmailExistsError(authError) ? (
                     <button
@@ -781,20 +772,20 @@ export function SellerStudioShell({
                       }}
                       className="mt-1 font-semibold underline underline-offset-2 cursor-pointer"
                     >
-                      Switch to Sign In →
+                      Switch to sign in
                     </button>
                   ) : null}
                 </div>
               ) : null}
               {authNotice ? (
-                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                <p className="rounded-2xl border border-line bg-mist px-4 py-3 text-xs text-ink">
                   {authNotice}
                 </p>
               ) : null}
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full rounded-lg bg-zinc-950 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                className="btn-motion w-full cursor-pointer rounded-full bg-ink py-3.5 text-sm font-semibold text-paper transition hover:bg-ember disabled:opacity-50"
               >
                 {authBusy
                   ? isSignup
@@ -810,7 +801,7 @@ export function SellerStudioShell({
                     type="button"
                     disabled={authBusy}
                     onClick={() => void handleForgotPassword()}
-                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900 disabled:opacity-50 cursor-pointer"
+                    className="text-sm font-medium text-muted hover:text-ink disabled:opacity-50 cursor-pointer"
                   >
                     Forgot password?
                   </button>
@@ -818,12 +809,12 @@ export function SellerStudioShell({
               ) : null}
             </form>
 
-            <div className="border-t border-zinc-100 pt-4 flex items-center justify-between text-xs">
-              <a href="/" className="text-zinc-500 hover:text-zinc-900">
+            <div className="border-t border-line pt-4 flex items-center justify-between text-sm">
+              <a href="/" className="text-muted hover:text-ink">
                 Back to Marketplace
               </a>
-              <a href="/seller?demo=1" className="font-semibold text-accent hover:text-accent-strong">
-                Explore Studio Preview →
+              <a href="/seller?demo=1" className="font-semibold text-ember hover:underline">
+                Explore Studio preview
               </a>
             </div>
           </div>
@@ -850,13 +841,13 @@ export function SellerStudioShell({
     return 0;
   };
 
-  const renderSidebarNav = (inDrawer = false) => (
+  const renderSidebarNav = () => (
     <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Seller modules">
       {SIDEBAR_GROUPS.map((group) => {
         const items = SIDEBAR_ITEMS.filter((it) => it.group === group.key);
         return (
           <div key={group.key} className="space-y-1">
-            <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+            <div className="px-3 pb-1 text-[11px] font-semibold text-white/50">
               {group.heading}
             </div>
             {items.map((item) => {
@@ -868,37 +859,27 @@ export function SellerStudioShell({
                   key={item.id}
                   type="button"
                   onClick={() => selectTab(item.id)}
-                  className={`relative flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`relative flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
                     active
                       ? 'text-white'
-                      : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100'
+                      : 'text-white/65 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  {active && !inDrawer ? (
-                    <motion.span
-                      layoutId="seller-sidebar-active"
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0 }
-                          : { type: 'spring', stiffness: 420, damping: 34 }
-                      }
-                      className="absolute inset-0 rounded-lg bg-zinc-800/95 ring-1 ring-white/10"
-                    />
-                  ) : active && inDrawer ? (
-                    <span className="absolute inset-0 rounded-lg bg-zinc-800/95 ring-1 ring-white/10" />
+                  {active ? (
+                    <span className="absolute inset-0 rounded-lg bg-white/10 ring-1 ring-white/15" />
                   ) : null}
                   <span className="relative z-10 flex items-center gap-2.5">
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-accent' : ''}`} aria-hidden />
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-white/55'}`} aria-hidden />
                     <span>{item.label}</span>
                   </span>
                   {badgeCount > 0 ? (
                     <span
                       className={`relative z-10 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                         active
-                          ? 'bg-accent text-zinc-950'
+                          ? 'bg-white text-pine'
                           : item.id === 'notifications'
-                            ? 'bg-rose-600 text-white'
-                            : 'bg-zinc-800 text-zinc-200'
+                            ? 'bg-ember text-white'
+                            : 'bg-white/15 text-white'
                       }`}
                     >
                       {badgeCount}
@@ -914,29 +895,29 @@ export function SellerStudioShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-[#f4f4f5] text-zinc-900">
-      {/* Desktop Dark Merchant Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-zinc-950 text-zinc-200 border-r border-zinc-800">
-        <div className="flex h-16 items-center justify-between border-b border-zinc-800/90 px-4">
+    <div className="flex min-h-screen bg-mist text-ink">
+      {/* Desktop Merchant Sidebar */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-pine text-white/80 border-r border-pine-strong">
+        <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white">
               <StoreIcon className="h-4 w-4" aria-hidden />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-white">EasyShop Studio</div>
-              <div className="text-[11px] text-zinc-400">
-                {demoMode ? 'Interactive Demo Mode' : 'Multi-Shop Seller OS'}
+              <div className="truncate font-display text-[22px] leading-none text-white">EasyShop Studio</div>
+              <div className="mt-1 text-[11px] text-white/55">
+                {demoMode ? 'Interactive demo mode' : 'Multi-shop seller workspace'}
               </div>
             </div>
           </div>
         </div>
 
-        {renderSidebarNav(false)}
+        {renderSidebarNav()}
 
-        <div className="border-t border-zinc-800 p-4 text-xs">
+        <div className="border-t border-white/10 p-4 text-xs">
           <a
             href="/"
-            className="inline-flex items-center gap-1.5 text-zinc-400 transition hover:text-white"
+            className="inline-flex items-center gap-1.5 text-white/65 transition hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             <span>Return to Marketplace</span>
@@ -953,17 +934,17 @@ export function SellerStudioShell({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileNavOpen(false)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+              className="fixed inset-0 bg-black/50"
             />
             <motion.aside
               initial={prefersReducedMotion ? false : { x: -264 }}
               animate={{ x: 0 }}
               exit={{ x: -264 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-y-0 left-0 flex w-64 flex-col bg-zinc-950 text-zinc-200 shadow-2xl"
+              className="fixed inset-y-0 left-0 flex w-64 flex-col bg-pine text-white/80 shadow-2xl"
             >
-              <div className="flex h-16 items-center justify-between border-b border-zinc-800 px-4">
-                <span className="text-sm font-semibold text-white">EasyShop Studio</span>
+              <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
+                <span className="font-display text-[22px] leading-none text-white">EasyShop Studio</span>
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(false)}
@@ -973,10 +954,10 @@ export function SellerStudioShell({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              {renderSidebarNav(true)}
-              <div className="border-t border-zinc-800 p-4 text-xs">
-                <a href="/" className="text-zinc-400 hover:text-white">
-                  ← Return to Marketplace
+              {renderSidebarNav()}
+              <div className="border-t border-white/10 p-4 text-xs">
+                <a href="/" className="text-white/65 hover:text-white">
+                  Return to marketplace
                 </a>
               </div>
             </motion.aside>
@@ -987,13 +968,13 @@ export function SellerStudioShell({
       {/* Main Studio Shell */}
       <div className="flex flex-1 flex-col min-w-0 overflow-x-clip">
         {/* Top Command Bar */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 sm:gap-4 border-b border-zinc-200 bg-white/95 backdrop-blur-sm px-3 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-2 sm:gap-4 border-b border-line bg-paper px-3 sm:px-6">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open studio navigation"
-              className="lg:hidden rounded-lg border border-zinc-200 p-2 text-zinc-700 hover:bg-zinc-50 cursor-pointer shrink-0"
+              className="lg:hidden rounded-lg border border-line p-2 text-ink hover:bg-mist cursor-pointer shrink-0"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -1003,7 +984,7 @@ export function SellerStudioShell({
                 aria-label="Switch active store"
                 value={activeStore?.id ?? ''}
                 onChange={(e) => handleSelectStore(e.target.value)}
-                className="min-w-0 max-w-[155px] sm:max-w-[240px] truncate rounded-lg border border-zinc-300 bg-zinc-50 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-zinc-900 outline-none focus:border-ink"
+                className="min-w-0 max-w-[155px] sm:max-w-[240px] truncate rounded-lg border border-line-strong bg-paper px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-pine"
               >
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -1018,7 +999,7 @@ export function SellerStudioShell({
               onClick={() => setWizardOpen(true)}
               aria-label="Create Store"
               title="Create Store"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-50 cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-paper px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-mist cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
               <span className="hidden sm:inline">Create Store</span>
@@ -1046,11 +1027,11 @@ export function SellerStudioShell({
                   }}
                   aria-label="Jump to studio module"
                   placeholder="Jump to orders, products, AI…"
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-accent focus:bg-white"
+                  className="w-full rounded-lg border border-line bg-mist pl-8 pr-3 py-1.5 text-xs text-ink placeholder:text-muted outline-none focus:border-pine focus:bg-paper"
                 />
               </div>
               {jumpOpen ? (
-                <div className="absolute left-0 right-0 top-full mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg z-30">
+                <div className="absolute left-0 right-0 top-full mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-line bg-paper p-1.5 shadow-lg z-30">
                   {jumpMatches.length === 0 ? (
                     <div className="px-3 py-2 text-xs text-zinc-500">No matching modules</div>
                   ) : (
@@ -1067,7 +1048,7 @@ export function SellerStudioShell({
                             <Icon className="h-3.5 w-3.5 text-zinc-500" aria-hidden />
                             <span>{item.label}</span>
                           </span>
-                          <ArrowRight className="h-3 w-3 text-zinc-400" aria-hidden />
+                          <ArrowRight className="h-3 w-3 text-muted" aria-hidden />
                         </button>
                       );
                     })
@@ -1081,12 +1062,12 @@ export function SellerStudioShell({
             <button
               type="button"
               onClick={() => selectTab('notifications')}
-              className="relative rounded-lg border border-zinc-200 p-2 text-zinc-700 transition hover:bg-zinc-50 cursor-pointer shrink-0"
-              aria-label="Notifications"
+                                className="relative rounded-lg border border-line p-2 text-ink transition hover:bg-mist cursor-pointer shrink-0"
+                  aria-label="Notifications"
             >
               <Bell className="h-4 w-4" aria-hidden />
               {unreadCount > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-ember text-[10px] font-bold text-white tabular-nums">
                   {unreadCount}
                 </span>
               ) : null}
@@ -1097,14 +1078,14 @@ export function SellerStudioShell({
                   href={`/store/${activeStore.slug}${demoMode ? '?demo=1' : ''}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-mist whitespace-nowrap"
                 >
                   <span>Live Store</span>
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                 </a>
                 <a
                   href={`/seller/editor?storeId=${activeStore.id}${demoMode ? '&demo=1' : ''}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-800 whitespace-nowrap"
+                  className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-pine px-3 sm:px-3.5 py-2 text-xs font-semibold text-white hover:bg-pine-strong whitespace-nowrap"
                 >
                   <Paintbrush className="h-3.5 w-3.5" aria-hidden />
                   <span className="sm:hidden">Editor</span>
@@ -1140,16 +1121,16 @@ export function SellerStudioShell({
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-white">
                 <Sparkles className="h-6 w-6" aria-hidden />
               </div>
-              <h1 className="font-display text-2xl font-semibold text-zinc-900">
-                Launch Your First Storefront
+              <h1 className="font-display text-[30px] leading-tight text-ink">
+                Open your first storefront
               </h1>
-              <p className="text-sm text-zinc-600">
-                Choose from 13 business verticals and curated industry templates, customize every section in our Visual Storefront Editor, and unlock your built-in Store AI concierge.
+              <p className="text-sm text-muted">
+                Pick a business category and a ready design. Change every section in the visual editor, then start selling with Store AI on your side.
               </p>
               <button
                 type="button"
                 onClick={() => setWizardOpen(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-zinc-950 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800 cursor-pointer"
+                className="btn-motion inline-flex items-center gap-2 rounded-lg bg-pine px-6 py-3 text-sm font-semibold text-white hover:bg-pine-strong cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden />
                 <span>Create First Storefront</span>
@@ -1158,7 +1139,7 @@ export function SellerStudioShell({
           ) : loadingStudio && !bundle ? (
             <StudioSkeleton />
           ) : loadError ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+            <div className="rounded-[24px] border border-ember/25 bg-ember-soft p-6 text-sm text-ember-strong">
               {loadError}
             </div>
           ) : activeStore && bundle ? (
@@ -1166,7 +1147,7 @@ export function SellerStudioShell({
               {partialWarning ? (
                 <div
                   role="alert"
-                  className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
+                  className="mb-5 flex items-center justify-between gap-3 rounded-[24px] border border-butter/60 bg-butter/15 px-4 py-2.5 text-xs text-ink"
                 >
                   <span>{partialWarning}</span>
                   <div className="flex items-center gap-2 shrink-0">

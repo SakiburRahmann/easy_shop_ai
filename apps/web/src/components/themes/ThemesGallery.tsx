@@ -11,18 +11,6 @@ import {
 } from '@/components/templates/useLiveTemplateCards';
 import { filterThemesByCategory, formatThemeCategoryLabel } from './themes-helpers';
 
-/**
- * Public /themes gallery (2026-12-09: themes are the
- * platform's most important asset; Shopify Theme Store pattern).
- *
- * Bundle discipline (#267): the page ships ONLY the slim
- * server-passed metadata; the full presets module (with live
- * TemplatePreviewCard) loads as an async chunk AFTER first paint, so First
- * Load JS for this route stays lean while every card renders live without
- * requiring a click. The #248 preview modal is next/dynamic-split —
- * the StorefrontRenderer lands only when a preview opens.
- */
-
 const TemplatePreviewModal = dynamic(
   () => import('@/components/editor/TemplatePreviewModal').then((m) => m.TemplatePreviewModal),
   { ssr: false, loading: () => null },
@@ -82,10 +70,10 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
               type="button"
               onClick={() => setActiveCategory(cat)}
               aria-pressed={active}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`press cursor-pointer rounded-full border px-4 py-2 text-[13px] font-medium whitespace-nowrap ${
                 active
-                  ? 'bg-ink text-white hover:bg-ink-strong'
-                  : 'border border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50'
+                  ? 'border-ink bg-ink text-paper'
+                  : 'border-line bg-paper text-ink hover:border-ink'
               }`}
             >
               {formatThemeCategoryLabel(cat)}
@@ -94,7 +82,7 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 tabular-nums">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
         <span>
           Showing {filtered.length} of {templates.length} designs
           {activeCategory !== 'all' ? ` in ${formatThemeCategoryLabel(activeCategory)}` : ''}
@@ -103,22 +91,22 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
           <button
             type="button"
             onClick={() => setActiveCategory('all')}
-            className="font-medium text-accent hover:text-accent-strong cursor-pointer"
+            className="cursor-pointer font-semibold text-ember hover:underline"
           >
-            Reset filter
+            Clear filter
           </button>
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div key={activeCategory} className="tab-fade mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((item) => (
           <article
             key={item.id}
-            className="card-lift flex flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white transition"
+            className="card-lift group flex flex-col overflow-hidden rounded-[26px] border border-line bg-paper p-2"
             aria-label={`${item.name} theme`}
           >
-            <div className="relative overflow-hidden rounded-t-lg">
-              <div className="aspect-[16/9] overflow-hidden border-b border-zinc-100 bg-zinc-100">
+            <div className="relative overflow-hidden rounded-[20px] border border-line/70">
+              <div className="aspect-[16/10] overflow-hidden bg-mist">
                 <LiveTemplateCardSlot
                   templateId={item.id}
                   Card={cardsReady ? CardComponent : null}
@@ -129,7 +117,7 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                     alt={`${item.name} storefront theme`}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
+                    className="h-full w-full object-cover"
                   />
                 </LiveTemplateCardSlot>
               </div>
@@ -138,37 +126,39 @@ export function ThemesGallery({ templates }: { templates: ThemeGalleryItem[] }) 
                 busy={loadingId === item.id}
               />
             </div>
-            <div className="flex flex-1 flex-col space-y-1.5 p-4">
-              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-                <span className="uppercase tracking-wider">{item.badge}</span>
+            <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-3">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                <span>{formatThemeCategoryLabel(item.categoryId)}</span>
                 <span>{item.displayFont}</span>
               </div>
-              <h2 className="text-sm font-semibold text-zinc-900">{item.name}</h2>
-              <p className="line-clamp-2 text-xs leading-relaxed text-zinc-600">{item.description}</p>
-              <div className="mt-auto flex items-center gap-1.5 pt-2">
+              <h2 className="mt-1.5 font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                {item.name}
+              </h2>
+              <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-muted">{item.description}</p>
+              <div className="mt-4 flex items-center gap-1.5 pt-1">
                 <span
-                  className="h-4 w-4 rounded border border-black/10"
+                  className="h-5 w-5 rounded-full border border-black/10"
                   title={`Primary palette color: ${item.palette.primary}`}
                   style={{ backgroundColor: item.palette.primary }}
                 />
                 <span
-                  className="h-4 w-4 rounded border border-black/10"
+                  className="h-5 w-5 rounded-full border border-black/10"
                   title={`Accent palette color: ${item.palette.accent}`}
                   style={{ backgroundColor: item.palette.accent }}
                 />
                 <span
-                  className="h-4 w-4 rounded border border-black/10"
+                  className="h-5 w-5 rounded-full border border-black/10"
                   title={`Background palette color: ${item.palette.background}`}
                   style={{ backgroundColor: item.palette.background }}
                 />
                 <button
                   type="button"
                   onClick={() => handlePreview(item.id)}
-                  className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:text-accent-strong cursor-pointer"
+                  className="btn-motion ml-auto inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ember"
                   aria-haspopup="dialog"
                 >
                   <Eye className="h-3.5 w-3.5" aria-hidden />
-                  <span>Full live preview</span>
+                  <span>Live preview</span>
                 </button>
               </div>
             </div>

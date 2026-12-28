@@ -301,9 +301,9 @@ function CartView() {
       {showSkeleton ? (
         <LoadingBlock label="Loading your cart" rows={3} />
       ) : isEmpty ? (
-        <motion.div initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="rounded-lg border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
+        <motion.div initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="rounded-[24px] border border-dashed border-line-strong bg-paper px-6 py-16 text-center">
           <ShoppingBag className="mx-auto h-10 w-10 text-zinc-400" aria-hidden />
-          <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight text-zinc-900">Your cart is empty</h2>
+          <h2 className="mt-4 font-display text-[28px] leading-tight text-ink">Your cart is empty</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-600">
             Browse the stores on EasyShop AI, or search the marketplace for something you love.
           </p>
@@ -340,14 +340,14 @@ function CartView() {
               });
 
               return (
-                <motion.section key={group.store.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-                  <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-zinc-100 px-5 py-4">
+                <motion.section key={group.store.id} initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden rounded-[24px] border border-line bg-paper">
+                  <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line px-5 py-4">
                     {storeHref ? (
-                      <Link href={storeHref} className="link-underline font-display text-lg font-semibold tracking-tight text-zinc-900">
+                      <Link href={storeHref} className="link-underline font-display text-[22px] leading-tight text-ink">
                         {group.store.name}
                       </Link>
                     ) : (
-                      <h2 className="font-display text-lg font-semibold tracking-tight text-zinc-900">{group.store.name}</h2>
+                      <h2 className="font-display text-[22px] leading-tight text-ink">{group.store.name}</h2>
                     )}
                     <FreeShippingMeter
                       subtotalCents={group.subtotalCents - storeDiscountCents}
@@ -367,7 +367,7 @@ function CartView() {
                     <p className="text-left text-xs font-medium text-zinc-500">Quantity</p>
                     <p className="text-right text-xs font-medium text-zinc-500">Subtotal</p>
                   </div>
-                  <ul className="divide-y divide-zinc-100 px-5">
+                  <ul className="divide-y divide-line px-5">
                     {group.items.map((item) => {
                       const busy = busyId === item.id;
                       return (
@@ -407,7 +407,7 @@ function CartView() {
                     })}
                   </ul>
 
-                  <div className="border-t border-zinc-100 px-5 py-3.5">
+                  <div className="border-t border-line px-5 py-3.5">
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -481,8 +481,8 @@ function CartView() {
                   </div>
 
                   {upsellResult.items.length > 0 ? (
-                    <div className="border-t border-zinc-100 bg-zinc-50/60 px-5 py-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                    <div className="border-t border-line bg-zinc-50/60 px-5 py-4">
+                      <p className="text-xs font-medium text-muted">
                         {upsellResult.sameStoreOnly
                           ? `Complete your order from ${group.store.name}`
                           : 'Pairs well with your cart'}
@@ -545,7 +545,7 @@ function CartView() {
 
                   {/* Totals as a small stat strip: the shipping estimate sits under
                       its value, so it never squeezes the label beside it. */}
-                  <footer className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-zinc-100 bg-zinc-50/60 px-5 py-4 sm:grid-cols-4">
+                  <footer className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line bg-zinc-50/60 px-5 py-4 sm:grid-cols-4">
                     <dl className="contents">
                       <SummaryStat label="Subtotal" value={formatMoney(group.subtotalCents, currency)} />
                       <SummaryStat
@@ -572,13 +572,13 @@ function CartView() {
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-lg border border-zinc-200 bg-white p-6">
-              <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-900">Order summary</h2>
+              <h2 className="font-display text-[26px] leading-tight text-ink">Order summary</h2>
               {mixedCurrency ? (
                 <div className="mt-4 space-y-3">
                   {currencyGroups.map((bucket) => (
                     <dl key={bucket.currency} className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 text-sm">
                       <div className="flex items-center justify-between">
-                        <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying in {bucket.currency}</dt>
+                        <dt className="text-xs font-medium text-muted">Paying in {bucket.currency}</dt>
                       </div>
                       <SummaryLine label="Subtotal" value={formatMoney(bucket.subtotalCents, bucket.currency)} />
                       {bucket.discountCents > 0 ? (

@@ -1,22 +1,8 @@
 'use client';
 
-/**
- * Editorial split-screen shell for the auth pages (register / login) —
- * motion layer (builds on motion v2 from #157/#158, DESIGN.md §2.4).
- *
- * Left: flat ink editorial panel — serif display headline, value bullets that
- * cascade in via the shared <Reveal> stagger, trust chips. Right: the form
- * column. The panel is hidden below `lg` where the form simply centers,
- * matching the mobile-first marketplace.
- *
- * Pure presentation: all auth logic stays in the page clients. No gradients,
- * no glass — flat ink + accent per DESIGN.md.
- */
-
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Check } from 'lucide-react';
-import { Reveal } from '@/components/motion/reveal';
+import { Asterisk, Check } from 'lucide-react';
 import { cx } from '@/lib/utils';
 
 export interface AuthBullet {
@@ -25,6 +11,10 @@ export interface AuthBullet {
   body: string;
 }
 
+/**
+ * Split shell for the sign-in and sign-up pages: a soot editorial panel with
+ * the value points beside the form card.
+ */
 export function AuthSplitLayout({
   eyebrow,
   headline,
@@ -39,56 +29,52 @@ export function AuthSplitLayout({
   form: ReactNode;
 }) {
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-0 py-10 lg:grid-cols-2 lg:py-16">
-      {/* Editorial panel (lg+ only) */}
-      <Reveal
-        as="aside"
-        className="mr-0 hidden rounded-lg bg-ink px-10 py-10 text-white lg:mr-6 lg:block lg:rounded-r-none xl:px-12"
-      >
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft">
-          {eyebrow}
-        </p>
-        <h2 className="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight">
-          {headline}
-        </h2>
-        <ul className="mt-8 space-y-6">
-          {bullets.map((b, i) => (
-            <Reveal key={b.title} index={i + 1} as="li" className="flex gap-3.5">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-accent-soft">
-                <b.icon className="h-4 w-4" aria-hidden />
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-white">{b.title}</span>
-                <span className="mt-1 block text-sm leading-relaxed text-zinc-400">{b.body}</span>
-              </span>
-            </Reveal>
-          ))}
-        </ul>
-        <div className="mt-9 flex flex-wrap gap-2">
-          {chips.map((chip) => (
-            <span
-              key={chip}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300"
-            >
-              <Check className="h-3 w-3 text-accent-soft" aria-hidden />
-              {chip}
-            </span>
-          ))}
-        </div>
-        <p className="mt-10 border-t border-white/10 pt-6 font-display text-sm italic text-zinc-400">
-          “Set up the shop in an afternoon — the AI concierge answered customer questions the same
-          night.” — atelier-kuro, ceramics studio
-        </p>
-      </Reveal>
-
-      {/* Form column */}
-      <div className="rise-in mx-auto w-full max-w-md lg:mx-0">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 py-8 lg:grid-cols-2 lg:gap-8 lg:py-12">
+      <aside className="bg-dots-light relative hidden overflow-hidden rounded-[36px] bg-pine px-10 py-10 text-paper lg:block xl:px-12">
         <div
-          className={cx(
-            'rounded-lg border border-zinc-200 bg-white p-8 shadow-[0_1px_2px_rgb(0_0_0/0.04)]',
-            'lg:rounded-l-none lg:rounded-r-2xl',
-          )}
-        >
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-ember/35 blur-3xl"
+        />
+        <div className="relative">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-paper/85">
+            <Asterisk className="h-3.5 w-3.5 text-butter" aria-hidden />
+            {eyebrow}
+          </p>
+          <h2 className="mt-6 max-w-[15ch] font-display text-[42px] leading-[0.98] font-semibold tracking-[-0.03em] text-paper">
+            {headline}
+          </h2>
+          <ul className="mt-8 space-y-5">
+            {bullets.map((b, i) => (
+              <li key={b.title} className="flex gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-sm text-butter italic">
+                  {i + 1}
+                </span>
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-paper">
+                    <b.icon className="h-3.5 w-3.5 text-butter" aria-hidden />
+                    {b.title}
+                  </span>
+                  <span className="mt-1 block text-[13px] leading-relaxed text-paper/65">{b.body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-9 flex flex-wrap gap-2 border-t border-white/10 pt-6">
+            {chips.map((chip) => (
+              <span
+                key={chip}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 text-xs font-medium text-paper/80"
+              >
+                <Check className="h-3 w-3 text-butter" aria-hidden />
+                {chip}
+              </span>
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      <div className="mx-auto w-full max-w-md lg:mx-0">
+        <div className={cx('rounded-[36px] border border-line bg-paper p-7 shadow-lift sm:p-9')}>
           {form}
         </div>
       </div>
