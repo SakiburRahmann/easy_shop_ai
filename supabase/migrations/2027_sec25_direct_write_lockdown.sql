@@ -1,6 +1,6 @@
 -- 2027: SEC-25 — Close the direct-client-write class across the public schema.
 --
--- Threat model (SEC lane slice 2, loop 2026-12-27 01:00 +08):
+-- Threat model (SEC lane slice 2):
 -- Every table in `public` ships default INSERT/UPDATE/DELETE grants to the
 -- `anon` and `authenticated` roles, and RLS policies are the only gate. That
 -- leaves a residual direct-PostgREST write surface next to the verified API:
@@ -46,7 +46,7 @@
 --      permanent regression guard for the entire class.
 --
 -- Safety analysis (why this cannot break the app):
--- - Client write-path census (web + mobile + api, this loop): every INSERT/
+-- - Client write-path census (web + mobile + api): every INSERT/
 --   UPDATE/DELETE on public tables flows through the Worker API with the
 --   service-role admin client (chat.ts, engagement.ts, leads.ts, cart.ts,
 --   orders.ts, seller.ts, auth.ts). Greps for direct anon-client writes in
@@ -295,7 +295,7 @@ BEGIN
   SELECT count(*) INTO n
   FROM pg_policies
   WHERE schemaname = current_schema()
-    AND cmd IN ('U', 'A')
+    AND cmd IN ('UPDATE', 'ALL')
     AND (with_check IS NULL OR with_check = '');
   IF n > 0 THEN
     RAISE EXCEPTION 'SEC-25 GATE 1 FAILED: % public UPDATE/ALL policy/policies without WITH CHECK', n;
