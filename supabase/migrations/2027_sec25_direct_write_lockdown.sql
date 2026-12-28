@@ -80,6 +80,7 @@ $$;
 -- 2. Chat: participant reads preserved, writes become Worker-only
 -- ============================================================================
 DROP POLICY IF EXISTS "chat_conv_participant" ON public.chat_conversations;
+DROP POLICY IF EXISTS "chat_conv_read_participant" ON public.chat_conversations;
 CREATE POLICY "chat_conv_read_participant" ON public.chat_conversations FOR SELECT
   USING (
   customer_id = auth.uid()
@@ -88,6 +89,7 @@ CREATE POLICY "chat_conv_read_participant" ON public.chat_conversations FOR SELE
   );
 
 DROP POLICY IF EXISTS "chat_msgs_participant" ON public.chat_messages;
+DROP POLICY IF EXISTS "chat_msgs_read_participant" ON public.chat_messages;
 CREATE POLICY "chat_msgs_read_participant" ON public.chat_messages FOR SELECT
   USING (EXISTS (
   SELECT 1 FROM public.chat_conversations c
@@ -109,6 +111,7 @@ CREATE TRIGGER trg_guard_chat_messages_write
 -- 3. Quote requests: participant reads preserved, writes Worker-only
 -- ============================================================================
 DROP POLICY IF EXISTS "quotes_participant" ON public.quote_requests;
+DROP POLICY IF EXISTS "quotes_read_participant" ON public.quote_requests;
 CREATE POLICY "quotes_read_participant" ON public.quote_requests FOR SELECT
   USING (
   customer_id = auth.uid()
@@ -181,6 +184,7 @@ CREATE TRIGGER trg_guard_follows_write
 --    Worker-only (no trigger guard needed — self-scoped, low blast radius)
 -- ============================================================================
 DROP POLICY IF EXISTS "carts_own" ON public.carts;
+DROP POLICY IF EXISTS "carts_read_own" ON public.carts;
 CREATE POLICY "carts_read_own" ON public.carts FOR SELECT
   USING (user_id = auth.uid() OR public.is_super_admin());
 
@@ -188,14 +192,17 @@ DROP POLICY IF EXISTS "cart_items_write_own" ON public.cart_items;
 -- cart_items_read_own_or_store (0003) already SELECT-scoped: untouched.
 
 DROP POLICY IF EXISTS "wishlists_own" ON public.wishlists;
+DROP POLICY IF EXISTS "wishlists_read_own" ON public.wishlists;
 CREATE POLICY "wishlists_read_own" ON public.wishlists FOR SELECT
   USING (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "device_tokens_own" ON public.device_tokens;
+DROP POLICY IF EXISTS "device_tokens_read_own" ON public.device_tokens;
 CREATE POLICY "device_tokens_read_own" ON public.device_tokens FOR SELECT
   USING (auth.uid() = user_id);
 
 DROP POLICY IF EXISTS "notifications_own" ON public.notifications;
+DROP POLICY IF EXISTS "notifications_read_own" ON public.notifications;
 CREATE POLICY "notifications_read_own" ON public.notifications FOR SELECT
   USING (auth.uid() = user_id OR public.is_super_admin());
 
