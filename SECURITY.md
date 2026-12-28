@@ -192,8 +192,7 @@ periodic re-run of the perimeter probe set.
 
 ## 7. CI supply-chain audit 2026-12-29 — Actions pinned to immutable SHAs
 
-Full workflow + secrets re-audit on main@d18ee532 (GLM_4 security lane, loop
-2026-12-29 01:00 +08). High-severity axes all CLEAN: no `pull_request_target`,
+Full workflow + secrets re-audit on main@d18ee532. High-severity axes all CLEAN: no `pull_request_target`,
 zero third-party actions, no `github.event` -> run injection, least-privilege
 `permissions:` blocks, secrets reach steps via `env:` only (never echoed), no
 credential material in client bundles. The one real gap left open by the
@@ -214,7 +213,7 @@ a running pipeline, so the supply-chain injection class is structurally
 impossible rather than merely monitored. Actions upgrades stay one
 Dependabot PR away, so security patching is not sacrificed for the pinning.
 
-## 8. RLS / direct-DB write audit 2026-12-27 (GLM_4 security lane slice 2)
+## 8. RLS / direct-DB write audit 2026-12-27 (RLS hardening slice 2)
 
 Live probes as the anon public identity + full migration replay (policy state
 reconstructed in filename order from 0001->2026, drops applied) of every RLS
@@ -228,7 +227,7 @@ policy on public tables (base main@d18ee532 re-verified 12-29):
 | Orders/returns financial writes | CLEAN (0003) | REVOKE + `guard_financial_tables_write` server-authoritative pattern — SEC-25 extends this same pattern to the remaining tables |
 | Storage bucket policies (`storage.objects`) | reviewed, unchanged | owner-scoped USING pins ownership; Supabase-managed schema left untouched deliberately |
 
-Environment-independence of the migration (dry-run contract, charter 7.6):
+Environment-independence of the migration (dry-run contract):
 the grant-sweep enumeration and both hard gates resolve the target schema via
 `current_schema()` (scratch-first in the dry-run replay, public on the real
 apply) and the pipeline's `_migration_history` table is excluded explicitly —
