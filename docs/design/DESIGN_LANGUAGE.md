@@ -12,7 +12,7 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 
 | Surface | Design Character | Reference Standard | Rules |
 |---|---|---|---|
-| **1. Marketplace** (`/`, `/search`, `/stores`, `/product/[slug]`, `/compare`, `/cart`, `/checkout`, `/orders`, `/account`) | Dense, price-first, trustworthy editorial commerce | Amazon + Etsy + Daraz | `Playfair Display` display `h1`/`h2`, `Poppins` UI, Ink (`#18181b`) primary buy actions (reference black-button restraint), reference soft indigo (`#717fe0`) links/selection/highlights, flat cards with 1px borders. *(Superseded 2026-12-16 from the Ink & Teal / Public Sans + Source Serif 4 spec by the 12-14 reference-pack revision — web PRs #374/#375/#376, mobile alignment PR shipping the same tokens to `apps/mobile`.)* |
+| **1. Marketplace** (`/`, `/search`, `/stores`, `/product/[slug]`, `/compare`, `/cart`, `/checkout`, `/orders`, `/account`) | Dense, price-first, trustworthy editorial commerce | Amazon + Etsy + Daraz | `Playfair Display` display `h1`/`h2`, `Poppins` UI, Ink (`#18181b`) primary buy actions (reference black-button restraint), reference soft indigo (`#5a6ace`) links/selection/highlights, flat cards with 1px borders. *(Superseded 2026-12-16 from the Ink & Teal / Public Sans + Source Serif 4 spec by the 12-14 reference-pack revision — web PRs #374/#375/#376, mobile alignment PR shipping the same tokens to `apps/mobile`. Accent deepened `#717fe0` → `#5a6ace` 2026-12-28 per the DES-02 AA audit — see the token table.)* |
 | **2. Seller Admin & Editor** (`/seller`, `/seller/editor`, `/admin`, `/themes`) | Calm, high-density, distraction-free merchant OS | Shopify Polaris + Stripe + Linear | Quiet neutral surfaces (`canvas`/`card`/`subtle`), `tabular-nums` for all metrics & money, semantic status badges only, zero decorative motion, Editor chrome never competes with storefront theme colors. |
 | **3. Storefront Themes** (`/store/[slug]`) | Expressive, vertical-specific brand lookbooks | Shopify OS 2.0 Theme Store | Driven 100% by validated `PageBuilderAST` theme tokens (custom palette, max 2 fonts, `sb-*` animations). Platform wrapper/bar stays neutral. |
 
@@ -22,7 +22,7 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 
 **Hard prohibitions (all platform surfaces):** No purple/indigo/violet/fuchsia accents*, no gradient buttons (`bg-gradient-to-*`), no glassy blur panels over busy photos, no raw hardcoded hexes outside `globals.css` / `theme.ts` / AST theme pickers.
 
-\* *Superseded for the reference-sourced brand token only (2026-12-16): the uploaded reference pack uses ONE soft indigo accent (`#717fe0`) and the 12-14 design revision mandates matching it. That specific hex family is the deliberate, documented brand accent (`--color-accent`); arbitrary/default Tailwind indigo remains banned everywhere else. Same supersession is recorded in `DESIGN.md`.*
+\* *Superseded for the reference-sourced brand token only (2026-12-16): the uploaded reference pack uses ONE soft indigo accent (originally `#717fe0`) and the 12-14 design revision mandates matching it. That specific hex family is the deliberate, documented brand accent (`--color-accent`); arbitrary/default Tailwind indigo remains banned everywhere else. Same supersession is recorded in `DESIGN.md`. The light value was deepened `#717fe0` → `#5a6ace` on 2026-12-28 (DES-02 AA audit: 3.46:1 on canvas / 3.61:1 under white on fills → 4.59/4.79, same hue family).*
 
 ### 2.1 Semantic Token Map
 
@@ -39,8 +39,8 @@ EasyShop AI serves three distinct product surfaces from one coherent token found
 | `--border-strong` | `#d4d4d8` | `#3f3f46` | Input borders, interactive outlines |
 | `--color-ink` | `#18181b` | `#fafafa` | Primary commerce CTA fill (inverted cleanly in dark mode) |
 | `--color-ink-fg` | `#ffffff` | `#09090b` | Text on primary `--color-ink` button |
-| `--color-accent` | `#717fe0` | `#9aa5ff` | Links, active tabs, selected variants, focus rings (reference-pack soft indigo; dark value = shipped web dark accent) |
-| `--color-accent-strong` | `#5a6ace` | `#b3baff` | Hover state for accent controls |
+| `--color-accent` | `#5a6ace` | `#9aa5ff` | Links, active tabs, selected variants, focus rings (reference-pack soft indigo family, deepened 2026-12-28 for WCAG AA — 4.59:1 on canvas, 4.79:1 under white on fills; dark value = shipped web dark accent) |
+| `--color-accent-strong` | `#4a58b8` | `#b3baff` | Hover state for accent controls (deepened 2026-12-28 to keep the hover step below the new accent) |
 | `--color-accent-soft` | `#eef0fd` | `rgb(113 127 224 / 0.16)` | Selected tint / subtle accent highlight |
 | `--status-success` | `#15803d` (`#f0fdf4` bg) | `#4ade80` (`#052e16` bg) | Active, delivered, wholesale tiers |
 | `--status-warning` | `#b45309` (`#fffbeb` bg) | `#fbbf24` (`#451a03` bg) | Pending, low stock, ratings |

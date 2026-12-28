@@ -43,7 +43,7 @@ export function StoreChatWidget({
   store,
   products,
   personaName = 'Store AI Concierge',
-  accentColor = '#717fe0',
+  accentColor = '#5a6ace',
   isOpen,
   onClose,
   onAddToCart,

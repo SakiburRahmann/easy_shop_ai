@@ -30,11 +30,15 @@ panels, repeated card grids) and NN/g e-commerce guidelines:
 
 - `ink` `#18181b` — primary commerce actions (Add to cart, Sign up, Apply filters, hero CTA).
   Flat, never a gradient — the reference template's black buttons. Hover: `ink-strong` `#2e2e33`.
-- `accent` `#717fe0` — the reference template's soft indigo (12-09 pack), used the way the template
+- `accent` `#5a6ace` — the reference template's soft indigo (12-09 pack), used the way the template
   uses it: links, hover states, small highlights, focus rings — NOT primary buttons, and never a
   purple gradient. This supersedes the 12-06 "no indigo" rule: that rule banned *default Tailwind
   indigo applied everywhere*; the accent is now a deliberate, reference-sourced brand token with
-  ink reserved for commerce actions. Hover: `accent-strong` `#5a6ace`; tint: `accent-soft` `#eef0fd`.
+  ink reserved for commerce actions. Hover: `accent-strong` `#4a58b8`; tint: `accent-soft` `#eef0fd`.
+  DES-02 audit (2026-12-28): the light value was deepened `#717fe0` → `#5a6ace` (same hue family)
+  because the old value measured 3.46:1 as text on the `#fafafa` canvas and 3.61:1 under white text
+  on accent fills — both below WCAG AA 4.5:1; the new value measures 4.59/4.79. Dark mode keeps
+  `#9aa5ff` (8.72:1).
 - Neutrals — zinc scale for surfaces/borders; white cards on `#fafafa` canvas.
 - Semantic: red-600 (sale/errors), amber (ratings/warnings), emerald (wholesale/success).
 - **Rule: purple/indigo/violet/fuchsia may not appear on any new UI surface.**
