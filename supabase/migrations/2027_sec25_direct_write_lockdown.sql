@@ -1,4 +1,3 @@
-@@ -0,0 +1,296 @@
 -- 2027: SEC-25 — Close the direct-client-write class across the public schema.
 --
 -- Threat model (SEC lane slice 2, loop 2026-12-27 01:00 +08):
