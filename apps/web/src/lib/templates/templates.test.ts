@@ -18,12 +18,14 @@ import {
   type StorefrontLayoutId,
 } from './index';
 
-describe('51 Agency Templates across all 13 PRD business categories (02:58 wave + kinetic_mosaic film-led family)', () => {
+describe('54 Agency Templates across all 13 PRD business categories (02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family)', () => {
   it('provides >= 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
     // 39 original templates + 9 expansion-wave templates (slot 3 in nine
     // categories) + 3 kinetic_mosaic film-led templates (slot 4 in
-    // electronics-tech, slot 3 in health-fitness + automotive-transport) = 51.
-    assert.equal(AGENCY_TEMPLATES.length, 51);
+    // electronics-tech, slot 3 in health-fitness + automotive-transport)
+    // + 3 lookbook_atelier gallery-led templates (slot 5 in fashion-apparel
+    // and home-living, slot 4 in art-crafts-media) = 54.
+    assert.equal(AGENCY_TEMPLATES.length, 54);
     for (const category of BUSINESS_TAXONOMY) {
       const catTemplates = getTemplatesForCategory(category.id);
       assert.ok(
@@ -56,7 +58,7 @@ describe('51 Agency Templates across all 13 PRD business categories (02:58 wave 
     }
   });
 
-  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 51 templates', () => {
+  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 54 templates', () => {
     for (const tpl of AGENCY_TEMPLATES) {
       const ast = instantiateTemplateAst(tpl, {
         storeName: `Demo ${tpl.name}`,
@@ -247,7 +249,7 @@ describe('commerce-essential home composition (2026-12-18 18:54Z/18:57Z)', () =>
   });
 });
 
-describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family — 9 families, 51 templates)', () => {
+describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family — 10 families, 54 templates)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -277,7 +279,7 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kineti
     }
   });
 
-  it('emits 9 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
+  it('emits 10 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
     const signatures = STOREFRONT_LAYOUT_IDS.map((id) =>
       probe(id).pages[0]!.sections.map((s) => s.type).join('>')
     );
@@ -312,6 +314,13 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kineti
     const filmSignature = probe('kinetic_mosaic').pages[0]!.sections.map((s) => s.type).join('>');
     assert.ok(filmSignature.includes('video_showcase'), 'kinetic_mosaic home must lead with the store film');
     assert.ok(!filmSignature.includes('social_wall'), 'kinetic_mosaic is film-led, not community-wall-led');
+    // Gallery-led family: the lookbook wall opens the home page, no urgency
+    // furniture, quiet editorial motion.
+    assert.equal(probe('lookbook_atelier').theme.animationPreset, 'editorial');
+    const gallerySignature = probe('lookbook_atelier').pages[0]!.sections.map((s) => s.type).join('>');
+    assert.ok(gallerySignature.startsWith('announcement_bar>image_gallery'), 'lookbook_atelier home must open with the lookbook wall');
+    assert.ok(!gallerySignature.includes('countdown_promo'), 'lookbook_atelier is gallery-led, not urgency-led');
+    assert.ok(!gallerySignature.includes('video_showcase'), 'lookbook_atelier is gallery-led, not film-led');
   });
 
   it('keeps every nav item and section CTA anchor resolvable on the emitted home page', () => {
@@ -496,7 +505,7 @@ describe('secondary-page DNA (2026-12-20 05:49: no single-page templates)', () =
     }
   });
 
-  it('the 9 layout families produce 9 distinct secondary-page signatures per slug', () => {
+  it('the 10 layout families produce 10 distinct secondary-page signatures per slug', () => {
     for (const slug of SECONDARY_SLUGS) {
       const signatures = new Set<string>();
       for (const layoutId of STOREFRONT_LAYOUT_IDS) {

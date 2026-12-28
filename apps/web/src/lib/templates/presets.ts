@@ -70,6 +70,7 @@ export const STOREFRONT_LAYOUT_IDS = [
   'luxury_night',
   'playful_bazaar',
   'kinetic_mosaic',
+  'lookbook_atelier',
 ] as const;
 
 export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
@@ -80,18 +81,20 @@ export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
  * nine categories that received a 4th template, so slot 3 lands on the new
  * DNA; the kinetic_mosaic film-led family takes slot 4 in electronics-tech
  * (after the wave's minimal_mono) and slot 3 in health-fitness +
- * automotive-transport. Per-category family distinctness holds throughout.
+ * automotive-transport; the lookbook_atelier gallery-led family takes slot 5
+ * in fashion-apparel and home-living and slot 4 in art-crafts-media.
+ * Per-category family distinctness holds throughout.
  */
 const LAYOUT_MATRIX: Record<string, readonly StorefrontLayoutId[]> = {
-  'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first', 'luxury_night'],
+  'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first', 'luxury_night', 'lookbook_atelier'],
   'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog', 'luxury_night'],
-  'home-living': ['catalog', 'editorial_boutique', 'social_proof_first', 'minimal_mono'],
+  'home-living': ['catalog', 'editorial_boutique', 'social_proof_first', 'minimal_mono', 'lookbook_atelier'],
   'food-drink': ['promo_flash', 'social_proof_first', 'catalog', 'luxury_night'],
   'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first', 'minimal_mono', 'kinetic_mosaic'],
   'health-fitness': ['service_led', 'social_proof_first', 'catalog', 'kinetic_mosaic'],
   'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first', 'playful_bazaar'],
   pets: ['social_proof_first', 'editorial_boutique', 'catalog', 'playful_bazaar'],
-  'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog', 'minimal_mono'],
+  'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog', 'minimal_mono', 'lookbook_atelier'],
   'automotive-transport': ['catalog', 'service_led', 'promo_flash', 'kinetic_mosaic'],
   'services-bookings-events': ['service_led', 'social_proof_first', 'catalog'],
   'digital-products-b2b': ['service_led', 'catalog', 'social_proof_first'],
@@ -2431,6 +2434,60 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
 
+  // 40b. HOME & LIVING — lookbook_atelier slot 5 (gallery-led)
+  buildTemplateSpec(
+    'home-fired-clay',
+    'Fired & Formed',
+    'home-living',
+    'Kiln Plates',
+    'Studio-ceramics storefront — each glaze photographed in daylight and in the hand, with the firing log written under the plate.',
+    'https://images.unsplash.com/photo-1493106819501-8d3067cd1de3?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#221D19',
+        secondary: '#37302A',
+        accent: '#8F3D22',
+        background: '#FAF6F0',
+        surface: '#FFFFFF',
+        text: '#221D19',
+        muted: '#71675C',
+      },
+      typography: { displayFont: 'Libre Baskerville', bodyFont: 'Karla' },
+      radius: 'md',
+      spacing: 'comfortable',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'centered',
+      heroBadge: 'Kiln Plates — Autumn Firing',
+      heroHeadline: 'Every glaze carries its firing log',
+      heroSubheadline: 'Plates, bowls and vases photographed as they came out of the kiln — cone, clay body and glaze logged under every plate, seconds shelf included.',
+      storyEyebrow: 'Inside the Kiln Room',
+      storyTitle: 'The firing log ships with the pot',
+      storyBody: 'We photograph each firing batch in daylight before it is listed, and the log — clay body, cone, glaze chemistry, kiln position — stays linked on the product page. What the plate shows is the pot that arrives; the seconds shelf is photographed with its flaws named.',
+      announcementText: 'New kiln plates publish after every firing — seconds are photographed and priced honestly, flaws named',
+      stats: [
+        { value: '6 Weeks', label: 'Average Firing Cycle' },
+        { value: '100%', label: 'Pots Photographed In Daylight' },
+        { value: '4.9 / 5', label: 'Collector Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Is the pot in the plate the exact one I receive?', answer: 'For one-off pieces, yes — the plate is the pot. For small batches the page states the batch size and the plate set shows representative pots from that same firing, with the log attached.' },
+        { question: 'What does "seconds" mean in this shop?', answer: 'A second is a pot with a named flaw — a glaze crawl, a warp, a foot-ring chip — photographed and priced to match. Nothing unlisted goes to the seconds shelf.' },
+        { question: 'Can I commission a glaze?', answer: 'Message the studio with the form palette you have in mind. Commission slots follow the firing calendar, and the log for your piece ships with it like every other pot.' },
+      ],
+      testimonials: [
+        { quote: 'The firing log told me the exact cone and clay body — my dinnerware finally matches because the chemistry is written down.', author: 'Dana P.', role: 'Verified Buyer' },
+        { quote: 'Seconds photographed with flaws named. I knew precisely what I was buying and saved a piece I love using daily.', author: 'Yuki M.', role: 'Verified Buyer' },
+        { quote: 'Asked about a glaze commission on a Tuesday; the firing-calendar answer arrived the same day, no sales pitch.', author: 'Hana S.', role: 'Interior Stylist' },
+      ],
+      layoutId: 'lookbook_atelier',
+    }
+  ),
+
   // 41. ELECTRONICS & TECH — minimal_mono slot 3
   buildTemplateSpec(
     'tech-slate-minimal',
@@ -2588,6 +2645,60 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
     }
   ),
 
+  // 42b. ART, CRAFTS & MEDIA — lookbook_atelier slot 4 (gallery-led)
+  buildTemplateSpec(
+    'art-plate-room',
+    'The Plate Room',
+    'art-crafts-media',
+    'Editioned Plates',
+    'Print-shop storefront — every edition hung as a wall plate first, with the edition state and printer notes written under it.',
+    'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#15130F',
+        secondary: '#2A2620',
+        accent: '#3E5F4A',
+        background: '#F4F2EB',
+        surface: '#FFFFFF',
+        text: '#15130F',
+        muted: '#696357',
+      },
+      typography: { displayFont: 'Cormorant Garamond', bodyFont: 'Jost' },
+      radius: 'sm',
+      spacing: 'comfortable',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'minimal',
+      heroBadge: 'Current Hang — Editions 04',
+      heroHeadline: 'The wall leads, the edition explains',
+      heroSubheadline: 'Editioned prints and press works hung as plates before they are priced — paper stock, ink set and edition state written under every one.',
+      storyEyebrow: 'From the Press Room',
+      storyTitle: 'An edition is only hung when it is true',
+      storyBody: 'Every print is pulled, proofed and numbered before it enters the hang, and the plate under each work names the paper, the ink set and the edition state. Sold-out editions stay on the wall marked as such — the record matters more than the push.',
+      announcementText: 'The hang updates as editions finish — sold-out plates stay up, marked honestly',
+      stats: [
+        { value: '18', label: 'Editions In The Current Hang' },
+        { value: '100%', label: 'Prints Proofed Before Pricing' },
+        { value: '4.8 / 5', label: 'Collector Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'Why do sold-out editions stay on the wall?', answer: 'The hang is a record, not only a shopfront. Sold-out plates stay marked as such with their edition state, so collectors can see the studio history at a glance.' },
+        { question: 'What is written under each plate?', answer: 'Paper stock, ink set, edition size and state, plus the printer who pulled it. If a detail is unknown, the plate says so instead of guessing.' },
+        { question: 'Do you take commissions for custom pulls?', answer: 'Commission windows follow the press calendar — write to the studio with the work you have in mind. Accepted commissions get the same plate treatment as the house editions.' },
+      ],
+      testimonials: [
+        { quote: 'The plate named the paper stock and the ink set — my framer matched the record exactly. First print shop that documents this well.', author: 'Iris C.', role: 'Collector' },
+        { quote: 'Sold-out work stays visible with its edition state instead of vanishing. You can actually follow the studio.', author: 'Milo J.', role: 'Verified Buyer' },
+        { quote: 'Commissioned a two-color pull; the press-calendar answer came with proof photos before payment. Trustworthy.', author: 'Sasha R.', role: 'Gallery Assistant' },
+      ],
+      layoutId: 'lookbook_atelier',
+    }
+  ),
+
   // 43. FASHION & APPAREL — luxury_night slot 3
   buildTemplateSpec(
     'fashion-velvet-hour',
@@ -2638,6 +2749,60 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
         { quote: 'Fitting session by chat took ten minutes and the dress arrived needing nothing.', author: 'Amara D.', role: 'Verified Buyer' },
       ],
       layoutId: 'luxury_night',
+    }
+  ),
+
+  // 43b. FASHION & APPAREL — lookbook_atelier slot 5 (gallery-led)
+  buildTemplateSpec(
+    'fashion-linen-archive',
+    'Linen & Thread Archive',
+    'fashion-apparel',
+    'Archive Plates',
+    'Garment-first storefront — every piece shot flat, on the body and in motion, with fabric provenance written under each plate.',
+    'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#1F1B16',
+        secondary: '#332C24',
+        accent: '#6F5530',
+        background: '#F7F4EE',
+        surface: '#FFFFFF',
+        text: '#1F1B16',
+        muted: '#6E6659',
+      },
+      typography: { displayFont: 'Marcellus', bodyFont: 'Work Sans' },
+      radius: 'sm',
+      spacing: 'comfortable',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'overlay',
+      heroBadge: 'Archive Plates 01–24',
+      heroHeadline: 'The garment, the plate, the provenance',
+      heroSubheadline: 'Each style enters the archive photographed three ways — flat, worn and in motion — with the mill, weight and weave written under the plate.',
+      storyEyebrow: 'From the Cutting Table',
+      storyTitle: 'Nothing is listed before it is photographed',
+      storyBody: 'A style joins the archive only after the full plate set exists: the flat, the fit and the motion shots, plus the fabric sheet naming the mill and the weave. If a plate is missing, the piece is not for sale yet — the archive says so plainly.',
+      announcementText: 'New archive plates publish as styles finish their photo set — every plate links its fabric sheet',
+      stats: [
+        { value: '24', label: 'Plates In The Current Archive' },
+        { value: '3', label: 'Shots Per Style, Minimum' },
+        { value: '4.9 / 5', label: 'Collector Response Score' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What exactly is an archive plate?', answer: 'A plate is the complete photo set for one style — flat, worn and motion shots plus the fabric sheet. Product pages carry every plate, so what you study is what ships.' },
+        { question: 'Why do some styles show a plate in progress?', answer: 'A style becomes buyable only when its full plate set is done. Until then the archive lists it as in progress with the mill and weave already named — no deposits, no waiting-list pressure.' },
+        { question: 'Can I request the fabric sheet for a style I own?', answer: 'Every product page links its sheet — mill, weight, weave and care. If you bought a style whose sheet has since been revised, the current sheet notes the revision date.' },
+      ],
+      testimonials: [
+        { quote: 'The motion plate showed the drape on a real body, not a mannequin. That is why I stopped guessing my size online.', author: 'Renee K.', role: 'Verified Buyer' },
+        { quote: 'Mill, weight and weave on every listing — my tailor confirmed the sheet matched the cloth exactly.', author: 'Owen F.', role: 'Made-to-Measure Client' },
+        { quote: 'The in-progress plate note told me the style was not ready instead of pushing a pre-order. Rare honesty.', author: 'Marta L.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'lookbook_atelier',
     }
   ),
 
@@ -3223,6 +3388,15 @@ const NAV_BAZAAR = [
 const NAV_KINETIC = [
   { id: 'nav-home', label: 'Home', href: '#home' },
   { id: 'nav-films', label: 'Films', href: '#sec-film' },
+  { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
+  { id: 'nav-about', label: 'Story', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_LOOKBOOK = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-lookbook', label: 'Lookbook', href: '#sec-lookbook' },
   { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
   { id: 'nav-about', label: 'Story', href: '#about' },
   { id: 'nav-faq', label: 'FAQ', href: '#faq' },
@@ -4447,6 +4621,175 @@ function buildKineticMosaicHome(
     buildNewsletterSection(),
   ];
 }
+
+/** Family shared surface: the LOOKBOOK WALL — a curated image_gallery of the
+ * template's own studio photography (the preview and story plates). No third
+ * image is fabricated: the wall renders exactly the plates the template
+ * ships, every tile a real seller-editable surface (EditableImage), the same
+ * honest-placeholder class as the film family's seller-authored reel. */
+function buildLookbookWallSection(
+  template: AgencyTemplate,
+  id: string,
+  title: string,
+  subtitle: string
+): PageSection {
+  const plates = [template.previewImageUrl, template.storyImageUrl].filter(
+    (url, i, all) => Boolean(url) && all.indexOf(url) === i
+  );
+  return {
+    id,
+    type: 'image_gallery',
+    variant: 'default',
+    visible: true,
+    props: { title, subtitle, images: plates },
+    style: { paddingY: 'lg', align: 'left' },
+    animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+  };
+}
+
+/** Family `lookbook_atelier` — gallery-led, story-first storefronts (slot-5
+ * family for fashion-apparel and home-living, slot-4 for art-crafts-media).
+ * Research basis: museum-design-store commerce (MoMA Design Store's
+ * object-first grids, Tate Shop's caption-led works, Kinfolk-era editorial
+ * retail) shows the artwork before the interface. The family's identity:
+ *   1. the LOOKBOOK WALL opens the home page — announcement → curated
+ *      image_gallery → hero. No other family leads with a gallery (promo_flash
+ *      drops its gallery after the fold; the rest go announcement →
+ *      countdown|film|testimonials → hero);
+ *   2. no countdown_promo on any page — the gallery IS the proof. The #459
+ *      commerce trio (trust bar, FAQ teaser, newsletter) and the fashion
+ *      size-guide slot still hold, so the family stays commerce-complete;
+ *   3. `editorial` motion — the quiet fade character luxury_night carries,
+ *      applied to a warmer, caption-led anatomy: announcement → wall → hero →
+ *      trust → story → collections → variety → featured → notes → FAQ teaser
+ *      → write-to-owner → newsletter close (#459 anatomy holds).
+ * Vocabulary: Lookbook / Shop / Story. */
+function buildLookbookAtelierHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Browse the Lookbook',
+        ctaHref: '#sec-lookbook',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: template.theme.palette.background,
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    buildLookbookWallSection(
+      template,
+      'sec-lookbook',
+      `The ${storeName} Lookbook`,
+      'Current plates from the studio — photographed as the work is, styled as it ships.'
+    ),
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Collection',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Read the Story',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-story',
+      type: 'editorial_story',
+      variant: 'image_right',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Read Full Story',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'Browse the Collections',
+        subtitle: 'Collections mirror the studio catalog — every line has its own plates.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (the family-wide #459 convention, gallery DNA included).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'default',
+      visible: true,
+      props: {
+        title: 'Studio Picks',
+        subtitle: `The pieces ${storeName} makes and ships most — availability shown live, never faked.`,
+        limit: 6,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-notes',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: { title: 'Collector Notes', items: template.testimonials },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Write to ${storeName}`,
+        subtitle: 'Commission questions, availability, studio visits — routed straight to our owner inbox.',
+        submitLabel: 'Send Message',
+        fields: ['name', 'email', 'subject', 'message'],
+        successMessage: 'Thank you! Your message is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
 export interface StorefrontLayoutBlueprint {
   id: StorefrontLayoutId;
   /** Family motion character applied to the instantiated theme (null = keep
@@ -4514,6 +4857,12 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
     animationPreset: 'bold',
     navItems: NAV_KINETIC,
     buildHomeSections: buildKineticMosaicHome,
+  },
+  lookbook_atelier: {
+    id: 'lookbook_atelier',
+    animationPreset: 'editorial',
+    navItems: NAV_LOOKBOOK,
+    buildHomeSections: buildLookbookAtelierHome,
   },
 };
 
@@ -4721,6 +5070,20 @@ function buildAboutSections(
         },
         statsSection,
       ];
+    case 'lookbook_atelier':
+      // Gallery DNA: the archive wall leads, the story explains, the stats
+      // close — the about page is a second hang, not a sales pitch. The
+      // image_gallery-first sequence keeps every about signature unique.
+      return [
+        buildLookbookWallSection(
+          template,
+          'sec-about-plates',
+          `The ${storeName} Archive`,
+          'Plates from the studio floor — photographed as the work is, kept as it ships.'
+        ),
+        storySection,
+        statsSection,
+      ];
 
   }
 }
@@ -4892,6 +5255,30 @@ function buildFaqSections(
           animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
         },
       ];
+    case 'lookbook_atelier':
+      // Answer → the curatorial note: the gallery family closes its FAQ with
+      // the studio's own story voice instead of urgency furniture or another
+      // commerce rail. (faq_accordion → editorial_story is a sequence no
+      // other family ships.)
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-story',
+          type: 'editorial_story',
+          variant: 'image_right',
+          visible: true,
+          props: {
+            eyebrow: template.storyEyebrow,
+            title: template.storyTitle,
+            body: template.storyBody,
+            imageUrl: template.storyImageUrl,
+            ctaLabel: 'Read Full Story',
+            ctaHref: '#about',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+        },
+      ];
 
   }
 }
@@ -5046,6 +5433,34 @@ function buildContactSections(
         },
         formSection,
       ];
+    case 'lookbook_atelier':
+      // Gallery family: see the plates, read the studio note, then write —
+      // image_gallery → rich_text → lead_contact_form is a sequence no other
+      // family ships, and it keeps the page's job (the form) last.
+      return [
+        buildLookbookWallSection(
+          template,
+          'sec-contact-plates',
+          `Visit ${storeName}`,
+          'Plates from the current hang — then the form below goes straight to the studio.'
+        ),
+        {
+          id: 'sec-contact-note',
+          type: 'rich_text',
+          variant: 'default',
+          visible: true,
+          props: {
+            title: 'Studio Note',
+            paragraphs: [
+              'Replies come from the owner, not a ticket queue — commission questions, availability and studio visits all get personal answers.',
+              'Shipping is quoted per piece before payment; nothing ships until the packing plan is agreed.',
+            ],
+          },
+          style: { paddingY: 'md', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+        },
+        formSection,
+      ];
 
   }
 }
@@ -5194,6 +5609,30 @@ function buildPoliciesSections(
           props: { title: 'How We Settle It', items: template.testimonials },
           style: { paddingY: 'lg', align: 'left' },
           animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
+    case 'lookbook_atelier':
+      // Policy letter, then the studio's voice: the gallery family closes
+      // policies with the story every other page already leads with — the
+      // record stays human, not only legal text. (rich_text → editorial_story
+      // keeps the policies signature unique across all 10 families.)
+      return [
+        policySection,
+        {
+          id: 'sec-policies-story',
+          type: 'editorial_story',
+          variant: 'image_right',
+          visible: true,
+          props: {
+            eyebrow: template.storyEyebrow,
+            title: template.storyTitle,
+            body: template.storyBody,
+            imageUrl: template.storyImageUrl,
+            ctaLabel: 'Read Full Story',
+            ctaHref: '#about',
+          },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
         },
       ];
 
