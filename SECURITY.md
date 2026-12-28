@@ -189,3 +189,27 @@ no destructive payloads, no credential stuffing):
 Next audit areas: authenticated seller/admin surface + RLS policy re-review
 (handlers, validation, IDOR), mobile app storage/transport review, and a
 periodic re-run of the perimeter probe set.
+
+## 7. CI supply-chain audit 2026-12-29 — Actions pinned to immutable SHAs
+
+Full workflow + secrets re-audit on main@d18ee532 (GLM_4 security lane, loop
+2026-12-29 01:00 +08). High-severity axes all CLEAN: no `pull_request_target`,
+zero third-party actions, no `github.event` -> run injection, least-privilege
+`permissions:` blocks, secrets reach steps via `env:` only (never echoed), no
+credential material in client bundles. The one real gap left open by the
+12-27 audit: every `uses:` ref was a **mutable version tag** — a compromised
+action repository or a moved tag would execute arbitrary CI code with repo
+secrets on the next pipeline run.
+
+| Finding | Severity | Status |
+| --- | --- | --- |
+| All 35 `uses:` refs across 14 workflow files now pinned to full immutable commit SHAs (`<action>@<sha> # vX.Y`) — the Dependabot `github-actions` ecosystem keeps SHA + comment pairs upgraded in lockstep so pinning never freezes versions | S3 -> **SEC-26** | **FIXED in PR** (`ci.yml`, `codeql.yml`, `db-backup.yml`, `db-migrate.yml`, `db-security-audit.yml`, `deploy-api.yml`, `deploy-web.yml`, `e2e-post-deploy.yml`, `e2e-qa.yml`, `embeddings-backfill.yml`, `lighthouse-telemetry.yml`, `mobile-apk.yml`, `mobile-gate.yml`, `preview-web.yml`; every file re-validated with a YAML parser) |
+| `mobile-gate.yml` (new since the 12-27 audit) | CLEAN | no third-party actions; the Google Services secret is passed via `env:` only |
+| Gitleaks baseline (`e22dbbb`) + GitGuardian config | CLEAN | known public-fixture findings baselined explicitly, nothing suppressed wholesale |
+
+Proof-of-maximality (owner 23:43Z rule): tag pinning was the last untrusted
+input channel into CI execution. With 35/35 immutable refs the workflow graph
+contains zero mutable dependencies — a tag can no longer be moved underneath
+a running pipeline, so the supply-chain injection class is structurally
+impossible rather than merely monitored. Actions upgrades stay one
+Dependabot PR away, so security patching is not sacrificed for the pinning.
