@@ -288,8 +288,8 @@ BEGIN
   SELECT count(*) INTO n
   FROM pg_policies
   WHERE schemaname = current_schema()
-    AND polcmd IN ('U', 'A')
-    AND (polwithcheck IS NULL OR polwithcheck = '');
+    AND cmd IN ('U', 'A')
+    AND (with_check IS NULL OR with_check = '');
   IF n > 0 THEN
     RAISE EXCEPTION 'SEC-25 GATE 1 FAILED: % public UPDATE/ALL policy/policies without WITH CHECK', n;
   END IF;
