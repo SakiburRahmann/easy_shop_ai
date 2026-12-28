@@ -41,7 +41,12 @@ export const LIGHT_COLORS: ThemePalette = {
   primary: '#18181B',
   primarySoft: '#F4F4F5',
   primaryTextOnBg: '#FFFFFF',
-  accent: '#717FE0',
+  // Atelier accent, aligned with web globals.css --color-accent. Chosen over
+  // the previous indigo because it passes WCAG AA as TEXT on light surfaces
+  // (4.97:1 on #FAFAFA, 5.19:1 on #FFFFFF — the old #717FE0 measured 3.46),
+  // keeps white-on-fill above 4.5 (5.19:1), and restores cross-platform
+  // parity: mobile links/active states now match what web renders.
+  accent: '#C8390C',
   border: '#E4E4E7',
   success: '#15803D',
   successSoft: '#DCFCE7',
