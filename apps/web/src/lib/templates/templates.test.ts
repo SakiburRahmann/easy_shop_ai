@@ -18,14 +18,16 @@ import {
   type StorefrontLayoutId,
 } from './index';
 
-describe('54 Agency Templates across all 13 PRD business categories (02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family)', () => {
+describe('57 Agency Templates across all 13 PRD business categories (02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family + prologue_first story-led family)', () => {
   it('provides >= 3 distinct templates for every one of the 13 categories and matches every subcategory', () => {
     // 39 original templates + 9 expansion-wave templates (slot 3 in nine
     // categories) + 3 kinetic_mosaic film-led templates (slot 4 in
     // electronics-tech, slot 3 in health-fitness + automotive-transport)
     // + 3 lookbook_atelier gallery-led templates (slot 5 in fashion-apparel
-    // and home-living, slot 4 in art-crafts-media) = 54.
-    assert.equal(AGENCY_TEMPLATES.length, 54);
+    // and home-living, slot 4 in art-crafts-media)
+    // + 3 prologue_first story-led templates (slot 5 in food-drink and
+    // beauty-personal-care, slot 4 in services-bookings-events) = 57.
+    assert.equal(AGENCY_TEMPLATES.length, 57);
     for (const category of BUSINESS_TAXONOMY) {
       const catTemplates = getTemplatesForCategory(category.id);
       assert.ok(
@@ -58,7 +60,7 @@ describe('54 Agency Templates across all 13 PRD business categories (02:58 wave 
     }
   });
 
-  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 54 templates', () => {
+  it('instantiates valid PageBuilderAST JSON passing Zod schema for all 57 templates', () => {
     for (const tpl of AGENCY_TEMPLATES) {
       const ast = instantiateTemplateAst(tpl, {
         storeName: `Demo ${tpl.name}`,
@@ -249,7 +251,7 @@ describe('commerce-essential home composition (2026-12-18 18:54Z/18:57Z)', () =>
   });
 });
 
-describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family — 10 families, 54 templates)', () => {
+describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family + prologue_first story-led family — 11 families, 57 templates)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -279,7 +281,7 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kineti
     }
   });
 
-  it('emits 10 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
+  it('emits 11 DISTINCT home-page section sequences (structural variety, not reskins)', () => {
     const signatures = STOREFRONT_LAYOUT_IDS.map((id) =>
       probe(id).pages[0]!.sections.map((s) => s.type).join('>')
     );
@@ -321,6 +323,14 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kineti
     assert.ok(gallerySignature.startsWith('announcement_bar>image_gallery'), 'lookbook_atelier home must open with the lookbook wall');
     assert.ok(!gallerySignature.includes('countdown_promo'), 'lookbook_atelier is gallery-led, not urgency-led');
     assert.ok(!gallerySignature.includes('video_showcase'), 'lookbook_atelier is gallery-led, not film-led');
+    // Story-led family: the written prologue opens the home page, no urgency/
+    // film/community furniture, quiet editorial motion.
+    assert.equal(probe('prologue_first').theme.animationPreset, 'editorial');
+    const prologueSignature = probe('prologue_first').pages[0]!.sections.map((s) => s.type).join('>');
+    assert.ok(prologueSignature.startsWith('announcement_bar>editorial_story'), 'prologue_first home must open with the written prologue');
+    assert.ok(!prologueSignature.includes('countdown_promo'), 'prologue_first is story-led, not urgency-led');
+    assert.ok(!prologueSignature.includes('video_showcase'), 'prologue_first is story-led, not film-led');
+    assert.ok(!prologueSignature.includes('social_wall'), 'prologue_first is story-led, not community-wall-led');
   });
 
   it('keeps every nav item and section CTA anchor resolvable on the emitted home page', () => {
@@ -505,7 +515,7 @@ describe('secondary-page DNA (2026-12-20 05:49: no single-page templates)', () =
     }
   });
 
-  it('the 10 layout families produce 10 distinct secondary-page signatures per slug', () => {
+  it('the 11 layout families produce 11 distinct secondary-page signatures per slug', () => {
     for (const slug of SECONDARY_SLUGS) {
       const signatures = new Set<string>();
       for (const layoutId of STOREFRONT_LAYOUT_IDS) {
@@ -516,7 +526,7 @@ describe('secondary-page DNA (2026-12-20 05:49: no single-page templates)', () =
       assert.equal(
         signatures.size,
         STOREFRONT_LAYOUT_IDS.length,
-        `/${slug} section sequences must differ across all 5 layout families (got ${signatures.size})`
+        `/${slug} section sequences must differ across all 11 layout families (got ${signatures.size})`
       );
     }
   });
