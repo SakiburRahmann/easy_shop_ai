@@ -1,5 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   ORDER_STATUS_DESCRIPTION,
@@ -12,6 +20,7 @@ import type { CartStackParamList } from '../navigation/types';
 import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
+import { appendPageById, computeHasMore, ORDERS_PAGE_SIZE } from '../lib/list-pagination';
 import { Badge, EmptyView, ErrorView, LoadingView, PrimaryButton } from '../components/UIKit';
 
 type Props = NativeStackScreenProps<CartStackParamList, 'Orders'>;
@@ -61,24 +70,85 @@ export function OrdersScreen({ navigation }: Props) {
   const { user } = useAuth();
   const [orders, setOrders] = useState<OrderDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Infinite scroll state — same contract as StoresDirectoryScreen: listSeqRef
+  // is the request generation (every reload/pull-refresh bumps it and
+  // supersedes in-flight page appends), pageRef advances only on a successful
+  // append so the footer Retry refetches the exact page that failed.
+  const listSeqRef = useRef(0);
+  const pageRef = useRef(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  const load = useCallback(
+    async (isRefresh = false) => {
+      const seq = ++listSeqRef.current;
+      pageRef.current = 1;
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      setMoreError(null);
+      if (!user) {
+        // Signed out: clear any stale list from a previous session.
+        setOrders([]);
+        setHasMore(false);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+      try {
+        const { data, meta } = await apiGet<OrderDTO[]>(
+          `/orders?page=1&limit=${ORDERS_PAGE_SIZE}`,
+        );
+        if (seq !== listSeqRef.current) return; // a newer load superseded this one
+        setOrders(data ?? []);
+        setHasMore(computeHasMore(meta, (data ?? []).length));
+      } catch (err) {
+        if (seq !== listSeqRef.current) return;
+        setError(err instanceof Error ? err.message : 'Unable to load orders');
+        setHasMore(false);
+      } finally {
+        if (seq === listSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [user],
+  );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || loading || refreshing || error || !hasMore) return;
+    const seq = listSeqRef.current;
+    const nextPage = pageRef.current + 1;
+    setLoadingMore(true);
+    setMoreError(null);
     try {
-      const { data } = await apiGet<OrderDTO[]>('/orders');
-      setOrders(data ?? []);
+      const { data, meta } = await apiGet<OrderDTO[]>(
+        `/orders?page=${nextPage}&limit=${ORDERS_PAGE_SIZE}`,
+      );
+      if (seq !== listSeqRef.current) return; // a reload superseded this append
+      const rows = data ?? [];
+      const { items, added } = appendPageById(orders, rows);
+      if (added === 0) {
+        // Offset drift: the server re-delivered only rows we already show.
+        // Stop instead of looping on replays; pull-refresh re-syncs page 1.
+        setHasMore(false);
+        return;
+      }
+      pageRef.current = nextPage;
+      setOrders(items);
+      setHasMore(computeHasMore(meta, rows.length));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load orders');
+      if (seq !== listSeqRef.current) return;
+      setMoreError(err instanceof Error ? err.message : 'Unable to load more orders');
+      // pageRef stays on the last appended page — Retry refetches the same page.
     } finally {
-      setLoading(false);
+      if (seq === listSeqRef.current) setLoadingMore(false);
     }
-  }, [user]);
+  }, [loadingMore, loading, refreshing, error, hasMore, orders]);
 
   useEffect(() => {
     void load();
@@ -120,7 +190,23 @@ export function OrdersScreen({ navigation }: Props) {
       contentContainerStyle={{ padding: 14, gap: 12 }}
       data={orders}
       keyExtractor={(o) => o.id}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
+      onEndReached={() => void loadMore()}
+      onEndReachedThreshold={0.5}
+      ListFooterComponent={
+        moreError ? (
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>{moreError}</Text>
+            <TouchableOpacity style={styles.retryBtn} onPress={() => void loadMore()}>
+              <Text style={styles.retryTxt}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : loadingMore ? (
+          <View style={styles.footerRow}>
+            <ActivityIndicator size="small" color={COLORS.inkMuted} />
+          </View>
+        ) : null
+      }
       ListEmptyComponent={
         <EmptyView
           title="No orders yet"
@@ -213,4 +299,21 @@ const styles = StyleSheet.create({
   trackerBar: { flex: 1, height: 2, marginHorizontal: 4, borderRadius: 1, backgroundColor: COLORS.border },
   trackerLabel: { fontSize: 10, lineHeight: 13, color: COLORS.inkMuted, marginTop: 4, marginRight: 2 },
   trackerLabelCurrent: { fontWeight: '700', color: COLORS.ink },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 12,
+  },
+  footerText: { fontSize: 13, color: COLORS.inkMuted },
+  retryBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  retryTxt: { fontSize: 13, fontWeight: '700', color: COLORS.accent },
 });
