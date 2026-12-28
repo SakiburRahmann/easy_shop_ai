@@ -9,12 +9,12 @@ import {
   getThemeColors,
 } from './theme';
 
-test('mobile theme aligns primary/ink/accent with Storefront Classic tokens (ink CTAs, reference accent)', () => {
+test('mobile theme aligns primary/ink/accent with the Atelier design system (ink CTAs, AA accent)', () => {
   assert.equal(COLORS.bg, '#FAFAFA');
   assert.equal(COLORS.surface, '#FFFFFF');
   assert.equal(COLORS.ink, '#18181B');
   assert.equal(COLORS.primary, '#18181B'); // primary CTA fill = ink (reference black-button restraint)
-  assert.equal(COLORS.accent, '#717FE0'); // reference-pack soft indigo, matches web globals.css
+  assert.equal(COLORS.accent, '#C8390C'); // web --color-accent (Atelier); AA as text on light surfaces
   assert.equal(DARK_COLORS.primary, '#FAFAFA'); // ink inverts cleanly in dark mode (web --color-ink dark)
   assert.equal(DARK_COLORS.accent, '#9AA5FF'); // web dark accent
   assert.equal(getThemeColors('light'), LIGHT_COLORS);
@@ -64,9 +64,20 @@ test('light & dark palettes satisfy WCAG 2.1 AA text contrast (>= 4.5:1)', () =>
     contrastRatio(DARK_COLORS.accent, DARK_COLORS.bg) >= 4.5,
     'dark accent on bg should carry text at >= 4.5',
   );
+  // The light accent carries TEXT too (links, active states) — it must meet
+  // full AA, not just the 3:1 UI-component bar. #C8390C measures 4.97 on bg
+  // and 5.19 on surface; the old indigo measured 3.46 and failed as text.
   assert.ok(
-    contrastRatio(LIGHT_COLORS.accent, LIGHT_COLORS.surface) >= 3,
-    'light accent on surface should meet the 3:1 UI-component bar',
+    contrastRatio(LIGHT_COLORS.accent, LIGHT_COLORS.bg) >= 4.5,
+    'light accent on bg should carry text at >= 4.5',
+  );
+  assert.ok(
+    contrastRatio(LIGHT_COLORS.accent, LIGHT_COLORS.surface) >= 4.5,
+    'light accent on surface should carry text at >= 4.5',
+  );
+  assert.ok(
+    contrastRatio('#FFFFFF', LIGHT_COLORS.accent) >= 4.5,
+    'white on accent fill should meet AA (>= 4.5)',
   );
 });
 
