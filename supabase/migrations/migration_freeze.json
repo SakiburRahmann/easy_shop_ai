@@ -141,6 +141,10 @@
     {
       "file": "2026_store_blog_posts.sql",
       "sha256": "94b1e8186c61c67d927f6ef6cf3e4485c93342403372ba529ebd04996878e5db"
+    },
+    {
+      "file": "2027_sec25_direct_write_lockdown.sql",
+      "sha256": "222324f7f5ed0831dc49901fea7edc85be780b31aa2686609a8d6603f9164d49"
     }
   ]
 }

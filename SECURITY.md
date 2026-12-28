@@ -192,8 +192,7 @@ periodic re-run of the perimeter probe set.
 
 ## 7. CI supply-chain audit 2026-12-29 — Actions pinned to immutable SHAs
 
-Full workflow + secrets re-audit on main@d18ee532 (GLM_4 security lane, loop
-2026-12-29 01:00 +08). High-severity axes all CLEAN: no `pull_request_target`,
+Full workflow + secrets re-audit on main@d18ee532. High-severity axes all CLEAN: no `pull_request_target`,
 zero third-party actions, no `github.event` -> run injection, least-privilege
 `permissions:` blocks, secrets reach steps via `env:` only (never echoed), no
 credential material in client bundles. The one real gap left open by the
@@ -213,3 +212,33 @@ contains zero mutable dependencies — a tag can no longer be moved underneath
 a running pipeline, so the supply-chain injection class is structurally
 impossible rather than merely monitored. Actions upgrades stay one
 Dependabot PR away, so security patching is not sacrificed for the pinning.
+
+## 8. RLS / direct-DB write audit 2026-12-27 (RLS hardening slice 2)
+
+Live probes as the anon public identity + full migration replay (policy state
+reconstructed in filename order from 0001->2026, drops applied) of every RLS
+policy on public tables (base main@d18ee532 re-verified 12-29):
+
+| Finding | Severity | Status |
+| --- | --- | --- |
+| Direct-PostgREST client write surface open class-wide: chat participant `FOR ALL` no-WC (cross-participant message tampering), `quotes_participant` `FOR ALL` no-WC (customer quote mutation), `leads_insert_public`/`analytics_insert_any` anon INSERT `CHECK(true)` (floods bypassing Worker rate limiters), authenticated direct review/QnA/follow INSERTs, default write grants on all public tables | S2 -> **SEC-25** | **FIXED in PR** (migration `2027_sec25_direct_write_lockdown.sql`: REVOKE class closure + SELECT-only policy replacements + `guard_direct_client_writes()` trigger belt + WITH CHECK sweep + db-migrate hard gates) |
+| Anon read scoping (orders/order_returns/quote_requests/chat_messages) | CLEAN | live probe: anon GET returns 0 rows via participant policies |
+| Profiles privacy grants (0005: SELECT limited to id/full_name/avatar_url/role/created_at) + 0003 guard trigger (`guard_profiles_update`) + 4-column UPDATE grant | CLEAN (by design) | role/email/id tampering blocked at three layers (column grant, trigger, role check) |
+| Orders/returns financial writes | CLEAN (0003) | REVOKE + `guard_financial_tables_write` server-authoritative pattern — SEC-25 extends this same pattern to the remaining tables |
+| Storage bucket policies (`storage.objects`) | reviewed, unchanged | owner-scoped USING pins ownership; Supabase-managed schema left untouched deliberately |
+
+Environment-independence of the migration (dry-run contract):
+the grant-sweep enumeration and both hard gates resolve the target schema via
+`current_schema()` (scratch-first in the dry-run replay, public on the real
+apply) and the pipeline's `_migration_history` table is excluded explicitly —
+fresh scratch replay, idempotent re-run and production apply all take the
+same code path with no live-schema reads.
+
+Proof-of-maximality (owner 23:43Z rule): the terminal state for client-side
+database writes is structural impossibility, not policy complexity — grants
+revoked schema-wide make a direct write fail in the privilege layer before RLS
+is even consulted; the trigger belt fires if grants ever regress; the
+db-migrate hard gates turn any regression into a failed pipeline. No client
+feature regresses: the write-path census shows every client write already
+flows through the Worker API with the service-role client, and all SECURITY
+DEFINER RPCs execute as table owner, unaffected by the grants.
