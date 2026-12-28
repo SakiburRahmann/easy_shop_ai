@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   RefreshControl,
   ScrollView,
@@ -17,6 +18,7 @@ import { apiGet } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { COLORS, RADII } from '../lib/theme';
+import { appendPageById, computeHasMore, STORES_PAGE_SIZE } from '../lib/list-pagination';
 import { EmptyView, ErrorView, StoreCard } from '../components/UIKit';
 import { StoreCardSkeleton } from '../components/Skeletons';
 
@@ -40,6 +42,16 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Infinite scroll state. listSeqRef is the request generation: any new
+  // filter load / pull-refresh / submit bumps it and supersedes in-flight
+  // page appends, so a stale response can never append into a filtered-out
+  // list. pageRef advances only on a successful append so Retry refetches
+  // the exact page that failed.
+  const listSeqRef = useRef(0);
+  const pageRef = useRef(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
   useEffect(() => {
     if (route.params?.q !== undefined) setQ(route.params.q);
@@ -54,9 +66,12 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
 
   const loadStores = useCallback(
     async (isRefresh = false) => {
+      const seq = ++listSeqRef.current;
+      pageRef.current = 1;
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setError(null);
+      setMoreError(null);
       try {
         const params = new URLSearchParams();
         if (q.trim()) params.set('q', q.trim());
@@ -64,18 +79,62 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
         if (subcategoryId) params.set('subcategoryId', subcategoryId);
         if (minRating != null) params.set('minRating', String(minRating));
         params.set('sort', sort);
-        params.set('limit', '30');
-        const { data } = await apiGet<StoreDTO[]>(`/stores?${params.toString()}`);
+        params.set('page', '1');
+        params.set('limit', String(STORES_PAGE_SIZE));
+        const { data, meta } = await apiGet<StoreDTO[]>(`/stores?${params.toString()}`);
+        if (seq !== listSeqRef.current) return; // a newer load superseded this one
         setStores(data ?? []);
+        setHasMore(computeHasMore(meta, (data ?? []).length));
       } catch (err) {
+        if (seq !== listSeqRef.current) return;
         setError(err instanceof Error ? err.message : 'Unable to load stores');
+        setHasMore(false);
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (seq === listSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [q, categoryId, subcategoryId, minRating, sort]
   );
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || loading || refreshing || error || !hasMore) return;
+    const seq = listSeqRef.current;
+    const nextPage = pageRef.current + 1;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('q', q.trim());
+      if (categoryId) params.set('categoryId', categoryId);
+      if (subcategoryId) params.set('subcategoryId', subcategoryId);
+      if (minRating != null) params.set('minRating', String(minRating));
+      params.set('sort', sort);
+      params.set('page', String(nextPage));
+      params.set('limit', String(STORES_PAGE_SIZE));
+      const { data, meta } = await apiGet<StoreDTO[]>(`/stores?${params.toString()}`);
+      if (seq !== listSeqRef.current) return; // a filter load superseded this append
+      const rows = data ?? [];
+      const { items, added } = appendPageById(stores, rows);
+      if (added === 0) {
+        // Offset drift: the server re-delivered only rows we already show.
+        // Stop instead of looping on replays; pull-refresh re-syncs page 1.
+        setHasMore(false);
+        return;
+      }
+      pageRef.current = nextPage;
+      setStores(items);
+      setHasMore(computeHasMore(meta, rows.length));
+    } catch (err) {
+      if (seq !== listSeqRef.current) return;
+      setMoreError(err instanceof Error ? err.message : 'Unable to load more stores');
+      // pageRef stays on the last appended page — Retry refetches the same page.
+    } finally {
+      if (seq === listSeqRef.current) setLoadingMore(false);
+    }
+  }, [loadingMore, loading, refreshing, error, hasMore, q, categoryId, subcategoryId, minRating, sort, stores]);
 
   useEffect(() => {
     void loadStores();
@@ -187,6 +246,22 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => void loadStores(true)} />
           }
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            moreError ? (
+              <View style={styles.footerRow}>
+                <Text style={styles.footerText}>{moreError}</Text>
+                <TouchableOpacity style={styles.retryBtn} onPress={() => void loadMore()}>
+                  <Text style={styles.retryTxt}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : loadingMore ? (
+              <View style={styles.footerRow}>
+                <ActivityIndicator size="small" color={COLORS.inkMuted} />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <EmptyView
               title="No stores found"
@@ -248,4 +323,21 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
   chipText: { fontSize: 12, fontWeight: '600', color: COLORS.ink, textTransform: 'capitalize' },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 14,
+  },
+  footerText: { fontSize: 13, color: COLORS.inkMuted },
+  retryBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  retryTxt: { fontSize: 13, fontWeight: '700', color: COLORS.accent },
 });
