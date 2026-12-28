@@ -67,7 +67,7 @@ function ConfirmationView() {
         initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-        className="rounded-lg border border-zinc-200 bg-white p-8 text-center"
+        className="rounded-lg border border-line bg-paper p-8 text-center"
       >
         <motion.div
           initial={prefersReducedMotion ? false : { scale: 0.8, opacity: 0 }}
@@ -77,7 +77,7 @@ function ConfirmationView() {
         >
           <CheckCircle2 className="h-6 w-6" aria-hidden />
         </motion.div>
-        <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-zinc-900">
+        <h1 className="mt-4 font-display text-[38px] leading-tight text-ink">
           {formatConfirmationHeadline(orders.length)}
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-600">
@@ -132,14 +132,14 @@ function ReceiptCard({
       initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, delay: 0.06 * Math.min(index + 1, 6), ease: [0.16, 1, 0.3, 1] }}
-      className="card-lift rounded-lg border border-zinc-200 bg-white p-5"
+      className="card-lift rounded-lg border border-line bg-paper p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500 tabular-nums">
+          <p className="text-xs font-medium text-muted tabular-nums">
             Order {order.orderNumber} · placed {formatDateTime(order.createdAt)}
           </p>
-          <h2 className="mt-0.5 font-display text-lg font-semibold tracking-tight text-zinc-900">{order.storeName ?? 'Store'}</h2>
+          <h2 className="mt-0.5 font-display text-[22px] leading-tight text-ink">{order.storeName ?? 'Store'}</h2>
         </div>
         <div className="text-right">
           <OrderStatusBadge status={order.status} />
@@ -182,9 +182,9 @@ function ReceiptCard({
           );
         })}
       </ul>
-      <div className="mt-4 grid gap-5 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+      <div className="mt-4 grid gap-5 border-t border-line pt-4 sm:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          <h3 className="mb-2 text-xs font-medium text-muted">
             {hasPhysicalItems ? 'Shipping to' : 'Customer'}
           </h3>
           {addressLines.length > 0 ? (
@@ -198,7 +198,7 @@ function ReceiptCard({
           )}
         </div>
         <div>
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Summary</h3>
+          <h3 className="mb-2 text-xs font-medium text-muted">Summary</h3>
           <OrderTotals order={order} />
         </div>
       </div>

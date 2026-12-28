@@ -115,7 +115,7 @@ function TrendsPanel() {
         <div className="mt-4 max-h-80 overflow-y-auto rounded-lg border border-zinc-200">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-zinc-50">
-              <tr className="text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+              <tr className="text-left text-xs font-medium text-muted">
                 <th scope="col" className="px-3 py-2">Day (UTC)</th>
                 <th scope="col" className="px-3 py-2 text-right">Orders</th>
                 <th scope="col" className="px-3 py-2 text-right">GMV</th>
@@ -221,7 +221,7 @@ function OverviewView() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-lg border border-zinc-200 bg-white p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{metric.label}</p>
+            <p className="text-xs font-medium text-muted">{metric.label}</p>
             <p className="mt-2 font-display text-3xl text-zinc-950 tabular-nums">{metric.value}</p>
           </div>
         ))}

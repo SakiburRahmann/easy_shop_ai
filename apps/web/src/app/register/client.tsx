@@ -81,14 +81,14 @@ export default function RegisterPage() {
       chips={['Free to start', 'No listing fees', 'Guest checkout', 'Secure by design']}
       form={
         <>
-          <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">EasyShop AI</p>
-          <h1 className="mt-2 font-display text-[28px] font-semibold leading-tight text-zinc-900">Create your account</h1>
+          <p className="text-[13px] font-medium text-pine">EasyShop AI</p>
+          <h1 className="mt-2 font-display text-[34px] leading-tight text-ink">Create your account</h1>
           <p className="mt-1.5 text-sm text-zinc-500">
             Shop the marketplace — and become a seller whenever you like.
           </p>
           <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
           <div>
-            <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-zinc-700">
+            <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-ink">
               Full name
             </label>
             <input
@@ -98,12 +98,12 @@ export default function RegisterPage() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               aria-invalid={errorMentions(error, 'name') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+              className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
               placeholder="Alex Chen"
             />
           </div>
           <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-zinc-700">
+            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
               Email
             </label>
             <input
@@ -114,12 +114,12 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={errorMentions(error, 'email') || undefined}
-              className="h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+              className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
               placeholder="you@example.com"
             />
           </div>
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-zinc-700">
+            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
               Password
             </label>
             <div className="relative">
@@ -133,7 +133,7 @@ export default function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={errorMentions(error, 'password') || undefined}
                 aria-describedby="password-hint"
-                className="h-11 w-full rounded-lg border border-zinc-300 pr-10 pl-3 text-sm outline-none transition focus:border-ink focus:ring-2 focus:ring-ink/10"
+                className="h-11 w-full rounded-lg border border-line-strong pr-10 pl-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
                 placeholder="At least 8 characters"
               />
               <button
@@ -166,7 +166,7 @@ export default function RegisterPage() {
         </form>
         <p className="mt-4 text-center text-sm text-zinc-500">
           Already have an account?{' '}
-          <Link href={loginHref} className="font-medium text-accent hover:text-accent-strong">
+          <Link href={loginHref} className="font-medium text-pine hover:text-pine-strong">
             Sign in
           </Link>
         </p>

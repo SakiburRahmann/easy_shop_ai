@@ -1,20 +1,9 @@
 'use client';
 
 /**
- * CatalogCard — the dense, price-first listing card for the /search catalog
- * grid (2026-12-14 17:05Z: "we need entirely new polished UI,
- * like shopify and amazon"). This is a NEW composition, deliberately different
- * from ProductCard (which stays on the marketplace rails/stores):
- *
- * - Amazon listing-card pattern: no add-to-cart button on grid cards — the PDP
- *   owns the buy decision; the whole card navigates to the PDP.
- * - Price-first hierarchy: discount % (red) + list-price strike above the
- *   big price, Amazon ordering.
- * - Brand as an accent link that narrows the catalog by that brand.
- * - Square image on white (catalog grid standard), low-stock line.
- *
- * Tokens per DESIGN.md 2.1/2.3: ink stays on primary actions (none here —
- * card-level), accent for links/hover, zinc neutrals, rounded-lg card.
+ * CatalogCard — price-first listing card for the /search catalog grid.
+ * Brand, title, rating, discount + list price, large price, low-stock line,
+ * seller. The product page owns the buy decision.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -54,15 +43,18 @@ function priceParts(cents: number, currency = 'USD'): PriceParts {
 export function CatalogCard({ product, className }: { product: ProductDTO; className?: string }) {
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [secondaryFailed, setSecondaryFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
-  // Reset image loading state when the card content changes (faceted paging).
   useEffect(() => {
     setImgLoaded(false);
     setImgFailed(false);
+    setSecondaryFailed(false);
   }, [product.id]);
 
   const image = product.images?.[0];
+  const secondaryImage =
+    product.images?.[1] && product.images[1] !== image ? product.images[1] : null;
   const compareAt = product.compareAtPriceCents ?? 0;
   const discountPct =
     compareAt > product.priceCents
@@ -80,13 +72,13 @@ export function CatalogCard({ product, className }: { product: ProductDTO; class
   return (
     <div
       className={cx(
-        'card-lift group flex h-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white',
+        'card-lift group flex h-full flex-col overflow-hidden rounded-[26px] border border-line bg-paper p-2',
         className,
       )}
     >
       <Link
         href={`/product/${product.slug}`}
-        className="relative block aspect-square overflow-hidden bg-white"
+        className="relative block aspect-square overflow-hidden rounded-[20px] bg-mist"
         aria-label={product.title}
         tabIndex={-1}
       >
@@ -96,76 +88,99 @@ export function CatalogCard({ product, className }: { product: ProductDTO; class
             <img
               ref={imgRef}
               src={thumbnailUrl(image, 640)}
-              alt=""
+              alt={product.title}
+              width={640}
+              height={640}
               referrerPolicy="no-referrer"
+              loading="lazy"
               onLoad={() => setImgLoaded(true)}
               onError={() => {
                 setImgFailed(true);
                 setImgLoaded(true);
               }}
               className={cx(
-                'h-full w-full object-cover transition-all duration-300 group-hover:scale-[1.03]',
+                'h-full w-full object-cover transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]',
                 imgLoaded ? 'opacity-100' : 'opacity-0',
               )}
               decoding="async"
             />
+            {secondaryImage && !secondaryFailed && (
+              <img
+                src={thumbnailUrl(secondaryImage, 640)}
+                alt=""
+                aria-hidden
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                onError={() => setSecondaryFailed(true)}
+                className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+                decoding="async"
+              />
+            )}
           </>
         ) : (
           <div
             className={cx(
-              'flex h-full w-full items-center justify-center text-white',
+              'flex h-full w-full items-center justify-center text-paper',
               surfaceToneFor(product.id),
             )}
           >
-            <span className="px-4 text-center text-sm font-semibold leading-snug">{product.title}</span>
+            <span className="px-4 text-center font-display text-lg font-medium leading-snug">
+              {product.title}
+            </span>
           </div>
         )}
+        {discountPct > 0 && listPrice ? (
+          <span className="absolute top-3 left-3 rounded-full bg-ember px-2.5 py-1 text-[11px] font-bold text-white tabular-nums">
+            −{discountPct}%
+          </span>
+        ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col p-3.5">
+      <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-3">
         {product.brand ? (
           <Link
             href={brandHref}
-            className="truncate text-[11px] font-semibold tracking-wide text-accent hover:text-accent-strong"
+            className="truncate text-xs font-medium text-muted transition-colors hover:text-ember"
           >
             {product.brand}
           </Link>
         ) : null}
         <Link
           href={`/product/${product.slug}`}
-          className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-zinc-900 hover:text-accent"
+          className="mt-1 line-clamp-2 text-[15px] leading-snug font-medium text-ink transition-colors hover:text-ember"
         >
           {product.title}
         </Link>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <StarRating rating={product.ratingAvg} />
-          <span className="text-xs text-zinc-500 tabular-nums">({product.ratingCount})</span>
-        </div>
 
-        {/* Price-first block (Amazon ordering: discount + list price, then price) */}
-        <div className="mt-2">
+        {product.ratingCount > 0 && (
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <StarRating rating={product.ratingAvg} />
+            <span className="text-[11px] text-muted tabular-nums">({product.ratingCount})</span>
+          </div>
+        )}
+
+        <div className="mt-2.5">
           {discountPct > 0 && listPrice ? (
             <p className="flex items-baseline gap-1.5">
-              <span className="text-sm font-semibold text-red-600 tabular-nums">-{discountPct}%</span>
-              <span className="text-xs text-zinc-500 line-through tabular-nums">{listPrice}</span>
+              <span className="text-xs text-muted line-through tabular-nums">{listPrice}</span>
             </p>
           ) : null}
-          <p className="flex items-baseline gap-0.5 text-zinc-950 tabular-nums">
-            <span className="text-xs font-medium">{price.symbol}</span>
-            <span className="text-xl font-bold tracking-tight">{price.dollars}</span>
-            <span className="text-xs font-medium">{price.cents}</span>
+          <p className="mt-0.5 flex items-baseline gap-0.5 text-ink tabular-nums">
+            <span className="text-[13px] font-medium">{price.symbol}</span>
+            <span className="text-[23px] font-semibold tracking-[-0.02em]">{price.dollars}</span>
+            <span className="text-[13px] font-medium">{price.cents}</span>
           </p>
         </div>
 
         {lowStock && (
-          <p className="mt-1 text-xs font-medium text-red-600 tabular-nums">
+          <p className="mt-1 text-xs font-medium text-ember tabular-nums">
             Only {product.stockQty} left
           </p>
         )}
 
-        <p className="mt-auto truncate pt-2.5 text-xs text-zinc-500">
+        <p className="mt-auto truncate pt-3 text-xs text-muted">
           Sold by{' '}
-          <Link href={storeHref} className="font-medium text-accent hover:text-accent-strong">
+          <Link href={storeHref} className="font-medium text-ink transition-colors hover:text-ember">
             {product.storeName || 'marketplace seller'}
           </Link>
         </p>

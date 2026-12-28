@@ -65,7 +65,7 @@ const ServiceSlotPicker = dynamic(
   {
     ssr: false,
     loading: () => (
-      <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-500" aria-live="polite">
+      <p className="rounded-lg border border-line bg-zinc-50 px-3 py-2 text-xs text-zinc-500" aria-live="polite">
         Loading the appointment picker…
       </p>
     ),
@@ -463,7 +463,7 @@ function CheckoutView() {
             {/* Shopify-style collapsed summary: on phones the full summary with
                 the pay button is at the end of the page, so the total and the
                 items stay one tap away at the top. */}
-            <details className="rounded-lg border border-zinc-200 bg-white lg:hidden">
+            <details className="rounded-[24px] border border-line bg-paper lg:hidden">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
@@ -479,7 +479,7 @@ function CheckoutView() {
               <div className="space-y-5 border-t border-zinc-100 px-5 py-4">
                 {cart.stores.map((group) => (
                   <div key={group.store.id}>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{group.store.name}</p>
+                    <p className="text-xs font-medium text-muted">{group.store.name}</p>
                     <SummaryItems items={group.items} currency={currencyOf(group.store.id)} />
                   </div>
                 ))}
@@ -493,7 +493,7 @@ function CheckoutView() {
               </div>
             </details>
 
-            <motion.section {...stepMotion(0)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0)} className="rounded-[24px] border border-line bg-paper p-5 sm:p-6">
               <SectionTitle step={1} title="Account" />
               {user ? (
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -510,7 +510,7 @@ function CheckoutView() {
               )}
             </motion.section>
 
-            <motion.section {...stepMotion(0.05)} id="checkout-address" className="scroll-mt-24 rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.05)} id="checkout-address" className="scroll-mt-24 rounded-[24px] border border-line bg-paper p-5 sm:p-6">
               <SectionTitle step={2} title={needsShipping ? 'Shipping address' : 'Delivery details'} />
               {!needsShipping ? (
                 <p className="text-sm text-zinc-600">
@@ -533,7 +533,7 @@ function CheckoutView() {
                         <li key={address.id ?? address.line1}>
                           <label
                             className={`flex cursor-pointer gap-3 rounded-lg border p-4 text-sm transition ${
-                              selectedAddressId === address.id ? 'border-ink bg-zinc-50' : 'border-zinc-200 hover:border-zinc-400'
+                              selectedAddressId === address.id ? 'border-ink bg-zinc-50' : 'border-line hover:border-zinc-400'
                             }`}
                           >
                             <input
@@ -587,7 +587,7 @@ function CheckoutView() {
             </motion.section>
 
             {hasServiceItems ? (
-              <motion.section {...stepMotion(0.09)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
+              <motion.section {...stepMotion(0.09)} className="rounded-[24px] border border-line bg-paper p-5 sm:p-6">
                 <SectionTitle step={3} title="Appointments" />
                 <div className="space-y-4">
                   {cart.items
@@ -612,7 +612,7 @@ function CheckoutView() {
               </motion.section>
             ) : null}
 
-            <motion.section {...stepMotion(0.12)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.12)} className="rounded-[24px] border border-line bg-paper p-5 sm:p-6">
               <SectionTitle step={paymentStepNumber} title="Payment" />
               <p className="mb-4 text-xs text-zinc-500">Payments on EasyShop AI are simulated: no real charge is made and no card data leaves this page.</p>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -639,7 +639,7 @@ function CheckoutView() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="mt-4 space-y-4 rounded-lg border border-zinc-200 bg-zinc-50 p-4"
+                    className="mt-4 space-y-4 rounded-lg border border-line bg-zinc-50 p-4"
                   >
                   <Field label="Card number" htmlFor="card-number" error={formErrors.card.number}>
                     <Input
@@ -708,7 +708,7 @@ function CheckoutView() {
               </AnimatePresence>
             </motion.section>
 
-            <motion.section {...stepMotion(0.15)} className="rounded-lg border border-zinc-200 bg-white p-5 sm:p-6">
+            <motion.section {...stepMotion(0.15)} className="rounded-[24px] border border-line bg-paper p-5 sm:p-6">
               <SectionTitle step={paymentStepNumber + 1} title="Order notes" optional />
               <Field hint="Shared with every store in this order.">
                 <Textarea value={notes} maxLength={1000} placeholder="Delivery instructions, gift notes, …" onChange={(e) => setNotes(e.target.value)} />
@@ -717,15 +717,15 @@ function CheckoutView() {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <motion.div {...stepMotion(0.08)} className="rounded-lg border border-zinc-200 bg-white p-6">
-              <h2 className="font-display text-xl font-semibold tracking-tight text-zinc-900">Order summary</h2>
+            <motion.div {...stepMotion(0.08)} className="rounded-[24px] border border-line bg-paper p-6">
+              <h2 className="font-display text-[26px] leading-tight text-ink">Order summary</h2>
               <div className="mt-4 max-h-80 space-y-5 overflow-y-auto pr-1">
                 {cart.stores.map((group) => {
                   const currency = currencyOf(group.store.id);
                   const discount = discounts[group.store.id];
                   return (
                     <div key={group.store.id}>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{group.store.name}</p>
+                      <p className="text-xs font-medium text-muted">{group.store.name}</p>
                       <SummaryItems items={group.items} currency={currency} />
                       <Field
                         label="Discount code"
@@ -787,7 +787,7 @@ function CheckoutView() {
                 codeDiscountCents={codeDiscountCents}
                 payableTotal={payableTotal}
                 currencyGroups={currencyGroups}
-                className="mt-4 border-t border-zinc-200 pt-4"
+                className="mt-4 border-t border-line pt-4"
               />
               <div ref={payButtonRef}>
                 <Button
@@ -822,7 +822,7 @@ function CheckoutView() {
       {portalReady && !isEmpty
         ? createPortal(
             <div
-              className="sticky-buybar border-t border-zinc-200 bg-white/95 shadow-[0_-8px_24px_-16px_rgb(24_24_27/0.3)] backdrop-blur-sm lg:hidden"
+              className="sticky-buybar border-t border-line bg-white/95 shadow-[0_-8px_24px_-16px_rgb(24_24_27/0.3)] backdrop-blur-sm lg:hidden"
               data-visible={dockedPay ? 'true' : 'false'}
               inert={!dockedPay}
             >
@@ -900,16 +900,16 @@ function SummaryTotals({
     return (
       <div className={`space-y-3 ${className}`}>
         {currencyGroups.map((bucket) => (
-          <dl key={bucket.currency} className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 text-sm">
+          <dl key={bucket.currency} className="space-y-2 rounded-lg border border-line bg-zinc-50/60 p-3 text-sm">
             <div className="flex items-center justify-between">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying in {bucket.currency}</dt>
+              <dt className="text-xs font-medium text-muted">Paying in {bucket.currency}</dt>
             </div>
             <Row label="Subtotal" value={formatMoney(bucket.subtotalCents, bucket.currency)} />
             {bucket.discountCents > 0 ? <Row label="Discount" value={formatSignedMoney(-bucket.discountCents, bucket.currency)} valueClass="text-emerald-700" /> : null}
             {bucket.promoCents > 0 ? <Row label="Promo codes" value={formatSignedMoney(-bucket.promoCents, bucket.currency)} valueClass="text-emerald-700" /> : null}
             <Row label="Shipping" value={formatMoney(bucket.shippingCents, bucket.currency)} />
             {bucket.taxCents > 0 ? <Row label="Tax" value={formatMoney(bucket.taxCents, bucket.currency)} /> : null}
-            <div className="flex items-center justify-between border-t border-zinc-200 pt-2 text-base font-semibold text-zinc-900">
+            <div className="flex items-center justify-between border-t border-line pt-2 text-base font-semibold text-zinc-900">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatMoney(bucket.netTotalCents, bucket.currency)}</dd>
             </div>
@@ -927,7 +927,7 @@ function SummaryTotals({
       ) : null}
       <Row label="Shipping" value={formatMoney(cart.totals.shippingCents)} />
       {cart.totals.taxCents > 0 ? <Row label="Tax" value={formatMoney(cart.totals.taxCents)} /> : null}
-      <div className="flex items-center justify-between border-t border-zinc-200 pt-3 text-base font-semibold text-zinc-900">
+      <div className="flex items-center justify-between border-t border-line pt-3 text-base font-semibold text-zinc-900">
         <dt>Total</dt>
         <dd className="tabular-nums">{formatMoney(payableTotal)}</dd>
       </div>
@@ -937,7 +937,7 @@ function SummaryTotals({
 
 function SectionTitle({ step, title, optional = false }: { step: number; title: string; optional?: boolean }) {
   return (
-    <h2 className="mb-4 flex items-center gap-3 font-display text-lg font-semibold tracking-tight text-zinc-900">
+    <h2 className="mb-4 flex items-center gap-3 font-display text-[22px] leading-tight text-ink">
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold tabular-nums text-white">
         {step}
       </span>
@@ -970,7 +970,7 @@ function PaymentOption({ active, onClick, icon, title, description }: { active: 
       onClick={onClick}
       aria-pressed={active}
       className={`btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent flex items-start gap-3 rounded-lg border p-4 text-left transition ${
-        active ? 'border-ink bg-zinc-50 ring-1 ring-ink' : 'border-zinc-200 hover:border-zinc-400'
+        active ? 'border-ink bg-zinc-50 ring-1 ring-ink' : 'border-line hover:border-zinc-400'
       }`}
     >
       <span className="mt-0.5 text-zinc-700" aria-hidden>

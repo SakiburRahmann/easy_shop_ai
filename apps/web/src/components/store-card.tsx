@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Check, Store } from 'lucide-react';
+import { Check, Store } from 'lucide-react';
 import { Card, StarRating } from '@/components/ui';
 import { apiDelete, apiPost } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
@@ -58,8 +58,16 @@ export function StoreCard({
   const categoryLabel = getCategoryName(store.categoryId);
 
   return (
-    <Card className={cx('card-lift group flex h-full flex-col overflow-hidden', className)}>
-      <Link href={`/store/${store.slug}`} className="relative block h-28 bg-zinc-100">
+    <Card
+      className={cx(
+        'card-lift group flex h-full flex-col overflow-hidden rounded-[28px] p-2',
+        className,
+      )}
+    >
+      <Link
+        href={`/store/${store.slug}`}
+        className="relative block h-36 overflow-hidden rounded-[22px] bg-mist"
+      >
         {store.coverUrl && !coverFailed ? (
           <>
             {!coverLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
@@ -68,13 +76,14 @@ export function StoreCard({
               src={thumbnailUrl(store.coverUrl, 640)}
               alt={`${store.name} cover`}
               referrerPolicy="no-referrer"
+              loading="lazy"
               onLoad={() => setCoverLoaded(true)}
               onError={() => {
                 setCoverFailed(true);
                 setCoverLoaded(true);
               }}
               className={cx(
-                'h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]',
+                'h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]',
                 coverLoaded ? 'opacity-100' : 'opacity-0',
               )}
               decoding="async"
@@ -83,11 +92,7 @@ export function StoreCard({
         ) : (
           <div className={cx('h-full w-full', surfaceToneFor(store.id))} />
         )}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent"
-        />
-        <div className="absolute -bottom-5 left-4 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white shadow-sm">
+        <div className="absolute -bottom-5 left-4 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-[3px] border-paper bg-paper shadow-lift">
           {store.logoUrl && !logoFailed ? (
             <>
               {!logoLoaded && <div className="skeleton absolute inset-0" aria-hidden />}
@@ -96,19 +101,20 @@ export function StoreCard({
                 src={thumbnailUrl(store.logoUrl, 160)}
                 alt={`${store.name} logo`}
                 referrerPolicy="no-referrer"
+                loading="lazy"
                 onLoad={() => setLogoLoaded(true)}
                 onError={() => {
                   setLogoFailed(true);
                   setLogoLoaded(true);
                 }}
-                className={cx('h-full w-full object-cover transition-opacity duration-200', logoLoaded ? 'opacity-100' : 'opacity-0')}
+                className={cx('h-full w-full object-cover', logoLoaded ? 'opacity-100' : 'opacity-0')}
                 decoding="async"
               />
             </>
           ) : (
             <div
               className={cx(
-                'flex h-full w-full items-center justify-center text-sm font-bold text-white',
+                'flex h-full w-full items-center justify-center text-sm font-semibold text-paper',
                 surfaceToneFor(store.name),
               )}
             >
@@ -118,28 +124,24 @@ export function StoreCard({
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col px-4 pt-7 pb-4">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-zinc-500">
+      <div className="flex flex-1 flex-col px-3 pt-8 pb-3">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <span className="truncate">
-            {store.isFeatured ? (
-              <>
-                <span className="text-accent font-semibold">Featured</span>
-                <span aria-hidden> · </span>
-              </>
-            ) : null}
+            {store.isFeatured ? <span className="font-semibold text-ember">Featured</span> : null}
+            {store.isFeatured ? ' · ' : null}
             {categoryLabel}
           </span>
-          <StarRating rating={store.ratingAvg} />
+          {store.ratingCount > 0 && <StarRating rating={store.ratingAvg} />}
         </div>
 
         <Link
           href={`/store/${store.slug}`}
-          className="mt-1 truncate text-base font-semibold tracking-tight text-zinc-950 transition-colors hover:text-accent"
+          className="mt-1.5 truncate font-display text-[23px] leading-tight font-semibold tracking-[-0.02em] text-ink transition-colors hover:text-ember"
         >
           {store.name}
         </Link>
 
-        <p className="mt-1 line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-zinc-500">
+        <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-[13px] leading-relaxed text-muted">
           {store.tagline}
         </p>
 
@@ -151,22 +153,18 @@ export function StoreCard({
           </div>
         )}
 
-        <div className="mt-3 flex items-center gap-2 text-xs text-zinc-500 tabular-nums">
+        <div className="mt-3 flex items-center gap-2 text-xs text-muted tabular-nums">
           <span>{formatCountLabel(store.productCount, 'product')}</span>
           <span aria-hidden>·</span>
           <span>{formatCountLabel(store.followerCount, 'follower')}</span>
         </div>
 
-        <div className="mt-auto flex gap-2 pt-3">
+        <div className="mt-auto flex gap-2 pt-4">
           <Link
             href={`/store/${store.slug}`}
-            className="btn-motion group/cta flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+            className="btn-motion flex h-10 flex-1 items-center justify-center rounded-full bg-ink px-3 text-[13px] font-semibold text-paper hover:bg-ember"
           >
-            <span>Visit Store</span>
-            <ArrowRight
-              className="h-3.5 w-3.5 transition-transform duration-150 group-hover/cta:translate-x-0.5"
-              aria-hidden
-            />
+            Visit store
           </Link>
           <FollowButton
             storeId={store.id}
@@ -195,7 +193,7 @@ function StorePreviewTile({ item, currency }: { item: StorePreviewProduct; curre
     <Link
       href={`/product/${item.slug}`}
       title={`${item.title} (${formatCents(item.priceCents, currency || 'USD')})`}
-      className="group/prev relative block aspect-square overflow-hidden rounded-md border border-zinc-200 bg-zinc-100"
+      className="relative block aspect-square overflow-hidden rounded-xl border border-line bg-mist"
     >
       {item.image && !failed ? (
         <>
@@ -205,29 +203,24 @@ function StorePreviewTile({ item, currency }: { item: StorePreviewProduct; curre
             src={thumbnailUrl(item.image, 160)}
             alt={item.title}
             referrerPolicy="no-referrer"
+            loading="lazy"
             onLoad={() => setLoaded(true)}
             onError={() => {
               setFailed(true);
               setLoaded(true);
             }}
             className={cx(
-              'h-full w-full object-cover transition-all duration-300 group-hover/prev:scale-105',
+              'h-full w-full object-cover transition-transform duration-500 group-hover:scale-105',
               loaded ? 'opacity-100' : 'opacity-0',
             )}
             decoding="async"
           />
         </>
       ) : (
-        <div className="flex h-full w-full items-center justify-center px-1 text-[10px] font-semibold text-zinc-600 tabular-nums">
+        <div className="flex h-full w-full items-center justify-center px-1 text-[10px] font-medium text-muted tabular-nums">
           {formatCents(item.priceCents, currency || 'USD')}
         </div>
       )}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-center text-[10px] font-medium text-white opacity-0 transition-opacity duration-150 tabular-nums group-hover/prev:opacity-100"
-      >
-        {formatCents(item.priceCents, currency || 'USD')}
-      </span>
     </Link>
   );
 }
@@ -283,12 +276,11 @@ function FollowButton({
       aria-pressed={following}
       aria-label={following ? `Unfollow ${storeName}` : `Follow ${storeName}`}
       className={cx(
-        'btn-motion press inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium whitespace-nowrap',
+        'btn-motion press inline-flex h-10 items-center gap-1 rounded-full border px-4 text-[13px] font-semibold whitespace-nowrap',
         following
-          ? 'border-accent-border bg-accent-soft text-accent hover:bg-accent-border/40'
-          : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50',
+          ? 'border-ink bg-ink text-paper hover:bg-ember'
+          : 'border-line-strong bg-paper text-ink hover:border-ink',
       )}
-      title={following ? 'Unfollow store' : 'Follow store'}
     >
       {following && <Check className="h-3.5 w-3.5" aria-hidden />}
       <span>{following ? 'Following' : 'Follow'}</span>

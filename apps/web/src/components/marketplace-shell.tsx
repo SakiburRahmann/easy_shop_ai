@@ -4,13 +4,15 @@ import type { ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ArrowUpRight, Asterisk } from 'lucide-react';
 import { SiteHeader } from '@/components/site-header';
 import { CompareTray } from '@/components/compare-tray';
+import { Wordmark } from '@/components/wordmark';
+import { Marquee } from '@/components/motion/marquee';
 
 /**
- * Interactive-only widget: nothing from it paints until the user opens the AI
- * drawer, so its code is fetched after hydration instead of riding in every
- * marketplace route's First Load bundle (perf diet — /search & co.).
+ * Interactive-only widget: fetched after hydration so it never rides in every
+ * marketplace route's first-load bundle.
  */
 const PlatformAiWidget = dynamic(
   () => import('@/components/platform-ai-widget').then((m) => ({ default: m.PlatformAiWidget })),
@@ -19,10 +21,6 @@ const PlatformAiWidget = dynamic(
 
 export function MarketplaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/';
-  // Full-bleed: seller studio + AST storefronts. NOTE: this must match '/store'
-  // or '/store/...' but NOT '/stores' (the marketplace Stores Directory needs
-  // the marketplace chrome — the startsWith('/store') check used to swallow it,
-  // leaving /stores with no header/footer/Platform AI in production).
   const isStorefront = pathname === '/store' || pathname.startsWith('/store/');
   const isSeller = pathname.startsWith('/seller');
 
@@ -32,14 +30,9 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {/* WCAG 2.4.1 Bypass Blocks (A): first tabbable element on every
-      marketplace route so keyboard users can jump straight past the full
-      header/nav. Invisible until focused (sr-only + focus:not-sr-only is the
-      canonical Tailwind skip-link pattern); z-[60] sits above the sticky
-      header (z-40) and its dropdown (z-50). Target is the <main> below. */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-5 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-paper"
       >
         Skip to content
       </a>
@@ -47,7 +40,7 @@ export function MarketplaceShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto min-h-[70vh] max-w-7xl px-4 pb-24 outline-none sm:px-6"
+        className="mx-auto min-h-[70vh] w-full max-w-[1400px] px-4 pb-24 outline-none sm:px-6 lg:px-8"
       >
         {children}
       </main>
@@ -64,16 +57,16 @@ function SiteFooter() {
     {
       heading: 'Shop',
       links: [
-        { href: '/', label: 'Marketplace' },
-        { href: '/search', label: 'Search products' },
-        { href: '/stores', label: 'All stores' },
+        { href: '/search', label: 'All products' },
+        { href: '/search?sort=newest', label: 'New arrivals' },
+        { href: '/stores', label: 'Stores' },
         { href: '/compare', label: 'Compare products' },
       ],
     },
     {
       heading: 'Sell',
       links: [
-        { href: '/sell', label: 'Become a seller' },
+        { href: '/sell', label: 'Open a store' },
         { href: '/themes', label: 'Storefront themes' },
         { href: '/seller', label: 'Seller Studio' },
         { href: '/seller/editor', label: 'Storefront editor' },
@@ -89,60 +82,78 @@ function SiteFooter() {
       ],
     },
   ];
+
   return (
-    <footer className="bg-ink text-zinc-300">
-      <div className="mx-auto max-w-7xl px-4 pt-12 pb-8 sm:px-6">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-          <div className="col-span-2 sm:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-white">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-black text-white">
-                ES
-              </span>
-              <span>
-                EasyShop<span className="text-accent">AI</span>
-              </span>
-            </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-zinc-400">
-              A multi-store marketplace for independent brands — physical goods, digital downloads
-              and bookable services, with AI-guided merchandising.
+    <footer className="bg-pine text-paper/75">
+      <div className="border-b border-white/10 py-5">
+        <Marquee
+          durationSeconds={46}
+          items={['Shop independent', 'Keep it local', 'Open your own shop', 'Built for makers']}
+          separator={<Asterisk className="h-5 w-5 text-ember" aria-hidden />}
+          copyClassName="font-display text-[30px] leading-none font-medium italic tracking-[-0.02em] text-paper/90 sm:text-[40px]"
+        />
+      </div>
+
+      <div className="mx-auto max-w-[1400px] px-4 pt-14 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-10 pb-14 lg:grid-cols-12">
+          <div className="col-span-2 lg:col-span-5">
+            <Wordmark tone="light" />
+            <p className="mt-6 max-w-sm font-display text-[34px] leading-[1.04] font-semibold tracking-[-0.025em] text-paper sm:text-[44px]">
+              A better place for independent shops to be{' '}
+              <em className="font-normal text-butter">found.</em>
             </p>
-            <Link
-              href="/app"
-              className="link-underline mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong"
-            >
-              Get the Android app
-            </Link>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link
+                href="/sell"
+                className="btn-motion group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ember px-6 text-sm font-semibold text-white hover:bg-ember-strong"
+              >
+                Open a store
+                <ArrowUpRight
+                  className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden
+                />
+              </Link>
+              <Link
+                href="/app"
+                className="btn-motion inline-flex h-12 items-center justify-center rounded-full border border-white/25 px-6 text-sm font-semibold text-paper hover:border-paper"
+              >
+                Get the app
+              </Link>
+            </div>
           </div>
-          {columns.map((col) => (
-            <nav key={col.heading} aria-label={`Footer — ${col.heading}`}>
-              {/* h2 not h3: on h1-only routes (search/stores/compare/auth) an
-              h3 here skipped a heading level (h1→h3, axe heading-order).
-              Same classes → zero visual change. */}
-              <h2 className="text-xs font-semibold tracking-[0.12em] text-white uppercase">
-                {col.heading}
-              </h2>
-              <ul className="mt-3 space-y-2.5">
-                {col.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="link-underline inline-block text-sm text-zinc-400 transition hover:text-accent"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
+
+          <div className="col-span-2 grid grid-cols-2 gap-8 pt-2 sm:grid-cols-3 lg:col-span-7 lg:pt-1">
+            {columns.map((col) => (
+              <nav key={col.heading} aria-label={`Footer: ${col.heading}`}>
+                <h2 className="text-xs font-semibold text-paper/45">{col.heading}</h2>
+                <ul className="mt-4 space-y-3">
+                  {col.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="link-underline text-[15px] text-paper/85 hover:text-paper"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/10 pt-6 pb-24 sm:flex-row sm:items-center sm:pb-6 sm:pr-44">
-          <p className="text-xs text-zinc-500">
-            © {year} EasyShop AI — marketplace, storefronts &amp; agentic AI.
-          </p>
-          <p className="text-xs text-zinc-500">
-            Built for sellers. Powered by store AIs that actually answer.
-          </p>
+      </div>
+
+      <div className="mx-auto max-w-[1400px] overflow-hidden px-4 sm:px-6 lg:px-8" aria-hidden>
+        <p className="translate-y-[0.14em] font-display text-[19.5vw] leading-[0.72] font-semibold tracking-[-0.05em] text-paper/[0.07] select-none">
+          easyshop
+        </p>
+      </div>
+
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-2 px-4 py-6 pb-24 text-xs text-paper/45 sm:flex-row sm:items-center sm:px-6 sm:pr-44 sm:pb-6 lg:px-8">
+          <p>© {year} EasyShop AI</p>
+          <p>Physical goods, digital downloads and bookable services from independent stores.</p>
         </div>
       </div>
     </footer>

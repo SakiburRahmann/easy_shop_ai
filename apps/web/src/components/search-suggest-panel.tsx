@@ -57,7 +57,7 @@ export function SearchSuggestPanel({
       animate={{ opacity: 1, y: 0 }}
       exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-xl"
+      className="absolute right-0 left-0 top-full z-50 mt-2 overflow-hidden rounded-[24px] border border-line bg-paper shadow-float"
     >
         <p aria-live="polite" role="status" className="sr-only">
           {statusMessage}
@@ -79,7 +79,7 @@ export function SearchSuggestPanel({
               <div role="group" aria-labelledby={productsLabelId} className="p-2">
                 <p
                   id={productsLabelId}
-                  className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+                  className="px-2 pb-1.5 text-[11px] font-semibold text-muted"
                 >
                   Products
                 </p>
@@ -94,8 +94,8 @@ export function SearchSuggestPanel({
                       aria-selected={isSelected}
                       href={`/product/${encodeURIComponent(product.slug)}`}
                       onClick={onOptionNavigate}
-                      className={`flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors ${
-                        isSelected ? 'bg-accent-soft text-zinc-950' : 'hover:bg-zinc-50'
+                      className={`flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors ${
+                        isSelected ? 'bg-ember-soft text-ink' : 'hover:bg-mist'
                       }`}
                     >
                       {product.image ? (
@@ -103,10 +103,10 @@ export function SearchSuggestPanel({
                           src={thumbnailUrl(product.image, 120)}
                           alt=""
                           referrerPolicy="no-referrer"
-                          className="h-9 w-9 shrink-0 rounded border border-zinc-200 object-cover"
+                          className="h-10 w-10 shrink-0 rounded-xl border border-line object-cover"
                         />
                       ) : (
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-zinc-200 bg-zinc-100 text-zinc-500">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-mist text-muted">
                           <Package className="h-4 w-4" aria-hidden />
                         </span>
                       )}
@@ -131,7 +131,7 @@ export function SearchSuggestPanel({
               <div role="group" aria-labelledby={storesLabelId} className="p-2">
                 <p
                   id={storesLabelId}
-                  className="px-2 pb-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase"
+                  className="px-2 pb-1.5 text-[11px] font-semibold text-muted"
                 >
                   Stores
                 </p>
@@ -146,8 +146,8 @@ export function SearchSuggestPanel({
                       aria-selected={isSelected}
                       href={`/store/${encodeURIComponent(store.slug)}`}
                       onClick={onOptionNavigate}
-                      className={`flex items-center gap-3 rounded-md px-2.5 py-2 transition-colors ${
-                        isSelected ? 'bg-accent-soft text-zinc-950' : 'hover:bg-zinc-50'
+                      className={`flex items-center gap-3 rounded-2xl px-2.5 py-2 transition-colors ${
+                        isSelected ? 'bg-ember-soft text-ink' : 'hover:bg-mist'
                       }`}
                     >
                       {store.logoUrl ? (
@@ -155,10 +155,10 @@ export function SearchSuggestPanel({
                           src={thumbnailUrl(store.logoUrl, 96)}
                           alt=""
                           referrerPolicy="no-referrer"
-                          className="h-8 w-8 shrink-0 rounded border border-zinc-200 object-cover"
+                          className="h-9 w-9 shrink-0 rounded-xl border border-line object-cover"
                         />
                       ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-zinc-200 bg-zinc-100 text-zinc-500">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-mist text-muted">
                           <Store className="h-4 w-4" aria-hidden />
                         </span>
                       )}
@@ -184,7 +184,7 @@ export function SearchSuggestPanel({
         <Link
           href={`/search?q=${encodeURIComponent(cleanQuery)}`}
           onClick={onOptionNavigate}
-          className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50 px-4 py-2.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft hover:text-accent-strong"
+          className="flex items-center justify-between border-t border-line bg-mist px-4 py-3 text-xs font-semibold text-ink transition-colors hover:bg-ember-soft hover:text-ember-strong"
         >
           <span>View all results for &ldquo;{cleanQuery}&rdquo;</span>
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />

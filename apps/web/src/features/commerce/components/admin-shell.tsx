@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'motion/react';
 import { Gauge, LayoutDashboard, MessageSquareWarning, Package, ScrollText, Store, Users } from 'lucide-react';
 import { useBrowserLocation } from '../hooks';
 import { RequireSuperAdmin } from './commerce-page';
@@ -30,14 +29,13 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const { path } = useBrowserLocation();
-  const prefersReducedMotion = useReducedMotion();
   const current = path.replace(/\/$/, '') || '/admin';
 
   return (
     <RequireSuperAdmin>
       <PageHeader eyebrow="Super-admin console" title={title} description={description} actions={actions} />
       <nav
-        className="mb-6 flex gap-6 overflow-x-auto border-b border-zinc-200"
+        className="mb-6 flex gap-5 overflow-x-auto border-b border-line"
         aria-label="Console sections"
       >
         {TABS.map((tab) => {
@@ -46,18 +44,14 @@ export function AdminShell({
             <Link
               key={tab.href}
               href={tab.href}
-              className={`relative inline-flex shrink-0 items-center gap-2 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
-                active ? 'text-zinc-950' : 'text-zinc-500 hover:text-zinc-900'
+              className={`relative inline-flex shrink-0 items-center gap-2 pb-3 text-sm whitespace-nowrap transition-colors ${
+                active ? 'font-semibold text-pine' : 'text-muted hover:text-ink'
               }`}
             >
-              <tab.icon className={`h-4 w-4 ${active ? 'text-accent' : ''}`} aria-hidden />
+              <tab.icon className="h-4 w-4" aria-hidden />
               {tab.label}
               {active ? (
-                <motion.span
-                  layoutId={prefersReducedMotion ? undefined : 'admin-shell-underline'}
-                  className="absolute right-0 -bottom-px left-0 h-0.5 bg-accent"
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                />
+                <span aria-hidden className="absolute right-0 -bottom-px left-0 h-[2px] bg-pine" />
               ) : null}
             </Link>
           );

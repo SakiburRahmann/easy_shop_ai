@@ -39,7 +39,7 @@ const BAR_TONE: Record<AISpendMode, string> = {
 function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-lg border border-zinc-200 bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{label}</p>
+      <p className="text-xs font-medium text-muted">{label}</p>
       <p className="mt-1 font-display text-2xl text-zinc-950 tabular-nums">{value}</p>
       {hint ? <p className="mt-1 text-xs text-zinc-500">{hint}</p> : null}
     </div>
@@ -119,7 +119,7 @@ function UsageView({ usage, reload }: { usage: AdminAIUsage; reload: () => void 
           <div className="mt-4 overflow-x-auto rounded-lg border border-zinc-200">
             <table className="w-full text-sm">
               <thead className="bg-zinc-50">
-                <tr className="text-left text-xs font-medium uppercase tracking-wider text-zinc-500">
+                <tr className="text-left text-xs font-medium text-muted">
                   <th scope="col" className="px-3 py-2">Surface</th>
                   <th scope="col" className="px-3 py-2 text-right">Tokens</th>
                   <th scope="col" className="px-3 py-2 text-right">Share</th>

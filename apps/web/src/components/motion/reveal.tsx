@@ -3,17 +3,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
- * Scroll-triggered reveal (motion system v2).
+ * Scroll-triggered reveal.
  *
- * The CSS-only `rise-in`/`data-entrance` animations fire on page load even for
- * content below the fold, so the user never sees them. `Reveal` starts children
- * in a hidden state and adds `reveal-visible` the first time the block enters
- * the viewport — the standard editorial storefront pattern (Apple/Linear/Shopify
- * all ship this) — with optional per-item stagger for grids.
- *
- * Honors prefers-reduced-motion: the globals.css kill-switch disables the
- * transition, so content simply appears (no movement) — and JS also short-
- * circuits to visible without observing, saving the listener.
+ * Content-first: the server HTML and first paint render VISIBLE. After mount,
+ * only blocks proven to be below the fold are hidden and observed, then settle
+ * in with a short rise once they enter the viewport. Below-fold content is
+ * off-screen during the flip, so nothing flickers; crawlers and JS-off users
+ * always get full content. Honors prefers-reduced-motion by short-circuiting
+ * to visible without observing.
  */
 
 type RevealProps = {
@@ -30,13 +27,8 @@ type RevealProps = {
   as?: 'div' | 'section' | 'li' | 'article' | 'header' | 'footer' | 'aside' | 'p' | 'h1' | 'h2';
 };
 
-export function Reveal({ children, className, index = 0, staggerMs = 60, as = 'div' }: RevealProps) {
+export function Reveal({ children, className, index = 0, staggerMs = 70, as = 'div' }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null);
-  // CONTENT-FIRST: the server HTML and first paint render VISIBLE. Only after
-  // mount, if the block is proven to be below the fold, is it hidden and
-  // observed — so crawlers, JS-off users and fast readers always get full
-  // content (SEO), while scrolling users still get the entrance animation
-  // (below-fold content is off-screen during the flip, so nothing flickers).
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -48,7 +40,7 @@ export function Reveal({ children, className, index = 0, staggerMs = 60, as = 'd
     if (typeof IntersectionObserver === 'undefined') {
       return;
     }
-    if (node.getBoundingClientRect().top <= window.innerHeight) {
+    if (node.getBoundingClientRect().top <= window.innerHeight * 0.98) {
       return; // already on screen at mount: keep it visible, skip the animation
     }
     setVisible(false);
@@ -61,7 +53,7 @@ export function Reveal({ children, className, index = 0, staggerMs = 60, as = 'd
           }
         }
       },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.06 },
     );
     observer.observe(node);
     return () => observer.disconnect();

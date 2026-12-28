@@ -13,7 +13,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import { CatalogCard } from '@/components/catalog-card';
-import { Reveal } from '@/components/motion/reveal';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { apiGet } from '@/lib/api-client';
 import type { PaginatedMeta } from '@/lib/api-client';
@@ -289,7 +288,7 @@ function SearchInner() {
         <div>
           <label
             htmlFor={`${idPrefix}-categoryId`}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+            className="mb-1.5 block text-[13px] font-medium text-ink"
           >
             Category
           </label>
@@ -301,7 +300,7 @@ function SearchInner() {
               setSelectedCategory(e.target.value);
               setSelectedSubcategory('');
             }}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+            className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition-colors focus:border-ink"
           >
             <option value="">All categories</option>
             {BUSINESS_TAXONOMY.map((c) => {
@@ -319,7 +318,7 @@ function SearchInner() {
         <div>
           <label
             htmlFor={`${idPrefix}-subcategoryId`}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+            className="mb-1.5 block text-[13px] font-medium text-ink"
           >
             Subcategory
           </label>
@@ -329,7 +328,7 @@ function SearchInner() {
             value={selectedSubcategory}
             onChange={(e) => setSelectedSubcategory(e.target.value)}
             disabled={subcategories.length === 0}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink disabled:bg-zinc-50 disabled:text-zinc-500"
+            className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition-colors focus:border-ink disabled:bg-mist disabled:text-muted"
           >
             <option value="">
               {subcategories.length > 0 ? 'All subcategories' : 'Select a category first'}
@@ -348,7 +347,7 @@ function SearchInner() {
 
         {facets && facets.brands.length > 0 && (
           <div>
-            <span className="mb-2 block text-xs font-semibold tracking-wide text-zinc-700">
+            <span className="mb-2 block text-[13px] font-medium text-ink">
               Brand
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -362,12 +361,12 @@ function SearchInner() {
                     aria-pressed={isActive}
                     className={
                       isActive
-                        ? 'press rounded-md border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-white'
-                        : 'press rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:border-zinc-400 hover:bg-white'
+                        ? 'press rounded-full border border-ink bg-ink px-3.5 py-1.5 text-xs font-medium text-paper'
+                        : 'press rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs font-medium text-ink hover:border-ink'
                     }
                   >
                     {entry.brand}{' '}
-                    <span className={isActive ? 'text-zinc-300 tabular-nums' : 'text-zinc-500 tabular-nums'}>
+                    <span className={isActive ? 'text-white/70 tabular-nums' : 'text-muted tabular-nums'}>
                       ({entry.count})
                     </span>
                   </button>
@@ -380,7 +379,7 @@ function SearchInner() {
         <div>
           <label
             htmlFor={`${idPrefix}-fulfillmentType`}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+            className="mb-1.5 block text-[13px] font-medium text-ink"
           >
             Product type
           </label>
@@ -388,7 +387,7 @@ function SearchInner() {
             id={`${idPrefix}-fulfillmentType`}
             name="fulfillmentType"
             defaultValue={activeFulfillment ?? ''}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+            className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition-colors focus:border-ink"
           >
             <option value="">All types</option>
             <option value="physical">Physical products</option>
@@ -398,9 +397,9 @@ function SearchInner() {
         </div>
 
         <div>
-          <span className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700">
-            Price range (USD)
-          </span>
+                      <span className="mb-1.5 block text-[13px] font-medium text-ink">
+              Price range (USD)
+            </span>
           {facets && facets.priceBuckets.some((b) => b.count > 0) && (
             <div className="mb-2.5 flex flex-wrap gap-1.5">
               {facets.priceBuckets
@@ -429,8 +428,8 @@ function SearchInner() {
                       }
                       className={
                         isBucketActive
-                          ? 'press rounded-md border border-ink bg-ink px-2 py-1 text-xs font-medium text-white tabular-nums'
-                          : 'press rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700 hover:border-zinc-400 hover:bg-white tabular-nums'
+                          ? 'press rounded-full border border-ink bg-ink px-3.5 py-1.5 text-xs font-medium text-paper tabular-nums'
+                          : 'press rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs text-ink hover:border-ink tabular-nums'
                       }
                     >
                       {formatFacetPriceBucketLabel(b)} ({b.count})
@@ -448,7 +447,7 @@ function SearchInner() {
               placeholder="$ Min"
               value={minDollars}
               onChange={(e) => setMinDollars(e.target.value)}
-              className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
+              className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none focus:border-ink tabular-nums"
               aria-label="Minimum price in USD"
             />
             <input
@@ -459,7 +458,7 @@ function SearchInner() {
               placeholder="$ Max"
               value={maxDollars}
               onChange={(e) => setMaxDollars(e.target.value)}
-              className="h-10 w-full rounded-lg border border-zinc-300 px-3 text-sm outline-none focus:border-ink tabular-nums"
+              className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none focus:border-ink tabular-nums"
               aria-label="Maximum price in USD"
             />
           </div>
@@ -468,7 +467,7 @@ function SearchInner() {
         <div>
           <label
             htmlFor={`${idPrefix}-minRating`}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+            className="mb-1.5 block text-[13px] font-medium text-ink"
           >
             Minimum rating
           </label>
@@ -476,7 +475,7 @@ function SearchInner() {
             id={`${idPrefix}-minRating`}
             name="minRating"
             defaultValue={activeMinRating ?? ''}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+            className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition-colors focus:border-ink"
           >
             <option value="">Any rating</option>
             <option value="4.5">4.5 &amp; up</option>
@@ -488,7 +487,7 @@ function SearchInner() {
         <div>
           <label
             htmlFor={`${idPrefix}-sort`}
-            className="mb-1.5 block text-xs font-semibold tracking-wide text-zinc-700"
+            className="mb-1.5 block text-[13px] font-medium text-ink"
           >
             Sort by
           </label>
@@ -496,7 +495,7 @@ function SearchInner() {
             id={`${idPrefix}-sort`}
             name="sort"
             defaultValue={activeSort}
-            className="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 outline-none transition-colors focus:border-ink"
+            className="h-11 w-full rounded-full border border-line-strong bg-paper px-4 text-sm text-ink outline-none transition-colors focus:border-ink"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -509,7 +508,7 @@ function SearchInner() {
         <div className="space-y-2 pt-1">
           <button
             type="submit"
-            className="btn-motion press w-full rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+            className="btn-motion press h-11 w-full rounded-full bg-ink px-4 text-sm font-semibold text-paper hover:bg-ember"
           >
             Apply filters
           </button>
@@ -517,7 +516,7 @@ function SearchInner() {
             <Link
               href="/search"
               onClick={() => setDrawerOpen(false)}
-              className="block py-1 text-center text-xs font-medium text-zinc-500 transition-colors hover:text-accent"
+              className="block py-1 text-center text-xs font-medium text-muted transition-colors hover:text-ink"
             >
               Clear all filters
             </Link>
@@ -537,9 +536,9 @@ function SearchInner() {
           onClick={() => setDrawerOpen(true)}
           aria-expanded={drawerOpen}
           aria-controls="mobile-search-filters-drawer"
-          className="btn-motion press inline-flex h-10 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm font-medium text-zinc-800 hover:border-ink"
+          className="btn-motion press inline-flex h-11 items-center gap-2 rounded-full border border-line-strong bg-paper px-4 text-sm font-semibold text-ink hover:border-ink"
         >
-          <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden />
+          <SlidersHorizontal className="h-4 w-4 text-pine" aria-hidden />
           <span>Filters</span>
           {activeFilterCount > 0 && (
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-ink px-1.5 text-[11px] font-semibold text-white tabular-nums">
@@ -556,7 +555,7 @@ function SearchInner() {
             id="mobile-quick-sort"
             value={activeSort}
             onChange={(e) => pushOverrides({ sort: e.target.value })}
-            className="h-10 rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 outline-none focus:border-ink"
+            className="h-11 rounded-full border border-line-strong bg-paper px-4 text-sm font-medium text-ink outline-none focus:border-ink"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -579,7 +578,7 @@ function SearchInner() {
                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.18 }}
                   onClick={() => setDrawerOpen(false)}
-                  className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+                  className="fixed inset-0 bg-black/45"
                   aria-hidden
                 />
                 <motion.div
@@ -591,16 +590,16 @@ function SearchInner() {
                   animate={{ x: 0 }}
                   exit={prefersReducedMotion ? undefined : { x: '-100%' }}
                   transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                  className="relative z-10 flex h-full w-[min(320px,88vw)] flex-col bg-white shadow-2xl"
+                  className="relative z-10 flex h-full w-[min(340px,88vw)] flex-col rounded-r-[32px] bg-paper shadow-float"
                 >
-                  <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-                    <h2 className="text-base font-semibold text-zinc-950">Filter catalog</h2>
+                  <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                    <h2 className="font-display text-2xl text-ink">Filter catalog</h2>
                     <button
                       ref={closeDrawerBtnRef}
                       type="button"
                       onClick={() => setDrawerOpen(false)}
                       aria-label="Close filters"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-ink hover:border-ink"
                     >
                       <X className="h-4 w-4" aria-hidden />
                     </button>
@@ -617,7 +616,7 @@ function SearchInner() {
         {/* Open typographic filter rail (Amazon left-rail pattern): no boxed
             card — facet sections speak for themselves; sticky with its own
             scroll for long facet lists. */}
-        <aside className="hidden lg:block lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <aside className="hidden lg:sticky lg:top-[128px] lg:block lg:max-h-[calc(100vh-9rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           {renderFilterForm('desktop')}
         </aside>
 
@@ -625,35 +624,35 @@ function SearchInner() {
           {/* Breadcrumb (Amazon placement: above results, left-aligned) */}
           <nav
             aria-label="Breadcrumb"
-            className="mb-3 hidden items-center gap-1.5 text-xs text-zinc-500 lg:flex"
+            className="mb-3 hidden items-center gap-1.5 text-xs text-muted lg:flex"
           >
-            <Link href="/" className="transition-colors hover:text-accent hover:underline">
+            <Link href="/" className="transition-colors hover:text-ink hover:underline">
               Home
             </Link>
-            <ChevronRight className="h-3 w-3 text-zinc-400" aria-hidden />
-            <span className="font-medium text-zinc-800">{breadcrumbCategory}</span>
+            <ChevronRight className="h-3 w-3 text-muted" aria-hidden />
+            <span className="font-medium text-ink">{breadcrumbCategory}</span>
             {activeBrand ? (
               <>
-                <ChevronRight className="h-3 w-3 text-zinc-400" aria-hidden />
-                <span className="font-medium text-zinc-800">{activeBrand}</span>
+                <ChevronRight className="h-3 w-3 text-muted" aria-hidden />
+                <span className="font-medium text-ink">{activeBrand}</span>
               </>
             ) : null}
           </nav>
 
           {/* Results bar (Amazon toolbar): range count left, sort right, hairline below */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
-            <p className="text-sm text-zinc-700 tabular-nums">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+            <p className="text-sm text-ink tabular-nums">
               {loading ? 'Updating results…' : `${rangeLabel} results`}
             </p>
             <div className="hidden items-center gap-2 lg:flex">
-              <label htmlFor="desktop-quick-sort" className="text-xs font-medium text-zinc-500">
-                Sort by:
+              <label htmlFor="desktop-quick-sort" className="text-[13px] text-muted">
+                Sort by
               </label>
               <select
                 id="desktop-quick-sort"
                 value={activeSort}
                 onChange={(e) => pushOverrides({ sort: e.target.value })}
-                className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 outline-none focus:border-ink"
+                className="h-10 rounded-full border border-line-strong bg-paper px-4 text-[13px] font-medium text-ink outline-none focus:border-ink"
               >
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -677,10 +676,10 @@ function SearchInner() {
                     transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                     type="button"
                     onClick={chip.onClear}
-                    className="btn-motion inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 hover:border-ink"
+                    className="btn-motion inline-flex items-center gap-1.5 rounded-full border border-ink bg-ink px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-ember"
                   >
                     <span>{chip.label}</span>
-                    <X className="h-3 w-3 text-zinc-500" aria-hidden />
+                    <X className="h-3 w-3 text-paper/70" aria-hidden />
                   </motion.button>
                 ))}
               </AnimatePresence>
@@ -700,7 +699,7 @@ function SearchInner() {
                       <button
                         type="button"
                         onClick={() => router.push(clearSearchFiltersPath(q))}
-                        className="btn-motion rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+                        className="btn-motion rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-paper hover:bg-ember"
                       >
                         Clear all filters
                       </button>
@@ -708,7 +707,7 @@ function SearchInner() {
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent('esai:open-platform-ai'))}
-                      className="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                      className="btn-motion rounded-full border border-line-strong bg-paper px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink"
                     >
                       Ask Shop Guide
                     </button>
@@ -719,16 +718,14 @@ function SearchInner() {
             {!loading && !error && items.length > 0 && (
               <div>
                 {isSemanticFallbackResults(q, meta) && (
-                  <p className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-700">
+                  <p className="mb-4 rounded-lg border border-line bg-paper px-3.5 py-2.5 text-sm text-ink">
                     No exact matches for &ldquo;{q}&rdquo; — showing closest matches from across
                     the marketplace. Try different wording or ask Shop Guide.
                   </p>
                 )}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
-                  {items.map((p, i) => (
-                    <Reveal key={p.id} index={i} className="h-full">
-                      <CatalogCard product={p} />
-                    </Reveal>
+                <div className="grid grid-cols-2 gap-4 sm:gap-5 sm:grid-cols-3 xl:grid-cols-4">
+                  {items.map((p) => (
+                    <CatalogCard key={p.id} product={p} />
                   ))}
                 </div>
                 {(meta?.totalPages ?? 1) > 1 && (
@@ -739,16 +736,16 @@ function SearchInner() {
                     {Number(activePage) > 1 ? (
                       <Link
                         href={pageHref(Number(activePage) - 1)}
-                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                        className="btn-motion rounded-full border border-line-strong bg-paper px-4 py-2 text-sm font-medium text-ink hover:border-ink"
                       >
-                        ← Previous
+                        Previous
                       </Link>
                     ) : (
                       <span
                         aria-disabled="true"
-                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-400"
+                        className="rounded-full border border-line bg-mist px-4 py-2 text-sm font-medium text-zinc-400"
                       >
-                        ← Previous
+                        Previous
                       </span>
                     )}
                     {pageWindow(Number(activePage), meta?.totalPages ?? 1).map((entry, idx) =>
@@ -762,10 +759,10 @@ function SearchInner() {
                           href={pageHref(entry)}
                           aria-current={entry === Number(activePage) ? 'page' : undefined}
                           className={cx(
-                            'min-w-9 rounded-lg px-2.5 py-2 text-center text-sm tabular-nums transition-colors',
+                            'min-w-9 rounded-full px-3 py-2 text-center text-sm tabular-nums transition-colors',
                             entry === Number(activePage)
-                              ? 'bg-accent-soft font-semibold text-accent-strong'
-                              : 'font-medium text-zinc-800 hover:bg-zinc-100',
+                              ? 'bg-ink font-semibold text-paper'
+                              : 'font-medium text-ink hover:bg-zinc-100',
                           )}
                         >
                           {entry}
@@ -775,16 +772,16 @@ function SearchInner() {
                     {Number(activePage) < (meta?.totalPages ?? 1) ? (
                       <Link
                         href={pageHref(Number(activePage) + 1)}
-                        className="btn-motion rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+                        className="btn-motion rounded-full border border-line-strong bg-paper px-4 py-2 text-sm font-medium text-ink hover:border-ink"
                       >
-                        Next →
+                        Next
                       </Link>
                     ) : (
                       <span
                         aria-disabled="true"
-                        className="rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-medium text-zinc-400"
+                        className="rounded-full border border-line bg-mist px-4 py-2 text-sm font-medium text-zinc-400"
                       >
-                        Next →
+                        Next
                       </span>
                     )}
                   </nav>
@@ -825,9 +822,9 @@ function ResultsSkeleton() {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
       {[...Array(8)].map((_, i) => (
-        <div key={i} className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-          <Skeleton className="aspect-square w-full rounded-none" />
-          <div className="p-3.5">
+        <div key={i} className="overflow-hidden rounded-[26px] border border-line bg-paper p-2">
+          <Skeleton className="aspect-square w-full rounded-[20px]" />
+          <div className="p-2.5 pt-3">
             <Skeleton className="h-3 w-16" />
             <Skeleton className="mt-2 h-4 w-4/5" />
             <Skeleton className="mt-2.5 h-5 w-24" />

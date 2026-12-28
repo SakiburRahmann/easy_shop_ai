@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, MessageSquareText, Package, Store } from 'lucide-react';
-import { Reveal } from '@/components/motion/reveal';
+import { ArrowUpRight, Asterisk } from 'lucide-react';
 import { BUSINESS_TAXONOMY } from '@easyshop/shared';
 import { AGENCY_TEMPLATES } from '@/lib/templates';
 import { ThemeShowcase, type ShowcaseTemplate } from '@/components/seller/ThemeShowcase';
+import { Marquee } from '@/components/motion/marquee';
+import { Reveal } from '@/components/motion/reveal';
 
 export const metadata: Metadata = { title: 'Become a seller' };
 
-/** Slim card payload for the client showcase — full template data stays server-side. */
 const SHOWCASE_TEMPLATES: ShowcaseTemplate[] = AGENCY_TEMPLATES.map((t) => ({
   id: t.id,
   name: t.name,
@@ -24,130 +24,195 @@ const SHOWCASE_TEMPLATES: ShowcaseTemplate[] = AGENCY_TEMPLATES.map((t) => ({
   },
 }));
 
-/**
- * Seller onboarding landing (PRD 3.4): explains the value, then hands off to
- * the seller dashboard. Motion: data-hero staggered hero + Reveal sections
- * (motion system v2/#170) — transform/opacity only, reduced-motion safe.
- */
 export default function SellPage() {
   return (
-    <div className="py-8">
-      <section className="overflow-hidden rounded-lg border border-zinc-200 bg-ink px-6 py-14 text-center text-white sm:px-12">
-        <p
-          data-hero
-          style={{ ['--motion-delay' as string]: '0ms' } as React.CSSProperties}
-          className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-soft"
-        >
-          Seller Studio — free to start
-        </p>
-        <h1
-          data-hero
-          style={{ ['--motion-delay' as string]: '70ms' } as React.CSSProperties}
-          className="mx-auto mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight [text-wrap:balance] sm:text-4xl"
-        >
-          Open your store. Keep it yours.
-        </h1>
-        <p
-          data-hero
-          style={{ ['--motion-delay' as string]: '140ms' } as React.CSSProperties}
-          className="mx-auto mt-4 max-w-xl text-zinc-300"
-        >
-          Create multiple stores under one account, pick from curated storefront templates, customize
-          every section in the visual editor, and let your Store AI assistant answer customers.
-        </p>
+    <div className="space-y-14 py-4 sm:space-y-20 sm:py-6">
+      <section className="relative overflow-hidden rounded-[36px] bg-ink text-paper">
+        <div aria-hidden className="bg-dots-light pointer-events-none absolute inset-0 opacity-50" />
         <div
-          data-hero
-          style={{ ['--motion-delay' as string]: '210ms' } as React.CSSProperties}
-          className="mt-8 flex flex-wrap items-center justify-center gap-3"
-        >
-          <Link
-            href="/seller"
-            className="group inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-7 text-sm font-semibold text-white transition hover:bg-accent-strong whitespace-nowrap"
-          >
-            Go to seller dashboard
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
-          </Link>
-          <Link
-            href="/seller?demo=1"
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-white/35 bg-white/10 px-7 text-sm font-semibold text-white transition hover:bg-white/20 whitespace-nowrap"
-          >
-            Try interactive demo
-          </Link>
-          <Link
-            href="/themes"
-            className="inline-flex h-11 items-center justify-center rounded-lg border border-white/25 px-7 text-sm font-semibold text-white transition hover:bg-white/10 whitespace-nowrap"
-          >
-            Explore themes
-          </Link>
+          aria-hidden
+          className="pointer-events-none absolute -bottom-32 -left-24 h-[380px] w-[380px] rounded-full bg-ember/30 blur-3xl"
+        />
+        <div className="relative grid lg:grid-cols-12">
+          <div className="px-6 py-12 sm:px-10 sm:py-16 lg:col-span-7 lg:px-14 lg:py-20">
+            <p
+              data-hero
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-paper/85"
+            >
+              <Asterisk className="h-3.5 w-3.5 text-butter" aria-hidden />
+              Seller Studio, free to start
+            </p>
+            <h1
+              data-hero
+              style={{ '--motion-delay': '70ms' } as React.CSSProperties}
+              className="mt-6 max-w-[13ch] font-display text-[48px] leading-[0.94] font-semibold tracking-[-0.035em] text-paper sm:text-[68px] lg:text-[80px]"
+            >
+              Open your shop. Keep it{' '}
+              <em className="font-normal text-butter italic">yours.</em>
+            </h1>
+            <p
+              data-hero
+              style={{ '--motion-delay': '140ms' } as React.CSSProperties}
+              className="mt-6 max-w-lg text-[15px] leading-relaxed text-paper/70 sm:text-base"
+            >
+              Run as many stores as you need from one account. Pick a storefront design, edit
+              every section visually, and let your store AI answer customers from your live catalog.
+            </p>
+            <div
+              data-hero
+              style={{ '--motion-delay': '200ms' } as React.CSSProperties}
+              className="mt-8 flex flex-wrap items-center gap-3"
+            >
+              <Link
+                href="/seller"
+                className="btn-motion group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-paper px-6 text-sm font-semibold text-ink hover:bg-butter"
+              >
+                Go to Seller Studio
+                <ArrowUpRight
+                  className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden
+                />
+              </Link>
+              <Link
+                href="/seller?demo=1"
+                className="btn-motion inline-flex h-12 items-center justify-center rounded-full border border-white/25 px-6 text-sm font-semibold text-paper hover:border-paper"
+              >
+                Try the demo
+              </Link>
+              <Link href="/themes" className="link-underline px-1 text-sm font-semibold text-paper">
+                Explore themes
+              </Link>
+            </div>
+            <p
+              data-hero
+              style={{ '--motion-delay': '260ms' } as React.CSSProperties}
+              className="mt-9 flex flex-wrap gap-2 text-xs text-paper/70"
+            >
+              <span className="rounded-full border border-white/15 px-3.5 py-1.5">
+                {AGENCY_TEMPLATES.length} storefront designs
+              </span>
+              <span className="rounded-full border border-white/15 px-3.5 py-1.5">
+                {BUSINESS_TAXONOMY.length} business categories
+              </span>
+              <span className="rounded-full border border-white/15 px-3.5 py-1.5">
+                No listing fees
+              </span>
+            </p>
+          </div>
+
+          <div className="relative hidden p-4 sm:block lg:col-span-5 lg:py-8 lg:pr-8">
+            <div className="relative h-full min-h-[420px] overflow-hidden rounded-[28px] border border-white/10">
+              <img
+                src="/images/atelier-seller-desk.jpg"
+                alt="A seller packing orders at a warm wooden desk"
+                width={1248}
+                height={832}
+                fetchPriority="high"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              <span className="absolute bottom-4 left-4 rounded-full bg-paper/95 px-4 py-2 text-xs font-semibold text-ink shadow-float">
+                Most stores launch the same day
+              </span>
+            </div>
+          </div>
         </div>
-        <p
-          data-hero
-          style={{ ['--motion-delay' as string]: '280ms' } as React.CSSProperties}
-          className="mt-6 text-xs text-zinc-500"
-        >
-          {AGENCY_TEMPLATES.length} curated storefront templates · {BUSINESS_TAXONOMY.length} business categories · no listing fees
-        </p>
       </section>
 
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="overflow-hidden rounded-full border border-line bg-paper py-3">
+        <Marquee
+          durationSeconds={34}
+          items={[
+            `${AGENCY_TEMPLATES.length} storefront designs`,
+            `${BUSINESS_TAXONOMY.length} business categories`,
+            'Physical goods',
+            'Digital downloads',
+            'Bookable services',
+            'No listing fees',
+          ]}
+          separator={<Asterisk className="h-4 w-4 text-ember" aria-hidden />}
+          copyClassName="px-2 text-[13px] font-semibold text-ink"
+        />
+      </div>
+
+      <section aria-label="What Seller Studio gives you" className="grid gap-4 md:grid-cols-3">
         {[
           {
-            icon: Store,
             title: `${BUSINESS_TAXONOMY.length} business categories`,
-            body: 'From fashion to food to bookable services — pick your category and subcategory when you create a store.',
+            body: 'Fashion, food, electronics, services and more. Pick your category and subcategory when you open the store.',
           },
           {
-            icon: Package,
             title: 'Sell anything',
-            body: 'Physical products with shipping, instant digital downloads, or bookable services with date & time slots.',
+            body: 'Physical products with shipping, instant digital downloads, or bookable services with date and time slots.',
           },
           {
-            icon: MessageSquareText,
-            title: 'AI that works for you',
-            body: 'Configure your Store AI persona, rules and FAQs. It chats with customers and hands off to you when needed.',
+            title: 'An AI assistant that sells',
+            body: 'Set the Store AI persona, rules and FAQs. It chats with buyers and hands over to you when needed.',
           },
         ].map((f, i) => (
           <Reveal key={f.title} index={i} className="h-full">
-            <div className="card-lift h-full rounded-lg border border-zinc-200 bg-white p-6">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <f.icon className="h-5 w-5" aria-hidden />
+            <div className="card-lift flex h-full flex-col rounded-[26px] border border-line bg-paper p-6 sm:p-7">
+              <span className="font-display text-[18px] leading-none text-ember italic">
+                0{i + 1}
               </span>
-              <h2 className="mt-4 text-base font-semibold text-zinc-900">{f.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-600">{f.body}</p>
+              <h2 className="mt-8 font-display text-[27px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                {f.title}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{f.body}</p>
             </div>
           </Reveal>
         ))}
-      </div>
+      </section>
 
       <ThemeShowcase templates={SHOWCASE_TEMPLATES} />
 
-      <Reveal as="section" className="mt-10 rounded-lg border border-zinc-200 bg-white px-6 py-10 sm:px-10">
-        <h2 className="text-center font-display text-2xl font-semibold tracking-tight text-zinc-900">
-          Live in three steps
-        </h2>
-        <ol className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-6 sm:grid-cols-3">
-          {[
-            { n: '01', title: 'Create your store', body: 'Name it, pick the category, write the tagline — two minutes, no code.' },
-            { n: '02', title: 'Design in the editor', body: 'Start from a curated template, then edit every headline, photo and section inline.' },
-            { n: '03', title: 'Publish with Store AI', body: 'Go live in one click and let your AI concierge handle questions around the clock.' },
-          ].map((step) => (
-            <li key={step.n} className="text-center sm:text-left">
-              <span className="font-display text-sm font-semibold text-accent">{step.n}</span>
-              <h3 className="mt-1 text-base font-semibold text-zinc-900">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-600">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-9 text-center">
-          <Link
-            href="/seller"
-            className="group inline-flex items-center gap-2 rounded-lg bg-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-ink-strong"
-          >
-            Start selling
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
-          </Link>
+      <section className="relative overflow-hidden rounded-[36px] border border-line bg-paper px-6 py-12 sm:px-12 sm:py-16">
+        <div
+          aria-hidden
+          className="bg-dots pointer-events-none absolute inset-0 opacity-40"
+        />
+        <div className="relative">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[13px] font-medium text-muted">Getting started</p>
+              <h2 className="mt-2 font-display text-[36px] leading-[1.0] font-semibold tracking-[-0.03em] text-ink sm:text-[50px]">
+                Live in three moves.
+              </h2>
+            </div>
+            <p className="text-sm text-muted">Most stores launch the same day.</p>
+          </div>
+          <ol className="mt-10 grid gap-8 sm:grid-cols-3">
+            {[
+              { n: '01', title: 'Create your store', body: 'Name it, choose the category, write the tagline. No code.' },
+              { n: '02', title: 'Shape the storefront', body: 'Start from a design, then edit every headline, photo and section inline.' },
+              { n: '03', title: 'Publish and sell', body: 'Go live in one click and let Store AI handle questions around the clock.' },
+            ].map((step) => (
+              <li key={step.n} className="border-t-2 border-ink pt-5">
+                <span className="font-display text-[56px] leading-none font-semibold text-ember italic">
+                  {step.n}
+                </span>
+                <h3 className="mt-4 font-display text-[24px] leading-tight font-semibold text-ink">
+                  {step.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-10">
+            <Link
+              href="/seller"
+              className="btn-motion group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ink px-7 text-sm font-semibold text-paper hover:bg-ember"
+            >
+              Start selling
+              <ArrowUpRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                aria-hidden
+              />
+            </Link>
+          </div>
         </div>
-      </Reveal>
+      </section>
     </div>
   );
 }
