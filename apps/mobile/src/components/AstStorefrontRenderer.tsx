@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
+  Easing,
   Image,
   Linking,
   ScrollView,
@@ -11,13 +12,20 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 import { parseSizeGuideTable, parseSocialWallLinks, parseSocialWallPosts } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
 import { COLORS, RADII } from '../lib/theme';
 import { pickHeadingTone, pickLabelInk } from '../lib/storefront-contrast';
 import { resolveDisplayFontFamilyRn } from '../lib/storefront-typography';
-import { useEntrance } from '../lib/motion';
+import { useEntrance, useReduceMotion } from '../lib/motion';
+import {
+  HERO_KENBURNS,
+  HERO_OVERLAY_MIN_HEIGHT,
+  HERO_OVERLAY_SCRIM_STOPS,
+  resolveHeroVariant,
+} from '../lib/hero-variant-logic';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
 import {
   canQuickAddProduct,
@@ -35,6 +43,102 @@ function AnimatedSection({ index, children }: { index: number; children: React.R
     >
       {children}
     </Animated.View>
+  );
+}
+
+/**
+ * Full-bleed overlay hero — RN mirror of the web overlay branch
+ * (StorefrontRenderer.tsx `case 'hero'`, isOverlay): image behind the text,
+ * 3-stop scrim, white inks, accent-bg primary CTA. Own component because the
+ * ken-burns zoom needs hooks and renderSection is a plain function.
+ */
+function HeroOverlay({
+  imageUrl,
+  badge,
+  headline,
+  subheadline,
+  primaryLabel,
+  secondaryLabel,
+  accent,
+  accentInk,
+  displayType,
+  onPrimary,
+  onSecondary,
+}: {
+  imageUrl: string;
+  badge: string;
+  headline: string;
+  subheadline: string;
+  primaryLabel: string;
+  secondaryLabel: string;
+  accent: string;
+  accentInk: string;
+  displayType: { fontFamily?: string } | null;
+  onPrimary: () => void;
+  onSecondary: () => void;
+}) {
+  const reduceMotion = useReduceMotion();
+  const zoom = useRef(new Animated.Value(HERO_KENBURNS.scaleFrom)).current;
+
+  // Web parity: `.sb-kenburns` 18s ease-in-out infinite loop, transform-only
+  // (never triggers layout), killed under prefers-reduced-motion. Mobile:
+  // useNativeDriver transform + the live AccessibilityInfo listener.
+  useEffect(() => {
+    if (reduceMotion || !imageUrl) return;
+    const half = Math.round(HERO_KENBURNS.durationMs / 2);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(zoom, {
+          toValue: HERO_KENBURNS.scaleTo,
+          duration: half,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(zoom, {
+          toValue: HERO_KENBURNS.scaleFrom,
+          duration: half,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, imageUrl, zoom]);
+
+  return (
+    <View style={styles.heroOverlayWrap}>
+      {imageUrl ? (
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
+          <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        </Animated.View>
+      ) : null}
+      <LinearGradient
+        colors={HERO_OVERLAY_SCRIM_STOPS}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <View style={styles.heroOverlayContent}>
+        {badge ? <Text style={[styles.overlayBadge, displayType]}>{badge}</Text> : null}
+        <Text style={[styles.overlayHeadline, displayType]}>{headline}</Text>
+        {subheadline ? <Text style={styles.overlaySub}>{subheadline}</Text> : null}
+        <View style={styles.heroBtns}>
+          {primaryLabel ? (
+            <TouchableOpacity
+              style={[styles.ctaPrimary, { backgroundColor: accent }]}
+              onPress={onPrimary}
+            >
+              <Text style={[styles.ctaPrimaryText, { color: accentInk }]}>{primaryLabel}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {secondaryLabel ? (
+            <TouchableOpacity style={styles.overlayCtaSecondary} onPress={onSecondary}>
+              <Text style={styles.overlayCtaSecondaryText}>{secondaryLabel}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -153,7 +257,6 @@ export function AstStorefrontRenderer({
     // keeps its current preference order so palettes that already pass
     // render byte-identically.
     const ctaInk = pickLabelInk(palette.primary || COLORS.ink, '#FFFFFF', COLORS.ink);
-    const eyebrowInk = pickLabelInk(palette.accent || COLORS.primarySoft, COLORS.ink, '#FFFFFF');
     const headingTone = pickHeadingTone(
       palette.primary || COLORS.primary,
       palette.text || COLORS.ink,
@@ -179,48 +282,96 @@ export function AstStorefrontRenderer({
         );
 
       case 'hero': {
+        // Variant parity: the catalog declares split x27 / overlay x13 /
+        // centered x7 / minimal x2; the old mobile code ignored
+        // section.variant and rendered one fixed stacked layout for all of
+        // them. Web reference (StorefrontRenderer.tsx `case 'hero'`):
+        // overlay = full-bleed image + scrim + white inks; centered and
+        // split/minimal = the same stacked fallback (web has no minimal
+        // branch), with centered flipping text/image/CTA alignment.
+        const variant = resolveHeroVariant(section.variant);
         const heroImg = asStr(p.imageUrl);
         const secondaryTarget = resolveStorefrontSecondaryTarget(ast, products);
+
+        const onPressPrimary = () => {
+          if (products[0]) onSelectProduct(products[0]);
+        };
+        const onPressSecondary = () => {
+          if (secondaryTarget.type === 'page') {
+            setActivePageSlug(secondaryTarget.slug);
+          } else if (secondaryTarget.type === 'product') {
+            onSelectProduct(secondaryTarget.product);
+          }
+        };
+        const showSecondary =
+          asStr(p.ctaSecondaryLabel) !== '' && secondaryTarget.type !== 'none';
+
+        if (variant === 'overlay') {
+          // Web overlay inks: white headline/sub on the scrim (the scrim IS
+          // the AA mechanism — same answer web ships for merchant
+          // photography), badge white/80, primary CTA accent bg + AA ink.
+          const overlayAccent = palette.accent || COLORS.primary;
+          return (
+            <HeroOverlay
+              imageUrl={heroImg}
+              badge={asStr(p.badge)}
+              headline={asStr(p.headline, ast.header.logoText)}
+              subheadline={asStr(p.subheadline)}
+              primaryLabel={asStr(p.ctaPrimaryLabel)}
+              secondaryLabel={showSecondary ? asStr(p.ctaSecondaryLabel) : ''}
+              accent={overlayAccent}
+              accentInk={pickLabelInk(overlayAccent, '#FFFFFF', COLORS.ink)}
+              displayType={displayType}
+              onPrimary={onPressPrimary}
+              onSecondary={onPressSecondary}
+            />
+          );
+        }
+
+        // split | centered | minimal — stacked fallback, web DOM order:
+        // badge/headline/sub/CTAs first, 4:3 image below (the old mobile
+        // layout put the image on top; web renders the text column before
+        // the image column at every width, and centered centers everything).
+        const centered = variant === 'centered';
+        const badgeText = asStr(p.badge);
         return (
           <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
-            {heroImg ? (
-              <Image source={{ uri: heroImg }} style={styles.heroImg} resizeMode="cover" />
-            ) : null}
-            <View style={styles.sectionPad}>
-              {asStr(p.badge) ? (
-                <View style={[styles.eyebrowPill, { backgroundColor: palette.accent || COLORS.primarySoft }]}>
-                  <Text style={[styles.eyebrowText, displayType, { color: eyebrowInk }]}>{asStr(p.badge)}</Text>
-                </View>
+            <View style={[styles.sectionPad, centered ? styles.heroCentered : null]}>
+              {badgeText ? (
+                // Web split/centered badge: plain uppercase eyebrow in the
+                // accent color on the card surface (no pill on web).
+                <Text style={[styles.heroEyebrow, displayType, { color: palette.accent || COLORS.primary }]}>
+                  {badgeText}
+                </Text>
               ) : null}
-              <Text style={[styles.heroHeadline, displayType, { color: fg }]}>
+              <Text style={[styles.heroHeadline, displayType, { color: fg, textAlign: centered ? 'center' : 'left' }]}>
                 {asStr(p.headline, ast.header.logoText)}
               </Text>
               {asStr(p.subheadline) ? (
-                <Text style={[styles.heroSub, { color: palette.muted || COLORS.inkMuted }]}>
+                <Text
+                  style={[
+                    styles.heroSub,
+                    { color: palette.muted || COLORS.inkMuted, textAlign: centered ? 'center' : 'left' },
+                  ]}
+                >
                   {asStr(p.subheadline)}
                 </Text>
               ) : null}
-              <View style={styles.heroBtns}>
+              <View style={[styles.heroBtns, centered ? styles.heroBtnsCentered : null]}>
                 {asStr(p.ctaPrimaryLabel) ? (
                   <TouchableOpacity
                     style={[styles.ctaPrimary, { backgroundColor: palette.primary || COLORS.ink }]}
-                    onPress={() => {
-                      if (products[0]) onSelectProduct(products[0]);
-                    }}
+                    onPress={onPressPrimary}
                   >
-                    <Text style={[styles.ctaPrimaryText, { color: ctaInk }]}>{asStr(p.ctaPrimaryLabel)}</Text>
+                    <Text style={[styles.ctaPrimaryText, { color: ctaInk }]}>
+                      {asStr(p.ctaPrimaryLabel)}
+                    </Text>
                   </TouchableOpacity>
                 ) : null}
-                {asStr(p.ctaSecondaryLabel) && secondaryTarget.type !== 'none' ? (
+                {showSecondary ? (
                   <TouchableOpacity
-                    style={[styles.ctaSecondary, { borderColor: palette.primary || COLORS.ink }]}
-                    onPress={() => {
-                      if (secondaryTarget.type === 'page') {
-                        setActivePageSlug(secondaryTarget.slug);
-                      } else if (secondaryTarget.type === 'product') {
-                        onSelectProduct(secondaryTarget.product);
-                      }
-                    }}
+                    style={[styles.ctaSecondary, { borderColor: `${fg}25` }]}
+                    onPress={onPressSecondary}
                   >
                     <Text style={[styles.ctaSecondaryText, { color: fg }]}>
                       {asStr(p.ctaSecondaryLabel)}
@@ -228,6 +379,13 @@ export function AstStorefrontRenderer({
                   </TouchableOpacity>
                 ) : null}
               </View>
+              {heroImg ? (
+                <Image
+                  source={{ uri: heroImg }}
+                  style={styles.heroStackImg}
+                  resizeMode="cover"
+                />
+              ) : null}
             </View>
           </View>
         );
@@ -772,15 +930,64 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   sectionPad: { padding: 16 },
-  heroImg: { width: '100%', height: 210 },
-  eyebrowPill: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADII.pill,
+  heroEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 2,
     marginBottom: 8,
   },
-  eyebrowText: { fontSize: 11, fontWeight: '700', color: COLORS.ink },
+  heroHeadline: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  heroSub: { fontSize: 14, lineHeight: 20, marginTop: 6 },
+  heroBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  heroBtnsCentered: { justifyContent: 'center' },
+  heroCentered: { alignItems: 'center' },
+  heroStackImg: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceAlt,
+    marginTop: 16,
+  },
+  heroOverlayWrap: {
+    height: HERO_OVERLAY_MIN_HEIGHT,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: COLORS.ink,
+  },
+  heroOverlayContent: { paddingHorizontal: 16, paddingVertical: 24 },
+  overlayBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: 12,
+  },
+  overlayHeadline: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    lineHeight: 36,
+    color: '#FFFFFF',
+  },
+  overlaySub: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 8,
+    color: 'rgba(255,255,255,0.85)',
+  },
+  overlayCtaSecondary: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  overlayCtaSecondaryText: { fontWeight: '700', fontSize: 13, color: '#FFFFFF' },
   eyebrowLabel: {
     fontSize: 11,
     fontWeight: '700',
@@ -788,9 +995,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginBottom: 4,
   },
-  heroHeadline: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  heroSub: { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  heroBtns: { flexDirection: 'row', gap: 10, marginTop: 14 },
   ctaPrimary: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADII.md },
   ctaPrimaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   ctaSecondary: {
