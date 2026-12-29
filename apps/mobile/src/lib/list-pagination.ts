@@ -1,6 +1,6 @@
 /**
  * Paginated-list client contract for screens backed by the API's
- * `PaginatedMeta` envelope (`/products`, `/stores` — both return
+ * `PaginatedMeta` envelope (`/products`, `/stores`, `/orders` — all return
  * `meta: { page, limit, total, totalPages }`).
  *
  * Two pure helpers, node-safe so they unit-test under `npx tsx --test`:
@@ -22,6 +22,13 @@ import type { PaginatedMeta } from '@easyshop/shared';
 
 /** Directory/search page size — matches the API clamp and the prior fixed fetch. */
 export const STORES_PAGE_SIZE = 30;
+
+/**
+ * Orders-list page size — matches the API's default limit for `/orders`, so
+ * page 1 renders byte-identical to the pre-pagination fixed fetch; the
+ * screen only ADDS the ability to advance past it.
+ */
+export const ORDERS_PAGE_SIZE = 24;
 
 /**
  * Whether the list can request the next page.

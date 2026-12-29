@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { appendPageById, computeHasMore } from './list-pagination';
+import { appendPageById, computeHasMore, ORDERS_PAGE_SIZE, STORES_PAGE_SIZE } from './list-pagination';
 import type { PaginatedMeta } from '@easyshop/shared';
 
 const meta = (page: number, totalPages: number, total = totalPages * 30, limit = 30): PaginatedMeta =>
@@ -83,4 +83,19 @@ test('appendPageById: duplicates WITHIN one page are collapsed too', () => {
   const { items, added } = appendPageById([], [{ id: 'a' }, { id: 'a' }, { id: 'b' }]);
   assert.deepEqual(items.map((i) => i.id), ['a', 'b']);
   assert.equal(added, 2);
+});
+
+test('ORDERS_PAGE_SIZE: matches the /orders API default and stays inside the shared clamp', () => {
+  // The API's PaginationQuerySchema clamps limit to 1..100 and defaults to 24;
+  // page 1 must render identically to the pre-pagination fixed fetch.
+  assert.equal(ORDERS_PAGE_SIZE, 24);
+  assert.ok(Number.isInteger(ORDERS_PAGE_SIZE), 'page size must be an integer');
+  assert.ok(ORDERS_PAGE_SIZE >= 1 && ORDERS_PAGE_SIZE <= 100, 'page size must satisfy the API clamp');
+});
+
+test('ORDERS_PAGE_SIZE is distinct from the directory size (each matches its own API default)', () => {
+  // /orders defaults to 24; /stores shipped 30 in the first pagination slice.
+  // Keeping both named constants avoids one size silently leaking to the other
+  // screen's contract.
+  assert.notEqual(ORDERS_PAGE_SIZE, STORES_PAGE_SIZE);
 });
