@@ -6,7 +6,7 @@
 
 ## Problem
 
-1. **No CodeQL.** The repository's observability stack should include CodeQL alongside Dependabot and secret scanning; only the latter two exist. CodeQL is free on public repos and covers taint-flow analysis that neither gitleaks nor Dependabot provides.
+1. **No CodeQL.** The repository's observability stack should include CodeQL alongside dependency and secret scanning; only the latter two exist. CodeQL is free on public repos and covers taint-flow analysis that neither gitleaks nor dependency scanning provides.
 2. **The E2E batteries run only by manual dispatch.** `e2e-qa.yml` (60+8+32+58 checks incl. the cross-tenant security battery) fires only on manual dispatch. Verification is required after every deployment; today that depends on memory.
 
 ## Proposal
@@ -32,7 +32,7 @@ The manual dispatch workflow stays exactly as-is (it remains the full-suite path
 
 ## Alternatives considered
 
-1. **CodeQL in ci.yml.** Mixing a ~3-5 min analysis into the 2-min gate slows every PR. Rejected — separate job, PR-blocking is not required initially (finding severity triage first, same adoption curve as Dependabot).
+1. **CodeQL in ci.yml.** Mixing a ~3-5 min analysis into the 2-min gate slows every PR. Rejected — separate job, PR-blocking is not required initially (finding severity triage first, same adoption curve as dependency scanning).
 2. **Run all 4 batteries post-deploy by adding QA secrets.** Secrets are a repository-admin action; automating 3 of 4 now and asking once is faster than blocking on credentials. 
 3. **Nightly only.** A bad deploy would burn up to 24h before detection. Post-deploy + nightly verifies after every deploy.
 

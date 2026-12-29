@@ -249,7 +249,7 @@ describe('commerce-essential home composition (2026-12-18 18:54Z/18:57Z)', () =>
   });
 });
 
-describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kinetic_mosaic film-led family + lookbook_atelier gallery-led family — 10 families, 54 templates)', () => {
+describe('Layout DNA (theme variety #461 + expansion waves + kinetic_mosaic film-led family + lookbook_atelier gallery-led family — 10 families, 54 templates)', () => {
   const probe = (layoutId: StorefrontLayoutId) => {
     const base: AgencyTemplate = { ...AGENCY_TEMPLATES[0]!, layoutId };
     return instantiateTemplateAst(base, {
@@ -304,7 +304,7 @@ describe('Layout DNA (owner directives: theme variety #461 + 02:58 wave + kineti
     assert.equal(probe('service_led').theme.animationPreset, 'subtle');
     assert.equal(probe('social_proof_first').theme.animationPreset, 'playful');
     assert.equal(probe('editorial_boutique').theme.animationPreset, 'editorial');
-    // Expansion-wave families (owner directive 2026-12-27 02:58).
+    // Expansion-wave families.
     assert.equal(probe('minimal_mono').theme.animationPreset, 'subtle');
     assert.equal(probe('luxury_night').theme.animationPreset, 'editorial');
     assert.equal(probe('playful_bazaar').theme.animationPreset, 'playful');

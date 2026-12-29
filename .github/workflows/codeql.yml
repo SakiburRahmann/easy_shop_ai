@@ -1,7 +1,7 @@
 name: CodeQL
 
 # RFC 002 (docs/rfcs/002-ci-verification-expansion.md): taint-flow analysis the
-# gitleaks/Dependabot gates do not cover. Free on public repos.
+# gitleaks and dependency alert gates do not cover. Free on public repos.
 on:
   push:
     branches: [main]

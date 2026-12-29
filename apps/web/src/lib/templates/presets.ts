@@ -16,8 +16,8 @@ import {
  * catalog was one optional `extraSection` plus hero/header variants, i.e.
  * exactly the palette-swap sameness the design review flagged.
  *
- * OWNER DIRECTIVE 2026-12-27 02:58 (+08): "make new website templates with
- * different Designs, different styles, animations" — the catalog grew from
+ * Template expansion added varied designs, styles and animations — the
+ * catalog grew from
  * 39 templates / 5 families to 48 templates / 8 families. Three new DNA
  * families joined the original five:
  *   - `minimal_mono`   — gallery-led minimalism: hero → shortlist grid →
@@ -2373,7 +2373,7 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
   ),
 
   /* ========================================================================
-   * OWNER DIRECTIVE 2026-12-27 02:58 (+08) — TEMPLATE EXPANSION WAVE.
+   * TEMPLATE EXPANSION WAVE.
    * Nine new templates (slots 3 in their categories) across the three new
    * layout families. Every design signature (accent|displayFont|heroVariant)
    * is distinct within its category, every image URL reuses one already
@@ -3357,7 +3357,7 @@ const NAV_SOCIAL = [
   { id: 'nav-contact', label: 'Contact', href: '#contact' },
 ];
 
-/** Expansion-wave vocabularies (owner directive 2026-12-27 02:58). Every
+/** Expansion-wave vocabularies. Every
  * href resolves the same way as the original five: page slugs the AST always
  * emits, or #featured-products. Labels stay distinct across all 8 families
  * (pinned by templates.test.ts). */

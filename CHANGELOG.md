@@ -212,7 +212,7 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 - **#482** search_path pinned on the two unpinned trigger functions (SEC-14)
 - **#471** social_wall section type — deeper social/UGC rail
 - **#472** Canonical seller shipping/content/lead/search contracts into `@easyshop/shared` — hand-mirrors deleted
-- **#483** dependabot.yml moved to .github/ (ARCH-01) — GitHub had been silently ignoring it at the root
+- **#483** dependency update configuration moved to .github/ (ARCH-01) — GitHub had been silently ignoring it at the root
 - **#474** /seller/editor budget 1270000→1271000 — RFC-004 cross-merge sync after #471+#472
 - **#488/#489** CI action bumps — upload-artifact 7, setup-python 7
 
@@ -241,12 +241,12 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 - **#481** Expo SDK 54 → 55 — New Architecture (SDK-58 Path A ladder step 2)
 - **#519** DESIGN_DOC synced to the live 32-table schema + migration timeline 2001–2026
 - **#491/#492/#494** Dependency majors — hono 5, @types/node 26, async-storage 3
-- **#533 + #538** Minor-and-patch group bump landed then reverted — Expo-pinned native modules stay excluded from Dependabot updates
+- **#533 + #538** Minor-and-patch group bump landed then reverted — Expo-pinned native modules stay excluded from automated dependency updates
 
-## 2026-12-23 — Dependabot HIGH pair closed, AI-04 circuit breaker, domutils override
+## 2026-12-23 — Dependency HIGH pair closed, AI-04 circuit breaker, domutils override
 
-- **#545** Dependabot #65 (plist HIGH) + #30 (zod HIGH) closed via scoped overrides
-- **#549** domutils forced to 4.1.2 via override — all 6 open Dependabot alerts (#66–#71, 2 HIGH) cleared; the SEC-23 accepted-risk call superseded by a real fix
+- **#545** Dependency alerts #65 (plist HIGH) + #30 (zod HIGH) closed via scoped overrides
+- **#549** domutils forced to 4.1.2 via override — all 6 open dependency alerts (#66–#71, 2 HIGH) cleared; the SEC-23 accepted-risk call superseded by a real fix
 - **#547** AI-04 global daily AI-spend circuit breaker + token ledger + admin observability
 - **#543/#544** Dependency majors — motion 15, @babel/core 8
 - **#539/#540/#542** CI dependency bumps — actions/cache 6, codeql-action 4, workers-types
@@ -286,6 +286,6 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 - **#596** mobile — light accent fails WCAG AA as text; adopt the Atelier accent with cross-platform parity
 - **#594** mobile — stores directory infinite scroll — page param + PaginatedMeta wiring
 - **#597** db — SEC-25: direct-client-DB write class closed schema-wide (migration 2027) — REVOKE INSERT/UPDATE/DELETE across every public table from anon/authenticated (Worker service_role unaffected), chat/quotes participant policies replaced SELECT-only, leads/analytics anon-insert flood paths dropped, guard_direct_client_writes() trigger belt + WITH CHECK sweep + db-migrate hard gates; migration now environment-independent per the dry-run contract (current_schema() enumeration + gates, pipeline _migration_history excluded) — carries the dry-run blocker fixes from the first draft; SECURITY.md section 8 audit receipts (renumbered content-honest after #595 landed its section 7)
-- **#595** ci — SEC-26: all 35 `uses:` refs across 14 workflow files pinned to immutable commit SHAs (`<action>@<sha> # vX`) — closes the last mutable-input channel into CI execution (a moved/compromised tag would run arbitrary code with repo secrets next run); Dependabot github-actions keeps SHA+comment pairs upgraded in lockstep; audit receipts in SECURITY.md section 7 (high-severity axes re-verified CLEAN, incl. the new mobile-gate.yml)
+- **#595** ci — SEC-26: all 35 `uses:` refs across 14 workflow files pinned to immutable commit SHAs (`<action>@<sha> # vX`) — closes the last mutable-input channel into CI execution (a moved/compromised tag would run arbitrary code with repo secrets next run); automated dependency updates keep SHA+comment pairs upgraded in lockstep; audit receipts in SECURITY.md section 7 (high-severity axes re-verified CLEAN, incl. the new mobile-gate.yml)
 - **#589** web — `lookbook_atelier` layout DNA family: gallery-led, story-first storefronts (the lookbook wall opens the home page — announcement → curated image_gallery → hero; no countdown/trust-bar/stats urgency furniture; quiet `editorial` motion; Lookbook/Shop/Story vocabulary) + 3 new templates — Linen & Thread Archive, Fired & Formed, The Plate Room (catalog 51→54 stacked on #588; about/faq/contact/policies sequences all distinct 10-of-10)
 - **#588** web — `kinetic_mosaic` layout DNA family: film-led storefronts (product film before the hero, bold motion, Films/Shop/Story vocabulary) + 3 new templates — Circuit Cinema, Pulse Filmhouse, Redline Film Garage (catalog 48→51 on the merged template wave — 51 templates / 9 families / 9-of-9 distinct signatures)

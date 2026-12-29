@@ -7,7 +7,7 @@
 
 ## 1. Why this brief exists
 
-The SDK-53→58 migration is the single unlock for the 25 open Dependabot alerts and keeps the app on a supportable toolchain (the new Expo Go supports only SDK 58). The migration decision is blocked mainly on unknown migration cost. This brief measures that cost against our actual code: **the code-side risk is low; the effort is toolchain work.**
+The SDK-53→58 migration is the single unlock for the 25 open dependency alerts and keeps the app on a supportable toolchain (the new Expo Go supports only SDK 58). The migration decision is blocked mainly on unknown migration cost. This brief measures that cost against our actual code: **the code-side risk is low; the effort is toolchain work.**
 
 ## 2. Code-exposure matrix (verified on `main@815f1e1`)
 
@@ -50,7 +50,7 @@ Two extra one-time items inside the ladder:
 - **Effort:** one focused sprint for the full ladder (the steps are mechanical; the two MEDIUM items are contained). No product code changes expected beyond config and (possibly) ProGuard rules — §2 shows zero API-usage hits.
 - **Risk:** highest at the RN 0.79→0.88 jump itself (new-arch defaults, dependency native-module compatibility). Mitigated by the per-step native gate + binary verification; each step leaves `main` working, per the no-big-bang rule.
 - **Rollback:** every step is a single revert commit; the APK pipeline pins per-branch so the last green SDK-53 APK remains shippable throughout.
-- **Payoff:** clears all 25 Dependabot alerts (the toolchain bump supersedes the vulnerable transitive tar/image-size/glob pins), restores Expo Go support for QA on physical devices, and keeps future upgrades single-step.
+- **Payoff:** clears all 25 dependency alerts (the toolchain bump supersedes the vulnerable transitive tar/image-size/glob pins), restores Expo Go support for QA on physical devices, and keeps future upgrades single-step.
 
 ## 5. Recommendation
 

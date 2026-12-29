@@ -107,11 +107,11 @@ be triaged against the inventory above — never blanket-ignored.
    re-investigate from scratch.
 
 
-## 5. Dependabot alert triage policy (2026-12-07)
+## 5. Dependency alert triage policy (2026-12-07)
 
-Dependabot security updates were enabled 2026-12-07 (they had been off
+Dependency vulnerability alerts were enabled 2026-12-07 (they had been off
 entirely — the reason the GitGuardian leak was caught externally rather than
-at push time). As of Dependabot enablement, 31 alerts are open; every one is
+at push time). At that time, 31 alerts were open; every one was
 triaged:
 
 ### Runtime-reachable (fix or migrate immediately)
@@ -146,15 +146,15 @@ Policy going forward:
 2. Build-time-only alerts are re-triaged at every Expo SDK / Next.js major
    upgrade; closing them by force-override requires a green `mobile-apk.yml`
    AND a green web build on the override.
-3. Dependabot is scoped (dependabot.yml): weekly, max 5 open PRs,
-   minor/patch grouping, and expo*/react-native/next MAJOR bumps ignored —
-   those move as gated upgrades (green APK workflow + runtime smoke), never as
-   dependabot drive-bys (lessons: #171 half-upgraded the native matrix, and
-   #176's next 15->16 needed a full local runtime smoke before landing).
+3. Automated dependency update PRs are disabled. Dependencies are upgraded
+   manually in gated batches, and expo*/react-native/next MAJOR bumps always
+   need a green APK workflow + runtime smoke (lessons: #171 half-upgraded the
+   native matrix, and #176's next 15->16 needed a full local runtime smoke
+   before landing).
 
 ### SDK-53 incident note (for the next Expo upgrade)
 
-2026-12-07: dependabot's unscoped #171 bump half-upgraded the native matrix
+2026-12-07: the unscoped #171 bump half-upgraded the native matrix
 (expo manifests 53 + lockfile 58 entries) and the SDK-58 toolchain broke
 `mobile-apk.yml` (Gradle 9.4.1 kotlin-stdlib 2.3.0 metadata unreadable by
 the 2.0.x plugin chain). #180 restored the manifests; #191 regenerated the
@@ -202,7 +202,7 @@ secrets on the next pipeline run.
 
 | Finding | Severity | Status |
 | --- | --- | --- |
-| All 35 `uses:` refs across 14 workflow files now pinned to full immutable commit SHAs (`<action>@<sha> # vX.Y`) — the Dependabot `github-actions` ecosystem keeps SHA + comment pairs upgraded in lockstep so pinning never freezes versions | S3 -> **SEC-26** | **FIXED in PR** (`ci.yml`, `codeql.yml`, `db-backup.yml`, `db-migrate.yml`, `db-security-audit.yml`, `deploy-api.yml`, `deploy-web.yml`, `e2e-post-deploy.yml`, `e2e-qa.yml`, `embeddings-backfill.yml`, `lighthouse-telemetry.yml`, `mobile-apk.yml`, `mobile-gate.yml`, `preview-web.yml`; every file re-validated with a YAML parser) |
+| All 35 `uses:` refs across 14 workflow files now pinned to full immutable commit SHAs (`<action>@<sha> # vX.Y`) — workflow action versions are reviewed and keep SHA + comment pairs updated together so pinning never freezes versions | S3 -> **SEC-26** | **FIXED in PR** (`ci.yml`, `codeql.yml`, `db-backup.yml`, `db-migrate.yml`, `db-security-audit.yml`, `deploy-api.yml`, `deploy-web.yml`, `e2e-post-deploy.yml`, `e2e-qa.yml`, `embeddings-backfill.yml`, `lighthouse-telemetry.yml`, `mobile-apk.yml`, `mobile-gate.yml`, `preview-web.yml`; every file re-validated with a YAML parser) |
 | `mobile-gate.yml` (new since the 12-27 audit) | CLEAN | no third-party actions; the Google Services secret is passed via `env:` only |
 | Gitleaks baseline (`e22dbbb`) + GitGuardian config | CLEAN | known public-fixture findings baselined explicitly, nothing suppressed wholesale |
 
@@ -210,8 +210,8 @@ Proof-of-maximality (owner 23:43Z rule): tag pinning was the last untrusted
 input channel into CI execution. With 35/35 immutable refs the workflow graph
 contains zero mutable dependencies — a tag can no longer be moved underneath
 a running pipeline, so the supply-chain injection class is structurally
-impossible rather than merely monitored. Actions upgrades stay one
-Dependabot PR away, so security patching is not sacrificed for the pinning.
+impossible rather than merely monitored. Actions upgrades stay a small,
+reviewed change away, so security patching is not sacrificed for the pinning.
 
 ## 8. RLS / direct-DB write audit 2026-12-27 (RLS hardening slice 2)
 
