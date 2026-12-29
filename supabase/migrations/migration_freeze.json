@@ -144,7 +144,7 @@
     },
     {
       "file": "2027_sec25_direct_write_lockdown.sql",
-      "sha256": "222324f7f5ed0831dc49901fea7edc85be780b31aa2686609a8d6603f9164d49"
+      "sha256": "cb74c683c903520721cf28eacccb8e32ae0121ede86facc56fa171d2a60779ac"
     },
     {
       "file": "2028_sec25_trigger_contract_gates.sql",
