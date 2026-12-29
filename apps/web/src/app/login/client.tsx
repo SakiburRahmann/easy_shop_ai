@@ -1,199 +1,28 @@
 'use client';
 
 /**
- * Sign-in page. After successful sign-in the guest cart merges server-side
- * (handled by the shared auth-context), then redirect to `next` or homepage.
- * Also handles Supabase `PASSWORD_RECOVERY` callback sessions cleanly.
+ * Sign-in page. Google is the only method: Supabase OAuth sends the browser to
+ * Google and back to /auth/callback, which returns the user to `next`. The
+ * guest cart merge is handled by the shared auth-context.
  */
 
 import { AuthSplitLayout } from '@/components/auth-split';
 import { GoogleAuthButton } from '@/components/google-auth-button';
-import { Button, Card } from '@/components/ui';
-import { useAuth } from '@/lib/auth-context';
-import {
-  errorMentions,
-  mapAuthError,
-  normalizeAuthEmail,
-  validateSignInInput,
-} from '@/lib/auth-utils';
-import { Clock, Eye, EyeOff, KeyRound, MessageSquare } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Check, Clock, MessageSquare, Store } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
-      <LoginForm />
+      <GoogleSignIn />
     </Suspense>
   );
 }
 
-function LoginForm() {
-  const router = useRouter();
+function GoogleSignIn() {
   const searchParams = useSearchParams();
-  const { signIn, resetPassword, passwordRecovery, updatePassword, clearPasswordRecovery } = useAuth();
-  const [email, setEmail] = useState(searchParams.get('email') ?? '');
-  const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const inFlightRef = useRef(false);
-
-  useEffect(() => {
-    const paramEmail = searchParams.get('email');
-    if (paramEmail && !email) {
-      setEmail(paramEmail);
-    }
-  }, [searchParams, email]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (inFlightRef.current) return;
-    setError(null);
-    setNotice(null);
-
-    const validationError = validateSignInInput(email, password);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    inFlightRef.current = true;
-    setBusy(true);
-    try {
-      const { error: signInError } = await signIn(email, password);
-      if (signInError) {
-        setError(mapAuthError(signInError));
-        return;
-      }
-      router.push(searchParams.get('next') ?? '/');
-      router.refresh();
-    } finally {
-      inFlightRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function forgot() {
-    if (inFlightRef.current) return;
-    const cleanEmail = normalizeAuthEmail(email);
-    if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-      setError('Enter your email address above first, then click "Forgot password?".');
-      return;
-    }
-    inFlightRef.current = true;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { error: resetError } = await resetPassword(cleanEmail);
-      if (resetError) {
-        setError(mapAuthError(resetError));
-        return;
-      }
-      setNotice(
-        `If an account exists for ${cleanEmail}, a password reset link is on its way. Check your inbox and spam folder.`
-      );
-    } finally {
-      inFlightRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function submitNewPassword(e: React.FormEvent) {
-    e.preventDefault();
-    if (inFlightRef.current) return;
-    setError(null);
-    setNotice(null);
-    if (newPassword.length < 8) {
-      setError('Use a password with at least 8 characters.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setError('The two passwords do not match.');
-      return;
-    }
-    inFlightRef.current = true;
-    setBusy(true);
-    try {
-      const { error: updateErr } = await updatePassword(newPassword);
-      if (updateErr) {
-        setError(mapAuthError(updateErr));
-        return;
-      }
-      setNotice('Password updated cleanly. Redirecting you to the marketplace…');
-      router.push(searchParams.get('next') ?? '/');
-      router.refresh();
-    } finally {
-      inFlightRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  if (passwordRecovery) {
-    return (
-      <div className="mx-auto max-w-md py-14">
-        <Card className="p-8">
-          <h1 className="font-display text-[34px] leading-tight text-ink">Set a new password</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            Choose a strong new password for your EasyShop AI account.
-          </p>
-          <form onSubmit={submitNewPassword} className="mt-6 space-y-4" noValidate>
-            <div>
-              <label htmlFor="newPassword" className="mb-1.5 block text-sm font-medium text-ink">
-                New password
-              </label>
-              <input
-                id="newPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
-                placeholder="At least 8 characters"
-              />
-            </div>
-            <div>
-              <label htmlFor="confirmNewPassword" className="mb-1.5 block text-sm font-medium text-ink">
-                Confirm password
-              </label>
-              <input
-                id="confirmNewPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                value={confirmNewPassword}
-                onChange={(e) => setConfirmNewPassword(e.target.value)}
-                aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
-                placeholder="Repeat new password"
-              />
-            </div>
-            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-            {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">{notice}</p>}
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
-              {busy ? 'Saving password…' : 'Update password'}
-            </Button>
-            <button
-              type="button"
-              onClick={clearPasswordRecovery}
-              className="w-full text-center text-xs font-medium text-zinc-500 hover:text-zinc-800"
-            >
-              Back to standard sign in
-            </button>
-          </form>
-        </Card>
-      </div>
-    );
-  }
+  const nextPath = searchParams.get('next') ?? '/';
 
   return (
     <AuthSplitLayout
@@ -211,95 +40,46 @@ function LoginForm() {
           body: 'Chat history with every store, plus human handoff when you ask for it.',
         },
         {
-          icon: KeyRound,
+          icon: Store,
           title: 'Order tracking and seller tools',
           body: 'Live order status — and the full Seller Studio if you run a storefront.',
         },
       ]}
-      chips={['Guest cart merges automatically', 'Password recovery built in']}
+      chips={['One click with Google', 'Nothing to remember', 'Guest cart merges automatically']}
       form={
         <>
-          <p className="text-[13px] font-medium text-pine">EasyShop AI</p>
-          <h1 className="mt-2 font-display text-[34px] leading-tight text-ink">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-zinc-500">
-            Sign in to check out, chat with stores, and manage your orders.
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-pine font-display text-sm font-semibold text-paper">
+              E
+            </span>
+            <span className="text-sm font-semibold tracking-tight text-ink">EasyShop AI</span>
+          </div>
+
+          <h1 className="mt-6 font-display text-[34px] leading-tight text-ink">Sign in</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-zinc-500">
+            Use your Google account. The first time, we create the account for you.
           </p>
-          <div className="mt-6">
-            <GoogleAuthButton nextPath={searchParams.get('next') ?? '/'} />
+
+          <div className="mt-7">
+            <GoogleAuthButton nextPath={nextPath} size="lg" />
           </div>
-          <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
-          <div>
-            <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-invalid={errorMentions(error, 'email') || undefined}
-              className="h-11 w-full rounded-lg border border-line-strong px-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
-              placeholder="you@example.com"
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={errorMentions(error, 'password') || undefined}
-                className="h-11 w-full rounded-lg border border-line-strong pr-10 pl-3 text-sm text-ink outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15"
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-zinc-500 hover:text-zinc-700"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-          {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status">
-              {notice}
-            </p>
-          )}
-          <Button type="submit" size="lg" className="w-full" disabled={busy}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </Button>
-          <div className="text-center">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void forgot()}
-              className="text-sm font-medium text-pine hover:text-pine-strong disabled:opacity-50"
-            >
-              Forgot password?
-            </button>
-          </div>
-        </form>
-        <p className="mt-4 text-center text-sm text-zinc-500">
-          New here?{' '}
-          <Link href="/register" className="font-medium text-pine hover:text-pine-strong">
-            Create an account
-          </Link>
-        </p>
+
+          <ul className="mt-7 space-y-2.5 border-t border-line pt-5 text-[13px] text-zinc-600">
+            {[
+              'No password to create or remember',
+              'Your name and photo come from Google',
+              'One account to shop and to sell',
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pine" aria-hidden />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-5 text-center text-xs leading-relaxed text-zinc-500">
+            We only read your name, email address and profile photo from Google.
+          </p>
         </>
       }
     />

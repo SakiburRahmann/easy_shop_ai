@@ -13,9 +13,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   Bell,
   Edit3,
-  Eye,
-  EyeOff,
-  KeyRound,
   LogOut,
   MapPin,
   Package,
@@ -27,13 +24,10 @@ import type { AccountStackParamList } from '../navigation/types';
 import { useAuth, type SavedAddress } from '../context/AuthContext';
 import { useCart, type NotificationItem } from '../context/CartContext';
 import { apiGet, apiPatch, apiPost } from '../lib/api';
-import { getSupabaseClient } from '../lib/supabase';
-import { friendlyResetMessage } from '../lib/auth-errors';
 import {
   parseMobileNotificationRoute,
   removeSavedAddress,
   setDefaultSavedAddress,
-  validatePasswordChangeInput,
   validateProfileUpdateInput,
 } from '../lib/mobile-ux-helpers';
 import { COLORS, RADII, formatMoney } from '../lib/theme';
@@ -47,10 +41,7 @@ export function AccountScreen({ navigation }: Props) {
     profile,
     ownedStores,
     loading,
-    signIn,
     signInWithGoogle,
-    signUp,
-    resetPassword,
     signOut,
     becomeSeller,
     refreshProfile,
@@ -66,24 +57,12 @@ export function AccountScreen({ navigation }: Props) {
     toggleFollowStore,
   } = useCart();
 
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
 
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
-
-  const [changePwOpen, setChangePwOpen] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
 
   const [becomingSeller, setBecomingSeller] = useState(false);
 
@@ -101,54 +80,6 @@ export function AccountScreen({ navigation }: Props) {
 
   if (loading) return <LoadingView label="Checking session..." />;
 
-  async function handleAuth() {
-    if (busy) return;
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      Alert.alert('Invalid email', 'Enter a valid email address.');
-      return;
-    }
-    if (!password) {
-      Alert.alert('Missing password', 'Enter your password.');
-      return;
-    }
-    if (authMode === 'signup' && password.length < 8) {
-      Alert.alert('Password too short', 'Use a password with at least 8 characters.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res =
-        authMode === 'signin'
-          ? await signIn(cleanEmail, password)
-          : await signUp(cleanEmail, password, fullName.trim() || cleanEmail.split('@')[0] || 'Shopper');
-      if (res.error) {
-        if (authMode === 'signup' && res.code === 'EMAIL_EXISTS') {
-          // Guided flow (parity with web PR #20): the email exists and is
-          // confirmed, so offer sign-in / reset instead of a dead-end error.
-          Alert.alert('Email already registered', res.error, [
-            { text: 'Use a different email', style: 'cancel' },
-            {
-              text: 'Email me a reset link',
-              onPress: () => void sendResetLink(cleanEmail),
-            },
-            {
-              text: 'Sign In Instead',
-              onPress: () => {
-                setPassword('');
-                setAuthMode('signin');
-              },
-            },
-          ]);
-        } else {
-          Alert.alert('Authentication Error', res.error);
-        }
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleGoogleAuth() {
     if (busy) return;
     setBusy(true);
@@ -156,30 +87,6 @@ export function AccountScreen({ navigation }: Props) {
       const res = await signInWithGoogle();
       if (res.error && res.code !== 'CANCELLED') {
         Alert.alert('Google sign-in failed', res.error);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** Password-reset email (mirrors the web Forgot password flow). */
-  async function sendResetLink(emailArg?: string) {
-    const target = (emailArg ?? email).trim().toLowerCase();
-    if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
-      Alert.alert('Invalid email', 'Enter a valid email address first.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await resetPassword(target);
-      if (res.error) {
-        Alert.alert('Could not send reset link', friendlyResetMessage(res.error));
-      } else {
-        Alert.alert(
-          'Check your inbox',
-          `If an account exists for ${target}, a password-reset link is on its way. It opens on the EasyShop AI web app. (Note: emails are limited to 2 per hour.)`
-        );
-        setResetOpen(false);
       }
     } finally {
       setBusy(false);
@@ -213,31 +120,6 @@ export function AccountScreen({ navigation }: Props) {
       Alert.alert('Update failed', err instanceof Error ? err.message : 'Unable to save profile');
     } finally {
       setSavingProfile(false);
-    }
-  }
-
-  async function handleChangePassword() {
-    const errMsg = validatePasswordChangeInput(newPassword, confirmPassword);
-    if (errMsg) {
-      Alert.alert('Invalid password', errMsg);
-      return;
-    }
-    setSavingPassword(true);
-    try {
-      const supabase = getSupabaseClient();
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) {
-        Alert.alert('Password update failed', error.message);
-        return;
-      }
-      setNewPassword('');
-      setConfirmPassword('');
-      setChangePwOpen(false);
-      Alert.alert('Password updated', 'Your new password is active immediately.');
-    } catch (err) {
-      Alert.alert('Password update failed', err instanceof Error ? err.message : 'Unable to change password');
-    } finally {
-      setSavingPassword(false);
     }
   }
 
@@ -343,58 +225,10 @@ export function AccountScreen({ navigation }: Props) {
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.scroll}>
         <View style={styles.card}>
-          <Text style={styles.title}>
-            {authMode === 'signin' ? 'Sign In to EasyShop AI' : 'Create Your Account'}
-          </Text>
+          <Text style={styles.title}>Sign In to EasyShop AI</Text>
           <Text style={styles.muted}>
-            Your guest cart automatically merges into your account when you sign in.
+            Use your Google account. The first time, we create your account for you.
           </Text>
-          {authMode === 'signup' && (
-            <TextInput
-              style={styles.input}
-              placeholder="Full Name"
-              placeholderTextColor={COLORS.inkMuted}
-              value={fullName}
-              onChangeText={setFullName}
-            />
-          )}
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor={COLORS.inkMuted}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <View>
-            <TextInput
-              style={styles.input}
-              placeholder={authMode === 'signup' ? 'Password (at least 8 chars)' : 'Password'}
-              placeholderTextColor={COLORS.inkMuted}
-              secureTextEntry={!showPassword}
-              value={password}
-              onChangeText={setPassword}
-              autoCapitalize="none"
-            />
-            <TouchableOpacity
-              style={styles.eyeBtn}
-              onPress={() => setShowPassword(!showPassword)}
-              accessibilityRole="button"
-              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            >
-              {showPassword ? (
-                <EyeOff size={18} color={COLORS.inkMuted} />
-              ) : (
-                <Eye size={18} color={COLORS.inkMuted} />
-              )}
-            </TouchableOpacity>
-          </View>
-          <PrimaryButton
-            label={authMode === 'signin' ? 'Sign In' : 'Create Account'}
-            loading={busy}
-            onPress={() => void handleAuth()}
-          />
           <TouchableOpacity
             style={styles.googleBtn}
             onPress={() => void handleGoogleAuth()}
@@ -402,53 +236,13 @@ export function AccountScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Continue with Google"
           >
-            <Text style={styles.googleBtnTxt}>Continue with Google</Text>
-          </TouchableOpacity>
-          {authMode === 'signin' && (
-            <TouchableOpacity
-              onPress={() => setResetOpen(!resetOpen)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.forgotTxt}>
-                {resetOpen ? 'Close password reset' : 'Forgot password?'}
-              </Text>
-            </TouchableOpacity>
-          )}
-          {authMode === 'signin' && resetOpen && (
-            <View style={styles.resetPanel}>
-              <Text style={styles.muted}>
-                Enter your account email and we will send a password-reset link (opens on the
-                EasyShop AI web app).
-              </Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Account email"
-                placeholderTextColor={COLORS.inkMuted}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
-              <PrimaryButton
-                label="Email me a reset link"
-                variant="secondary"
-                loading={busy}
-                onPress={() => void sendResetLink()}
-              />
-            </View>
-          )}
-          <TouchableOpacity
-            onPress={() => {
-              setResetOpen(false);
-              setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
-            }}
-          >
-            <Text style={styles.switchTxt}>
-              {authMode === 'signin'
-                ? 'Need an account? Sign Up'
-                : 'Already have an account? Sign In'}
+            <Text style={styles.googleBtnTxt}>
+              {busy ? 'Opening Google...' : 'Continue with Google'}
             </Text>
           </TouchableOpacity>
+          <Text style={styles.muted}>
+            Google is the only sign-in method. There is no password to create or remember.
+          </Text>
         </View>
       </ScrollView>
     );
@@ -470,10 +264,6 @@ export function AccountScreen({ navigation }: Props) {
           <TouchableOpacity style={styles.chipBtn} onPress={openEditProfile}>
             <Edit3 size={14} color={COLORS.ink} />
             <Text style={styles.chipBtnTxt}>{editProfileOpen ? 'Close Edit' : 'Edit Profile'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.chipBtn} onPress={() => setChangePwOpen(!changePwOpen)}>
-            <KeyRound size={14} color={COLORS.ink} />
-            <Text style={styles.chipBtnTxt}>{changePwOpen ? 'Close Security' : 'Change Password'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -498,44 +288,6 @@ export function AccountScreen({ navigation }: Props) {
               label="Save Profile"
               loading={savingProfile}
               onPress={() => void saveProfile()}
-            />
-          </View>
-        )}
-
-        {changePwOpen && (
-          <View style={styles.resetPanel}>
-            <View>
-              <TextInput
-                style={styles.input}
-                placeholder="New password (min 8 chars)"
-                placeholderTextColor={COLORS.inkMuted}
-                secureTextEntry={!showNewPw}
-                autoCapitalize="none"
-                value={newPassword}
-                onChangeText={setNewPassword}
-              />
-              <TouchableOpacity
-                style={styles.eyeBtn}
-                onPress={() => setShowNewPw(!showNewPw)}
-                accessibilityLabel={showNewPw ? 'Hide new password' : 'Show new password'}
-              >
-                {showNewPw ? <EyeOff size={18} color={COLORS.inkMuted} /> : <Eye size={18} color={COLORS.inkMuted} />}
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              style={styles.input}
-              placeholder="Confirm new password"
-              placeholderTextColor={COLORS.inkMuted}
-              secureTextEntry={!showNewPw}
-              autoCapitalize="none"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-            />
-            <PrimaryButton
-              label="Update Password"
-              variant="secondary"
-              loading={savingPassword}
-              onPress={() => void handleChangePassword()}
             />
           </View>
         )}

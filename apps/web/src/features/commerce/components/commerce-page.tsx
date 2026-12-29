@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
-import { Bell, Heart, LayoutDashboard, MapPin, Package, ShieldCheck, ShoppingBag, Store } from 'lucide-react';
+import { Bell, Heart, LayoutDashboard, MapPin, Package, ShoppingBag, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { LoadingBlock, PageContainer } from './primitives';
@@ -31,7 +31,6 @@ export function CommercePage({ children }: { children: ReactNode }) {
   const { user, profile } = useAuth();
   const { totalItems } = useCart();
 
-  const isAdmin = profile?.role === 'super_admin';
   const links = [
     { href: '/cart', label: 'Cart', icon: ShoppingBag, badge: totalItems > 0 ? totalItems : null },
     ...(user
@@ -41,7 +40,6 @@ export function CommercePage({ children }: { children: ReactNode }) {
           { href: '/account/addresses', label: 'Addresses', icon: MapPin, badge: null as number | null },
           { href: '/account/following', label: 'Following', icon: Store, badge: null as number | null },
           { href: '/account/notifications', label: 'Notifications', icon: Bell, badge: null as number | null },
-          ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck, badge: null as number | null }] : []),
           ...(profile?.role === 'seller' || profile?.role === 'super_admin'
             ? [{ href: '/seller', label: 'Seller Studio', icon: LayoutDashboard, badge: null as number | null }]
             : []),

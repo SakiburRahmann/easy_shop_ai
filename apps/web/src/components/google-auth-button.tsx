@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { cx } from '@/lib/utils';
 
 function GoogleGlyph() {
   return (
@@ -34,12 +35,12 @@ function GoogleGlyph() {
 export function GoogleAuthButton({
   nextPath,
   label = 'Continue with Google',
-  showDivider = true,
+  size = 'md',
 }: {
   /** Where to land after sign-in. Defaults to the current page. */
   nextPath?: string;
   label?: string;
-  showDivider?: boolean;
+  size?: 'md' | 'lg';
 }) {
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -68,7 +69,10 @@ export function GoogleAuthButton({
         type="button"
         onClick={() => void handleClick()}
         disabled={busy}
-        className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-zinc-300 bg-white text-sm font-medium text-zinc-800 transition hover:bg-zinc-50 disabled:opacity-60"
+        className={cx(
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent flex w-full items-center justify-center gap-2.5 rounded-lg border border-line-strong bg-paper font-medium text-ink transition hover:bg-mist disabled:opacity-60',
+          size === 'lg' ? 'h-12 text-[15px]' : 'h-11 text-sm'
+        )}
       >
         <GoogleGlyph />
         {busy ? 'Opening Google…' : label}
@@ -77,13 +81,6 @@ export function GoogleAuthButton({
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
           {error}
         </p>
-      ) : null}
-      {showDivider ? (
-        <div className="flex items-center gap-3 text-xs text-zinc-400">
-          <span className="h-px flex-1 bg-zinc-200" />
-          or use your email
-          <span className="h-px flex-1 bg-zinc-200" />
-        </div>
       ) : null}
     </div>
   );

@@ -69,8 +69,7 @@ function CallbackInner() {
       <Shell>
         <h1 className="font-display text-2xl text-ink">Google sign-in did not finish</h1>
         <p className="mt-2 text-sm text-zinc-600">
-          The sign-in window closed before Google returned your account. Please try again, or use
-          your email and password.
+          The sign-in window closed before Google returned your account. Please try again.
         </p>
         <Link
           href="/login"

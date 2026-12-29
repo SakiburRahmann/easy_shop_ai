@@ -373,14 +373,6 @@ export function SiteHeader() {
 
               {user ? (
                 <div className="ml-0.5 flex items-center gap-1">
-                  {profile?.role === 'super_admin' && (
-                    <Link
-                      href="/admin"
-                      className="btn-motion hidden items-center rounded-full bg-ember-soft px-3 py-1.5 text-xs font-semibold text-ember-strong hover:bg-ember hover:text-white sm:inline-flex"
-                    >
-                      Admin
-                    </Link>
-                  )}
                   <Link
                     href="/orders"
                     className="btn-motion hidden rounded-full px-3 py-2 text-sm font-medium text-ink hover:bg-mist xl:block"
@@ -651,15 +643,6 @@ export function SiteHeader() {
                           className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ember"
                         >
                           Sell on EasyShop
-                        </Link>
-                      )}
-                      {profile?.role === 'super_admin' && (
-                        <Link
-                          href="/admin"
-                          onClick={() => setMobileOpen(false)}
-                          className="rounded-full bg-ember-soft px-4 py-2 text-sm font-semibold text-ember-strong"
-                        >
-                          Admin
                         </Link>
                       )}
                       <button

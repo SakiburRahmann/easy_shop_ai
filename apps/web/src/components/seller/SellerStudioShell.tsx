@@ -10,8 +10,6 @@ import {
   Bot,
   Box,
   CheckCircle2,
-  Eye,
-  EyeOff,
   ExternalLink,
   FileText,
   Globe,
@@ -34,13 +32,7 @@ import {
 import { createDefaultAst, type OrderDTO, type ProductDTO, type StoreDTO } from '@easyshop/shared';
 import { useAuth } from '@/lib/auth-context';
 import { Wordmark } from '../wordmark';
-import {
-  isEmailExistsError,
-  mapAuthError,
-  normalizeAuthEmail,
-  validateSignInInput,
-  validateSignUpInput,
-} from '@/lib/auth-utils';
+import { GoogleAuthButton } from '../google-auth-button';
 import { buildDemoSellerBundle, DEMO_STORES, type DemoSellerBundle } from '@/lib/demo-studio-data';
 import { guardUnsavedNavigation } from '@/lib/unsaved-guard';
 import { computeOrderPipeline } from '@/lib/seller-dashboard-helpers';
@@ -166,17 +158,9 @@ export function SellerStudioShell({
   demoMode?: boolean;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const { user, loading: authLoading, signIn, signUp, resetPassword } = useAuth();
+    const { user, loading: authLoading } = useAuth();
 
-  const [authEmail, setAuthEmail] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authName, setAuthName] = useState('');
-  const [isSignup, setIsSignup] = useState(false);
-  const [showAuthPassword, setShowAuthPassword] = useState(false);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const authInFlightRef = useRef(false);
+
 
   const [stores, setStores] = useState<StoreDTO[]>(demoMode ? DEMO_STORES : []);
   const [activeStoreId, setActiveStoreId] = useState<string>(
@@ -567,62 +551,6 @@ export function SellerStudioShell({
     setJumpQuery('');
   };
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (authInFlightRef.current) return;
-    setAuthError(null);
-    setAuthNotice(null);
-
-    const validationError = isSignup
-      ? validateSignUpInput({
-          email: authEmail,
-          password: authPassword,
-          fullName: authName,
-          minNameLength: 2,
-        })
-      : validateSignInInput(authEmail, authPassword);
-    if (validationError) {
-      setAuthError(validationError);
-      return;
-    }
-
-    authInFlightRef.current = true;
-    setAuthBusy(true);
-    try {
-      const res = isSignup
-        ? await signUp(authEmail, authPassword, authName)
-        : await signIn(authEmail, authPassword);
-      if (res.error) setAuthError(mapAuthError(res.error));
-    } finally {
-      authInFlightRef.current = false;
-      setAuthBusy(false);
-    }
-  };
-
-  const handleForgotPassword = async () => {
-    if (authInFlightRef.current) return;
-    const cleanEmail = normalizeAuthEmail(authEmail);
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setAuthError('Enter your email address first, then click Forgot password.');
-      return;
-    }
-    authInFlightRef.current = true;
-    setAuthBusy(true);
-    setAuthError(null);
-    setAuthNotice(null);
-    try {
-      const res = await resetPassword(cleanEmail);
-      if (res.error) {
-        setAuthError(mapAuthError(res.error));
-      } else {
-        setAuthNotice(`If an account exists for ${cleanEmail}, a reset link has been sent.`);
-      }
-    } finally {
-      authInFlightRef.current = false;
-      setAuthBusy(false);
-    }
-  };
-
   if (authLoading && !demoMode) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-mist p-6">
@@ -692,122 +620,20 @@ export function SellerStudioShell({
               </p>
             </div>
 
-            <div className="flex rounded-full border border-line bg-mist p-1 text-sm font-medium">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSignup(false);
-                  setAuthError(null);
-                  setAuthNotice(null);
-                }}
-                className={`flex-1 cursor-pointer rounded-full py-2 transition ${
-                  !isSignup ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
-                }`}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSignup(true);
-                  setAuthError(null);
-                  setAuthNotice(null);
-                }}
-                className={`flex-1 cursor-pointer rounded-full py-2 transition ${
-                  isSignup ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
-                }`}
-              >
-                Create account
-              </button>
-            </div>
+            <GoogleAuthButton size="lg" />
 
-            <form onSubmit={handleAuth} className="space-y-3" noValidate>
-              {isSignup ? (
-                <input
-                  required
-                  autoComplete="name"
-                  value={authName}
-                  onChange={(e) => setAuthName(e.target.value)}
-                  placeholder="Merchant or full name"
-                  className="w-full rounded-full border border-line-strong bg-paper px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
-                />
-              ) : null}
-              <input
-                required
-                type="email"
-                autoComplete="email"
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="Email address"
-                className="w-full rounded-full border border-line-strong bg-paper px-4 py-3 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
-              />
-              <div className="relative">
-                <input
-                  required
-                  type={showAuthPassword ? 'text' : 'password'}
-                  autoComplete={isSignup ? 'new-password' : 'current-password'}
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder={isSignup ? 'Password (at least 8 characters)' : 'Password'}
-                  className="w-full rounded-full border border-line-strong bg-paper py-3 pr-11 pl-4 text-sm text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-ink focus:ring-2 focus:ring-ink/10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAuthPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted hover:text-ink cursor-pointer"
-                  aria-label={showAuthPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              {authError ? (
-                <div className="rounded-2xl border border-ember-border bg-ember-soft px-4 py-3 text-xs text-ember-strong" role="alert">
-                  <p>{authError}</p>
-                  {isSignup && isEmailExistsError(authError) ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsSignup(false);
-                        setAuthError(null);
-                      }}
-                      className="mt-1 font-semibold underline underline-offset-2 cursor-pointer"
-                    >
-                      Switch to sign in
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              {authNotice ? (
-                <p className="rounded-2xl border border-line bg-mist px-4 py-3 text-xs text-ink">
-                  {authNotice}
-                </p>
-              ) : null}
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="btn-motion w-full cursor-pointer rounded-full bg-ink py-3.5 text-sm font-semibold text-paper transition hover:bg-ember disabled:opacity-50"
-              >
-                {authBusy
-                  ? isSignup
-                    ? 'Creating seller account…'
-                    : 'Signing in…'
-                  : isSignup
-                    ? 'Create Seller Account'
-                    : 'Enter Seller Studio'}
-              </button>
-              {!isSignup ? (
-                <div className="text-center">
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void handleForgotPassword()}
-                    className="text-sm font-medium text-muted hover:text-ink disabled:opacity-50 cursor-pointer"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-              ) : null}
-            </form>
+            <ul className="space-y-3 text-sm text-ink/80">
+              {[
+                'One Google account for shopping and selling',
+                'No password to create or remember',
+                'Your stores, orders and chats are ready when you return',
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ember" aria-hidden />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
 
             <div className="border-t border-line pt-4 flex items-center justify-between text-sm">
               <a href="/" className="text-muted hover:text-ink">

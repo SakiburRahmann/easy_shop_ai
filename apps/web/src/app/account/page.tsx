@@ -6,7 +6,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   ExternalLink,
-  KeyRound,
   ShieldCheck,
   Store,
   UserCheck,
@@ -19,7 +18,6 @@ import {
   canAccessAdminConsole,
   canAccessSellerStudio,
   formatAccountRoleLabel,
-  validatePasswordChangeInput,
   validateProfileUpdateInput,
 } from '@/lib/account-profile-helpers';
 
@@ -58,18 +56,13 @@ const HUB_LINKS = [
 
 export default function AccountPage() {
   const prefersReducedMotion = useReducedMotion();
-  const { user, profile, ownedStores, loading, refreshProfile, updatePassword } = useAuth();
+  const { user, profile, ownedStores, loading, refreshProfile } = useAuth();
   const [mounted, setMounted] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileStatus, setProfileStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
-
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwBusy, setPwBusy] = useState(false);
-  const [pwStatus, setPwStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const [upgradeBusy, setUpgradeBusy] = useState(false);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
@@ -110,30 +103,6 @@ export default function AccountPage() {
     }
   }
 
-  async function handleUpdatePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setPwStatus(null);
-    const check = validatePasswordChangeInput({ newPassword, confirmPassword });
-    if (!check.valid) {
-      setPwStatus({ tone: 'err', text: check.error ?? 'Check your password and try again.' });
-      return;
-    }
-
-    setPwBusy(true);
-    try {
-      const { error } = await updatePassword(newPassword);
-      if (error) {
-        setPwStatus({ tone: 'err', text: error });
-        return;
-      }
-      setNewPassword('');
-      setConfirmPassword('');
-      setPwStatus({ tone: 'ok', text: 'Password updated cleanly.' });
-    } finally {
-      setPwBusy(false);
-    }
-  }
-
   async function handleBecomeSeller() {
     setUpgradeError(null);
     setUpgradeBusy(true);
@@ -163,7 +132,7 @@ export default function AccountPage() {
       <div className="mx-auto max-w-md py-14">
         <EmptyState
           title="Sign in to view your account"
-          description="Your profile, password settings, orders, wishlist, and storefronts live here once you're signed in."
+          description="Your profile, orders, wishlist, and storefronts live here once you sign in with Google."
           action={
             <Link
               href="/login?next=/account"
@@ -217,15 +186,6 @@ export default function AccountPage() {
             >
               Seller Studio
               <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          )}
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className="btn-motion inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 hover:border-ink"
-            >
-              <ShieldCheck className="h-4 w-4 text-accent" aria-hidden />
-              Admin Console
             </Link>
           )}
         </div>
@@ -287,57 +247,21 @@ export default function AccountPage() {
 
         <Card className="p-6">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-accent" aria-hidden />
-            <h2 className="text-base font-semibold text-zinc-950">Security &amp; Password</h2>
+            <ShieldCheck className="h-4 w-4 text-accent" aria-hidden />
+            <h2 className="text-base font-semibold text-zinc-950">Sign-in method</h2>
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Set a new password directly in your signed-in session without waiting on email links.
+            Your account uses Google sign-in, so there is no password to manage.
           </p>
-          <form onSubmit={(e) => void handleUpdatePassword(e)} className="mt-4 space-y-4">
-            <div>
-              <label htmlFor="new-password" className="mb-1.5 block text-xs font-medium text-zinc-700">
-                New password
-              </label>
-              <Input
-                id="new-password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
-                autoComplete="new-password"
-                aria-invalid={pwStatus?.tone === 'err' && pwStatus.text.includes('8 characters') ? true : undefined}
-              />
-            </div>
-            <div>
-              <label htmlFor="confirm-password" className="mb-1.5 block text-xs font-medium text-zinc-700">
-                Confirm password
-              </label>
-              <Input
-                id="confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
-                autoComplete="new-password"
-                aria-invalid={pwStatus?.tone === 'err' && pwStatus.text.includes('match') ? true : undefined}
-              />
-            </div>
-            {pwStatus && (
-              <p
-                role={pwStatus.tone === 'err' ? 'alert' : 'status'}
-                className={`rounded-lg px-3 py-2 text-xs font-medium ${
-                  pwStatus.tone === 'err'
-                    ? 'bg-red-50 text-red-700'
-                    : 'bg-emerald-50 text-emerald-800'
-                }`}
-              >
-                {pwStatus.text}
-              </p>
-            )}
-            <Button type="submit" variant="secondary" disabled={pwBusy} className="w-full sm:w-auto">
-              {pwBusy ? 'Updating…' : 'Update password'}
-            </Button>
-          </form>
+          <div className="mt-4 rounded-lg border border-line bg-mist px-4 py-3">
+            <p className="text-xs font-medium text-zinc-500">Google account</p>
+            <p className="mt-0.5 truncate text-sm font-medium text-ink">
+              {profile?.email ?? user?.email ?? '—'}
+            </p>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            To change this address, update your email in your Google account settings.
+          </p>
         </Card>
       </motion.div>
 
