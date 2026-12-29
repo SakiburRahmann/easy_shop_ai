@@ -553,7 +553,7 @@ export function VisualWebsiteEditor({
             href={`/store?slug=${encodeURIComponent(store.slug)}${demoMode ? '&demo=1' : ''}`}
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#E5E4DF] px-2.5 py-1.5 text-xs font-medium text-[#141413] hover:bg-[#FAF9F6]"
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-mist"
           >
             <span>Storefront</span>
             <ExternalLink className="h-3 w-3" />
