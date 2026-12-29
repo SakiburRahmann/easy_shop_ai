@@ -44,18 +44,21 @@ export function StoreContactFloat({
   store,
   storeId,
   chatPillVisible,
+  bottomInset = 0,
 }: {
   store: { name: string; whatsappPhone?: string | null; messengerUsername?: string | null };
   /** Store id for contact-click analytics; absent (e.g. preview data) = no event, never a fabricated one. */
   storeId?: string | null;
   /** The storefront chat FAB is currently rendered (stack the channels above it). */
   chatPillVisible: boolean;
+  /** Height of UI already docked at the viewport bottom (the consent banner). */
+  bottomInset?: number;
 }) {
   const links = buildStoreContactLinks(store);
   if (!links.length) return null;
-  const offset = chatPillVisible ? 'bottom-[4.75rem]' : 'bottom-5';
+  const bottom = bottomInset + (chatPillVisible ? 76 : 20);
   return (
-    <div className={`fixed right-5 z-40 flex flex-col gap-2 ${offset}`}>
+    <div className="fixed right-5 z-40 flex flex-col gap-2" style={{ bottom }}>
       {links.map((link) => (
         <a
           key={link.kind}

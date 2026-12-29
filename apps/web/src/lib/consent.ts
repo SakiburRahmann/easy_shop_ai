@@ -19,6 +19,10 @@ export type ConsentChoice = 'granted' | 'denied';
 
 export const CONSENT_STORAGE_KEY = 'esai_consent_v1';
 
+/** Fired after an explicit choice is saved, so fixed UI (the storefront chat
+ * bubble) can drop back down once the consent banner is gone. */
+export const CONSENT_CHANGED_EVENT = 'esai-consent-change';
+
 function defaultStorage(): Storage | null {
   try {
     if (typeof window === 'undefined') return null;

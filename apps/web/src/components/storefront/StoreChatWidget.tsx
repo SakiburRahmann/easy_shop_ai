@@ -31,6 +31,8 @@ interface StoreChatWidgetProps {
   onClose: () => void;
   onAddToCart?: (product: ProductDTO) => Promise<void> | void;
   demoMode?: boolean;
+  /** Height of UI already docked at the viewport bottom (the consent banner). */
+  bottomInset?: number;
 }
 
 interface SuggestedAction {
@@ -48,6 +50,7 @@ export function StoreChatWidget({
   onClose,
   onAddToCart,
   demoMode = false,
+  bottomInset = 0,
 }: StoreChatWidgetProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -355,7 +358,8 @@ export function StoreChatWidget({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl outline-none"
+          className="fixed right-4 z-50 flex h-[560px] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl outline-none"
+          style={{ bottom: bottomInset + 16 }}
           role="dialog"
           aria-modal="true"
           aria-label="Storefront Chat"

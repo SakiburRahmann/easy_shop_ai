@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { readConsent, writeConsent, type ConsentChoice } from '@/lib/consent';
+import { CONSENT_CHANGED_EVENT, readConsent, writeConsent, type ConsentChoice } from '@/lib/consent';
 
 /**
  * Cookie consent banner. The key detail is that declining is REAL: the
@@ -33,6 +33,9 @@ export default function CookieConsentBanner() {
   const decide = (choice: ConsentChoice) => {
     writeConsent(choice);
     setVisible(false);
+    // Anything docked above this banner (the storefront chat bubble) re-measures
+    // after the banner is gone.
+    window.requestAnimationFrame(() => window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT)));
   };
 
   return (

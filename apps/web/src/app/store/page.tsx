@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -15,6 +16,7 @@ import { fetchStorefront, fetchStorePost, fetchStorePosts, lookupStoreOrder, typ
 import { trackStorefrontEvent } from '@/lib/storefront-analytics';
 import { buildStorefrontAddToCartPlan, extractStorefrontFaqItems, isStoreChatLauncherVisible, resolveStoreAiMeta } from '@/lib/storefront-helpers';
 import { buildStoreJsonLd, useSeoHead } from '@/lib/seo-head';
+import { CONSENT_CHANGED_EVENT } from '@/lib/consent';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
 
 /**
@@ -240,6 +242,31 @@ function StorefrontViewInner() {
     }
   };
   const [chatOpen, setChatOpen] = useState(false);
+  // The storefront's floating chat UI must not live inside the page-fade
+  // wrapper: its animation leaves a stacking context behind, which traps
+  // position:fixed children and lets the consent banner paint over them. The
+  // portal mounts them on <body> (same contract as the cart/checkout docks).
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => setPortalReady(true), []);
+  // Height of the cookie banner while it is on screen, so the chat bubble and
+  // panel never cover the visitor's Accept / Decline buttons.
+  const [consentInset, setConsentInset] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const el = document.querySelector('[aria-label="Cookie and analytics consent"]');
+      setConsentInset(el ? Math.round(el.getBoundingClientRect().height) : 0);
+    };
+    measure();
+    const firstPaint = window.requestAnimationFrame(measure);
+    const onConsentChange = () => window.requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    window.addEventListener(CONSENT_CHANGED_EVENT, onConsentChange);
+    return () => {
+      window.cancelAnimationFrame(firstPaint);
+      window.removeEventListener('resize', measure);
+      window.removeEventListener(CONSENT_CHANGED_EVENT, onConsentChange);
+    };
+  }, []);
   const [demoCartCount, setDemoCartCount] = useState(0);
   const [cartNotice, setCartNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(!demoMode);
@@ -593,41 +620,52 @@ function StorefrontViewInner() {
           storefront — a viewport-fixed icon at the bottom-right that stays put
           while scrolling (the old launcher hid below md when the header carried
           a duplicate "Store AI" button, so mobile users lost chat entirely).
-          The editor's "Show Store AI Button" toggle (header.showChat) gates it. */}
-      {chatPillVisible ? (
-        <button
-          type="button"
-          onClick={() => setChatOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer"
-          style={{ backgroundColor: resolvedAst.theme.palette.accent }}
-          aria-label={`Chat with ${aiMeta.personaName}`}
-        >
-          <MessageSquare className="h-5 w-5" />
-        </button>
-      ) : null}
+          The editor's "Show Store AI Button" toggle (header.showChat) gates it.
+          Mounted on <body> through a portal so the page-fade wrapper cannot
+          re-anchor it to the page bottom or paint the consent banner over it. */}
+      {portalReady
+        ? createPortal(
+            <>
+              {chatPillVisible ? (
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="fixed right-5 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full text-white shadow-xl transition-transform hover:-translate-y-0.5 cursor-pointer"
+                  style={{ backgroundColor: resolvedAst.theme.palette.accent, bottom: consentInset + 20 }}
+                  aria-label={`Chat with ${aiMeta.personaName}`}
+                >
+                  <MessageSquare className="h-5 w-5" />
+                </button>
+              ) : null}
 
-      {/* Off-platform contact channels: the
-          seller-configured WhatsApp / Messenger deep links float alongside the
-          in-store chat button. The lazy component self-gates — honest absence:
-          nothing renders when the seller configured no channel. */}
-      <StoreContactFloat
-        store={data.store}
-        storeId={data.store.id}
-        chatPillVisible={chatPillVisible}
-      />
+              {/* Off-platform contact channels: the
+                  seller-configured WhatsApp / Messenger deep links float alongside the
+                  in-store chat button. The lazy component self-gates — honest absence:
+                  nothing renders when the seller configured no channel. */}
+              <StoreContactFloat
+                store={data.store}
+                storeId={data.store.id}
+                chatPillVisible={chatPillVisible}
+                bottomInset={consentInset}
+              />
 
-      {aiMeta.enabled ? (
-        <StoreChatWidget
-          store={data.store}
-          products={data.products}
-          personaName={aiMeta.personaName}
-          accentColor={resolvedAst.theme.palette.accent}
-          isOpen={chatOpen}
-          onClose={() => setChatOpen(false)}
-          onAddToCart={handleAddToCart}
-          demoMode={demoMode}
-        />
-      ) : null}
+              {aiMeta.enabled ? (
+                <StoreChatWidget
+                  store={data.store}
+                  products={data.products}
+                  personaName={aiMeta.personaName}
+                  accentColor={resolvedAst.theme.palette.accent}
+                  isOpen={chatOpen}
+                  onClose={() => setChatOpen(false)}
+                  onAddToCart={handleAddToCart}
+                  demoMode={demoMode}
+                  bottomInset={consentInset}
+                />
+              ) : null}
+            </>,
+            document.body
+          )
+        : null}
     </>
   );
 }
