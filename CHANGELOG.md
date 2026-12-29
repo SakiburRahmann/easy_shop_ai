@@ -281,6 +281,9 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 
 ## Pending
 
+- **#598** deps — node-forge 1.4.5 → 1.5.0 (lockfile bump; transitive dependency)
+- **#596** mobile — light accent fails WCAG AA as text; adopt the Atelier accent with cross-platform parity
+- **#594** mobile — stores directory infinite scroll — page param + PaginatedMeta wiring
 - **#597** db — SEC-25: direct-client-DB write class closed schema-wide (migration 2027) — REVOKE INSERT/UPDATE/DELETE across every public table from anon/authenticated (Worker service_role unaffected), chat/quotes participant policies replaced SELECT-only, leads/analytics anon-insert flood paths dropped, guard_direct_client_writes() trigger belt + WITH CHECK sweep + db-migrate hard gates; migration now environment-independent per the dry-run contract (current_schema() enumeration + gates, pipeline _migration_history excluded) — carries the dry-run blocker fixes from the first draft; SECURITY.md section 8 audit receipts (renumbered content-honest after #595 landed its section 7)
 - **#595** ci — SEC-26: all 35 `uses:` refs across 14 workflow files pinned to immutable commit SHAs (`<action>@<sha> # vX`) — closes the last mutable-input channel into CI execution (a moved/compromised tag would run arbitrary code with repo secrets next run); Dependabot github-actions keeps SHA+comment pairs upgraded in lockstep; audit receipts in SECURITY.md section 7 (high-severity axes re-verified CLEAN, incl. the new mobile-gate.yml)
 - **#589** web — `lookbook_atelier` layout DNA family: gallery-led, story-first storefronts (the lookbook wall opens the home page — announcement → curated image_gallery → hero; no countdown/trust-bar/stats urgency furniture; quiet `editorial` motion; Lookbook/Shop/Story vocabulary) + 3 new templates — Linen & Thread Archive, Fired & Formed, The Plate Room (catalog 51→54 stacked on #588; about/faq/contact/policies sequences all distinct 10-of-10)
