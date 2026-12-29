@@ -71,6 +71,7 @@ export const STOREFRONT_LAYOUT_IDS = [
   'playful_bazaar',
   'kinetic_mosaic',
   'lookbook_atelier',
+  'prologue_first',
 ] as const;
 
 export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
@@ -82,21 +83,23 @@ export type StorefrontLayoutId = (typeof STOREFRONT_LAYOUT_IDS)[number];
  * DNA; the kinetic_mosaic film-led family takes slot 4 in electronics-tech
  * (after the wave's minimal_mono) and slot 3 in health-fitness +
  * automotive-transport; the lookbook_atelier gallery-led family takes slot 5
- * in fashion-apparel and home-living and slot 4 in art-crafts-media.
+ * in fashion-apparel and home-living and slot 4 in art-crafts-media; the
+ * prologue_first story-led family takes slot 5 in food-drink and
+ * beauty-personal-care and slot 4 in services-bookings-events.
  * Per-category family distinctness holds throughout.
  */
 const LAYOUT_MATRIX: Record<string, readonly StorefrontLayoutId[]> = {
   'fashion-apparel': ['editorial_boutique', 'catalog', 'social_proof_first', 'luxury_night', 'lookbook_atelier'],
-  'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog', 'luxury_night'],
+  'beauty-personal-care': ['editorial_boutique', 'social_proof_first', 'catalog', 'luxury_night', 'prologue_first'],
   'home-living': ['catalog', 'editorial_boutique', 'social_proof_first', 'minimal_mono', 'lookbook_atelier'],
-  'food-drink': ['promo_flash', 'social_proof_first', 'catalog', 'luxury_night'],
+  'food-drink': ['promo_flash', 'social_proof_first', 'catalog', 'luxury_night', 'prologue_first'],
   'electronics-tech': ['catalog', 'promo_flash', 'social_proof_first', 'minimal_mono', 'kinetic_mosaic'],
   'health-fitness': ['service_led', 'social_proof_first', 'catalog', 'kinetic_mosaic'],
   'baby-kids-toys': ['catalog', 'editorial_boutique', 'social_proof_first', 'playful_bazaar'],
   pets: ['social_proof_first', 'editorial_boutique', 'catalog', 'playful_bazaar'],
   'art-crafts-media': ['editorial_boutique', 'social_proof_first', 'catalog', 'minimal_mono', 'lookbook_atelier'],
   'automotive-transport': ['catalog', 'service_led', 'promo_flash', 'kinetic_mosaic'],
-  'services-bookings-events': ['service_led', 'social_proof_first', 'catalog'],
+  'services-bookings-events': ['service_led', 'social_proof_first', 'catalog', 'prologue_first'],
   'digital-products-b2b': ['service_led', 'catalog', 'social_proof_first'],
   'other-general': ['catalog', 'promo_flash', 'editorial_boutique', 'playful_bazaar'],
 };
@@ -3066,6 +3069,165 @@ export const AGENCY_TEMPLATES: AgencyTemplate[] = [
       layoutId: 'playful_bazaar',
     }
   ),
+
+  // 4b. FOOD & DRINK — prologue_first slot 5 (story-led)
+  buildTemplateSpec(
+    'food-ember-loaf',
+    'Ember & Loaf',
+    'food-drink',
+    'Story-Led Bakery',
+    'A wood-fired neighborhood bakery storefront that opens on the bake journal — flour, fire and ferment told chapter by chapter before the shelf opens.',
+    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#292018',
+        secondary: '#5C5147',
+        accent: '#8F3D22',
+        background: '#FAF6EF',
+        surface: '#FFFDF8',
+        text: '#292018',
+        muted: '#7A6E60',
+      },
+      typography: { displayFont: 'Libre Baskerville', bodyFont: 'Work Sans' },
+      radius: 'sm',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'centered',
+      heroBadge: "The Bake Journal · Today's Chapter",
+      heroHeadline: 'The day starts at the oven door',
+      heroSubheadline: 'A wood-fired neighborhood bakery — every batch logged from flour to crumb, chapter by chapter, before it reaches the shelf.',
+      storyEyebrow: 'From the Bake Journal',
+      storyTitle: 'Fourteen hours from flour to crumb',
+      storyBody: 'The starter is fed at dusk, the dough is shaped by lamplight, and the first fire is lit before dawn. Every bake is written into the journal the same day — what the weather did to the proof, which batch earned the darker crust, and why.',
+      announcementText: "The bake journal is updated with every batch — today's chapter is written before the doors open",
+      stats: [
+        { value: '14 Hrs', label: 'Ferment Time Per Batch' },
+        { value: '4 A.M.', label: 'First Fire Lit Daily' },
+        { value: '3', label: 'Bakes Out of the Oven Daily' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What is in the bake journal?', answer: 'Each batch gets a same-day entry: flour blend, ferment hours, oven curve and crust notes. Ask in Store Chat for the entry behind any loaf on the shelf.' },
+        { question: 'Can I reserve a loaf before opening?', answer: 'Yes — message the owner in Store Chat the evening before and the loaf waits behind the counter with your name on the journal page for that batch.' },
+        { question: 'Do the recipes change with the seasons?', answer: 'The flour base stays constant; the ferment times move with the weather and the journal explains every adjustment, so a summer loaf and a winter loaf are both accounted for.' },
+      ],
+      testimonials: [
+        { quote: 'The journal entry for my sourdough matched the crumb exactly — you can taste the documentation.', author: 'Mara K.', role: 'Regular Customer' },
+        { quote: 'Asked about the darker crust on a Tuesday loaf; the oven-curve answer arrived the same morning.', author: 'Tom H.', role: 'Verified Buyer' },
+      ],
+      layoutId: 'prologue_first',
+    }
+  ),
+
+  // 2b. BEAUTY & PERSONAL CARE — prologue_first slot 5 (story-led)
+  buildTemplateSpec(
+    'beauty-ritual-journal',
+    'The Ritual Journal',
+    'beauty-personal-care',
+    'Story-Led Beauty',
+    'A formulation-diary storefront that opens on the ritual journal — every serum and salve explained chapter by chapter, from ingredient sourcing to the shelf.',
+    'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#232D20',
+        secondary: '#44523D',
+        accent: '#3E5F4A',
+        background: '#FBF9F4',
+        surface: '#FFFFFF',
+        text: '#232D20',
+        muted: '#6B7263',
+      },
+      typography: { displayFont: 'DM Serif Display', bodyFont: 'Figtree' },
+      radius: 'md',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'minimal',
+      heroVariant: 'centered',
+      heroBadge: 'The Ritual Journal · Vol. II',
+      heroHeadline: 'Every formula keeps a diary',
+      heroSubheadline: 'A botanical skincare studio that publishes its formulation journal — sourcing, pH and texture notes chapter by chapter, before anything reaches the shelf.',
+      storyEyebrow: 'From the Formulation Diary',
+      storyTitle: 'Chapter and verse on every batch',
+      storyBody: 'Each formula is written up the week it is made: where the oils were pressed, what the pH settled at, and which texture notes came back from the first fifty jars. Nothing ships before its chapter is published.',
+      announcementText: 'Volume II of the ritual journal is now open — each product page links its formulation chapter',
+      stats: [
+        { value: '52', label: 'Formulas Published in Full' },
+        { value: '100%', label: 'Ingredient Sourcing Documented' },
+        { value: '48 hrs', label: 'Dispatch After Order' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: "Where do I find a product's formulation chapter?", answer: 'Every product page links its journal chapter — sourcing, pH and texture notes included. Store Chat routes deeper questions straight to the formulator.' },
+        { question: 'Are the formulas suitable for sensitive skin?', answer: 'Each chapter prints the full ingredient list and the patch-test protocol we recommend. The journal records every reformulation, so sensitive-skin notes stay current.' },
+        { question: 'Do you publish failed formulas?', answer: 'Yes — the journal keeps retired formulas public with what went wrong. A formula that cannot survive its own write-up does not reach the shelf.' },
+      ],
+      testimonials: [
+        { quote: 'The pH notes in the journal answered questions my dermatologist usually gets first.', author: 'Iris L.', role: 'Verified Buyer' },
+        { quote: 'Reading the sourcing chapter before opening the jar made the ritual feel earned.', author: 'Camille D.', role: 'Regular Customer' },
+      ],
+      layoutId: 'prologue_first',
+    }
+  ),
+
+  // 11b. SERVICES & BOOKINGS & EVENTS — prologue_first slot 4 (story-led)
+  buildTemplateSpec(
+    'services-practice-ledger',
+    'The Practice Ledger',
+    'services-bookings-events',
+    'Story-Led Studio',
+    'A written-method consultancy storefront that opens on the practice ledger — how the studio works, documented chapter by chapter before the booking calendar.',
+    'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1400&q=80',
+    'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1200&q=80',
+    {
+      palette: {
+        primary: '#16324F',
+        secondary: '#24466B',
+        accent: '#0369A1',
+        background: '#F8F9FB',
+        surface: '#FFFFFF',
+        text: '#16324F',
+        muted: '#5A6B7E',
+      },
+      typography: { displayFont: 'Zilla Slab', bodyFont: 'Public Sans' },
+      radius: 'none',
+      spacing: 'editorial',
+      animationPreset: 'editorial',
+    },
+    {
+      headerVariant: 'editorial',
+      heroVariant: 'minimal',
+      heroBadge: 'The Practice Ledger · How We Work',
+      heroHeadline: 'The method, written down first',
+      heroSubheadline: 'A studio consultancy that publishes its practice ledger — every engagement, ritual and deliverable documented chapter by chapter before you book.',
+      storyEyebrow: 'From the Practice Ledger',
+      storyTitle: 'We document the method, not just the deck',
+      storyBody: 'Every engagement follows the ledger: how discovery runs, what a review week looks like, and what lands in your hands at each step. The ledger is public so you know the practice before you book it.',
+      announcementText: 'The practice ledger now covers all four service lines — each booking page links its chapter',
+      stats: [
+        { value: '4', label: 'Service Lines Documented' },
+        { value: '100%', label: 'Engagements Ledger-First' },
+        { value: '48 hrs', label: 'Reply on Booking Requests' },
+        { value: '14 Days', label: 'Platform Returns' },
+      ],
+      faqs: [
+        { question: 'What does the practice ledger cover?', answer: 'Each service line has a chapter: the discovery ritual, the weekly review format, and the deliverables that land at every step. The booking page links the chapter for that line.' },
+        { question: 'Can we adapt the method to our team?', answer: 'The ledger states what stays fixed — the documentation ritual — and what flexes. Book a consult and we map the adaptions into a written addendum before the first session.' },
+        { question: 'What happens after we book?', answer: 'Your request lands in the owner dashboard, the calendar holds your slot, and the first session opens with the ledger chapter for your line so expectations are written, not assumed.' },
+      ],
+      testimonials: [
+        { quote: 'The ledger chapter for our line read like the engagement itself — zero surprises after booking.', author: 'Helen T.', role: 'Operations Lead' },
+        { quote: 'Their written method survived contact with our roadmap; the weekly reviews stayed as documented.', author: 'Anders W.', role: 'Founder' },
+      ],
+      layoutId: 'prologue_first',
+    }
+  ),
 ];
 
 // Layout DNA assignment (LAYOUT_MATRIX). A per-category counter maps each
@@ -3399,6 +3561,15 @@ const NAV_LOOKBOOK = [
   { id: 'nav-lookbook', label: 'Lookbook', href: '#sec-lookbook' },
   { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
   { id: 'nav-about', label: 'Story', href: '#about' },
+  { id: 'nav-faq', label: 'FAQ', href: '#faq' },
+  { id: 'nav-contact', label: 'Contact', href: '#contact' },
+];
+
+const NAV_PROLOGUE = [
+  { id: 'nav-home', label: 'Home', href: '#home' },
+  { id: 'nav-prologue', label: 'Prologue', href: '#sec-prologue' },
+  { id: 'nav-shop', label: 'Shop', href: '#featured-products' },
+  { id: 'nav-chapters', label: 'Chapters', href: '#about' },
   { id: 'nav-faq', label: 'FAQ', href: '#faq' },
   { id: 'nav-contact', label: 'Contact', href: '#contact' },
 ];
@@ -4790,6 +4961,155 @@ function buildLookbookAtelierHome(
     buildNewsletterSection(),
   ];
 }
+
+/** Family `prologue_first` — story-led storefronts (slot-5 family for
+ * food-drink and beauty-personal-care, slot-4 for services-bookings-events).
+ * Research basis: provenance-first retail — farm-table restaurants, the
+ * Aesop journal tradition, studio consultancies that publish their method —
+ * shows the narrative converting better than urgency furniture when the
+ * product has a making story. The family's identity:
+ *   1. the PROLOGUE opens the home page — announcement → editorial_story →
+ *      hero. No other family leads with the written story (kinetic_mosaic
+ *      leads with the film, lookbook_atelier with the wall, playful_bazaar
+ *      with the countdown, the rest with the hero);
+ *   2. no countdown_promo, video_showcase or social_wall on any page — the
+ *      written word is the proof. The #459 commerce trio (trust bar, FAQ
+ *      teaser, newsletter) and the fashion size-guide slot still hold, so
+ *      the family stays commerce-complete;
+ *   3. `editorial` motion — the quiet fade character, applied to a
+ *      chapter-led anatomy: announcement → prologue → hero → trust →
+ *      featured → numbers → collections → variety → FAQ teaser → marginalia
+ *      → write-to-owner → newsletter close (#459 anatomy holds).
+ * Vocabulary: Prologue / Shop / Chapters. */
+function buildPrologueFirstHome(
+  template: AgencyTemplate,
+  storeName: string,
+  tagline: string
+): PageSection[] {
+  return [
+    {
+      id: 'sec-announcement',
+      type: 'announcement_bar',
+      variant: 'slim',
+      visible: true,
+      props: {
+        text: template.announcementText,
+        ctaLabel: 'Begin the Prologue',
+        ctaHref: '#sec-prologue',
+      },
+      style: {
+        backgroundColor: template.theme.palette.primary,
+        textColor: template.theme.palette.background,
+        paddingY: 'sm',
+        align: 'center',
+      },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 300 },
+    },
+    {
+      id: 'sec-prologue',
+      type: 'editorial_story',
+      variant: 'image_left',
+      visible: true,
+      props: {
+        eyebrow: template.storyEyebrow,
+        title: template.storyTitle,
+        body: template.storyBody,
+        imageUrl: template.storyImageUrl,
+        ctaLabel: 'Read the Full Journal',
+        ctaHref: '#about',
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 550 },
+    },
+    {
+      id: 'sec-hero',
+      type: 'hero',
+      variant: template.heroVariant,
+      visible: true,
+      props: {
+        badge: template.heroBadge,
+        headline: template.heroHeadline,
+        subheadline: tagline,
+        ctaPrimaryLabel: 'Shop the Shelf',
+        ctaPrimaryHref: '#featured-products',
+        ctaSecondaryLabel: 'Meet the Makers',
+        ctaSecondaryHref: '#about',
+        imageUrl: template.previewImageUrl,
+      },
+      style: { paddingY: 'xl', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 550 },
+    },
+    buildTrustBarSection(template.theme),
+    {
+      id: 'sec-featured',
+      type: 'featured_products',
+      variant: 'default',
+      visible: true,
+      props: {
+        title: 'First Chapters',
+        subtitle: `The pieces ${storeName} ships most — availability shown live, never faked.`,
+        limit: 6,
+        showPrice: true,
+        showQuickAdd: true,
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-numbers',
+      type: 'stats_proof',
+      variant: 'grid',
+      visible: true,
+      props: { items: template.stats },
+      style: { paddingY: 'md', align: 'center' },
+      animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 400 },
+    },
+    {
+      id: 'sec-collections',
+      type: 'collections_grid',
+      variant: 'bento',
+      visible: true,
+      props: {
+        title: 'The Collections',
+        subtitle: 'Collections mirror the journal — every chapter has its own shelf.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'fade', hoverEffect: 'lift', durationMs: 450 },
+    },
+    // Fit-sensitive category: size guide sits right after the collections
+    // grid (the family-wide #459 convention, story DNA included).
+    ...(template.categoryId === 'fashion-apparel' ? [buildSizeGuideSection()] : []),
+    ...(template.extraSection
+      ? [template.extraSection]
+      : [buildCategoryShowcaseSection(template)]),
+    buildFaqTeaserSection(template),
+    {
+      id: 'sec-marginalia',
+      type: 'testimonials',
+      variant: 'cards',
+      visible: true,
+      props: { title: 'From the Margins', items: template.testimonials },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+    },
+    {
+      id: 'sec-lead-form',
+      type: 'lead_contact_form',
+      variant: 'card',
+      visible: true,
+      props: {
+        title: `Write to ${storeName}`,
+        subtitle: 'Journal questions, batch requests, booking notes — routed straight to our owner inbox.',
+        submitLabel: 'Send Message',
+        fields: ['name', 'email', 'subject', 'message'],
+        successMessage: 'Thank you! Your message is now in our store owner dashboard.',
+      },
+      style: { paddingY: 'lg', align: 'left' },
+      animation: { entrance: 'slide_up', hoverEffect: 'none', durationMs: 450 },
+    },
+    buildNewsletterSection(),
+  ];
+}
 export interface StorefrontLayoutBlueprint {
   id: StorefrontLayoutId;
   /** Family motion character applied to the instantiated theme (null = keep
@@ -4863,6 +5183,12 @@ export const LAYOUT_BLUEPRINTS: Record<StorefrontLayoutId, StorefrontLayoutBluep
     animationPreset: 'editorial',
     navItems: NAV_LOOKBOOK,
     buildHomeSections: buildLookbookAtelierHome,
+  },
+  prologue_first: {
+    id: 'prologue_first',
+    animationPreset: 'editorial',
+    navItems: NAV_PROLOGUE,
+    buildHomeSections: buildPrologueFirstHome,
   },
 };
 
@@ -5084,6 +5410,37 @@ function buildAboutSections(
         storySection,
         statsSection,
       ];
+    case 'prologue_first':
+      // Story DNA: the about page is the journal's front matter — the story
+      // leads, the field-notes wall follows, the reading note explains, the
+      // numbers close. (editorial_story → image_gallery → rich_text →
+      // stats_proof is a sequence no other family ships — minimal_mono's
+      // story → gallery → stats lacked the ledger note.)
+      return [
+        storySection,
+        buildLookbookWallSection(
+          template,
+          'sec-about-notes',
+          `Field Notes — ${storeName}`,
+          'Chapters from the practice: process, place and the hands behind the work.'
+        ),
+        {
+          id: 'sec-about-note',
+          type: 'rich_text',
+          variant: 'default',
+          visible: true,
+          props: {
+            title: 'How the Journal Works',
+            paragraphs: [
+              'The journal is written by the owner — every chapter covers one stretch of the practice, from sourcing and making to the shelf.',
+              'The numbers rail closes the page: only the figures the studio and the platform actually stand behind.',
+            ],
+          },
+          style: { paddingY: 'md', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+        },
+        statsSection,
+      ];
 
   }
 }
@@ -5279,6 +5636,22 @@ function buildFaqSections(
           animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
         },
       ];
+    case 'prologue_first':
+      // Story DNA: answers first, then the reader notes — voices close the
+      // FAQ instead of another commerce rail. (faq_accordion → testimonials
+      // is a sequence no other family ships.)
+      return [
+        accordionSection,
+        {
+          id: 'sec-faq-notes',
+          type: 'testimonials',
+          variant: 'cards',
+          visible: true,
+          props: { title: 'Reader Notes', items: template.testimonials },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'stagger', hoverEffect: 'lift', durationMs: 450 },
+        },
+      ];
 
   }
 }
@@ -5461,6 +5834,22 @@ function buildContactSections(
         },
         formSection,
       ];
+    case 'prologue_first':
+      // Story DNA: the form is the chapter's end — the owner's reply promise
+      // closes with the numbers rail. (lead_contact_form → stats_proof is a
+      // sequence no other family ships.)
+      return [
+        formSection,
+        {
+          id: 'sec-contact-numbers',
+          type: 'stats_proof',
+          variant: 'grid',
+          visible: true,
+          props: { items: template.stats },
+          style: { paddingY: 'md', align: 'center' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
+        },
+      ];
 
   }
 }
@@ -5633,6 +6022,23 @@ function buildPoliciesSections(
           },
           style: { paddingY: 'lg', align: 'left' },
           animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 500 },
+        },
+      ];
+    case 'prologue_first':
+      // Story DNA: the policy letter, then the straight answers — the journal
+      // family settles terms with transparency, not urgency. (rich_text →
+      // faq_accordion keeps the policies signature unique across all 11
+      // families.)
+      return [
+        policySection,
+        {
+          id: 'sec-policies-answers',
+          type: 'faq_accordion',
+          variant: 'default',
+          visible: true,
+          props: { title: 'Terms, Answered', items: template.faqs },
+          style: { paddingY: 'lg', align: 'left' },
+          animation: { entrance: 'fade', hoverEffect: 'none', durationMs: 450 },
         },
       ];
 
