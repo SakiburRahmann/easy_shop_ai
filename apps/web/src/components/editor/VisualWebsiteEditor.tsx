@@ -76,14 +76,8 @@ import {
   formatCatalogCounter,
   pageHasSectionType,
 } from '@/lib/studio-catalog-helpers';
-import {
-  buildSellerAiApplyPayload,
-  pluralizePlannedChanges,
-  type SellerAiPendingPlan,
-} from '../seller/seller-ai-confirm-helpers';
-import { SellerAiPlannedMutationList } from '../seller/SellerAiPlannedMutationList';
-import { resolveAiDraftAst } from '../seller/seller-ai-editor-helpers';
 import { StorefrontRenderer } from '@/components/storefront/StorefrontRenderer';
+import { EditorAiAgent } from './EditorAiAgent';
 import { AddElementModal } from './AddElementModal';
 import { AddSectionModal } from './AddSectionModal';
 import { ImagePickerModal } from './ImagePickerModal';
@@ -162,17 +156,11 @@ export function VisualWebsiteEditor({
   const [publishedAt, setPublishedAt] = useState<string | null>(initialPublishedAt);
   const [hasUnsavedDraft, setHasUnsavedDraft] = useState(false);
 
-  // AI Assist (AI-06): an inline entry to the same gated Seller
-  // Assistant the studio chat uses — dry-run first (applyMutations: false),
-  // explicit review, apply ONLY on confirm. Site edits land in THIS editor
-  // draft (canvas + undo history, still requiring Save/Publish); catalog
-  // upserts flow to the page through onProductUpsertFromAi. Cancel discards.
-  const [aiAssistOpen, setAiAssistOpen] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiRunning, setAiRunning] = useState(false);
-  const [aiPendingPlan, setAiPendingPlan] = useState<SellerAiPendingPlan | null>(null);
-  const [aiApplying, setAiApplying] = useState(false);
-  const [aiFeedback, setAiFeedback] = useState<string | null>(null);
+  // AI Agent: a docked chat panel (open by default on wide screens) that runs
+  // the same gated Seller Assistant flow. Its site edits land in THIS editor
+  // draft through commitAst (undoable, still needing Save/Publish); catalog
+  // upserts flow to the page through onProductUpsertFromAi.
+  const [aiAgentOpen, setAiAgentOpen] = useState(true);
 
   const ast = history.present;
   const activePage = getPageBySlug(ast, activePageSlug);
@@ -221,103 +209,14 @@ export function VisualWebsiteEditor({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleUndo, handleRedo]);
 
-  // Dry-run step of the editor's gated AI flow — mirrors the studio chat's
-  // submitPrompt, including the pendingPlan guard: Chrome Enter-key implicit
-  // submission bypasses a disabled button, and a second dry-run must never
-  // silently overwrite a plan the seller has not reviewed.
-  const submitAiPrompt = useCallback(
-    async (rawText: string) => {
-      const text = rawText.trim();
-      if (!text || aiRunning || aiPendingPlan) return;
-      setAiPrompt('');
-      setAiRunning(true);
-      setAiFeedback(null);
-      try {
-        if (demoMode) {
-          setAiFeedback(`Applied your requested update for ${store.name} in studio draft mode.`);
-          return;
-        }
-        const res = await sellerApi.runSellerAi(store.id, {
-          message: text,
-          applyMutations: false,
-        });
-        if (res.plannedMutations && res.plannedMutations.length > 0) {
-          setAiPendingPlan({ message: text, planned: res.plannedMutations, history: [] });
-        }
-        setAiFeedback(res.reply);
-      } catch (err) {
-        setAiFeedback(err instanceof Error ? err.message : 'Seller AI encountered an error.');
-      } finally {
-        setAiRunning(false);
-      }
-    },
-    [aiRunning, aiPendingPlan, demoMode, store.id, store.name]
-  );
-
-  // Apply step: re-sends the EXACT reviewed message with applyMutations:true
-  // (buildSellerAiApplyPayload). An ast_update enters the canvas ONLY after
-  // validateAst — the AI gets no weaker draft entry than a manual edit — and
-  // through commitAst so the change is undoable. On failure the plan is KEPT.
-  const confirmAiApply = useCallback(async () => {
-    if (!aiPendingPlan || aiApplying) return;
-    setAiApplying(true);
-    try {
-      const res = await sellerApi.runSellerAi(store.id, buildSellerAiApplyPayload(aiPendingPlan));
-      if (res.updatedDraftAst) {
-        const resolved = resolveAiDraftAst(res.updatedDraftAst);
-        if (!resolved.ok) {
-          setAiFeedback(
-            `The AI draft could not be validated (${resolved.error}) — the plan is kept below; retry or cancel.`
-          );
-          return;
-        }
-        commitAst(resolved.ast);
-      }
-      let upserts = 0;
-      for (const change of res.appliedChanges ?? []) {
-        if (
-          (change.kind === 'product_created' || change.kind === 'product_updated') &&
-          change.data
-        ) {
-          const product = change.data as unknown as ProductDTO;
-          if (product && typeof product.id === 'string' && product.id) {
-            onProductUpsertFromAi?.(product, change.kind === 'product_created');
-            upserts += 1;
-          }
-        }
-      }
-      const notes = (res.appliedChanges ?? []).map((c) => c.summary);
-      const parts = [res.reply];
-      if (upserts > 0) {
-        parts.push(`Catalog updated (${upserts} product ${upserts === 1 ? 'entry' : 'entries'}).`);
-      }
-      if (notes.length > 0) {
-        parts.push(`Applied: ${notes.join('; ')}`);
-      }
-      setAiFeedback(parts.join(' '));
-      setAiPendingPlan(null);
-    } catch (err) {
-      setAiFeedback(
-        err instanceof Error
-          ? `${err.message} — the plan is kept below; retry when ready.`
-          : 'Seller AI could not apply the plan — it is kept below; retry when ready.'
-      );
-    } finally {
-      setAiApplying(false);
-    }
-  }, [aiPendingPlan, aiApplying, store.id, commitAst, onProductUpsertFromAi]);
-
-  const cancelAiPlan = useCallback(() => {
-    setAiPendingPlan(null);
-    setAiFeedback('Cancelled — no changes applied.');
-  }, []);
-
-  const handleSave = async (publish: boolean) => {
+  // Returns true when the draft is safe in the cloud, so the AI Agent can
+  // save pending canvas edits first and plan from the real draft.
+  const handleSave = async (publish: boolean): Promise<boolean> => {
     const check = validateAst(ast);
     if (!check.ok) {
       setSavingState('error');
       setStatusMessage(check.error);
-      return;
+      return false;
     }
     setSavingState('saving');
     setStatusMessage(null);
@@ -329,7 +228,7 @@ export function VisualWebsiteEditor({
         setSavingState('saved');
         setStatusMessage(publish ? 'Published to preview storefront.' : 'Draft saved in session.');
         onAstSaved?.(check.data, now);
-        return;
+        return true;
       }
       const saved = await sellerApi.saveWebsite(store.id, {
         templateId: check.data.templateId || initialTemplateId,
@@ -341,9 +240,11 @@ export function VisualWebsiteEditor({
       setSavingState('saved');
       setStatusMessage(publish ? 'Published live to your storefront.' : 'Draft saved to cloud.');
       onAstSaved?.(check.data, saved.publishedAt);
+      return true;
     } catch (err) {
       setSavingState('error');
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save website');
+      return false;
     }
   };
 
@@ -600,16 +501,17 @@ export function VisualWebsiteEditor({
 
           <button
             type="button"
-            onClick={() => setAiAssistOpen((v) => !v)}
-            aria-expanded={aiAssistOpen}
+            onClick={() => setAiAgentOpen((v) => !v)}
+            aria-expanded={aiAgentOpen}
+            title="AI Agent — tell the AI what to change"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-              aiAssistOpen
+              aiAgentOpen
                 ? 'border-ink bg-ink text-white'
                 : 'border-zinc-200 bg-white text-ink hover:bg-zinc-50'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            <span>AI Assist</span>
+            <span>AI Agent</span>
           </button>
         </div>
 
@@ -658,98 +560,6 @@ export function VisualWebsiteEditor({
           </a>
         </div>
       </header>
-
-      {/* AI Assist (AI-06) — same gated flow as the studio chat:
-          dry-run -> review -> apply on confirm, cancel discards. */}
-      {aiAssistOpen ? (
-        <section
-          aria-label="AI Assist"
-          className="space-y-2.5 border-b border-zinc-200 bg-white px-4 py-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>AI Assist — {store.name}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setAiAssistOpen(false)}
-              aria-label="Close AI Assist"
-              className="text-xs text-zinc-500 hover:text-ink cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
-
-          {aiFeedback ? (
-            <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-zinc-500">
-              {aiFeedback}
-            </p>
-          ) : null}
-
-          {aiPendingPlan ? (
-            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-zinc-900">Review AI changes</div>
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-amber-800">
-                  {pluralizePlannedChanges(aiPendingPlan.planned.length)} proposed
-                </span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-zinc-600">
-                Nothing is applied yet — confirm before these touch your store.
-              </p>
-              <SellerAiPlannedMutationList planned={aiPendingPlan.planned} />
-              <p className="text-[10px] leading-relaxed text-zinc-500">
-                Website edits land in this editor draft — review on canvas, then Save or Publish.
-                Promo codes and product changes apply immediately on confirm.
-              </p>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={cancelAiPlan}
-                  disabled={aiApplying}
-                  className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400 disabled:opacity-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void confirmAiApply()}
-                  disabled={aiApplying}
-                  className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
-                >
-                  {aiApplying
-                    ? 'Applying...'
-                    : `Apply ${pluralizePlannedChanges(aiPendingPlan.planned.length)}`}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submitAiPrompt(aiPrompt);
-            }}
-            className="flex items-center gap-2"
-          >
-            <input
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="e.g. Rewrite my hero headline for the holidays..."
-              aria-label="Ask the Seller AI"
-              className="flex-1 rounded-lg border border-zinc-200 px-3 py-2 text-xs text-ink outline-none focus:border-ink"
-            />
-            <button
-              type="submit"
-              disabled={aiRunning || !!aiPendingPlan || !aiPrompt.trim()}
-              className="rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
-            >
-              {aiRunning ? 'Running...' : 'Ask AI'}
-            </button>
-          </form>
-        </section>
-      ) : null}
 
       {/* Add Page Inline Form */}
       {addingPage ? (
@@ -817,6 +627,15 @@ export function VisualWebsiteEditor({
             {pane === 'layers' ? 'Layers & Design' : pane}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setAiAgentOpen(true)}
+          className="inline-flex items-center gap-1 rounded-lg border border-[#E5E4DF] px-2.5 py-1.5 text-[#141413]"
+          aria-label="Open AI Agent"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>AI</span>
+        </button>
         <button
           type="button"
           onClick={() => setIsTemplateGalleryOpen(true)}
@@ -1764,7 +1583,36 @@ export function VisualWebsiteEditor({
             onRequestImagePicker={requestImagePicker}
           />
         </aside>
+
+        {/* AI Agent — docked on wide screens, a drawer below xl. */}
+        {aiAgentOpen ? (
+          <aside
+            aria-label="AI Agent panel"
+            className="fixed inset-y-0 right-0 z-40 flex w-full max-w-sm shrink-0 flex-col border-l border-zinc-200 bg-white shadow-2xl xl:static xl:z-auto xl:w-[360px] xl:max-w-none xl:shadow-none"
+          >
+            <EditorAiAgent
+              storeId={store.id}
+              storeName={store.name}
+              demoMode={demoMode}
+              pageTitle={activePage.title}
+              sectionLabel={selectedSection?.label ?? selectedSection?.type ?? null}
+              onBeforeRun={() => (hasUnsavedDraft ? handleSave(false) : Promise.resolve(true))}
+              onDraftAst={(nextAst) => commitAst(nextAst)}
+              onProductUpsert={(product, created) => onProductUpsertFromAi?.(product, created)}
+              onClose={() => setAiAgentOpen(false)}
+            />
+          </aside>
+        ) : null}
       </div>
+
+      {aiAgentOpen ? (
+        <button
+          type="button"
+          aria-label="Close AI Agent"
+          onClick={() => setAiAgentOpen(false)}
+          className="fixed inset-0 z-30 cursor-default bg-black/20 xl:hidden"
+        />
+      ) : null}
 
       {/* Studio Modals */}
       <AddSectionModal
