@@ -20,6 +20,7 @@
     "@supabase/supabase-js": "^2.121.0",
     "expo": "^55.0.0",
     "expo-constants": "~55.0.17",
+    "expo-crypto": "~55.0.19",
     "expo-haptics": "~55.0.18",
     "expo-image-picker": "~55.0.24",
     "expo-linear-gradient": "~55.0.18",
