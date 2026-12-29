@@ -157,7 +157,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
         </Link>
 
         {onSale && discountPct > 0 ? (
-          <span className="absolute top-3 left-3 rounded-full bg-ember px-2.5 py-1 text-[11px] font-bold text-white tabular-nums">
+          <span className="absolute top-3 left-3 rounded-full bg-ember px-2.5 py-1 text-[11px] font-bold text-paper tabular-nums">
             −{discountPct}%
           </span>
         ) : topBadge ? (
@@ -190,7 +190,7 @@ export function ProductCard({ product, className }: { product: ProductDTO; class
               onClick={(e) => void handleAdd(e)}
               className={cx(
                 'btn-motion flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold shadow-lift disabled:opacity-60',
-                added ? 'bg-ember text-white' : 'bg-paper text-ink hover:bg-ink hover:text-paper',
+                added ? 'bg-ember text-paper' : 'bg-paper text-ink hover:bg-ink hover:text-paper',
               )}
             >
               {added ? (

@@ -704,7 +704,7 @@ export function SellerStudioShell({
                         active
                           ? 'bg-white text-pine'
                           : item.id === 'notifications'
-                            ? 'bg-ember text-white'
+                            ? 'bg-ember text-paper'
                             : 'bg-white/15 text-white'
                       }`}
                     >
@@ -723,7 +723,7 @@ export function SellerStudioShell({
   return (
     <div className="flex min-h-screen bg-mist text-ink">
       {/* Desktop Merchant Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-pine text-white/80 border-r border-pine-strong">
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-pine text-paper/80 border-r border-pine-strong">
         <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white">
@@ -767,7 +767,7 @@ export function SellerStudioShell({
               animate={{ x: 0 }}
               exit={{ x: -264 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-y-0 left-0 flex w-64 flex-col bg-pine text-white/80 shadow-2xl"
+              className="fixed inset-y-0 left-0 flex w-64 flex-col bg-pine text-paper/80 shadow-2xl"
             >
               <div className="flex h-[72px] items-center justify-between border-b border-white/10 px-4">
                 <span className="font-display text-[22px] leading-none text-white">EasyShop Studio</span>
@@ -893,7 +893,7 @@ export function SellerStudioShell({
             >
               <Bell className="h-4 w-4" aria-hidden />
               {unreadCount > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-ember text-[10px] font-bold text-white tabular-nums">
+                <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-ember text-[10px] font-bold text-paper tabular-nums">
                   {unreadCount}
                 </span>
               ) : null}
@@ -911,7 +911,7 @@ export function SellerStudioShell({
                 </a>
                 <a
                   href={`/seller/editor?storeId=${activeStore.id}${demoMode ? '&demo=1' : ''}`}
-                  className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-pine px-3 sm:px-3.5 py-2 text-xs font-semibold text-white hover:bg-pine-strong whitespace-nowrap"
+                  className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-pine px-3 sm:px-3.5 py-2 text-xs font-semibold text-paper hover:bg-pine-strong whitespace-nowrap"
                 >
                   <Paintbrush className="h-3.5 w-3.5" aria-hidden />
                   <span className="sm:hidden">Editor</span>
@@ -956,7 +956,7 @@ export function SellerStudioShell({
               <button
                 type="button"
                 onClick={() => setWizardOpen(true)}
-                className="btn-motion inline-flex items-center gap-2 rounded-lg bg-pine px-6 py-3 text-sm font-semibold text-white hover:bg-pine-strong cursor-pointer"
+                className="btn-motion inline-flex items-center gap-2 rounded-lg bg-pine px-6 py-3 text-sm font-semibold text-paper hover:bg-pine-strong cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden />
                 <span>Create First Storefront</span>

@@ -266,7 +266,7 @@ export function PlatformAiWidget() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
           transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="ai-fab-anchor btn-motion fixed right-4 bottom-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-lg ring-1 ring-white/10 hover:bg-ink-strong sm:right-5 sm:bottom-5"
+          className="ai-fab-anchor btn-motion fixed right-4 bottom-4 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-paper shadow-lg ring-1 ring-white/10 hover:bg-ink-strong sm:right-5 sm:bottom-5"
           aria-label="Open Platform AI shopping assistant"
           aria-haspopup="dialog"
           aria-expanded={false}
@@ -285,7 +285,7 @@ export function PlatformAiWidget() {
           aria-modal="true"
           aria-label="Platform AI assistant"
         >
-          <div className="flex items-center justify-between border-b border-zinc-800 bg-ink px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b border-zinc-800 bg-ink px-4 py-3 text-paper">
             <div className="flex items-center gap-2.5">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-accent-border">
                 <Compass className="h-4 w-4" aria-hidden />
@@ -368,7 +368,7 @@ export function PlatformAiWidget() {
                   className={cx(
                     'max-w-[88%] rounded-lg px-3.5 py-2.5 text-sm leading-relaxed',
                     turn.role === 'user'
-                      ? 'bg-ink text-white'
+                      ? 'bg-ink text-paper'
                       : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs',
                   )}
                 >

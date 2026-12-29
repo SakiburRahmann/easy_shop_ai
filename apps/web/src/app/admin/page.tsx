@@ -80,7 +80,7 @@ function TrendsPanel() {
                 onClick={() => setDays(preset.days)}
                 aria-pressed={days === preset.days}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  days === preset.days ? 'bg-ink text-white' : 'text-zinc-700 hover:bg-zinc-100'
+                  days === preset.days ? 'bg-ink text-paper' : 'text-zinc-700 hover:bg-zinc-100'
                 }`}
               >
                 {preset.label}
@@ -237,7 +237,7 @@ function OverviewView() {
             {data.flaggedReviewsCount + data.flaggedQnaCount} piece{data.flaggedReviewsCount + data.flaggedQnaCount === 1 ? '' : 's'} of customer content need
             a moderation decision.
           </p>
-          <Link href="/admin/moderation" className="rounded-lg bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink-strong">
+          <Link href="/admin/moderation" className="rounded-lg bg-ink px-4 py-2 text-xs font-medium text-paper hover:bg-ink-strong">
             Review queue
           </Link>
         </div>

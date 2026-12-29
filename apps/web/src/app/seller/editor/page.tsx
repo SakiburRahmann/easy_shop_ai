@@ -78,7 +78,7 @@ function EditorPageInner() {
         <h1 className="text-xl font-semibold text-zinc-900">Visual Website Editor</h1>
         <p className="max-w-md text-sm text-zinc-600">{error}</p>
         <div className="flex gap-3">
-          <a href="/seller" className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white">
+          <a href="/seller" className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-paper">
             Open Seller Studio
           </a>
           <a

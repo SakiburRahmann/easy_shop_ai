@@ -21,7 +21,7 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-ink text-paper hover:bg-ember',
-  secondary: 'bg-ember text-white hover:bg-ember-strong',
+  secondary: 'bg-ember text-paper hover:bg-ember-strong',
   outline: 'border border-line-strong bg-paper text-ink hover:border-ink',
   ghost: 'text-ink hover:bg-ink/5',
   danger: 'bg-red-600 text-white hover:bg-red-700',

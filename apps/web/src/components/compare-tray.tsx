@@ -66,7 +66,7 @@ export function CompareTray() {
       </span>
       <Link
         href="/compare"
-        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-ink-strong sm:text-sm"
+        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-paper transition hover:bg-ink-strong sm:text-sm"
       >
         Compare
       </Link>

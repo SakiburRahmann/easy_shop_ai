@@ -86,7 +86,7 @@ function ConfirmationView() {
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <Link
             href="/orders"
-            className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+            className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper hover:bg-ink-strong"
           >
             View my orders <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
@@ -166,7 +166,7 @@ function ReceiptCard({
                     href={downloadUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-strong"
+                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-ink-strong"
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden /> Download
                   </a>

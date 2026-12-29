@@ -144,7 +144,7 @@ function WishlistView() {
           title="Your wishlist is empty"
           description="Tap the heart on a product to keep it here."
           action={
-            <Link href="/" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper">
               Discover products
             </Link>
           }

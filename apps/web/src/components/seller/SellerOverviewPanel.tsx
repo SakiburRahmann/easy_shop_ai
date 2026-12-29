@@ -154,7 +154,7 @@ export function SellerOverviewPanel({
           className="group flex items-center justify-between gap-3 rounded-[24px] border border-line bg-paper px-4 py-3 text-left transition hover:border-line-strong hover:bg-mist cursor-pointer"
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-pine text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-pine text-paper">
               <Plus className="h-4 w-4" aria-hidden />
             </span>
             <span className="min-w-0">

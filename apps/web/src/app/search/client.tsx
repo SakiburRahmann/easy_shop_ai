@@ -366,7 +366,7 @@ function SearchInner() {
                     }
                   >
                     {entry.brand}{' '}
-                    <span className={isActive ? 'text-white/70 tabular-nums' : 'text-muted tabular-nums'}>
+                    <span className={isActive ? 'text-paper/70 tabular-nums' : 'text-muted tabular-nums'}>
                       ({entry.count})
                     </span>
                   </button>
@@ -541,7 +541,7 @@ function SearchInner() {
           <SlidersHorizontal className="h-4 w-4 text-pine" aria-hidden />
           <span>Filters</span>
           {activeFilterCount > 0 && (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-ink px-1.5 text-[11px] font-semibold text-white tabular-nums">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-ink px-1.5 text-[11px] font-semibold text-paper tabular-nums">
               {activeFilterCount}
             </span>
           )}

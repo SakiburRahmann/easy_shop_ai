@@ -58,7 +58,7 @@ export function OrderTimeline({
       {entries.map((entry, index) => {
         const isLast = index === entries.length - 1;
         const state =
-          entry.state === 'done' ? 'bg-ink text-white' : entry.state === 'current' ? 'bg-white text-zinc-900 ring-2 ring-ink' : 'bg-white text-zinc-500 ring-1 ring-zinc-300';
+          entry.state === 'done' ? 'bg-ink text-paper' : entry.state === 'current' ? 'bg-white text-zinc-900 ring-2 ring-ink' : 'bg-white text-zinc-500 ring-1 ring-zinc-300';
         return (
           <li key={`${entry.key}-${index}`} className="relative flex gap-4 pb-6 last:pb-0">
             {!isLast ? <span className="absolute left-3 top-7 h-full w-px bg-zinc-200" aria-hidden /> : null}

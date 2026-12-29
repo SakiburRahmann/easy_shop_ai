@@ -339,7 +339,7 @@ export function CreateStoreWizard({
                       onClick={() => handleCategoryChange(cat.id)}
                       className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
                         selected
-                          ? 'border-ink bg-ink text-white'
+                          ? 'border-ink bg-ink text-paper'
                           : 'border-zinc-200 hover:border-zinc-400'
                       }`}
                     >
@@ -372,7 +372,7 @@ export function CreateStoreWizard({
                       }}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer ${
                         subcategoryId === sub.id
-                          ? 'border-ink bg-ink text-white'
+                          ? 'border-ink bg-ink text-paper'
                           : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100'
                       }`}
                     >
@@ -478,7 +478,7 @@ export function CreateStoreWizard({
                 setError(null);
                 setStep((s) => (s + 1) as 1 | 2 | 3);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-ink-strong cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-paper hover:bg-ink-strong cursor-pointer"
             >
               <span>Continue</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -488,7 +488,7 @@ export function CreateStoreWizard({
               type="button"
               disabled={submitting}
               onClick={() => void handleFinish()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               <span>{submitting ? 'Creating Storefront…' : 'Create Store & Publish'}</span>

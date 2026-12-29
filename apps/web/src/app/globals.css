@@ -94,6 +94,12 @@
   --color-line: #322c23;
   --color-line-strong: #4a4135;
   --color-muted: #a99f8e;
+  /* Ember brightens on soot surfaces: the light-mode ember (#c8390c) tops out at
+     3.2-3.7:1 as text on the dark palette, below the WCAG AA 4.5:1 text bar. The
+     brighter pair keeps the hue and passes 4.5:1 on every dark surface while
+     paper-on-ember buttons stay AA with the dark paper value. */
+  --color-ember: #e85a2a;
+  --color-ember-strong: #f07b4e;
 }
 
 html {

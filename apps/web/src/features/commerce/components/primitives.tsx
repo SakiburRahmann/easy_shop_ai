@@ -24,7 +24,7 @@ import { formatMoney } from '../format';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-pine text-white hover:bg-pine-strong',
+  primary: 'bg-pine text-paper hover:bg-pine-strong',
   secondary: 'border border-line-strong bg-paper text-ink hover:border-ink hover:bg-mist',
   ghost: 'text-ink hover:bg-zinc-100',
   danger: 'border border-red-200 bg-paper text-red-700 hover:bg-red-50',
@@ -107,7 +107,7 @@ const BADGE_TONES: Record<StatusTone | 'brand', string> = {
   success: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   warning: 'bg-amber-50 text-amber-900 ring-amber-200',
   danger: 'bg-red-50 text-red-700 ring-red-200',
-  brand: 'bg-pine text-white ring-pine',
+  brand: 'bg-pine text-paper ring-pine',
 };
 
 export function Badge({ tone = 'neutral', className = '', children }: { tone?: StatusTone | 'brand'; className?: string; children: ReactNode }) {

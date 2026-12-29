@@ -141,14 +141,14 @@ export default function ThemesPage() {
         <ThemesGallery templates={GALLERY_ITEMS} />
       </section>
 
-      <section className="relative overflow-hidden rounded-[36px] bg-ember px-6 py-14 text-center text-white sm:px-12 sm:py-16">
+      <section className="relative overflow-hidden rounded-[36px] bg-ember px-6 py-14 text-center text-paper sm:px-12 sm:py-16">
         <div aria-hidden className="bg-dots-light pointer-events-none absolute inset-0 opacity-30" />
         <div className="relative">
           <Asterisk className="mx-auto h-8 w-8 text-butter" aria-hidden />
-          <h2 className="mx-auto mt-4 max-w-[18ch] font-display text-[36px] leading-[0.98] font-semibold tracking-[-0.03em] text-white sm:text-[52px]">
+          <h2 className="mx-auto mt-4 max-w-[18ch] font-display text-[36px] leading-[0.98] font-semibold tracking-[-0.03em] text-paper sm:text-[52px]">
             Found your design? Your store is two minutes away.
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/80">
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-paper/95">
             Create a store, pick this design during setup, then edit every headline, photo and
             section in the visual editor.
           </p>

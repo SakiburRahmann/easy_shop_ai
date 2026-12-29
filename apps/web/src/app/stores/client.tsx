@@ -202,7 +202,7 @@ function DirectoryInner() {
             )}
             <button
               type="submit"
-              className="btn-motion h-11 shrink-0 rounded-full bg-ember px-6 text-sm font-semibold text-white hover:bg-ember-strong"
+              className="btn-motion h-11 shrink-0 rounded-full bg-ember px-6 text-sm font-semibold text-paper hover:bg-ember-strong"
             >
               Search
             </button>

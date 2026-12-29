@@ -95,7 +95,7 @@ function OrdersList() {
             aria-selected={filterKey === entry.key}
             onClick={() => setFilterKey(entry.key)}
             className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-              filterKey === entry.key ? 'bg-ink text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:ring-zinc-400'
+              filterKey === entry.key ? 'bg-ink text-paper' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 hover:ring-zinc-400'
             }`}
           >
             {entry.label}
@@ -111,7 +111,7 @@ function OrdersList() {
           title={filterKey === 'all' ? 'No orders yet' : `Nothing in “${filter.label}”`}
           description="When you place an order it appears here with live status, tracking and downloads."
           action={
-            <Link href="/" className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/" className="rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper">
               Start shopping
             </Link>
           }

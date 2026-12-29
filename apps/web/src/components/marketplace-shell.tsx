@@ -105,7 +105,7 @@ function SiteFooter() {
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/sell"
-                className="btn-motion group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ember px-6 text-sm font-semibold text-white hover:bg-ember-strong"
+                className="btn-motion group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ember px-6 text-sm font-semibold text-paper hover:bg-ember-strong"
               >
                 Open a store
                 <ArrowUpRight
