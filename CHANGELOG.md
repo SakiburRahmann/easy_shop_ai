@@ -281,6 +281,7 @@ structured the next two weeks (001–004; RFC 005 followed with the redesign on
 
 ## Pending
 
+- **mobile/api** — readable input text on mobile + Expo push notifications for seller and customer order, chat, quote, return and lead alerts
 - **#598** deps — node-forge 1.4.5 → 1.5.0 (lockfile bump; transitive dependency)
 - **#596** mobile — light accent fails WCAG AA as text; adopt the Atelier accent with cross-platform parity
 - **#594** mobile — stores directory infinite scroll — page param + PaginatedMeta wiring
