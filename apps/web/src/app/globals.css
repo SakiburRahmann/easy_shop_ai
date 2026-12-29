@@ -303,15 +303,18 @@ html.js-motion [data-hero] {
   animation: pop-in 0.22s var(--ease-out-soft) both;
 }
 
-/* Page transition: settles the page in without re-anchoring fixed UI. */
+/* Page transition: settles the page in without re-anchoring fixed UI.
+   Opacity only on purpose. A transform keyframe (even an identity matrix
+   kept by fill-mode: both) makes this wrapper a containing block, so every
+   `position: fixed` descendant anchors to the page instead of the viewport —
+   that put the storefront chat button and chat panel at the very bottom of
+   the page. */
 @keyframes page-fade {
   from {
     opacity: 0;
-    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 .page-fade {
