@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { apiPost } from './api';
+import { resolveEasProjectId } from './push-config';
+export { resolveEasProjectId } from './push-config';
 export {
   extractNotificationLink,
   navigateNotificationRoute,
@@ -81,7 +83,7 @@ export function setupNotificationHandlerSafe(): void {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowAlert: true,
-        shouldPlaySound: false,
+        shouldPlaySound: true,
         shouldSetBadge: false,
         // SDK 53 honors these two as well; they keep banner behavior stable
         // across Android 13+ notification permission prompts.
@@ -129,6 +131,26 @@ export function useSafeNotificationResponse():
   return response;
 }
 
+/**
+ * Android 8+ drops notifications that target a channel that does not exist.
+ * Create the default channel once before asking for a token or showing a
+ * local alert (heads-up banner + sound). Idempotent and crash-proof.
+ */
+export async function ensureNotificationChannel(): Promise<void> {
+  const Notifications = getNotificationsSafe();
+  if (!Notifications || Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'General notifications',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+    });
+  } catch (err) {
+    console.warn('[push] setNotificationChannel failed:', err instanceof Error ? err.message : String(err));
+  }
+}
+
 /** Android 13+ requires an explicit runtime permission grant. */
 export async function ensurePushPermissions(): Promise<boolean> {
   const Notifications = getNotificationsSafe();
@@ -139,6 +161,36 @@ export async function ensurePushPermissions(): Promise<boolean> {
     ios: { allowAlert: true, allowBadge: true, allowSound: true },
   });
   return request.granted;
+}
+
+/**
+ * Show an immediate local notification. Used for in-app seller alerts that
+ * arrive over realtime: works on every device with the native module, with
+ * no EAS project or push credentials required.
+ */
+export async function showLocalNotification(input: {
+  title: string;
+  body?: string;
+  link?: string | null;
+}): Promise<boolean> {
+  const Notifications = getNotificationsSafe();
+  if (!Notifications) return false;
+  try {
+    await ensureNotificationChannel();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: input.title,
+        body: input.body ?? '',
+        sound: 'default',
+        data: { link: input.link ?? '' },
+      },
+      trigger: null,
+    });
+    return true;
+  } catch (err) {
+    console.warn('[push] local notification failed:', err instanceof Error ? err.message : String(err));
+    return false;
+  }
 }
 
 /**
@@ -156,34 +208,34 @@ export async function registerPushToken(): Promise<PushRegistrationResult> {
     };
   }
   try {
-    const extraEas = (Constants.expoConfig?.extra as Record<string, unknown> | undefined)?.eas;
-    const projectId =
-      extraEas && typeof extraEas === 'object' && 'projectId' in extraEas
-        ? ((extraEas as Record<string, unknown>).projectId as string | undefined)
-        : undefined;
-
-    if (!projectId) {
-      return { status: 'skipped-no-project-id', reason: 'app.json extra.eas.projectId not configured' };
-    }
-
+    // Permission + Android channel are needed for local alerts too, so ask
+    // before checking the remote-push project id.
+    await ensureNotificationChannel();
     if (!(await ensurePushPermissions())) {
       return { status: 'skipped-device-unsupported', reason: 'notification permission denied' };
     }
 
-    const tokenPart: string | undefined = await (async () => {
-      if (Platform.OS === 'android') {
-        const deviceToken = await Notifications.getDevicePushTokenAsync();
-        return (deviceToken?.data as string | undefined) ?? undefined;
-      }
-      const expoToken = await Notifications.getExpoPushTokenAsync({ projectId });
-      return (expoToken?.data as string | undefined) ?? undefined;
-    })();
-    if (!tokenPart) {
+    const projectId = resolveEasProjectId(
+      Constants.expoConfig?.extra,
+      (Constants.easConfig as { projectId?: string } | undefined)?.projectId,
+      process.env.EXPO_PUBLIC_EAS_PROJECT_ID
+    );
+
+    if (!projectId) {
+      return {
+        status: 'skipped-no-project-id',
+        reason: 'EAS project id not configured (extra.eas.projectId or EXPO_PUBLIC_EAS_PROJECT_ID)',
+      };
+    }
+
+    // Expo push service token on both platforms. (getDevicePushTokenAsync
+    // returns a raw FCM/APNs token, which is NOT valid for Expo's push API —
+    // wrapping it in ExponentPushToken[...] made every send fail.)
+    const expoToken = await Notifications.getExpoPushTokenAsync({ projectId });
+    const expoPushToken = expoToken?.data;
+    if (!expoPushToken) {
       return { status: 'failed', reason: 'push service returned no token' };
     }
-    const expoPushToken = tokenPart.startsWith('Expo')
-      ? tokenPart
-      : `ExponentPushToken[${tokenPart}]`;
 
     await apiPost('/me/device-token', { expoPushToken, platform: Platform.OS === 'ios' ? 'ios' : 'android' });
     return { status: 'registered', token: expoPushToken };

@@ -1,6 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { CartDTO, CartItemDTO, ProductDTO, StoreDTO } from '@easyshop/shared';
 import { apiDelete, apiGet, apiPatch, apiPost, getOrCreateGuestToken } from '../lib/api';
+import { showLocalNotification } from '../lib/push';
 import {
   prunePromosForStores,
   type AppliedPromo,
@@ -82,6 +84,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [followedStoreIds, setFollowedStoreIds] = useState<string[]>([]);
   const [followedStores, setFollowedStores] = useState<StoreDTO[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  // Ids already shown to this user, so a refresh never repeats an alert.
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
+  const notificationsLoadedRef = useRef(false);
 
   const refreshCart = useCallback(async () => {
     setLoading(true);
@@ -150,6 +155,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setFollowedStoreIds([]);
       setFollowedStores([]);
       setNotifications([]);
+      seenNotificationIdsRef.current = new Set();
+      notificationsLoadedRef.current = false;
       return;
     }
     try {
@@ -169,7 +176,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setFollowedStoreIds(stores.map((s) => s.id));
       }
       if (notifRes.status === 'fulfilled') {
-        setNotifications(notifRes.value.data ?? []);
+        const rows = notifRes.value.data ?? [];
+        setNotifications(rows);
+        const seen = seenNotificationIdsRef.current;
+        const fresh = rows.filter((n) => !seen.has(n.id));
+        for (const n of rows) seen.add(n.id);
+        if (notificationsLoadedRef.current) {
+          // New row(s) after the first load: raise a local notification so a
+          // signed-in seller sees chat requests/escalations even while the
+          // app is foregrounded on another screen. (Background delivery
+          // rides the Expo push token registered in AuthContext.)
+          for (const n of fresh.filter((row) => !row.isRead).slice(0, 3)) {
+            void showLocalNotification({ title: n.title, body: n.body, link: n.link });
+          }
+        }
+        notificationsLoadedRef.current = true;
       }
     } catch {
       // Non-blocking
@@ -180,6 +201,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     void refreshCart();
     void refreshEngagement();
   }, [user?.id, refreshCart, refreshEngagement]);
+
+  // Catch up on notifications missed while the app was in the background
+  // (realtime can be suspended there) as soon as the app comes forward.
+  useEffect(() => {
+    if (!user?.id) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshEngagement();
+    });
+    return () => subscription.remove();
+  }, [user?.id, refreshEngagement]);
 
   useEffect(() => {
     if (!user?.id) return;

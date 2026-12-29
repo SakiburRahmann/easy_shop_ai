@@ -18,6 +18,7 @@ import {
 } from '../lib/checkout-security.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapOrderRow } from '../lib/mappers.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
 import { checkoutLimiter } from '../middleware/limiters.js';
@@ -30,6 +31,7 @@ interface PreparedStoreBatch {
   storeId: string;
   storeName: string;
   storeSlug: string;
+  ownerId: string | null;
   discountId: string | null;
   discountCents: number;
   orderPayload: Record<string, unknown>;
@@ -118,6 +120,7 @@ checkoutRoutes.post('/checkout', requireAuth, checkoutLimiter.middleware, async 
     const storeMeta = unwrapJoinedRecord(groupItems[0]?.stores) ?? {};
     const storeName = String(storeMeta.name ?? 'Store');
     const storeSlug = String(storeMeta.slug ?? '');
+    const storeOwnerId = storeMeta.owner_id ? String(storeMeta.owner_id) : null;
 
     const { data: sp } = await admin
       .from('shipping_profiles')
@@ -240,6 +243,7 @@ checkoutRoutes.post('/checkout', requireAuth, checkoutLimiter.middleware, async 
       storeId,
       storeName,
       storeSlug,
+      ownerId: storeOwnerId,
       discountId: totals.discountCents > 0 && discountRow ? String(discountRow.id) : null,
       discountCents: totals.discountCents,
       orderPayload,
@@ -294,6 +298,18 @@ checkoutRoutes.post('/checkout', requireAuth, checkoutLimiter.middleware, async 
         result.items ?? []
       );
       createdOrders.push(mappedOrder);
+      if (!result.replayed && batch.ownerId) {
+        // The seller was never told about a new order on mobile. Notify the
+        // store owner (in-app row + push) once per committed order.
+        await createNotificationWithPush(admin, {
+          userId: batch.ownerId,
+          storeId: batch.storeId,
+          type: 'new_order',
+          title: `New order #${mappedOrder.orderNumber} in ${batch.storeName}`,
+          body: `${mappedOrder.items.length} item(s) · total ${(mappedOrder.totalCents / 100).toFixed(2)}`,
+          link: `/seller?storeId=${batch.storeId}&tab=orders`,
+        });
+      }
       if (!result.replayed) {
         committedMeta.push({
           orderId: mappedOrder.id,

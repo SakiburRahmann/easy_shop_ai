@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SubmitLeadFormSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { capMetadata } from '../lib/security.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { analyticsTrackLimiter, leadsLimiter } from '../middleware/limiters.js';
@@ -39,9 +40,9 @@ leadsRoutes.post('/stores/:slug/leads', leadsLimiter.middleware, async (c) => {
     .single();
   if (insertErr) throw new ApiError(500, 'DB_ERROR', insertErr.message);
 
-  await admin.from('notifications').insert({
-    user_id: store.owner_id,
-    store_id: store.id,
+  await createNotificationWithPush(admin, {
+    userId: String(store.owner_id),
+    storeId: String(store.id),
     type: 'lead_submission',
     title: `New inquiry from ${body.name}`,
     body: body.subject || body.message.slice(0, 120),

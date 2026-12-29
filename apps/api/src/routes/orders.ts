@@ -18,6 +18,7 @@ import {
 import { ApiError, jsonOk, parseJsonBody, parseQuery } from '../lib/errors.js';
 import { restockPhysicalItems } from '../lib/order-restock.js';
 import { mapOrderRow } from '../lib/mappers.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { buildPaginatedMeta, createAdminClient, getPaginationRange } from '../lib/supabase.js';
 import { clampRefundCents, isValidOrderStatusFilter } from '../lib/orders-policy.js';
 import {
@@ -185,20 +186,14 @@ ordersRoutes.post('/orders/:orderId/cancel', requireAuth, async (c) => {
   }
 
   if (store?.owner_id) {
-    await admin
-      .from('notifications')
-      .insert({
-        user_id: store.owner_id,
-        store_id: order.store_id,
-        type: 'order_cancelled',
-        title: `Order ${String(order.order_number)} cancelled`,
-        body: 'The customer cancelled this order. The reserved stock was returned to your inventory.',
-        link: `/seller?storeId=${order.store_id}&tab=orders`,
-      })
-      .then(
-        () => undefined,
-        () => undefined
-      );
+    await createNotificationWithPush(admin, {
+      userId: String(store.owner_id),
+      storeId: String(order.store_id),
+      type: 'order_cancelled',
+      title: `Order ${String(order.order_number)} cancelled`,
+      body: 'The customer cancelled this order. The reserved stock was returned to your inventory.',
+      link: `/seller?storeId=${order.store_id}&tab=orders`,
+    });
   }
 
   return jsonOk(c, { order: mapOrderRow(updated, items ?? []) });
@@ -288,20 +283,14 @@ ordersRoutes.post('/orders/:orderId/returns', requireAuth, async (c) => {
 
   const store = order.stores as Record<string, unknown> | null;
   if (store?.owner_id) {
-    await admin
-      .from('notifications')
-      .insert({
-        user_id: store.owner_id,
-        store_id: order.store_id,
-        type: 'return_requested',
-        title: `Return requested for ${String(order.order_number)}`,
-        body: body.reason.trim().slice(0, 140),
-        link: `/seller?storeId=${order.store_id}&tab=orders`,
-      })
-      .then(
-        () => undefined,
-        () => undefined
-      );
+    await createNotificationWithPush(admin, {
+      userId: String(store.owner_id),
+      storeId: String(order.store_id),
+      type: 'return_requested',
+      title: `Return requested for ${String(order.order_number)}`,
+      body: body.reason.trim().slice(0, 140),
+      link: `/seller?storeId=${order.store_id}&tab=orders`,
+    });
   }
 
   return jsonOk(c, { returnRequest: inserted }, 201);
@@ -370,20 +359,14 @@ ordersRoutes.post('/quotes', leadsLimiter.middleware, async (c) => {
 
   if (error || !inserted) throw new ApiError(500, 'DB_ERROR', error?.message ?? 'Failed to submit quote');
 
-  await admin
-    .from('notifications')
-    .insert({
-      user_id: store.owner_id,
-      store_id: store.id,
-      type: 'quote_request',
-      title: `Wholesale quote request (${body.quantity} units)`,
-      body: `From ${body.customerName.trim()} (${body.customerEmail.trim().toLowerCase()})`,
-      link: `/seller?storeId=${store.id}&tab=orders`,
-    })
-    .then(
-      () => undefined,
-      () => undefined
-    );
+  await createNotificationWithPush(admin, {
+    userId: String(store.owner_id),
+    storeId: String(store.id),
+    type: 'quote_request',
+    title: `Wholesale quote request (${body.quantity} units)`,
+    body: `From ${body.customerName.trim()} (${body.customerEmail.trim().toLowerCase()})`,
+    link: `/seller?storeId=${store.id}&tab=orders`,
+  });
 
   return jsonOk(c, { quote: inserted }, 201);
 });
@@ -442,20 +425,14 @@ ordersRoutes.post('/quotes/:quoteId/accept', requireAuth, async (c) => {
     .eq('id', updated.store_id)
     .maybeSingle();
   if (store?.owner_id) {
-    await admin
-      .from('notifications')
-      .insert({
-        user_id: store.owner_id,
-        store_id: store.id,
-        type: 'quote_accepted',
-        title: `Buyer accepted your quote (${updated.quantity} units)`,
-        body: `Quoted at ${((Number(updated.quoted_unit_cents) || 0) / 100).toFixed(2)}/unit — review it in the seller Quotes tab.`,
-        link: `/seller?storeId=${store.id}&tab=orders`,
-      })
-      .then(
-        () => undefined,
-        () => undefined
-      );
+    await createNotificationWithPush(admin, {
+      userId: String(store.owner_id),
+      storeId: String(store.id),
+      type: 'quote_accepted',
+      title: `Buyer accepted your quote (${updated.quantity} units)`,
+      body: `Quoted at ${((Number(updated.quoted_unit_cents) || 0) / 100).toFixed(2)}/unit — review it in the seller Quotes tab.`,
+      link: `/seller?storeId=${store.id}&tab=orders`,
+    });
   }
 
   return jsonOk(c, { quote: updated });

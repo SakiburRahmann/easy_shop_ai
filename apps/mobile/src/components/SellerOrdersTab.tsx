@@ -304,6 +304,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
+    color: COLORS.ink,
   },
   actionChip: {
     paddingHorizontal: 12,

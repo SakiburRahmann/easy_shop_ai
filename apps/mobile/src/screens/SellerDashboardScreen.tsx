@@ -11,6 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import type { AccountStackParamList } from '../navigation/types';
 import {
   BUSINESS_TAXONOMY,
   type ChatConversationDTO,
@@ -92,6 +94,7 @@ interface SellerDiscountRow {
 }
 
 export function SellerDashboardScreen() {
+  const route = useRoute<RouteProp<AccountStackParamList, 'SellerDashboard'>>();
   const { ownedStores, refreshProfile } = useAuth();
   const { notifications, markNotificationRead } = useCart();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -99,8 +102,10 @@ export function SellerDashboardScreen() {
   const sortedAlerts = sortForSellerFeed(sellerAlerts);
   const sellerUnread = sellerAlerts.filter((n) => !n.isRead).length;
   const [stores, setStores] = useState<StoreDTO[]>(ownedStores);
-  const [activeStoreId, setActiveStoreId] = useState<string | null>(ownedStores[0]?.id ?? null);
-  const [tab, setTab] = useState<SellerTab>('home');
+  const [activeStoreId, setActiveStoreId] = useState<string | null>(
+    route.params?.initialStoreId ?? ownedStores[0]?.id ?? null
+  );
+  const [tab, setTab] = useState<SellerTab>(route.params?.initialTab ?? 'home');
 
   const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const overviewKpis = overview?.kpis as SellerOverviewKpis | undefined;
@@ -195,6 +200,16 @@ export function SellerDashboardScreen() {
   useEffect(() => {
     void loadStores();
   }, [loadStores]);
+
+  // Notification/push deep link: /seller?tab=chats&storeId=...&conversationId=...
+  // selects the store + chats tab while the app is already mounted.
+  useEffect(() => {
+    const requestedStore = route.params?.initialStoreId;
+    if (requestedStore) {
+      setActiveStoreId((prev) => (prev === requestedStore ? prev : requestedStore));
+    }
+    if (route.params?.initialTab) setTab(route.params.initialTab);
+  }, [route.params?.initialStoreId, route.params?.initialTab]);
 
   const loadStoreData = useCallback(async () => {
     if (!activeStoreId) return;
@@ -311,6 +326,23 @@ export function SellerDashboardScreen() {
       Alert.alert('Chat Error', err instanceof Error ? err.message : 'Unable to load conversation');
     }
   }, [activeStoreId]);
+
+  // Open the conversation named in a chat notification once the right store
+  // is active (never call the API with the previous store's id).
+  const deepLinkConversationId = route.params?.initialConversationId ?? null;
+  const deepLinkStoreId = route.params?.initialStoreId ?? null;
+  useEffect(() => {
+    if (!deepLinkConversationId || !activeStoreId) return;
+    if (deepLinkStoreId && activeStoreId !== deepLinkStoreId) return;
+    if (activeChat?.conversation.id === deepLinkConversationId) return;
+    void openConversation(deepLinkConversationId);
+  }, [
+    deepLinkConversationId,
+    deepLinkStoreId,
+    activeStoreId,
+    activeChat?.conversation.id,
+    openConversation,
+  ]);
 
   // Live open transcript: new messages in the conversation being viewed.
   // openConversation is the useCallback above — stable across renders while
@@ -1518,6 +1550,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
+    color: COLORS.ink,
   },
   actionChip: {
     paddingHorizontal: 12,

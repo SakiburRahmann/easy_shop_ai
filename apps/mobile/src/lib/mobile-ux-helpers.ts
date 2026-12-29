@@ -102,7 +102,15 @@ export function setDefaultSavedAddress<T extends Pick<SavedAddress, 'isDefault'>
 export type MobileNotificationRoute =
   | { tab: 'AccountTab'; screen: 'OrderDetail'; params: { orderId: string } }
   | { tab: 'AccountTab'; screen: 'Orders' }
-  | { tab: 'AccountTab'; screen: 'SellerDashboard' }
+  | {
+      tab: 'AccountTab';
+      screen: 'SellerDashboard';
+      params?: {
+        initialStoreId?: string;
+        initialTab?: 'chats';
+        initialConversationId?: string;
+      };
+    }
   | { tab: 'StoresTab'; screen: 'Storefront'; params: { slug: string } }
   | { tab: 'MarketplaceTab'; screen: 'ProductDetail'; params: { idOrSlug: string } }
   | { tab: 'CartTab'; screen: 'Cart' };
@@ -130,7 +138,17 @@ export function parseMobileNotificationRoute(
     return { tab: 'AccountTab', screen: 'Orders' };
   }
   if (path === '/sell' || path === '/seller' || path.startsWith('/seller/')) {
-    return { tab: 'AccountTab', screen: 'SellerDashboard' };
+    const storeId = params.get('storeId') || undefined;
+    const conversationId = params.get('conversationId') || undefined;
+    const initialTab = params.get('tab') === 'chats' ? ('chats' as const) : undefined;
+    const sellerParams = {
+      ...(storeId ? { initialStoreId: storeId } : {}),
+      ...(initialTab ? { initialTab } : {}),
+      ...(conversationId ? { initialConversationId: conversationId } : {}),
+    };
+    return Object.keys(sellerParams).length > 0
+      ? { tab: 'AccountTab', screen: 'SellerDashboard', params: sellerParams }
+      : { tab: 'AccountTab', screen: 'SellerDashboard' };
   }
   const storeMatch = path.match(/^\/store\/([^/]+)$/);
   if (storeMatch?.[1]) {

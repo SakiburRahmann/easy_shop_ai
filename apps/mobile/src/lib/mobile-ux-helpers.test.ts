@@ -125,6 +125,18 @@ test('parseMobileNotificationRoute routes internal links safely and rejects exte
     tab: 'AccountTab',
     screen: 'SellerDashboard',
   });
+  assert.deepEqual(
+    parseMobileNotificationRoute('/seller?tab=chats&storeId=st-1&conversationId=conv-2'),
+    {
+      tab: 'AccountTab',
+      screen: 'SellerDashboard',
+      params: {
+        initialStoreId: 'st-1',
+        initialTab: 'chats',
+        initialConversationId: 'conv-2',
+      },
+    }
+  );
   assert.deepEqual(parseMobileNotificationRoute('/store/atelier-kuro'), {
     tab: 'StoresTab',
     screen: 'Storefront',

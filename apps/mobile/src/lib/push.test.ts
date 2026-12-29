@@ -6,10 +6,22 @@ import {
   routeFromNotificationResponse,
   type NavigateLikeRef,
 } from './push-route.js';
+import { resolveEasProjectId } from './push-config.js';
 
 function responseWithLink(link: unknown): unknown {
   return { notification: { request: { content: { data: { link } } } } };
 }
+
+test('resolveEasProjectId prefers app config and falls back to env', () => {
+  assert.equal(
+    resolveEasProjectId({ eas: { projectId: '  uuid-1  ' } }, 'uuid-2', 'uuid-3'),
+    'uuid-1'
+  );
+  assert.equal(resolveEasProjectId({}, 'uuid-2', 'uuid-3'), 'uuid-2');
+  assert.equal(resolveEasProjectId(undefined, null, ' uuid-3 '), 'uuid-3');
+  assert.equal(resolveEasProjectId({ eas: {} }, '', '   '), null);
+  assert.equal(resolveEasProjectId('not-an-object', undefined, undefined), null);
+});
 
 test('extractNotificationLink reads data.link and rejects unsafe payloads', () => {
   assert.equal(extractNotificationLink(responseWithLink('/orders/ord-1')), '/orders/ord-1');

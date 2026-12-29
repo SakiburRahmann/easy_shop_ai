@@ -575,6 +575,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 13,
+    color: COLORS.ink,
   },
   applyBtn: {
     backgroundColor: COLORS.ink,

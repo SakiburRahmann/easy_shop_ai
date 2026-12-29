@@ -302,7 +302,7 @@ export function AccountScreen({ navigation }: Props) {
       } else if (route.screen === 'Orders') {
         navigation.navigate('Orders');
       } else {
-        navigation.navigate('SellerDashboard');
+        navigation.navigate('SellerDashboard', route.params);
       }
     } else if (route.tab === 'StoresTab') {
       root?.navigate('StoresTab', { screen: 'Storefront', params: route.params });
@@ -785,6 +785,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
+    color: COLORS.ink,
   },
   inlineActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chipBtn: {

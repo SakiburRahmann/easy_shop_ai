@@ -4,6 +4,7 @@ import { CreateQnaQuestionSchema, CreateReviewSchema } from '@easyshop/shared';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { isValidUuid } from '../lib/security.js';
 import { mapProductRow, mapStoreRow } from '../lib/mappers.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { createAdminClient } from '../lib/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
 import { engagementWriteLimiter } from '../middleware/limiters.js';
@@ -212,9 +213,9 @@ engagementRoutes.post('/products/:productId/qna', requireAuth, engagementWriteLi
   const rawStore = Array.isArray(prod.stores) ? prod.stores[0] : prod.stores;
   const storeRel = (rawStore ?? null) as Record<string, unknown> | null;
   if (storeRel?.owner_id) {
-    await admin.from('notifications').insert({
-      user_id: storeRel.owner_id,
-      store_id: prod.store_id,
+    await createNotificationWithPush(admin, {
+      userId: String(storeRel.owner_id),
+      storeId: String(prod.store_id),
       type: 'product_question',
       title: 'New product Q&A question',
       body: body.question.slice(0, 140),

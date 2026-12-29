@@ -41,6 +41,7 @@ import {
   mapStoreRow,
   mapWebsiteRow,
 } from '../lib/mappers.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { assertStoreOwner, requireAuth } from '../middleware/auth.js';
@@ -850,9 +851,9 @@ sellerRoutes.patch('/seller/stores/:storeId/orders/:orderId/status', requireAuth
     }
   }
 
-  await admin.from('notifications').insert({
-    user_id: order.customer_id,
-    store_id: storeId,
+  await createNotificationWithPush(admin, {
+    userId: String(order.customer_id),
+    storeId,
     type: 'order_status_updated',
     title: `Order ${order.order_number} is now ${body.status}`,
     body: `${store.name} updated your order status to ${body.status}.`,
@@ -952,9 +953,9 @@ sellerRoutes.patch('/seller/stores/:storeId/returns/:returnId', requireAuth, asy
         .eq('status', 'refund_requested');
     }
   }
-  await admin.from('notifications').insert({
-    user_id: ret.customer_id,
-    store_id: storeId,
+  await createNotificationWithPush(admin, {
+    userId: String(ret.customer_id),
+    storeId,
     type: 'return_updated',
     title: `Return request ${body.status}`,
     body: body.sellerNote || `Your return request was marked ${body.status}.`,
@@ -1043,9 +1044,9 @@ sellerRoutes.patch('/seller/stores/:storeId/quotes/:quoteId', requireAuth, async
   }
 
   if (quote.customer_id) {
-    await admin.from('notifications').insert({
-      user_id: quote.customer_id,
-      store_id: storeId,
+    await createNotificationWithPush(admin, {
+      userId: String(quote.customer_id),
+      storeId,
       type: 'quote_updated',
       title: `B2B Quote ${body.status}`,
       body: body.sellerResponse || `Seller responded to your quote request.`,
@@ -1268,9 +1269,9 @@ sellerRoutes.post('/seller/stores/:storeId/abandoned-carts/:cartId/nudge', requi
   if (!cart) throw new ApiError(404, 'CART_NOT_FOUND', 'Cart not found');
 
   if (cart.user_id) {
-    await admin.from('notifications').insert({
-      user_id: cart.user_id,
-      store_id: storeId,
+    await createNotificationWithPush(admin, {
+      userId: String(cart.user_id),
+      storeId,
       type: 'abandoned_cart_nudge',
       title: `${store.name} sent you a cart reminder`,
       body: body.discountCode
@@ -1515,14 +1516,17 @@ sellerRoutes.post('/seller/stores/:storeId/chats/:conversationId/reply', require
     })
     .eq('id', conversationId);
 
-  await admin.from('notifications').insert({
-    user_id: conv.customer_id,
-    store_id: storeId,
-    type: 'seller_chat_reply',
-    title: `Reply from ${store.name}`,
-    body: body.content.slice(0, 140),
-    link: `/store/${store.slug}?chat=open`,
-  });
+  // Guest conversations have no customer_id; a notification row requires one.
+  if (conv.customer_id) {
+    await createNotificationWithPush(admin, {
+      userId: String(conv.customer_id),
+      storeId,
+      type: 'seller_chat_reply',
+      title: `Reply from ${store.name}`,
+      body: body.content.slice(0, 140),
+      link: `/store/${store.slug}?chat=open`,
+    });
+  }
 
   return jsonOk(c, mapChatMessageRow(message), 201);
 });

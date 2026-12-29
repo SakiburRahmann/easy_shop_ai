@@ -50,6 +50,13 @@ updates:
       - dependency-name: "react-dom"
       - dependency-name: "react-native"
       - dependency-name: "react-native-*"
+      # Not matched by the globs above, but native/toolchain-pinned by the
+      # Expo SDK: async-storage 3.x needs a native module SDK 55 does not
+      # ship ("RNAsyncStorage"), so every call throws at app start; Babel 8
+      # is outside babel-preset-expo's expected range. Both slipped through
+      # in Dec 2026 and broke the mobile app.
+      - dependency-name: "@react-native-async-storage/async-storage"
+      - dependency-name: "@babel/core"
       # Next.js majors (e.g. 15 -> 16) need a runtime smoke pass, not a
       # dependabot drive-by — coordinate deliberately (see #176 precedent).
       - dependency-name: "next"

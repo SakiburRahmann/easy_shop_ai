@@ -26,6 +26,7 @@ import {
 import { isValidUuid } from '../lib/cart-checkout-policy.js';
 import { ApiError, jsonOk, parseJsonBody } from '../lib/errors.js';
 import { mapChatConversationRow, mapChatMessageRow } from '../lib/mappers.js';
+import { createNotificationWithPush } from '../lib/push-notifications.js';
 import { createAdminClient } from '../lib/supabase.js';
 import type { AppEnv } from '../lib/types.js';
 import { chatIdentity } from '../lib/chat-identity.js';
@@ -49,6 +50,34 @@ const StoreAiStructuredSchema = {
 interface ChatIdentity {
   userId: string | null;
   guestToken: string | null;
+}
+
+/**
+ * Write the seller notification row AND push it to the owner's registered
+ * phones. Best-effort: a notification failure never breaks the customer's
+ * chat message.
+ */
+async function notifySeller(
+  admin: ReturnType<typeof createAdminClient>,
+  input: {
+    ownerId: string;
+    storeId: string;
+    conversationId: string;
+    type: string;
+    title: string;
+    body: string;
+  }
+): Promise<void> {
+  const link = `/seller?tab=chats&storeId=${input.storeId}&conversationId=${input.conversationId}`;
+  await createNotificationWithPush(admin, {
+    userId: input.ownerId,
+    storeId: input.storeId,
+    type: input.type,
+    title: input.title,
+    body: input.body,
+    link,
+    metadata: { conversationId: input.conversationId },
+  });
 }
 
 async function getOrCreateConversation(admin: ReturnType<typeof createAdminClient>, storeId: string, identity: ChatIdentity) {
@@ -212,14 +241,13 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       .select('*')
       .single();
 
-    await admin.from('notifications').insert({
-      user_id: store.owner_id,
-      store_id: store.id,
+    await notifySeller(admin, {
+      ownerId: store.owner_id,
+      storeId: store.id,
+      conversationId: conv.id,
       type: 'human_chat_requested',
       title: `Human chat requested in ${store.name}`,
       body: body.content.slice(0, 140),
-      link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-      metadata: { conversationId: conv.id },
     });
 
     return jsonOk(c, {
@@ -242,14 +270,13 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       .select('*, stores(id, name, slug)')
       .single();
 
-    await admin.from('notifications').insert({
-      user_id: store.owner_id,
-      store_id: store.id,
+    await notifySeller(admin, {
+      ownerId: store.owner_id,
+      storeId: store.id,
+      conversationId: conv.id,
       type: 'customer_chat_message',
       title: `New message in ${store.name}`,
       body: body.content.slice(0, 140),
-      link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-      metadata: { conversationId: conv.id },
     });
 
     return jsonOk(c, {
@@ -292,19 +319,14 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
       .select('*')
       .single();
 
-    try {
-      await admin.from('notifications').insert({
-        user_id: store.owner_id,
-        store_id: store.id,
-        type: 'customer_chat_message',
-        title: `New message in ${store.name}`,
-        body: body.content.slice(0, 140),
-        link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-        metadata: { conversationId: conv.id },
-      });
-    } catch {
-      // Best-effort seller notification.
-    }
+    await notifySeller(admin, {
+      ownerId: store.owner_id,
+      storeId: store.id,
+      conversationId: conv.id,
+      type: 'customer_chat_message',
+      title: `New message in ${store.name}`,
+      body: body.content.slice(0, 140),
+    });
 
     return jsonOk(c, {
       userMessage: mapChatMessageRow(customerMsg),
@@ -480,14 +502,13 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     aiParsed.escalated = false;
     aiParsed.escalationReason = undefined;
     try {
-      await admin.from('notifications').insert({
-        user_id: store.owner_id,
-        store_id: store.id,
+      await notifySeller(admin, {
+        ownerId: store.owner_id,
+        storeId: store.id,
+        conversationId: conv.id,
         type: 'ai_unavailable',
         title: `Store AI could not answer in ${store.name}`,
         body: body.content.slice(0, 140),
-        link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-        metadata: { conversationId: conv.id },
       });
       await admin
         .from('chat_conversations')
@@ -550,24 +571,22 @@ chatRoutes.post('/stores/:storeId/chat/messages', chatIdentity, storeChatLimiter
     .single();
 
   if (aiParsed.escalated) {
-    await admin.from('notifications').insert({
-      user_id: store.owner_id,
-      store_id: store.id,
+    await notifySeller(admin, {
+      ownerId: store.owner_id,
+      storeId: store.id,
+      conversationId: conv.id,
       type: 'ai_escalation',
       title: `Store AI escalated a chat in ${store.name}`,
       body: aiParsed.escalationReason || body.content.slice(0, 140),
-      link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-      metadata: { conversationId: conv.id },
     });
   } else if (wasEscalated) {
-    await admin.from('notifications').insert({
-      user_id: store.owner_id,
-      store_id: store.id,
+    await notifySeller(admin, {
+      ownerId: store.owner_id,
+      storeId: store.id,
+      conversationId: conv.id,
       type: 'customer_chat_message',
       title: `New message in ${store.name}`,
       body: body.content.slice(0, 140),
-      link: `/seller?tab=chats&storeId=${store.id}&conversationId=${conv.id}`,
-      metadata: { conversationId: conv.id },
     });
   }
 

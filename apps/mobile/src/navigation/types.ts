@@ -45,5 +45,7 @@ export type AccountStackParamList = {
   AccountHome: undefined;
   Orders: undefined;
   OrderDetail: { orderId: string };
-  SellerDashboard: { initialStoreId?: string } | undefined;
+  SellerDashboard:
+    | { initialStoreId?: string; initialTab?: 'chats'; initialConversationId?: string }
+    | undefined;
 };

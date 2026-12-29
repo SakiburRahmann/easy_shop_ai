@@ -412,6 +412,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     fontSize: 14,
+    color: COLORS.ink,
   },
   sendBtn: {
     width: 42,
