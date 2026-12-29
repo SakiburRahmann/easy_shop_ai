@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
-import { ApiClientError, apiGet, apiPatch, apiPost, getOrCreateGuestToken, WEB_APP_URL } from '../lib/api';
+import { apiGet, apiPatch, apiPost, getOrCreateGuestToken } from '../lib/api';
 import { registerPushToken } from '../lib/push';
 import { classifyAuthMessage, friendlyAuthMessage } from '../lib/auth-errors';
 
@@ -46,15 +46,11 @@ interface AuthContextValue {
   ownedStores: StoreDTO[];
   loading: boolean;
   guestToken: string;
-  signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
-  signUp: (email: string, password: string, fullName: string) => Promise<AuthResult>;
-  resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   becomeSeller: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (patch: { fullName?: string; phone?: string | null; savedAddresses?: SavedAddress[] }) => Promise<void>;
-  changePassword: (newPassword: string) => Promise<AuthResult>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -135,19 +131,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [mergeGuestCartIfNeeded, refreshProfile, registerDevice]);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    });
-    if (!error) return { error: null, code: null };
-    return {
-      error: friendlyAuthMessage(error.message),
-      code: classifyAuthMessage(error.message),
-    };
-  }, []);
-
   /**
    * Google sign-in. Supabase opens Google in the system browser and returns to
    * the app through the deep link `easyshop://auth-callback` (the scheme in
@@ -196,69 +179,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null, code: null };
   }, []);
 
-  const signUp = useCallback(
-    async (email: string, password: string, fullName: string): Promise<AuthResult> => {
-      const supabase = getSupabaseClient();
-      const cleanEmail = email.trim().toLowerCase();
-      const cleanName = fullName.trim();
-      try {
-        // Server-side sign-up: account created already confirmed, then sign in
-        // immediately (avoids the email-confirmation dead-end on this project).
-        // Also rescues legacy never-confirmed accounts (PR #20, `rescued: true`).
-        await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
-        return {
-          error: error ? friendlyAuthMessage(error.message) : null,
-          code: error ? classifyAuthMessage(error.message) : null,
-        };
-      } catch (err) {
-        if (err instanceof ApiClientError && err.status > 0) {
-          // Definitive API answer (duplicate email, validation, ...) — surface it
-          // with a stable code so the UI can offer guided next steps.
-          return {
-            error: friendlyAuthMessage(err.message),
-            code: classifyAuthMessage(err.message),
-          };
-        }
-        // Worker unreachable: legacy client-side flow.
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: { data: { full_name: cleanName } },
-        });
-        if (error) {
-          return {
-            error: friendlyAuthMessage(error.message),
-            code: classifyAuthMessage(error.message),
-          };
-        }
-        if (!data.session) {
-          return {
-            error:
-              'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
-            code: 'EMAIL_NOT_CONFIRMED',
-          };
-        }
-        return { error: null, code: null };
-      }
-    },
-    []
-  );
-
-  /** Send a password-reset email. Mirrors the web login recovery path. */
-  const resetPassword = useCallback(async (email: string): Promise<AuthResult> => {
-    const supabase = getSupabaseClient();
-    const cleanEmail = email.trim().toLowerCase();
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${WEB_APP_URL}/login`,
-    });
-    if (error) return { error: error.message, code: classifyAuthMessage(error.message) };
-    return { error: null, code: null };
-  }, []);
-
   const signOut = useCallback(async () => {
     const supabase = getSupabaseClient();
     await supabase.auth.signOut();
@@ -277,16 +197,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshProfile]
   );
 
-  const changePassword = useCallback(async (newPassword: string): Promise<AuthResult> => {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (!error) return { error: null, code: null };
-    return {
-      error: friendlyAuthMessage(error.message),
-      code: classifyAuthMessage(error.message),
-    };
-  }, []);
-
   return (
     <AuthContext.Provider
       value={{
@@ -296,15 +206,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ownedStores,
         loading,
         guestToken,
-        signIn,
         signInWithGoogle,
-        signUp,
-        resetPassword,
         signOut,
         becomeSeller,
         refreshProfile,
         updateProfile,
-        changePassword,
       }}
     >
       {children}

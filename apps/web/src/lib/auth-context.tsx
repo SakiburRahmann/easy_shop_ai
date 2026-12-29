@@ -4,8 +4,8 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { loadSupabaseClient } from './supabase';
-import { ApiClientError, apiGet, apiPost, getOrCreateGuestToken } from './api-client';
-import { mapAuthError, normalizeAuthEmail } from './auth-utils';
+import { apiGet, getOrCreateGuestToken } from './api-client';
+import { mapAuthError } from './auth-utils';
 
 export interface UserProfile {
   id: string;
@@ -24,13 +24,7 @@ interface AuthContextValue {
   ownedStores: StoreDTO[];
   loading: boolean;
   guestToken: string;
-  passwordRecovery: boolean;
-  clearPasswordRecovery: () => void;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signInWithGoogle: (nextPath?: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
-  resetPassword: (email: string) => Promise<{ error: string | null }>;
-  updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -44,7 +38,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ownedStores, setOwnedStores] = useState<StoreDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [guestToken, setGuestToken] = useState('');
-  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   const refreshProfile = useCallback(async () => {
     try {
@@ -81,12 +74,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setLoading(false);
         });
 
-        const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
           setSession(nextSession);
           setUser(nextSession?.user ?? null);
-          if (event === 'PASSWORD_RECOVERY') {
-            setPasswordRecovery(true);
-          }
           if (nextSession?.user) {
             void refreshProfile();
           } else {
@@ -107,17 +97,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshProfile]);
 
-  const clearPasswordRecovery = useCallback(() => {
-    setPasswordRecovery(false);
-  }, []);
-
-  const signIn = useCallback(async (email: string, password: string) => {
-    const supabase = await loadSupabaseClient();
-    const cleanEmail = normalizeAuthEmail(email);
-    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-    return { error: error ? mapAuthError(error.message) : null };
-  }, []);
-
   /**
    * Google sign-in through Supabase OAuth. The browser leaves this page for
    * Google and comes back at /auth/callback, where Supabase hands us the
@@ -134,67 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error ? mapAuthError(error.message) : null };
   }, []);
 
-  /**
-   * Server-side sign-up creates the account already confirmed (email_confirm=true
-   * via the GoTrue admin API), then immediately establishes a client session
-   * using the same trimmed/lowercased email so autofill trailing spaces never break login.
-   */
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-    const supabase = await loadSupabaseClient();
-    const cleanEmail = normalizeAuthEmail(email);
-    const cleanName = fullName.trim();
-    let createdViaApi = false;
-    try {
-      await apiPost('/auth/sign-up', { email: cleanEmail, password, fullName: cleanName });
-      createdViaApi = true;
-      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-      return { error: error ? mapAuthError(error.message) : null };
-    } catch (err) {
-      if (createdViaApi) {
-        return {
-          error:
-            'Your account was created, but auto sign-in could not complete. Please sign in with your email and password.',
-        };
-      }
-      if (err instanceof ApiClientError && err.status > 0) {
-        return { error: mapAuthError(err.message) };
-      }
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: { data: { full_name: cleanName } },
-      });
-      if (error) return { error: mapAuthError(error.message) };
-      if (!data.session) {
-        return {
-          error: 'Account created — we emailed you a confirmation link. Please confirm, then sign in.',
-        };
-      }
-      return { error: null };
-    }
-  }, []);
-
-  const resetPassword = useCallback(async (email: string) => {
-    const supabase = await loadSupabaseClient();
-    const cleanEmail = normalizeAuthEmail(email);
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
-    });
-    return { error: error ? mapAuthError(error.message) : null };
-  }, []);
-
-  const updatePassword = useCallback(async (newPassword: string) => {
-    const supabase = await loadSupabaseClient();
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (!error) {
-      setPasswordRecovery(false);
-    }
-    return { error: error ? mapAuthError(error.message) : null };
-  }, []);
-
   const signOut = useCallback(async () => {
     const supabase = await loadSupabaseClient();
-    setPasswordRecovery(false);
     await supabase.auth.signOut();
   }, []);
 
@@ -207,13 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ownedStores,
         loading,
         guestToken,
-        passwordRecovery,
-        clearPasswordRecovery,
-        signIn,
         signInWithGoogle,
-        signUp,
-        resetPassword,
-        updatePassword,
         signOut,
         refreshProfile,
       }}
