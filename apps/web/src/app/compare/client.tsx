@@ -220,7 +220,7 @@ export default function ComparePage() {
               <div className="flex flex-wrap justify-center gap-3">
                 <Link
                   href="/search"
-                  className="btn-motion rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+                  className="btn-motion rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-ink-strong"
                 >
                   Browse products
                 </Link>
@@ -358,14 +358,14 @@ export default function ComparePage() {
                     {(p.variants?.length ?? 0) > 0 ? (
                       <Link
                         href={`/product/${p.slug}`}
-                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white hover:bg-ink-strong"
+                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-paper hover:bg-ink-strong"
                       >
                         Choose options
                       </Link>
                     ) : p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
                       <Link
                         href={`/product/${p.slug}`}
-                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white hover:bg-ink-strong"
+                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-paper hover:bg-ink-strong"
                       >
                         Choose slot
                       </Link>
@@ -374,7 +374,7 @@ export default function ComparePage() {
                         type="button"
                         disabled={isProductUnavailable(p)}
                         onClick={() => void quickAdd(p)}
-                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-white hover:bg-ink-strong disabled:opacity-50"
+                        className="btn-motion rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-paper hover:bg-ink-strong disabled:opacity-50"
                       >
                         {addedId === p.id ? 'Added' : isProductUnavailable(p) ? 'Out of stock' : 'Add to cart'}
                       </button>
@@ -543,14 +543,14 @@ function MobileCompareCard({
         {p.variants?.length ? (
           <Link
             href={`/product/${p.slug}`}
-            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-ink-strong"
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-paper hover:bg-ink-strong"
           >
             Choose options
           </Link>
         ) : p.fulfillmentType === 'service' && !(p.serviceSlots && p.serviceSlots.length > 0) ? (
           <Link
             href={`/product/${p.slug}`}
-            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-ink-strong"
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-center text-sm font-medium text-paper hover:bg-ink-strong"
           >
             Choose slot
           </Link>
@@ -559,7 +559,7 @@ function MobileCompareCard({
             type="button"
             disabled={unavailable}
             onClick={onQuickAdd}
-            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-ink-strong disabled:opacity-50"
+            className="btn-motion flex-1 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-paper hover:bg-ink-strong disabled:opacity-50"
           >
             {added ? 'Added' : unavailable ? 'Out of stock' : 'Add to cart'}
           </button>

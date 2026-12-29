@@ -29,7 +29,10 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 
 /** Deterministic muted placeholder tone per store/product id while no image exists. */
 export function surfaceToneFor(seed: string): string {
-  const tones = ['bg-pine', 'bg-moss', 'bg-clay', 'bg-ink', 'bg-pine-strong', 'bg-zinc-800'];
+  // Static deep tones only: ink/pine/pine-strong flip to light values under the dark
+  // palette, which would strand white placeholder text. Every tone here holds white
+  // text above 4.5:1 in both modes.
+  const tones = ['bg-moss', 'bg-clay', 'bg-zinc-800', 'bg-zinc-900'];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   return tones[hash % tones.length] ?? 'bg-pine';

@@ -1013,7 +1013,7 @@ export function ProductDetail({
                               className={cx(
                                 'inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
                                 r.userVote === 1
-                                  ? 'border-ink bg-ink text-white'
+                                  ? 'border-ink bg-ink text-paper'
                                   : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400',
                               )}
                             >
@@ -1028,7 +1028,7 @@ export function ProductDetail({
                               className={cx(
                                 'inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
                                 r.userVote === -1
-                                  ? 'border-ink bg-ink text-white'
+                                  ? 'border-ink bg-ink text-paper'
                                   : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400',
                               )}
                             >

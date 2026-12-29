@@ -364,7 +364,7 @@ export function SiteHeader() {
                 {totalItems > 0 && (
                   <span
                     key={totalItems}
-                    className="pop-in flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-white tabular-nums"
+                    className="pop-in flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-[11px] font-bold text-paper tabular-nums"
                   >
                     {totalItems > 99 ? '99+' : totalItems}
                   </span>
@@ -451,7 +451,7 @@ export function SiteHeader() {
             ))}
             <Link
               href="/sell"
-              className="btn-motion group ml-auto inline-flex items-center gap-1.5 rounded-full bg-ember px-4 py-2 text-sm font-semibold text-white hover:bg-ember-strong"
+              className="btn-motion group ml-auto inline-flex items-center gap-1.5 rounded-full bg-ember px-4 py-2 text-sm font-semibold text-paper hover:bg-ember-strong"
             >
               Open your own shop
               <ArrowUpRight
@@ -661,7 +661,7 @@ export function SiteHeader() {
                       <Link
                         href="/sell"
                         onClick={() => setMobileOpen(false)}
-                        className="rounded-full bg-ember px-4 py-2 text-sm font-semibold text-white"
+                        className="rounded-full bg-ember px-4 py-2 text-sm font-semibold text-paper"
                       >
                         Sell on EasyShop
                       </Link>

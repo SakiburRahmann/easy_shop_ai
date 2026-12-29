@@ -310,7 +310,7 @@ export function ChatsModule({
                 type="button"
                 onClick={() => setModeFilter(mode)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  active ? 'bg-ink text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                  active ? 'bg-ink text-paper' : 'text-zinc-600 hover:bg-zinc-100'
                 }`}
               >
                 <span>{label}</span>
@@ -365,7 +365,7 @@ export function ChatsModule({
                     onClick={() => setSelectedId(thread.conversation.id)}
                     className={`w-full rounded-lg border p-3 text-left transition-all cursor-pointer ${
                       active
-                        ? 'border-ink bg-ink text-white shadow-sm'
+                        ? 'border-ink bg-ink text-paper shadow-sm'
                         : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50'
                     }`}
                   >
@@ -422,7 +422,7 @@ export function ChatsModule({
                       type="button"
                       disabled={busy}
                       onClick={() => void handleModeChange('takeover')}
-                      className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink-strong cursor-pointer"
+                      className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-paper hover:bg-ink-strong cursor-pointer"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
                       <span>Take Over Human Mode</span>
@@ -465,7 +465,7 @@ export function ChatsModule({
                             isCustomer
                               ? 'border border-zinc-200 bg-white text-zinc-900'
                               : m.senderRole === 'seller'
-                                ? 'bg-ink text-white'
+                                ? 'bg-ink text-paper'
                                 : 'border border-accent-border bg-accent-soft text-zinc-900'
                           }`}
                         >
@@ -500,7 +500,7 @@ export function ChatsModule({
                   <button
                     type="submit"
                     disabled={busy || !replyText.trim()}
-                    className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
+                    className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>Send</span>
@@ -1007,7 +1007,7 @@ export function GrowthSeoModule({
             <button
               type="submit"
               disabled={saving}
-              className="press rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
+              className="press rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
               {saving ? 'Saving…' : 'Save Store Settings'}
             </button>
@@ -1232,7 +1232,7 @@ export function ContentsModule({
           <button
             type="submit"
             disabled={busy}
-            className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
+            className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
           >
             {busy ? 'Adding…' : 'Add Content'}
           </button>
@@ -1256,7 +1256,7 @@ export function ContentsModule({
               onClick={() => setKindFilter(val)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 kindFilter === val
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-paper'
                   : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
               }`}
             >
@@ -1414,7 +1414,7 @@ export function AnalyticsModule({
                 type="button"
                 onClick={() => setWindowPoints(pts)}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                  windowPoints === pts ? 'bg-ink text-white' : 'text-zinc-600 hover:text-zinc-900'
+                  windowPoints === pts ? 'bg-ink text-paper' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 {label}
@@ -1745,7 +1745,7 @@ export function NotificationsModule({
             onClick={() => setFilterTab(tab)}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               filterTab === tab
-                ? 'bg-ink text-white'
+                ? 'bg-ink text-paper'
                 : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
             }`}
           >
@@ -2006,7 +2006,7 @@ export function AgenticAiModule({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl bg-ink px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-xl bg-ink px-6 py-5 text-paper flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
             <Sparkles className="h-3.5 w-3.5" />
@@ -2030,7 +2030,7 @@ export function AgenticAiModule({
         <div className="lg:col-span-6 flex h-[560px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white">
           <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-white">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-paper">
                 <Sparkles className="h-4 w-4 text-emerald-300" />
               </div>
               <div>
@@ -2055,7 +2055,7 @@ export function AgenticAiModule({
                   <div
                     className={`max-w-[88%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed ${
                       m.role === 'user'
-                        ? 'bg-ink text-white'
+                        ? 'bg-ink text-paper'
                         : 'border border-zinc-200 bg-white text-zinc-800 shadow-xs'
                     }`}
                   >
@@ -2108,7 +2108,7 @@ export function AgenticAiModule({
                   type="button"
                   onClick={() => void confirmApplySellerAi()}
                   disabled={applyingPlan}
-                  className="press rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
+                  className="press rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
                 >
                   {applyingPlan
                     ? 'Applying...'
@@ -2142,7 +2142,7 @@ export function AgenticAiModule({
               <button
                 type="submit"
                 disabled={runningAi || !!pendingPlan || !prompt.trim()}
-                className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
+                className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-40 cursor-pointer"
               >
                 {runningAi ? 'Running...' : 'Ask AI'}
               </button>
@@ -2316,7 +2316,7 @@ export function AgenticAiModule({
             <button
               type="submit"
               disabled={savingConfig}
-              className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
+              className="press rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:opacity-50 cursor-pointer"
             >
               {savingConfig ? 'Saving…' : 'Save Store AI Rules'}
             </button>
@@ -2459,7 +2459,7 @@ export function OnlineStoreModule({
           </a>
           <a
             href={`/seller/editor?storeId=${store.id}${demoMode ? '&demo=1' : ''}`}
-            className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong"
+            className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-paper hover:bg-ink-strong"
           >
             <Paintbrush className="h-3.5 w-3.5" />
             <span>Customize in Visual Editor</span>
@@ -2494,7 +2494,7 @@ export function OnlineStoreModule({
             onClick={() => setCategoryFilter('all')}
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               categoryFilter === 'all'
-                ? 'bg-ink text-white'
+                ? 'bg-ink text-paper'
                 : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
             }`}
           >
@@ -2507,7 +2507,7 @@ export function OnlineStoreModule({
               onClick={() => setCategoryFilter(cat.id)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 categoryFilter === cat.id
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-paper'
                   : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
               }`}
             >
@@ -2603,7 +2603,7 @@ export function OnlineStoreModule({
                         className={`press flex-1 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
                           isCurrent
                             ? 'bg-accent-soft text-accent border border-accent-border'
-                            : 'bg-ink text-white hover:bg-ink-strong'
+                            : 'bg-ink text-paper hover:bg-ink-strong'
                         }`}
                       >
                         {applyingId === tpl.id
@@ -2682,7 +2682,7 @@ export function OnlineStoreModule({
                       onClick={() => setPreviewViewport('desktop')}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
                         previewViewport === 'desktop'
-                          ? 'bg-ink text-white'
+                          ? 'bg-ink text-paper'
                           : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
@@ -2695,7 +2695,7 @@ export function OnlineStoreModule({
                       onClick={() => setPreviewViewport('mobile')}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer ${
                         previewViewport === 'mobile'
-                          ? 'bg-ink text-white'
+                          ? 'bg-ink text-paper'
                           : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
@@ -2994,7 +2994,7 @@ export function PostsModule({ store, posts, demoMode, postsLoadMore, onPostsChan
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-strong cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-paper hover:bg-ink-strong cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             New post
@@ -3123,7 +3123,7 @@ export function PostsModule({ store, posts, demoMode, postsLoadMore, onPostsChan
                 <button
                   type="submit"
                   disabled={busy || !form.title.trim() || !form.body.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-ink-strong disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-paper hover:bg-ink-strong disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   {editingId ? 'Save changes' : 'Create post'}

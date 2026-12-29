@@ -143,7 +143,7 @@ function QuoteOrderPanel({
             type="button"
             disabled={placing}
             onClick={() => void placeOrder(null).catch(() => undefined)}
-            className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {placing ? 'Placing order…' : 'Place order'}
           </button>
@@ -201,7 +201,7 @@ function QuotesView() {
           title="No wholesale quote requests yet"
           description="Use “Request a quote” on a product page and the seller's answer will show up here."
           action={
-            <Link href="/stores" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/stores" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper">
               Browse stores
             </Link>
           }
@@ -267,7 +267,7 @@ function QuotesView() {
                       type="button"
                       disabled={acceptingId === quote.id}
                       onClick={() => void handleAccept(quote.id)}
-                      className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {acceptingId === quote.id ? 'Accepting…' : 'Accept quote'}
                     </button>
@@ -284,7 +284,7 @@ function QuotesView() {
                       <button
                         type="button"
                         onClick={() => setPanelId(quote.id)}
-                        className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white cursor-pointer"
+                        className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper cursor-pointer"
                       >
                         Place order at quoted price
                       </button>

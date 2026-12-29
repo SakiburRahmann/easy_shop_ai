@@ -254,7 +254,7 @@ export default function HomeClient() {
               />
               <button
                 type="submit"
-                className="btn-motion h-11 shrink-0 rounded-full bg-ember px-6 text-sm font-semibold text-white hover:bg-ember-strong sm:px-7"
+                className="btn-motion h-11 shrink-0 rounded-full bg-ember px-6 text-sm font-semibold text-paper hover:bg-ember-strong sm:px-7"
               >
                 Search
               </button>
@@ -405,7 +405,7 @@ export default function HomeClient() {
           className="py-3"
           items={RIBBON}
           separator={<Asterisk className="h-4 w-4 text-butter" aria-hidden />}
-          copyClassName="px-2 text-[13px] font-semibold text-white"
+          copyClassName="px-2 text-[13px] font-semibold text-paper"
         />
       </div>
 
@@ -438,7 +438,7 @@ export default function HomeClient() {
           <Reveal className="col-span-2 sm:col-span-1">
             <Link
               href="/search"
-              className="card-lift group flex h-full min-h-[128px] flex-col justify-between overflow-hidden rounded-[26px] bg-ember p-5 text-white"
+              className="card-lift group flex h-full min-h-[128px] flex-col justify-between overflow-hidden rounded-[26px] bg-ember p-5 text-paper"
             >
               <span className="flex items-start justify-between">
                 <Asterisk className="h-6 w-6 text-butter" aria-hidden />
@@ -452,7 +452,7 @@ export default function HomeClient() {
                   <br />
                   in one place
                 </span>
-                <span className="mt-1 block text-xs text-white/75">Browse the full catalog</span>
+                <span className="mt-1 block text-xs text-paper/95">Browse the full catalog</span>
               </span>
             </Link>
           </Reveal>

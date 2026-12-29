@@ -496,7 +496,7 @@ function StorefrontViewInner() {
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/stores"
-            className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong"
+            className="rounded-lg bg-ink px-5 py-2.5 text-xs font-semibold text-paper hover:bg-ink-strong"
           >
             Browse Stores Directory
           </Link>

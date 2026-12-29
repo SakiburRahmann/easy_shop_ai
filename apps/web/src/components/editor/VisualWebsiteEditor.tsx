@@ -482,7 +482,7 @@ export function VisualWebsiteEditor({
             onClick={() => setCanvasEditMode((prev) => !prev)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
               canvasEditMode
-                ? 'border-ink bg-ink text-white'
+                ? 'border-ink bg-ink text-paper'
                 : 'border-zinc-200 bg-white text-ink hover:bg-zinc-50'
             }`}
           >
@@ -506,7 +506,7 @@ export function VisualWebsiteEditor({
             title="AI Agent — tell the AI what to change"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
               aiAgentOpen
-                ? 'border-ink bg-ink text-white'
+                ? 'border-ink bg-ink text-paper'
                 : 'border-zinc-200 bg-white text-ink hover:bg-zinc-50'
             }`}
           >

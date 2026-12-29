@@ -127,7 +127,7 @@ function PhoneScreenContent({ tab }: { tab: PreviewTabId }) {
               key={cat}
               className={`rounded-md px-2 py-1 text-[10px] font-semibold ${
                 idx === 0
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-paper'
                   : 'border border-zinc-200 bg-zinc-50 text-zinc-600'
               }`}
             >
@@ -213,7 +213,7 @@ function PhoneScreenContent({ tab }: { tab: PreviewTabId }) {
   if (tab === 'storefront') {
     return (
       <div className="space-y-3">
-        <div className="rounded-xl bg-ink p-3 text-white">
+        <div className="rounded-xl bg-ink p-3 text-paper">
           <div className="text-[9px] font-semibold uppercase tracking-widest text-zinc-400">
             Obsidian Atelier Theme
           </div>
@@ -283,7 +283,7 @@ export function AppShowcase() {
   return (
     <div className="py-6 space-y-12">
       {/* Hero section — Ink & Teal editorial showcase with live Android interactive preview */}
-      <section className="overflow-hidden rounded-xl bg-ink px-6 py-10 text-white sm:px-10 sm:py-12 lg:px-12">
+      <section className="overflow-hidden rounded-xl bg-zinc-950 px-6 py-10 text-white sm:px-10 sm:py-12 lg:px-12">
         <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900/80 px-3 py-1 text-xs font-medium tracking-wide text-zinc-200">
@@ -524,7 +524,7 @@ export function AppShowcase() {
             </Link>
             <Link
               href="/seller"
-              className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2.5 text-xs font-semibold text-white hover:bg-ink-strong"
+              className="press inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2.5 text-xs font-semibold text-paper hover:bg-ink-strong"
             >
               Open Seller Studio
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />

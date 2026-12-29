@@ -310,7 +310,7 @@ function CartView() {
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Link
               href="/stores"
-              className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+              className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper hover:bg-ink-strong"
             >
               Browse stores <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
@@ -649,7 +649,7 @@ function CartView() {
                 <Link
                   ref={checkoutLinkRef}
                   href="/checkout"
-                  className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+                  className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-ink-strong"
                 >
                   Checkout <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
@@ -706,7 +706,7 @@ function CartView() {
                 ) : (
                   <Link
                     href="/checkout"
-                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+                    className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper hover:bg-ink-strong"
                   >
                     Checkout <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>

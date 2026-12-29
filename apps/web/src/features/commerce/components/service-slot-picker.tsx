@@ -124,7 +124,7 @@ export function ServiceSlotPicker({
               }}
               aria-pressed={active}
               className={`btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-lg border px-3 py-2 text-left text-xs transition disabled:pointer-events-none disabled:opacity-50 ${
-                active ? 'border-ink bg-ink text-white' : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500'
+                active ? 'border-ink bg-ink text-paper' : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500'
               }`}
             >
               {dayLabel ? <span className="block font-medium">{dayLabel}</span> : null}

@@ -353,7 +353,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                               href={downloadUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:bg-ink-strong"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-paper hover:bg-ink-strong"
                             >
                               <Download className="h-3.5 w-3.5" /> Download
                             </a>
@@ -420,7 +420,7 @@ export function OrderDetailView({ orderId }: { orderId: string }) {
                             aria-pressed={storeRating === value}
                             className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
                               storeRating === value
-                                ? 'border-ink bg-ink text-white'
+                                ? 'border-ink bg-ink text-paper'
                                 : active
                                   ? 'border-amber-300 bg-amber-50 text-zinc-900'
                                   : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400'

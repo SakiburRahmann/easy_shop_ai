@@ -44,7 +44,7 @@ function FollowingView() {
           title="You do not follow any stores yet"
           description="Follow a store from its page or the stores directory to see it here."
           action={
-            <Link href="/stores" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white">
+            <Link href="/stores" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper">
               Browse stores
             </Link>
           }
@@ -93,7 +93,7 @@ function FollowingView() {
                   {href ? (
                     <Link
                       href={href}
-                      className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-xs font-medium text-white hover:bg-ink/90"
+                      className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2 text-xs font-medium text-paper hover:bg-ink/90"
                     >
                       Visit store
                     </Link>

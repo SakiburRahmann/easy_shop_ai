@@ -130,7 +130,7 @@ export function CatalogCard({ product, className }: { product: ProductDTO; class
           </div>
         )}
         {discountPct > 0 && listPrice ? (
-          <span className="absolute top-3 left-3 rounded-full bg-ember px-2.5 py-1 text-[11px] font-bold text-white tabular-nums">
+          <span className="absolute top-3 left-3 rounded-full bg-ember px-2.5 py-1 text-[11px] font-bold text-paper tabular-nums">
             −{discountPct}%
           </span>
         ) : null}

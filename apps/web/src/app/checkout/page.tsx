@@ -436,7 +436,7 @@ function CheckoutView() {
           action={
             <Link
               href="/"
-              className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+              className="btn-motion focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-5 py-2 text-sm font-medium text-paper hover:bg-ink-strong"
             >
               Browse the marketplace
             </Link>
@@ -938,7 +938,7 @@ function SummaryTotals({
 function SectionTitle({ step, title, optional = false }: { step: number; title: string; optional?: boolean }) {
   return (
     <h2 className="mb-4 flex items-center gap-3 font-display text-[22px] leading-tight text-ink">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold tabular-nums text-white">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink text-xs font-semibold tabular-nums text-paper">
         {step}
       </span>
       {title}

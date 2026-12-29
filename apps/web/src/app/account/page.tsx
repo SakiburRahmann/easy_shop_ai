@@ -136,7 +136,7 @@ export default function AccountPage() {
           action={
             <Link
               href="/login?next=/account"
-              className="btn-motion inline-flex items-center rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-ink-strong"
+              className="btn-motion inline-flex items-center rounded-lg bg-ink px-5 py-2.5 text-sm font-medium text-paper hover:bg-ink-strong"
             >
               Sign in
             </Link>
@@ -182,7 +182,7 @@ export default function AccountPage() {
           {isSeller && (
             <Link
               href="/seller"
-              className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink-strong"
+              className="btn-motion inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper hover:bg-ink-strong"
             >
               Seller Studio
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -300,7 +300,7 @@ export default function AccountPage() {
               </div>
               <Link
                 href="/seller"
-                className="btn-motion inline-flex items-center justify-center gap-1.5 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-strong whitespace-nowrap"
+                className="btn-motion inline-flex items-center justify-center gap-1.5 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-paper hover:bg-ink-strong whitespace-nowrap"
               >
                 Open Seller Studio
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -330,7 +330,7 @@ export default function AccountPage() {
                       </Link>
                       <Link
                         href="/seller/editor"
-                        className="inline-flex items-center rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-ink-strong"
+                        className="inline-flex items-center rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-paper hover:bg-ink-strong"
                       >
                         Edit
                       </Link>

@@ -63,7 +63,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
               aria-current={active ? 'page' : undefined}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 active
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-paper'
                   : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
               }`}
             >
@@ -75,7 +75,7 @@ export function CommercePage({ children }: { children: ReactNode }) {
                 <span
                   key={link.badge}
                   className={`pop-in rounded-full px-1.5 text-[11px] font-semibold leading-4 ${
-                    active ? 'bg-white text-ink' : 'bg-ink text-white'
+                    active ? 'bg-paper text-ink' : 'bg-ink text-paper'
                   }`}
                 >
                   {link.badge}
