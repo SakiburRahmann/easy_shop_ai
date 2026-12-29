@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { GoogleAuthButton } from '@/components/google-auth-button';
 import { useAuth } from '@/lib/auth-context';
 import {
   isEmailExistsError,
@@ -130,6 +131,9 @@ export function SignInPanel({
         </button>
       </div>
       {description ? <p className="mb-5 text-sm text-zinc-600">{description}</p> : null}
+      <div className="mb-5">
+        <GoogleAuthButton />
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {mode === 'signup' ? (
           <Field label="Full name" htmlFor={`signin-full-name-${mode}`}>

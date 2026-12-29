@@ -46,12 +46,14 @@ export function SellerCreateStoreModal({
         <TextInput
           style={styles.input}
           placeholder="Store Name"
+          placeholderTextColor={COLORS.inkMuted}
           value={storeName}
           onChangeText={onStoreNameChange}
         />
         <TextInput
           style={styles.input}
           placeholder="URL Slug (e.g. urban-thread)"
+          placeholderTextColor={COLORS.inkMuted}
           autoCapitalize="none"
           value={storeSlug}
           onChangeText={onStoreSlugChange}

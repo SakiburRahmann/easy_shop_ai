@@ -304,6 +304,7 @@ export function PlatformAIScreen() {
         <TextInput
           style={styles.input}
           placeholder="Ask or upload a product photo..."
+          placeholderTextColor={COLORS.inkMuted}
           value={input}
           onChangeText={setInput}
           onSubmitEditing={() => void sendPrompt()}

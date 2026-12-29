@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import type { Session, User } from '@supabase/supabase-js';
 import type { StoreDTO, UserRole } from '@easyshop/shared';
 import { getSupabaseClient } from '../lib/supabase';
@@ -45,6 +47,7 @@ interface AuthContextValue {
   loading: boolean;
   guestToken: string;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<AuthResult>;
   signUp: (email: string, password: string, fullName: string) => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
@@ -143,6 +146,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       error: friendlyAuthMessage(error.message),
       code: classifyAuthMessage(error.message),
     };
+  }, []);
+
+  /**
+   * Google sign-in. Supabase opens Google in the system browser and returns to
+   * the app through the deep link `easyshop://auth-callback` (the scheme in
+   * app.json). The session listener above then merges the guest cart.
+   * Expo Go uses an `exp://` address instead, which Supabase must also allow.
+   */
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    const supabase = getSupabaseClient();
+    const redirectTo = Linking.createURL('auth-callback');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: 'select_account' },
+      },
+    });
+    if (error || !data?.url) {
+      return {
+        error: friendlyAuthMessage(error?.message ?? 'Google sign-in is not available right now.'),
+        code: classifyAuthMessage(error?.message ?? ''),
+      };
+    }
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success') {
+      return { error: 'Google sign-in was cancelled.', code: 'CANCELLED' };
+    }
+
+    const parsed = Linking.parse(result.url);
+    const code = parsed.queryParams?.code;
+    if (typeof code !== 'string' || !code) {
+      return {
+        error: 'Google did not send an access code back. Please try again.',
+        code: 'UNKNOWN',
+      };
+    }
+
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) {
+      return {
+        error: friendlyAuthMessage(exchangeError.message),
+        code: classifyAuthMessage(exchangeError.message),
+      };
+    }
+    return { error: null, code: null };
   }, []);
 
   const signUp = useCallback(
@@ -246,6 +297,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         guestToken,
         signIn,
+        signInWithGoogle,
         signUp,
         resetPassword,
         signOut,

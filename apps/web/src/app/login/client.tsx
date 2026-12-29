@@ -7,6 +7,7 @@
  */
 
 import { AuthSplitLayout } from '@/components/auth-split';
+import { GoogleAuthButton } from '@/components/google-auth-button';
 import { Button, Card } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -223,7 +224,10 @@ function LoginForm() {
           <p className="mt-1.5 text-sm text-zinc-500">
             Sign in to check out, chat with stores, and manage your orders.
           </p>
-          <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+          <div className="mt-6">
+            <GoogleAuthButton nextPath={searchParams.get('next') ?? '/'} />
+          </div>
+          <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-ink">
               Email

@@ -207,6 +207,7 @@ export function StorefrontScreen({ route, navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Share your experience with this store..."
+            placeholderTextColor={COLORS.inkMuted}
             value={reviewBody}
             onChangeText={setReviewBody}
           />

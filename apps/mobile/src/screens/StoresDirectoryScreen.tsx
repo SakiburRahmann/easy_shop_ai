@@ -148,6 +148,7 @@ export function StoresDirectoryScreen({ navigation, route }: Props) {
           <TextInput
             style={styles.searchInput}
             placeholder="Search stores or products they sell..."
+            placeholderTextColor={COLORS.inkMuted}
             value={q}
             onChangeText={setQ}
             onSubmitEditing={() => void loadStores()}

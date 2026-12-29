@@ -134,6 +134,7 @@ export function HomeScreen({ navigation }: Props) {
             <TextInput
               style={styles.searchInput}
               placeholder="Search products, brands, or services..."
+              placeholderTextColor={COLORS.inkMuted}
               value={query}
               onChangeText={setQuery}
               returnKeyType="search"

@@ -1,6 +1,7 @@
 'use client';
 
 import { AuthSplitLayout } from '@/components/auth-split';
+import { GoogleAuthButton } from '@/components/google-auth-button';
 import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -86,7 +87,10 @@ export default function RegisterPage() {
           <p className="mt-1.5 text-sm text-zinc-500">
             Shop the marketplace — and become a seller whenever you like.
           </p>
-          <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+          <div className="mt-6">
+            <GoogleAuthButton label="Sign up with Google" nextPath="/" />
+          </div>
+          <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
           <div>
             <label htmlFor="fullName" className="mb-1.5 block text-sm font-medium text-ink">
               Full name

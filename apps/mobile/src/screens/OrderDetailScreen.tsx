@@ -341,6 +341,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Reason for return..."
+            placeholderTextColor={COLORS.inkMuted}
             value={returnReason}
             onChangeText={setReturnReason}
           />
@@ -368,6 +369,7 @@ export function OrderDetailScreen({ route, navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="How was communication, packaging, or delivery?"
+            placeholderTextColor={COLORS.inkMuted}
             value={storeReviewBody}
             onChangeText={setStoreReviewBody}
           />

@@ -199,6 +199,7 @@ export function SearchScreen({ navigation, route }: Props) {
           <TextInput
             style={styles.searchInput}
             placeholder="Search products, tags, brands..."
+            placeholderTextColor={COLORS.inkMuted}
             value={q}
             onFocus={() => setSuggestOpen(true)}
             onChangeText={(txt) => {

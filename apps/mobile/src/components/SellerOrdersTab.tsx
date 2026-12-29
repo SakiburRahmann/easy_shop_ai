@@ -105,6 +105,7 @@ export function SellerOrdersTab({
               <TextInput
                 style={styles.input}
                 placeholder="Optional tracking number before shipping"
+                placeholderTextColor={COLORS.inkMuted}
                 value={trackingByOrder[o.id] || ''}
                 onChangeText={(txt) => onTrackingChange(o.id, txt)}
               />
@@ -209,6 +210,7 @@ export function SellerOrdersTab({
                   <TextInput
                     style={styles.input}
                     placeholder="Quoted unit price (USD)"
+                    placeholderTextColor={COLORS.inkMuted}
                     keyboardType="decimal-pad"
                     value={quotePriceById[q.id] || ''}
                     onChangeText={(txt) => onQuotePriceChange(q.id, txt)}
@@ -216,6 +218,7 @@ export function SellerOrdersTab({
                   <TextInput
                     style={styles.input}
                     placeholder="Seller response note"
+                    placeholderTextColor={COLORS.inkMuted}
                     value={quoteNoteById[q.id] || ''}
                     onChangeText={(txt) => onQuoteNoteChange(q.id, txt)}
                   />
@@ -260,6 +263,7 @@ export function SellerOrdersTab({
                 <TextInput
                   style={[styles.input, { flex: 1 }]}
                   placeholder="Optional promo code (e.g. SAVE10)"
+                  placeholderTextColor={COLORS.inkMuted}
                   autoCapitalize="characters"
                   value={nudgeCodeByCart[ac.cartId] ?? ac.nudgeDiscountCode ?? ''}
                   onChangeText={(txt) => onNudgeCodeChange(ac.cartId, txt)}

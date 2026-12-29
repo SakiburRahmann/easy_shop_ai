@@ -244,6 +244,7 @@ export function CheckoutScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Recipient Name *"
+            placeholderTextColor={COLORS.inkMuted}
             value={recipientName}
             onChangeText={(txt) => {
               userEditedAddressRef.current = true;
@@ -254,6 +255,7 @@ export function CheckoutScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Phone *"
+            placeholderTextColor={COLORS.inkMuted}
             value={phone}
             onChangeText={(txt) => {
               userEditedAddressRef.current = true;
@@ -264,6 +266,7 @@ export function CheckoutScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Street Address *"
+            placeholderTextColor={COLORS.inkMuted}
             value={line1}
             onChangeText={(txt) => {
               userEditedAddressRef.current = true;
@@ -275,6 +278,7 @@ export function CheckoutScreen({ navigation }: Props) {
             <TextInput
               style={[styles.input, { flex: 1 }]}
               placeholder="City *"
+              placeholderTextColor={COLORS.inkMuted}
               value={city}
               onChangeText={(txt) => {
                 userEditedAddressRef.current = true;
@@ -285,6 +289,7 @@ export function CheckoutScreen({ navigation }: Props) {
             <TextInput
               style={[styles.input, { flex: 1 }]}
               placeholder="Postal Code *"
+              placeholderTextColor={COLORS.inkMuted}
               value={postalCode}
               onChangeText={(txt) => {
                 userEditedAddressRef.current = true;
@@ -296,6 +301,7 @@ export function CheckoutScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Country *"
+            placeholderTextColor={COLORS.inkMuted}
             value={country}
             onChangeText={(txt) => {
               userEditedAddressRef.current = true;
@@ -341,6 +347,7 @@ export function CheckoutScreen({ navigation }: Props) {
         <TextInput
           style={styles.input}
           placeholder="Order notes (optional)"
+          placeholderTextColor={COLORS.inkMuted}
           value={notes}
           onChangeText={setNotes}
         />
@@ -368,6 +375,7 @@ export function CheckoutScreen({ navigation }: Props) {
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
                       placeholder="Enter promo code"
+                      placeholderTextColor={COLORS.inkMuted}
                       autoCapitalize="characters"
                       value={promoInputs[group.store.id] || ''}
                       onChangeText={(txt) =>

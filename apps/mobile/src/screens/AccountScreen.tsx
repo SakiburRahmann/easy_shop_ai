@@ -48,6 +48,7 @@ export function AccountScreen({ navigation }: Props) {
     ownedStores,
     loading,
     signIn,
+    signInWithGoogle,
     signUp,
     resetPassword,
     signOut,
@@ -142,6 +143,19 @@ export function AccountScreen({ navigation }: Props) {
         } else {
           Alert.alert('Authentication Error', res.error);
         }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGoogleAuth() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await signInWithGoogle();
+      if (res.error && res.code !== 'CANCELLED') {
+        Alert.alert('Google sign-in failed', res.error);
       }
     } finally {
       setBusy(false);
@@ -339,6 +353,7 @@ export function AccountScreen({ navigation }: Props) {
             <TextInput
               style={styles.input}
               placeholder="Full Name"
+              placeholderTextColor={COLORS.inkMuted}
               value={fullName}
               onChangeText={setFullName}
             />
@@ -346,6 +361,7 @@ export function AccountScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Email"
+            placeholderTextColor={COLORS.inkMuted}
             autoCapitalize="none"
             keyboardType="email-address"
             value={email}
@@ -355,6 +371,7 @@ export function AccountScreen({ navigation }: Props) {
             <TextInput
               style={styles.input}
               placeholder={authMode === 'signup' ? 'Password (at least 8 chars)' : 'Password'}
+              placeholderTextColor={COLORS.inkMuted}
               secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
@@ -378,6 +395,15 @@ export function AccountScreen({ navigation }: Props) {
             loading={busy}
             onPress={() => void handleAuth()}
           />
+          <TouchableOpacity
+            style={styles.googleBtn}
+            onPress={() => void handleGoogleAuth()}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Continue with Google"
+          >
+            <Text style={styles.googleBtnTxt}>Continue with Google</Text>
+          </TouchableOpacity>
           {authMode === 'signin' && (
             <TouchableOpacity
               onPress={() => setResetOpen(!resetOpen)}
@@ -397,6 +423,7 @@ export function AccountScreen({ navigation }: Props) {
               <TextInput
                 style={styles.input}
                 placeholder="Account email"
+                placeholderTextColor={COLORS.inkMuted}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 value={email}
@@ -455,12 +482,14 @@ export function AccountScreen({ navigation }: Props) {
             <TextInput
               style={styles.input}
               placeholder="Full Name"
+              placeholderTextColor={COLORS.inkMuted}
               value={profileName}
               onChangeText={setProfileName}
             />
             <TextInput
               style={styles.input}
               placeholder="Phone (optional)"
+              placeholderTextColor={COLORS.inkMuted}
               keyboardType="phone-pad"
               value={profilePhone}
               onChangeText={setProfilePhone}
@@ -479,6 +508,7 @@ export function AccountScreen({ navigation }: Props) {
               <TextInput
                 style={styles.input}
                 placeholder="New password (min 8 chars)"
+                placeholderTextColor={COLORS.inkMuted}
                 secureTextEntry={!showNewPw}
                 autoCapitalize="none"
                 value={newPassword}
@@ -495,6 +525,7 @@ export function AccountScreen({ navigation }: Props) {
             <TextInput
               style={styles.input}
               placeholder="Confirm new password"
+              placeholderTextColor={COLORS.inkMuted}
               secureTextEntry={!showNewPw}
               autoCapitalize="none"
               value={confirmPassword}
@@ -714,11 +745,11 @@ export function AccountScreen({ navigation }: Props) {
 
         {showAddrForm && (
           <View style={{ gap: 8, marginTop: 6 }}>
-            <TextInput style={styles.input} placeholder="Label (e.g. Home)" value={addrLabel} onChangeText={setAddrLabel} />
-            <TextInput style={styles.input} placeholder="Street Address" value={addrLine1} onChangeText={setAddrLine1} />
-            <TextInput style={styles.input} placeholder="City" value={addrCity} onChangeText={setAddrCity} />
-            <TextInput style={styles.input} placeholder="Postal Code" value={addrZip} onChangeText={setAddrZip} />
-            <TextInput style={styles.input} placeholder="Phone" value={addrPhone} onChangeText={setAddrPhone} />
+            <TextInput style={styles.input} placeholder="Label (e.g. Home)" placeholderTextColor={COLORS.inkMuted} value={addrLabel} onChangeText={setAddrLabel} />
+            <TextInput style={styles.input} placeholder="Street Address" placeholderTextColor={COLORS.inkMuted} value={addrLine1} onChangeText={setAddrLine1} />
+            <TextInput style={styles.input} placeholder="City" placeholderTextColor={COLORS.inkMuted} value={addrCity} onChangeText={setAddrCity} />
+            <TextInput style={styles.input} placeholder="Postal Code" placeholderTextColor={COLORS.inkMuted} value={addrZip} onChangeText={setAddrZip} />
+            <TextInput style={styles.input} placeholder="Phone" placeholderTextColor={COLORS.inkMuted} value={addrPhone} onChangeText={setAddrPhone} />
             <PrimaryButton label="Save Address" onPress={() => void saveAddress()} />
           </View>
         )}
@@ -803,6 +834,16 @@ const styles = StyleSheet.create({
   switchTxt: { color: COLORS.primary, textAlign: 'center', fontWeight: '700', marginTop: 4 },
   eyeBtn: { position: 'absolute', right: 12, top: 10, padding: 2 },
   forgotTxt: { color: COLORS.primary, textAlign: 'center', fontWeight: '600', fontSize: 13 },
+  googleBtn: {
+    marginTop: 10,
+    paddingVertical: 13,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+  },
+  googleBtnTxt: { fontSize: 14, fontWeight: '700', color: COLORS.ink },
   resetPanel: {
     backgroundColor: COLORS.bg,
     borderWidth: 1,

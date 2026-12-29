@@ -959,6 +959,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Product / Service Title"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={prodTitle}
                   onChangeText={setProdTitle}
                 />
@@ -966,6 +967,7 @@ export function SellerDashboardScreen() {
                   <TextInput
                     style={[styles.input, { flex: 1 }]}
                     placeholder="Price (USD)"
+                    placeholderTextColor={COLORS.inkMuted}
                     keyboardType="decimal-pad"
                     value={prodPrice}
                     onChangeText={setProdPrice}
@@ -973,6 +975,7 @@ export function SellerDashboardScreen() {
                   <TextInput
                     style={[styles.input, { flex: 1 }]}
                     placeholder="Stock Qty"
+                    placeholderTextColor={COLORS.inkMuted}
                     keyboardType="numeric"
                     value={prodStock}
                     onChangeText={setProdStock}
@@ -981,6 +984,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Optional Image URL (https://...)"
+                  placeholderTextColor={COLORS.inkMuted}
                   autoCapitalize="none"
                   value={prodImageUrl}
                   onChangeText={setProdImageUrl}
@@ -1150,6 +1154,7 @@ export function SellerDashboardScreen() {
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
                       placeholder="Reply as store owner..."
+                      placeholderTextColor={COLORS.inkMuted}
                       value={replyText}
                       onChangeText={setReplyText}
                     />
@@ -1172,6 +1177,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Code (e.g. SAVE20)"
+                  placeholderTextColor={COLORS.inkMuted}
                   autoCapitalize="characters"
                   value={discCode}
                   onChangeText={setDiscCode}
@@ -1179,6 +1185,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Discount %"
+                  placeholderTextColor={COLORS.inkMuted}
                   keyboardType="numeric"
                   value={discPct}
                   onChangeText={setDiscPct}
@@ -1270,12 +1277,14 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="Title (e.g. Shipping Policy)"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={contentForm.title}
                   onChangeText={(t) => setContentForm((f) => ({ ...f, title: t }))}
                 />
                 <TextInput
                   style={styles.input}
                   placeholder={contentForm.kind === 'media' ? 'Media URL (https://…)' : 'Slug (optional, e.g. shipping)'}
+                  placeholderTextColor={COLORS.inkMuted}
                   value={contentForm.kind === 'media' ? contentForm.mediaUrl : contentForm.slug}
                   onChangeText={(t) =>
                     setContentForm((f) => (contentForm.kind === 'media' ? { ...f, mediaUrl: t } : { ...f, slug: t }))
@@ -1285,6 +1294,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={[styles.input, styles.contentBodyInput]}
                   placeholder="Body text"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={contentForm.body}
                   onChangeText={(t) => setContentForm((f) => ({ ...f, body: t }))}
                   multiline
@@ -1388,6 +1398,7 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder='e.g. "Create a 15% discount code WELCOME15 and update announcement bar"'
+                  placeholderTextColor={COLORS.inkMuted}
                   value={aiPrompt}
                   onChangeText={setAiPrompt}
                 />
@@ -1412,12 +1423,14 @@ export function SellerDashboardScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="AI Persona Name"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={storeAiPersona}
                   onChangeText={setStoreAiPersona}
                 />
                 <TextInput
                   style={styles.input}
                   placeholder="Tone (e.g. warm, helpful, concise)"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={storeAiTone}
                   onChangeText={setStoreAiTone}
                 />

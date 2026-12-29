@@ -494,6 +494,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
                       placeholder="YYYY-MM-DD"
+                      placeholderTextColor={COLORS.inkMuted}
                       value={customSlotDate}
                       onChangeText={setCustomSlotDate}
                       autoCapitalize="none"
@@ -501,6 +502,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
                       placeholder="HH:MM (e.g. 14:00)"
+                      placeholderTextColor={COLORS.inkMuted}
                       value={customSlotTime}
                       onChangeText={setCustomSlotTime}
                       autoCapitalize="none"
@@ -583,6 +585,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
               <TextInput
                 style={[styles.input, { flex: 1 }]}
                 placeholder="Ask a question about this product..."
+                placeholderTextColor={COLORS.inkMuted}
                 value={questionText}
                 onChangeText={setQuestionText}
               />
@@ -648,6 +651,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
               <TextInput
                 style={styles.input}
                 placeholder="Write your review..."
+                placeholderTextColor={COLORS.inkMuted}
                 value={reviewText}
                 onChangeText={setReviewText}
               />
@@ -706,6 +710,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             <TextInput
               style={styles.input}
               placeholder="Quantity"
+              placeholderTextColor={COLORS.inkMuted}
               keyboardType="numeric"
               value={quoteQty}
               onChangeText={setQuoteQty}
@@ -713,6 +718,7 @@ export function ProductDetailScreen({ route, navigation }: Props) {
             <TextInput
               style={[styles.input, { minHeight: 80 }]}
               placeholder="Target price or delivery requirements..."
+              placeholderTextColor={COLORS.inkMuted}
               multiline
               value={quoteNotes}
               onChangeText={setQuoteNotes}

@@ -21,6 +21,10 @@ export function getSupabaseClient(): SupabaseClient {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+        // PKCE keeps the OAuth code verifier on the device, so the Google
+        // callback deep link can be exchanged for a session without a secret
+        // in the app.
+        flowType: 'pkce',
       },
     });
   }

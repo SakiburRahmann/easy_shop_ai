@@ -155,7 +155,7 @@ export function CompareScreen({ route, navigation }: Props) {
                   {addingId === p.id ? (
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.cartBtnText}>
+                    <Text style={[styles.cartBtnText, isOut ? { color: COLORS.inkMuted } : null]}>
                       {isOut
                         ? 'Out of Stock'
                         : quickStatus.reason === 'choose_options'

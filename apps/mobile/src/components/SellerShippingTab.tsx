@@ -70,6 +70,7 @@ export function SellerShippingTab({
           value={profile.name}
           onChangeText={(v) => onChangeProfile({ ...profile, name: v })}
           placeholder="Standard Shipping"
+          placeholderTextColor={COLORS.inkMuted}
         />
         <Text style={styles.shipFieldLabel}>Target Region</Text>
         <TextInput
@@ -77,6 +78,7 @@ export function SellerShippingTab({
           value={profile.region}
           onChangeText={(v) => onChangeProfile({ ...profile, region: v })}
           placeholder="GLOBAL"
+          placeholderTextColor={COLORS.inkMuted}
           autoCapitalize="characters"
         />
         <Text style={styles.shipFieldLabel}>Flat Shipping Rate (cents)</Text>
@@ -85,6 +87,7 @@ export function SellerShippingTab({
           style={styles.input}
           value={String(profile.flatRateCents)}
           keyboardType="numeric"
+          placeholderTextColor={COLORS.inkMuted}
           onChangeText={(v) => onChangeProfile({ ...profile, flatRateCents: Math.max(0, parseInt(v, 10) || 0) })}
         />
         <Text style={styles.shipFieldLabel}>Free Shipping Threshold (cents)</Text>
@@ -97,6 +100,7 @@ export function SellerShippingTab({
           style={styles.input}
           value={String(profile.freeShippingThresholdCents ?? 0)}
           keyboardType="numeric"
+          placeholderTextColor={COLORS.inkMuted}
           onChangeText={(v) => {
             const val = Math.max(0, parseInt(v, 10) || 0);
             onChangeProfile({ ...profile, freeShippingThresholdCents: val > 0 ? val : null });
@@ -108,6 +112,7 @@ export function SellerShippingTab({
           value={profile.estimatedDays}
           onChangeText={(v) => onChangeProfile({ ...profile, estimatedDays: v })}
           placeholder="3-5 business days"
+          placeholderTextColor={COLORS.inkMuted}
         />
         <Text style={styles.shipFieldLabel}>Tax Rate (bps, 100 = 1%)</Text>
         <Text style={styles.shipMoneyPreview}>= {formatTaxBpsPercent(profile.taxRateBps)}</Text>
@@ -115,6 +120,7 @@ export function SellerShippingTab({
           style={styles.input}
           value={String(profile.taxRateBps)}
           keyboardType="numeric"
+          placeholderTextColor={COLORS.inkMuted}
           onChangeText={(v) =>
             onChangeProfile({
               ...profile,

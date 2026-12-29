@@ -431,7 +431,14 @@ export function AstStorefrontRenderer({
                               }
                             }}
                           >
-                            <Text style={styles.quickAddTxt}>
+                            <Text
+                              style={[
+                                styles.quickAddTxt,
+                                !quickStatus.allowed && quickStatus.reason !== 'choose_options'
+                                  ? { color: COLORS.inkMuted }
+                                  : null,
+                              ]}
+                            >
                               {quickStatus.allowed
                                 ? '+ Quick Add'
                                 : quickStatus.reason === 'choose_options'
@@ -546,12 +553,14 @@ export function AstStorefrontRenderer({
                 <TextInput
                   style={styles.input}
                   placeholder="Your Name *"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={leadName}
                   onChangeText={setLeadName}
                 />
                 <TextInput
                   style={styles.input}
                   placeholder="Email Address *"
+                  placeholderTextColor={COLORS.inkMuted}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   value={leadEmail}
@@ -560,18 +569,21 @@ export function AstStorefrontRenderer({
                 <TextInput
                   style={styles.input}
                   placeholder="Phone (optional)"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={leadPhone}
                   onChangeText={setLeadPhone}
                 />
                 <TextInput
                   style={styles.input}
                   placeholder="Subject"
+                  placeholderTextColor={COLORS.inkMuted}
                   value={leadSubject}
                   onChangeText={setLeadSubject}
                 />
                 <TextInput
                   style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
                   placeholder="How can we help? *"
+                  placeholderTextColor={COLORS.inkMuted}
                   multiline
                   value={leadMessage}
                   onChangeText={setLeadMessage}
@@ -660,6 +672,7 @@ export function AstStorefrontRenderer({
                 <TextInput
                   style={[styles.input, { flex: 1 }]}
                   placeholder="you@example.com"
+                  placeholderTextColor={COLORS.inkMuted}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   value={newsletterEmail}

@@ -27,6 +27,7 @@ interface AuthContextValue {
   passwordRecovery: boolean;
   clearPasswordRecovery: () => void;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: (nextPath?: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
@@ -118,6 +119,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   /**
+   * Google sign-in through Supabase OAuth. The browser leaves this page for
+   * Google and comes back at /auth/callback, where Supabase hands us the
+   * session. `nextPath` is the page the user started from (checkout, cart).
+   */
+  const signInWithGoogle = useCallback(async (nextPath = '/') => {
+    const supabase = await loadSupabaseClient();
+    const safeNext = nextPath.startsWith('/') ? nextPath : '/';
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, queryParams: { prompt: 'select_account' } },
+    });
+    return { error: error ? mapAuthError(error.message) : null };
+  }, []);
+
+  /**
    * Server-side sign-up creates the account already confirmed (email_confirm=true
    * via the GoTrue admin API), then immediately establishes a client session
    * using the same trimmed/lowercased email so autofill trailing spaces never break login.
@@ -193,6 +210,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         passwordRecovery,
         clearPasswordRecovery,
         signIn,
+        signInWithGoogle,
         signUp,
         resetPassword,
         updatePassword,

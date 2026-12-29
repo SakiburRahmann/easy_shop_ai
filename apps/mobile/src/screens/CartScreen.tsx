@@ -340,6 +340,7 @@ export function CartScreen({ navigation }: Props) {
                   <TextInput
                     style={styles.promoInput}
                     placeholder="Promo code"
+                    placeholderTextColor={COLORS.inkMuted}
                     autoCapitalize="characters"
                     value={promoByStore[group.store.id] || ''}
                     onChangeText={(txt) =>
