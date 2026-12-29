@@ -254,17 +254,31 @@ function StorefrontViewInner() {
   useEffect(() => {
     const measure = () => {
       const el = document.querySelector('[aria-label="Cookie and analytics consent"]');
-      setConsentInset(el ? Math.round(el.getBoundingClientRect().height) : 0);
+      const next = el ? Math.round(el.getBoundingClientRect().height) : 0;
+      // Same value = no re-render, so the observer below cannot loop.
+      setConsentInset((prev) => (prev === next ? prev : next));
+    };
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
     };
     measure();
-    const firstPaint = window.requestAnimationFrame(measure);
-    const onConsentChange = () => window.requestAnimationFrame(measure);
-    window.addEventListener('resize', measure);
-    window.addEventListener(CONSENT_CHANGED_EVENT, onConsentChange);
+    schedule();
+    // The banner mounts after hydration (it reads the stored choice first), and
+    // unmounts on Accept/Decline — both are DOM children changes.
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener(CONSENT_CHANGED_EVENT, schedule);
     return () => {
-      window.cancelAnimationFrame(firstPaint);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener(CONSENT_CHANGED_EVENT, onConsentChange);
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener(CONSENT_CHANGED_EVENT, schedule);
     };
   }, []);
   const [demoCartCount, setDemoCartCount] = useState(0);
