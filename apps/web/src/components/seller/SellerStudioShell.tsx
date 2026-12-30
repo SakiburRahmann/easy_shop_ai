@@ -834,7 +834,7 @@ export function SellerStudioShell({
             {/* Quick-Jump Command Filter */}
             <div ref={jumpBoxRef} className="relative hidden md:block flex-1 max-w-xs">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" aria-hidden />
                 <input
                   type="search"
                   value={jumpQuery}
@@ -859,7 +859,7 @@ export function SellerStudioShell({
               {jumpOpen ? (
                 <div className="absolute left-0 right-0 top-full mt-1.5 max-h-64 overflow-y-auto rounded-xl border border-line bg-paper p-1.5 shadow-lg z-30">
                   {jumpMatches.length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-zinc-500">No matching modules</div>
+                    <div className="px-3 py-2 text-xs text-muted">No matching modules</div>
                   ) : (
                     jumpMatches.map((item) => {
                       const Icon = item.icon;
@@ -868,10 +868,10 @@ export function SellerStudioShell({
                           key={item.id}
                           type="button"
                           onClick={() => selectTab(item.id)}
-                          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 cursor-pointer"
+                          className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs text-ink-soft hover:bg-mist hover:text-ink cursor-pointer"
                         >
                           <span className="flex items-center gap-2 font-medium">
-                            <Icon className="h-3.5 w-3.5 text-zinc-500" aria-hidden />
+                            <Icon className="h-3.5 w-3.5 text-muted" aria-hidden />
                             <span>{item.label}</span>
                           </span>
                           <ArrowRight className="h-3 w-3 text-muted" aria-hidden />
@@ -923,7 +923,7 @@ export function SellerStudioShell({
         </header>
 
         {/* Mobile Tab Selector Strip */}
-        <div className="flex lg:hidden gap-1.5 overflow-x-auto border-b border-zinc-200 bg-white px-4 py-2">
+        <div className="flex lg:hidden gap-1.5 overflow-x-auto border-b border-line bg-paper px-4 py-2">
           {SIDEBAR_ITEMS.map((item) => (
             <button
               key={item.id}
@@ -932,7 +932,7 @@ export function SellerStudioShell({
               className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 activeTab === item.id
                   ? 'bg-zinc-900 text-white'
-                  : 'bg-zinc-100 text-zinc-600 hover:text-zinc-900'
+                  : 'bg-mist text-ink-soft hover:text-ink'
               }`}
             >
               {item.label}
@@ -943,7 +943,7 @@ export function SellerStudioShell({
         {/* Workspace Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {stores.length === 0 && !loadingStudio ? (
-            <div className="mx-auto max-w-xl rounded-xl border border-zinc-200 bg-white p-10 text-center space-y-4">
+            <div className="mx-auto max-w-xl rounded-xl border border-line bg-paper p-10 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 text-white">
                 <Sparkles className="h-6 w-6" aria-hidden />
               </div>
@@ -980,7 +980,7 @@ export function SellerStudioShell({
                     <button
                       type="button"
                       onClick={() => void loadStoreBundle(activeStore.id)}
-                      className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100 cursor-pointer"
+                      className="rounded-lg border border-amber-300 bg-paper px-2.5 py-1 font-medium hover:bg-amber-100 cursor-pointer"
                     >
                       Retry
                     </button>
@@ -1218,15 +1218,15 @@ export function SellerStudioShell({
 function StudioSkeleton() {
   return (
     <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading seller workspace">
-      <div className="h-28 rounded-xl border border-zinc-200 bg-white p-6" />
+      <div className="h-28 rounded-xl border border-line bg-paper p-6" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-24 rounded-xl border border-zinc-200 bg-white p-5" />
+          <div key={i} className="h-24 rounded-xl border border-line bg-paper p-5" />
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 h-80 rounded-xl border border-zinc-200 bg-white p-6" />
-        <div className="lg:col-span-5 h-80 rounded-xl border border-zinc-200 bg-white p-6" />
+        <div className="lg:col-span-7 h-80 rounded-xl border border-line bg-paper p-6" />
+        <div className="lg:col-span-5 h-80 rounded-xl border border-line bg-paper p-6" />
       </div>
     </div>
   );

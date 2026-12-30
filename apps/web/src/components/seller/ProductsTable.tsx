@@ -196,7 +196,7 @@ export function ProductsTable({
           }}
           onBlur={() => commitEdit()}
           aria-label={field === 'price' ? `Edit price for ${prod.title}` : `Edit stock for ${prod.title}`}
-          className="w-24 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs tabular-nums text-zinc-900 focus:border-zinc-500 focus:outline-none disabled:opacity-50"
+          className="w-24 rounded-md border border-line-strong bg-paper px-2 py-1 text-xs tabular-nums text-ink focus:border-pine focus:outline-none disabled:opacity-50"
           data-testid={`inline-${field}-${prod.id}`}
         />
       );
@@ -210,7 +210,7 @@ export function ProductsTable({
         type="button"
         disabled={inlineBusy !== null}
         onClick={() => beginEdit(prod.id, field, field === 'price' ? (prod.priceCents / 100).toFixed(2) : String(prod.stockQty))}
-        className={`-mx-1.5 cursor-pointer rounded px-1.5 py-0.5 tabular-nums text-zinc-900 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 ${stockCellTone(prod) || ''}`}
+        className={`-mx-1.5 cursor-pointer rounded px-1.5 py-0.5 tabular-nums text-ink hover:bg-mist disabled:cursor-not-allowed disabled:opacity-50 ${stockCellTone(prod) || ''}`}
         title={field === 'price' ? 'Click to edit price' : 'Click to edit stock'}
         aria-label={`Edit ${field} for ${prod.title}`}
         data-testid={`edit-${field}-${prod.id}`}
@@ -231,10 +231,10 @@ export function ProductsTable({
           {inlineError}
         </p>
       ) : null}
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-line bg-paper">
         <table className="w-full min-w-[720px] border-collapse text-left text-xs">
           <thead>
-            <tr className="bg-zinc-50">
+            <tr className="bg-mist">
               <th scope="col" className="w-10 px-3 py-2">
                 <input
                   ref={selectAllRef}
@@ -253,13 +253,13 @@ export function ProductsTable({
                     key={col.id}
                     scope="col"
                     aria-sort={ariaSortFor(col.id)}
-                    className={`px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500 ${col.numeric ? 'text-right' : ''}`}
+                    className={`px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted ${col.numeric ? 'text-right' : ''}`}
                   >
                     <button
                       type="button"
                       onClick={() => setSort(nextSortDirection(sort, col.id))}
                       aria-label={`Sort by ${col.label}`}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 hover:text-zinc-900 ${active ? 'text-zinc-900' : ''}`}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 hover:text-ink ${active ? 'text-ink' : ''}`}
                       data-testid={`sort-${col.id}`}
                     >
                       {col.label}
@@ -268,7 +268,7 @@ export function ProductsTable({
                   </th>
                 );
               })}
-              <th scope="col" className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+              <th scope="col" className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wide text-muted">
                 Actions
               </th>
             </tr>
@@ -276,7 +276,7 @@ export function ProductsTable({
           <tbody>
             {rows.map((prod) => (
               <tr key={prod.id} className="group">
-                <td className="border-t border-zinc-100 px-3 py-2.5 align-middle">
+                <td className="border-t border-line px-3 py-2.5 align-middle">
                   <input
                     type="checkbox"
                     checked={selectedProductIds.has(prod.id)}
@@ -285,24 +285,24 @@ export function ProductsTable({
                     className="h-3.5 w-3.5 cursor-pointer accent-zinc-900"
                   />
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 align-middle">
+                <td className="border-t border-line px-3 py-2.5 align-middle">
                   <div className="flex min-w-0 items-center gap-3">
                     {prod.images[0] || store.coverUrl ? (
                       <img
                         src={prod.images[0] || store.coverUrl || ''}
                         alt={prod.title}
                         referrerPolicy="no-referrer"
-                        className="h-9 w-9 shrink-0 rounded-lg border border-zinc-200 object-cover"
+                        className="h-9 w-9 shrink-0 rounded-lg border border-line object-cover"
                       />
                     ) : (
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-[10px] font-semibold text-zinc-500">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-mist text-[10px] font-semibold text-muted">
                         {prod.title.slice(0, 2).toUpperCase() || 'PR'}
                       </div>
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate font-semibold text-zinc-900">{prod.title}</span>
-                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-zinc-600">
+                        <span className="truncate font-semibold text-ink">{prod.title}</span>
+                        <span className="rounded bg-mist px-1.5 py-0.5 text-[10px] font-medium uppercase text-ink-soft">
                           {prod.fulfillmentType}
                         </span>
                         {prod.status !== 'active' ? (
@@ -320,28 +320,28 @@ export function ProductsTable({
                           </span>
                         ) : null}
                       </div>
-                      <p className="truncate text-[11px] text-zinc-500">{prod.subtitle}</p>
+                      <p className="truncate text-[11px] text-muted">{prod.subtitle}</p>
                     </div>
                   </div>
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 text-right align-middle">
+                <td className="border-t border-line px-3 py-2.5 text-right align-middle">
                   {renderInlineCell(prod, 'price')}
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 text-right align-middle">
+                <td className="border-t border-line px-3 py-2.5 text-right align-middle">
                   {renderInlineCell(prod, 'stock')}
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 text-right align-middle tabular-nums text-zinc-600">
+                <td className="border-t border-line px-3 py-2.5 text-right align-middle tabular-nums text-ink-soft">
                   {prod.salesCount}
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 text-right align-middle tabular-nums text-zinc-600">
+                <td className="border-t border-line px-3 py-2.5 text-right align-middle tabular-nums text-ink-soft">
                   {formatAddedCell(prod.createdAt)}
                 </td>
-                <td className="border-t border-zinc-100 px-3 py-2.5 text-right align-middle">
+                <td className="border-t border-line px-3 py-2.5 text-right align-middle">
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => onEditProduct(prod)}
-                      className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
+                      className="rounded-lg p-1.5 text-muted hover:bg-mist hover:text-ink cursor-pointer"
                       title="Edit product"
                       aria-label={`Edit ${prod.title}`}
                     >
@@ -350,7 +350,7 @@ export function ProductsTable({
                     <button
                       type="button"
                       onClick={() => onArchiveProduct(prod)}
-                      className="rounded-lg p-1.5 text-zinc-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      className="rounded-lg p-1.5 text-muted hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                       title={prod.status === 'archived' ? 'Product is archived' : 'Archive product (restore anytime)'}
                       aria-label={`Archive ${prod.title}`}
                       disabled={prod.status === 'archived'}
@@ -362,7 +362,7 @@ export function ProductsTable({
                         <button
                           type="button"
                           onClick={() => onRestoreProduct(prod)}
-                          className="rounded-lg p-1.5 text-zinc-500 hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
+                          className="rounded-lg p-1.5 text-muted hover:bg-emerald-50 hover:text-emerald-600 cursor-pointer"
                           title="Restore to active"
                           aria-label={`Restore ${prod.title}`}
                         >
