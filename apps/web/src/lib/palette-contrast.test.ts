@@ -157,3 +157,73 @@ test('placeholder tones (surfaceToneFor list) hold white text in both modes', ()
     assertAA('#ffffff', v, 4.5, `white on ${tone}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Seller zinc slice 1 (DES-02 seller-half): the seller module used to render
+// hardcoded bg-white + zinc-ramp utilities that do not flip under .dark. The
+// shell/dashboard entry set (SellerStudioShell, CreateStoreWizard,
+// ProductsTable, app/seller/page, SellerOverviewPanel) now maps onto the
+// semantic tokens - bg-paper/ink/ink-soft/muted/line/line-strong/mist - with
+// light-mode appearance preserved. These tests pin the adoption and the
+// contrast of the adopted pairs in BOTH modes.
+// ---------------------------------------------------------------------------
+
+const SLICE1_FILES = [
+  '../components/seller/SellerStudioShell.tsx',
+  '../components/seller/CreateStoreWizard.tsx',
+  '../components/seller/ProductsTable.tsx',
+  '../app/seller/page.tsx',
+  '../components/seller/SellerOverviewPanel.tsx',
+];
+
+// Surviving static-dark exceptions from the zinc census plan: pine-rail and
+// pine-drawer overlays (pine is a static deep fill), static deep chips
+// (bg-zinc-800/900 with white text - white AA pinned above), and the
+// image-overlay preview button that must stay white over arbitrary imagery.
+const SLICE1_KEEP_CONTEXTS = [
+  /-(white|zinc-800|zinc-900)\//, // alpha overlays on static fills
+  /text-white\b/, // rail/drawer labels on static pine
+  /bg-white text-pine\b/, // badge pill on the static pine rail
+  /hover:bg-zinc-800\b/, // pine-drawer close-button cluster
+  /bg-zinc-800\b/, // static deep fills (surfaceToneFor contract)
+  /bg-zinc-900\b/, // static dark chips (mobile active tab, empty-state, index)
+];
+
+test('seller zinc slice 1: entry-set files carry no mode-blind zinc/bg-white utilities', () => {
+  // Any bg-white / zinc text or border outside the declared static contexts
+  // would silently stop flipping under .dark - the exact defect this slice
+  // closes. line-strong/zinc-300-class RESTING icons are decorative (hover
+  // brings ink) and are exempt from the 4.5 bar, but still must be tokens.
+  const forbidden =
+    /(?<![\w-])(?:bg-white|text-zinc-\d{2,3}|border-zinc-\d{2,3})(?:\/\d+)?(?![\w-])/g;
+  for (const rel of SLICE1_FILES) {
+    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const lines = src.split('\n');
+    lines.forEach((line, i) => {
+      if (SLICE1_KEEP_CONTEXTS.some((k) => k.test(line))) return;
+      const hits = line.match(forbidden);
+      assert.ok(
+        !hits,
+        `${rel}:${i + 1} still hardcodes ${hits?.join(', ')} outside the static contexts`,
+      );
+    });
+  }
+});
+
+test('seller zinc slice 1: line/line-strong tokens exist in both modes (border + resting-icon map)', () => {
+  for (const key of ['--color-line', '--color-line-strong']) {
+    assert.ok(color(key), `${key} missing in light`);
+    assert.ok(darkColor(key), `${key} missing in dark`);
+  }
+});
+
+test('seller zinc slice 1: adopted text pairs pass AA on dark paper and dark mist', () => {
+  // Light-mode AA for ink/ink-soft/muted on paper/mist is pinned above; this
+  // pins the dark flips the slice's mapping now reaches.
+  for (const bg of ['--color-paper', '--color-mist']) {
+    const bgv = darkColor(bg);
+    assertAA(darkColor('--color-ink'), bgv, 4.5, `dark ink on dark ${bg}`);
+    assertAA(darkColor('--color-ink-soft'), bgv, 4.5, `dark ink-soft on dark ${bg}`);
+    assertAA(darkColor('--color-muted'), bgv, 4.5, `dark muted on dark ${bg}`);
+  }
+});

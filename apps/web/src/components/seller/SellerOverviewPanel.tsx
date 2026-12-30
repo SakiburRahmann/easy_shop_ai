@@ -703,7 +703,7 @@ function KpiMetricCard({
             <TrendingDown className="h-3.5 w-3.5 text-amber-600" aria-hidden />
           )
         ) : (
-          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-300 transition-colors group-hover:text-ink" aria-hidden />
+          <ArrowUpRight className="h-3.5 w-3.5 text-line-strong transition-colors group-hover:text-ink" aria-hidden />
         )}
       </div>
       <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-ink">
