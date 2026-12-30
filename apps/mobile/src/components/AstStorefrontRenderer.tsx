@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as WebBrowser from 'expo-web-browser';
 import type { PageBuilderAST, PageSection, ProductDTO } from '@easyshop/shared';
 import { parseSizeGuideTable, parseSocialWallLinks, parseSocialWallPosts } from '@easyshop/shared';
 import { apiPost } from '../lib/api';
@@ -26,6 +27,12 @@ import {
   HERO_OVERLAY_SCRIM_STOPS,
   resolveHeroVariant,
 } from '../lib/hero-variant-logic';
+import {
+  VIDEO_SHOWCASE_ASPECT,
+  VIDEO_SHOWCASE_DEFAULT_TITLE,
+  VIDEO_SHOWCASE_FALLBACK_HINT,
+  resolveVideoShowcase,
+} from '../lib/video-showcase-logic';
 import { getVisibleSectionsForPage } from '../lib/navigation-helper';
 import {
   canQuickAddProduct,
@@ -870,6 +877,65 @@ export function AstStorefrontRenderer({
         );
       }
 
+      case 'video_showcase': {
+        // Native mirror of web `case 'video_showcase'` (film-led template
+        // DNA: kinetic_mosaic opens pages with it, story-led replaces its
+        // trust rail with it). Same header block, then a 16:9 film frame.
+        // Web embeds the film inline via iframe; the app runs no in-process
+        // player, so a resolved film opens its canonical watch URL in the
+        // in-app browser (expo-web-browser — already a dependency, no new
+        // native module). Unresolved input renders web's exact fallback
+        // state: play glyph + inspector hint, never a fabricated player.
+        const film = resolveVideoShowcase(p.videoUrl);
+        const filmFrameBorder = /^#[0-9a-fA-F]{6}$/.test(fg)
+          ? `${fg}14`
+          : 'rgba(0,0,0,0.08)';
+        return (
+          <View key={section.id} style={[styles.sectionCard, { backgroundColor: bg }]}>
+            <View style={styles.sectionPad}>
+              {asStr(p.eyebrow) ? (
+                <Text style={[styles.eyebrowLabel, { color: palette.accent || COLORS.primary }]}>
+                  {asStr(p.eyebrow)}
+                </Text>
+              ) : null}
+              <Text style={[styles.secTitle, displayType, { color: fg }]}>
+                {asStr(p.title, VIDEO_SHOWCASE_DEFAULT_TITLE)}
+              </Text>
+              {asStr(p.subtitle) ? (
+                <Text style={[styles.secSub, { color: bodyInk, marginTop: 4 }]}>
+                  {asStr(p.subtitle)}
+                </Text>
+              ) : null}
+              {film ? (
+                <TouchableOpacity
+                  style={[styles.filmFrame, { borderColor: filmFrameBorder }]}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play film: ${asStr(p.title, 'Store film')}`}
+                  onPress={() => {
+                    void WebBrowser.openBrowserAsync(film.watchUrl);
+                  }}
+                >
+                  <View style={styles.filmGlyphRing}>
+                    <View style={styles.filmPlayTri} />
+                  </View>
+                  <Text style={styles.filmHost}>
+                    {film.kind === 'youtube' ? 'Watch on YouTube' : 'Watch on Vimeo'}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={[styles.filmFrame, { borderColor: filmFrameBorder }]}>
+                  <View style={styles.filmGlyphRing}>
+                    <View style={styles.filmPlayTri} />
+                  </View>
+                  <Text style={styles.filmHint}>{VIDEO_SHOWCASE_FALLBACK_HINT}</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        );
+      }
+
       case 'rich_text':
       default: {
         const paragraphs = Array.isArray(p.paragraphs) ? (p.paragraphs as string[]) : [];
@@ -1007,6 +1073,46 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     textTransform: 'uppercase',
     marginBottom: 4,
+  },
+  filmFrame: {
+    marginTop: 12,
+    aspectRatio: VIDEO_SHOWCASE_ASPECT,
+    borderRadius: RADII.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  filmGlyphRing: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: COLORS.accent,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filmPlayTri: {
+    borderLeftWidth: 18,
+    borderTopWidth: 11,
+    borderBottomWidth: 11,
+    borderLeftColor: COLORS.accent,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+    marginLeft: 4,
+  },
+  filmHost: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.inkSoft,
+  },
+  filmHint: {
+    fontSize: 12,
+    color: COLORS.inkSoft,
+    textAlign: 'center',
+    maxWidth: 260,
   },
   ctaPrimary: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: RADII.md },
   ctaPrimaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
